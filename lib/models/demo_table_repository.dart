@@ -1,0 +1,249 @@
+import 'package:flutter/foundation.dart';
+
+import 'table_model.dart';
+
+class DemoTableRepository extends ChangeNotifier {
+  DemoTableRepository._() : _tables = _buildTables();
+
+  static final instance = DemoTableRepository._();
+
+  final List<TableModel> _tables;
+
+  List<TableModel> get tables => List.unmodifiable(_tables);
+
+  int countByStatus(TableStatus status) =>
+      _tables.where((table) => table.status == status).length;
+
+  TableModel? findByCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    for (final table in _tables) {
+      if (table.code == normalized) return table;
+    }
+    return null;
+  }
+
+  bool markCleaningComplete(String code) {
+    final index = _tables.indexWhere((table) => table.code == code);
+    if (index < 0) return false;
+    final table = _tables[index];
+    if (table.status != TableStatus.cleaning || table.hasActiveGuestSession) {
+      return false;
+    }
+    _tables[index] = table.copyWith(
+      status: TableStatus.vacant,
+      description: 'Bàn sạch sẵn sàng',
+      guestCount: 0,
+      hasActiveGuestSession: false,
+      orders: const [],
+    );
+    notifyListeners();
+    return true;
+  }
+
+  static List<TableModel> _buildTables() {
+    return [
+      _vacant('S01', TableArea.groundFloor, 4, 'Bàn sạch sẵn sàng'),
+      TableModel(
+        code: 'S02',
+        area: TableArea.groundFloor,
+        status: TableStatus.occupied,
+        seatCount: 4,
+        guestCount: 3,
+        startedAt: _todayAt(14, 15),
+        servedBy: 'Thùy Linh',
+        hasActiveGuestSession: true,
+        description: 'Gọi lượt 2 · Còn 55.000đ',
+        orders: const [
+          TableOrderRound(
+            code: '#BK-881',
+            itemCount: 2,
+            barStatus: BarOrderStatus.completed,
+            amount: 110000,
+            orderedAt: '14:15',
+            items: [
+              OrderItem(
+                name: 'Cà phê Phin Sữa Kem',
+                quantity: 1,
+                unitPrice: 60000,
+                options: 'Size L · 50% đường · 70% đá',
+                note: 'Kem béo để riêng',
+                statusLabel: 'Đã ra món',
+              ),
+              OrderItem(
+                name: 'Trà Đào Cam Sả',
+                quantity: 1,
+                unitPrice: 50000,
+                options: 'Size M · 70% đường · Bình thường',
+                statusLabel: 'Đã ra món',
+              ),
+            ],
+            bill: TableBill(
+              code: '#BL-881',
+              amount: 110000,
+              printStatus: BillPrintStatus.succeeded,
+              paymentStatus: PaymentStatus.paid,
+            ),
+          ),
+          TableOrderRound(
+            code: '#BK-885',
+            itemCount: 1,
+            barStatus: BarOrderStatus.preparing,
+            amount: 55000,
+            orderedAt: '14:38',
+            items: [
+              OrderItem(
+                name: 'Bạc Xỉu Hạnh Nhân Latte',
+                quantity: 1,
+                unitPrice: 55000,
+                options: 'Size M · 50% đường · Ít đá',
+                note: 'Làm ngọt nhẹ, thêm hạnh nhân',
+                statusLabel: 'Đang pha chế',
+              ),
+            ],
+          ),
+        ],
+      ),
+      _occupied(
+        'S03',
+        TableArea.groundFloor,
+        4,
+        4,
+        20,
+        'Chờ phục vụ · 2 món',
+        orderCode: '#BK-887',
+        itemCount: 2,
+        barStatus: BarOrderStatus.waiting,
+      ),
+      _cleaning('S04', TableArea.groundFloor, 2, 'Khách vừa rời · Cần lau'),
+      _occupied(
+        'S05',
+        TableArea.groundFloor,
+        4,
+        2,
+        55,
+        'Đã thanh toán · Khách vẫn ngồi',
+        paymentStatus: PaymentStatus.paid,
+      ),
+      _vacant('S06', TableArea.groundFloor, 2, 'Bàn cạnh S01'),
+      _occupied('S07', TableArea.groundFloor, 4, 3, 30, '1 bill · Đang dùng'),
+      _vacant('S08', TableArea.groundFloor, 6, 'Sẵn sàng đón đoàn'),
+      _occupied('S09', TableArea.groundFloor, 2, 2, 15, 'Đã lên đủ món'),
+      _vacant('S10', TableArea.groundFloor, 4, 'Bàn sạch sẵn sàng'),
+      _vacant('L01', TableArea.firstFloor, 2, 'Gần quầy pha chế'),
+      _occupied('L02', TableArea.firstFloor, 6, 4, 25, 'Chuyển từ L05'),
+      _vacant('L03', TableArea.firstFloor, 4, 'Bàn sạch sẵn sàng'),
+      _occupied('L04', TableArea.firstFloor, 2, 2, 35, 'Đã phục vụ xong'),
+      _vacant('L05', TableArea.firstFloor, 4, 'Khu vực yên tĩnh'),
+      _occupied(
+        'L06',
+        TableArea.firstFloor,
+        4,
+        3,
+        10,
+        'Bar đang pha chế',
+        barStatus: BarOrderStatus.preparing,
+      ),
+      _cleaning('L07', TableArea.firstFloor, 4, 'Chờ thu ly & gạt tàn'),
+      _vacant('L08', TableArea.firstFloor, 2, 'Gần cửa sổ'),
+      _occupied('L09', TableArea.firstFloor, 2, 2, 50, 'Đã ra đủ nước'),
+      _vacant('L10', TableArea.firstFloor, 6, 'Bàn họp nhóm lớn'),
+      _occupied('B01', TableArea.balcony, 2, 2, 18, 'View góc phố'),
+      _vacant('B02', TableArea.balcony, 4, 'View thoáng cây xanh'),
+      _occupied('B03', TableArea.balcony, 10, 8, 40, 'Đoàn lớn · 8 ly nước'),
+      _vacant('B04', TableArea.balcony, 2, 'Bàn sạch sẵn sàng'),
+      _occupied('B05', TableArea.balcony, 4, 3, 22, '1 bill · Đang ngồi'),
+      _vacant('B06', TableArea.balcony, 4, 'Bàn sạch sẵn sàng'),
+      _cleaning('B07', TableArea.balcony, 4, 'Khách vừa tính tiền'),
+      _vacant('B08', TableArea.balcony, 2, 'View ngắm cảnh'),
+      _occupied('B09', TableArea.balcony, 2, 2, 30, 'Đang uống nước'),
+      _vacant('B10', TableArea.balcony, 4, 'Bàn sạch sẵn sàng'),
+    ];
+  }
+
+  static TableModel _vacant(
+    String code,
+    TableArea area,
+    int seats,
+    String description,
+  ) {
+    return TableModel(
+      code: code,
+      area: area,
+      status: TableStatus.vacant,
+      seatCount: seats,
+      description: description,
+    );
+  }
+
+  static TableModel _cleaning(
+    String code,
+    TableArea area,
+    int seats,
+    String description,
+  ) {
+    return TableModel(
+      code: code,
+      area: area,
+      status: TableStatus.cleaning,
+      seatCount: seats,
+      description: description,
+    );
+  }
+
+  static TableModel _occupied(
+    String code,
+    TableArea area,
+    int seats,
+    int guests,
+    int minutes,
+    String description, {
+    String? orderCode,
+    int itemCount = 2,
+    BarOrderStatus barStatus = BarOrderStatus.completed,
+    PaymentStatus paymentStatus = PaymentStatus.unpaid,
+  }) {
+    final numericCode = code.codeUnits.fold<int>(0, (sum, item) => sum + item);
+    final amount = itemCount * 45000;
+    return TableModel(
+      code: code,
+      area: area,
+      status: TableStatus.occupied,
+      seatCount: seats,
+      guestCount: guests,
+      startedAt: DateTime.now().subtract(Duration(minutes: minutes)),
+      servedBy: 'Thùy Linh',
+      hasActiveGuestSession: true,
+      description: description,
+      orders: [
+        TableOrderRound(
+          code: orderCode ?? '#BK-${800 + numericCode % 100}',
+          itemCount: itemCount,
+          barStatus: barStatus,
+          amount: amount,
+          orderedAt: _timeLabel(
+            DateTime.now().subtract(Duration(minutes: minutes)),
+          ),
+          bill: barStatus == BarOrderStatus.completed
+              ? TableBill(
+                  code: '#BL-${800 + numericCode % 100}',
+                  amount: amount,
+                  printStatus: BillPrintStatus.succeeded,
+                  paymentStatus: paymentStatus,
+                )
+              : null,
+        ),
+      ],
+    );
+  }
+
+  static DateTime _todayAt(int hour, int minute) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, hour, minute);
+  }
+
+  static String _timeLabel(DateTime value) {
+    final hour = value.hour.toString().padLeft(2, '0');
+    final minute = value.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}

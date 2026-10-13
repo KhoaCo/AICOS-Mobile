@@ -1,0 +1,50 @@
+# Sơ đồ bàn AICOS Staff
+
+## Phạm vi UI
+
+- Header Sơ đồ bàn và thông tin chi nhánh.
+- Danh sách 30 bàn bằng grid 2 cột theo ba khu vực S01–S10, L01–L10 và B01–B10.
+- Ba trạng thái độc lập: Trống, Có khách và Chờ dọn.
+- Tìm kiếm mã bàn không phân biệt hoa thường.
+- Bộ lọc khu vực và trạng thái hoạt động kết hợp, có empty state.
+- Số liệu tổng hợp được tính trực tiếp từ danh sách mock dùng chung.
+- Bàn có khách mở màn hình Chi tiết bàn, lấy đúng order và bill của bàn được chọn.
+- Trạng thái Bar, phát hành/in bill và thanh toán được mô hình hóa riêng.
+- `Dọn xong` có dialog xác nhận và chỉ đổi bàn Chờ dọn không còn phiên khách
+  sang Trống trong state demo.
+- Bottom Navigation chuyển qua lại giữa Home và Sơ đồ bàn.
+
+## File liên quan
+
+- `lib/screens/table_screen.dart`
+- `lib/models/table_model.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/widgets/tables/table_card.dart`
+- `lib/widgets/tables/table_filters.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/table_detail/`
+- `lib/widgets/app_bottom_navigation.dart`
+
+## Mock data và điểm chờ tích hợp
+
+- Toàn bộ 30 bàn, order và bill hiện là mock data trong `DemoTableRepository`.
+- `+ Tạo đơn`, `+ Thêm món` và `Xem bill` chỉ hiển thị điểm tích hợp vì project
+  chưa có các màn hình đích.
+- Không có API, backend hoặc chức năng xác nhận thanh toán/đóng bill.
+
+## Mâu thuẫn dữ liệu cần xác nhận
+
+- Home dùng bàn N04 cho banner Bar hoàn thành món.
+- Sơ đồ bàn được yêu cầu chỉ có mã S01–S10, L01–L10 và B01–B10.
+- N04 chưa được thêm hoặc đổi mã để tránh tự ý sửa nghiệp vụ mẫu.
+- 30 card trong HTML gồm 14 bàn Trống, 13 bàn Có khách và 3 bàn Chờ dọn,
+  nhưng dòng tổng hợp HTML lại ghi 17/10/3. UI tính 14/13/3 trực tiếp từ danh
+  sách card để không hardcode số liệu sai lệch.
+
+## Kiểm tra
+
+- `dart format lib test`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test`: 5/5 tests pass; có kiểm tra viewport 360px, lọc kết hợp,
+  bottom sheet và xác nhận dọn bàn.
+- Chưa chạy Android Emulator trong phiên triển khai này.

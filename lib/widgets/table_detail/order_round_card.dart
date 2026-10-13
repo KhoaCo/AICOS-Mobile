@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+
+import '../../models/table_model.dart';
+import '../../theme/app_theme.dart';
+
+class OrderRoundCard extends StatelessWidget {
+  const OrderRoundCard({required this.index, required this.order, super.key});
+
+  final int index;
+  final TableOrderRound order;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompleted = order.barStatus == BarOrderStatus.completed;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isCompleted
+              ? AppColors.outlineVariant.withValues(alpha: .45)
+              : AppColors.secondaryContainer,
+        ),
+        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 4)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? AppColors.tertiaryFixed
+                      : AppColors.secondaryFixed,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: TextStyle(
+                    color: isCompleted
+                        ? AppColors.tertiary
+                        : AppColors.secondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Lượt ${index + 1}${index > 0 ? ' · Gọi thêm' : ''} · ${order.code}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                order.orderedAt,
+                style: const TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _StatusGroups(order: order),
+          const Divider(height: 17, color: AppColors.outlineVariant),
+          if (order.items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                '${order.itemCount} món · Chi tiết món đang chờ dữ liệu',
+                style: const TextStyle(color: AppColors.outline, fontSize: 11),
+              ),
+            )
+          else
+            for (
+              var itemIndex = 0;
+              itemIndex < order.items.length;
+              itemIndex++
+            ) ...[
+              if (itemIndex > 0) const SizedBox(height: 8),
+              _OrderItemRow(item: order.items[itemIndex]),
+            ],
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Text(
+                '${order.itemCount} món',
+                style: const TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 10,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _formatCurrency(order.amount),
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusGroups extends StatelessWidget {
+  const _StatusGroups({required this.order});
+
+  final TableOrderRound order;
+
+  @override
+  Widget build(BuildContext context) {
+    final bill = order.bill;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        _StatusBadge(
+          label: 'Bar',
+          value: order.barStatus.label,
+          color: _barColor(order.barStatus),
+        ),
+        _StatusBadge(
+          label: 'In bill',
+          value: (bill?.printStatus ?? BillPrintStatus.notIssued).label,
+          color: _printColor(bill?.printStatus ?? BillPrintStatus.notIssued),
+        ),
+        _StatusBadge(
+          label: 'Thanh toán',
+          value: (bill?.paymentStatus ?? PaymentStatus.unpaid).label,
+          color: _paymentColor(bill?.paymentStatus ?? PaymentStatus.unpaid),
+        ),
+      ],
+    );
+  }
+
+  static Color _barColor(BarOrderStatus status) => switch (status) {
+    BarOrderStatus.waiting => AppColors.outline,
+    BarOrderStatus.preparing => AppColors.secondary,
+    BarOrderStatus.completed => AppColors.tertiary,
+  };
+
+  static Color _printColor(BillPrintStatus status) => switch (status) {
+    BillPrintStatus.notIssued => AppColors.outline,
+    BillPrintStatus.printing => AppColors.secondary,
+    BillPrintStatus.succeeded => AppColors.tertiary,
+    BillPrintStatus.failed => AppColors.error,
+  };
+
+  static Color _paymentColor(PaymentStatus status) => switch (status) {
+    PaymentStatus.unpaid => AppColors.error,
+    PaymentStatus.awaitingConfirmation => AppColors.secondary,
+    PaymentStatus.paid || PaymentStatus.closed => AppColors.tertiary,
+  };
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: color.withValues(alpha: .25)),
+      ),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            TextSpan(
+              text: value,
+              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 9),
+      ),
+    );
+  }
+}
+
+class _OrderItemRow extends StatelessWidget {
+  const _OrderItemRow({required this.item});
+
+  final OrderItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primaryFixed.withValues(alpha: .55),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Icon(
+              Icons.local_cafe_outlined,
+              color: AppColors.primary,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'x${item.quantity}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  item.options,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 9,
+                  ),
+                ),
+                if (item.note case final note?)
+                  Text(
+                    'Ghi chú: $note',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.secondary,
+                      fontSize: 9,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 7),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _formatCurrency(item.totalPrice),
+                style: const TextStyle(
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                item.statusLabel,
+                style: TextStyle(
+                  color: item.statusLabel == 'Đã ra món'
+                      ? AppColors.tertiary
+                      : AppColors.secondary,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatCurrency(int value) {
+  final digits = value.toString();
+  final result = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) result.write('.');
+    result.write(digits[index]);
+  }
+  return '$resultđ';
+}
