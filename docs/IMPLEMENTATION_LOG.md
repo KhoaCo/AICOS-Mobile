@@ -3,6 +3,56 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-14 — Bắt buộc đăng nhập khi khởi động ứng dụng
+
+### Đã thực hiện
+
+- Đổi route khởi động mặc định của `AicosApp` từ `/home` sang `/login`.
+- Trang chủ chỉ được mở sau khi thông tin demo được xác thực thành công và màn
+  đăng nhập gọi `pushReplacementNamed('/home')`.
+- Cho phép truyền `initialRoute` vào `AicosApp` để widget test có thể kiểm tra
+  độc lập các màn sau đăng nhập mà không thay đổi hành vi production.
+- Bổ sung regression test xác nhận lần mở app đầu tiên thấy Đăng nhập và chưa
+  render dữ liệu Home/Sơ đồ bàn.
+
+### File liên quan
+
+- `lib/main.dart`
+- `test/widget_test.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib/main.dart test/widget_test.dart`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test --no-pub test/widget_test.dart`: 12/12 tests pass, gồm kiểm tra
+  app khởi động ở Login và đăng nhập demo thành công mới hiển thị Home.
+
+## 2026-10-14 — Đặc tả API Backend theo UI hiện có
+
+### Đã thực hiện
+
+- Thêm tài liệu riêng liệt kê API BE cần cho các màn đã code: Đăng nhập, Home,
+  Sơ đồ bàn, Chi tiết bàn và Tạo đơn / Gọi thêm món.
+- Chia roadmap P0–P4, nêu rõ API nào có thể triển khai song song, dependency và
+  thứ tự bàn giao để Mobile tích hợp sớm.
+- Chuẩn hóa enum bàn, Bar, in bill, thanh toán; quy ước tiền, thời gian,
+  idempotency, phân quyền Waiter và response lỗi.
+- Thêm mẫu request/response JSON cho Auth, Bàn, Chi tiết bàn, Menu, Tạo order,
+  Hoàn tất dọn bàn, Dashboard và Tiếp nhận yêu cầu hỗ trợ.
+- Ghi rõ realtime có thể làm sau và các API chưa cần cho phạm vi UI hiện tại.
+
+### File liên quan
+
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Đối chiếu contract với model và mock repository Flutter hiện tại.
+- Không thay đổi code Flutter, cấu hình Gradle, commit hoặc push.
+
 ## 2026-10-14 — Sửa thanh giỏ hàng che toàn màn Tạo đơn
 
 ### Đã thực hiện

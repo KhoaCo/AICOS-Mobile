@@ -8,6 +8,7 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 - [Chi tiết bàn](TABLE_DETAIL_IMPLEMENTATION.md)
 - [Tạo đơn / Gọi thêm món](CREATE_ORDER_IMPLEMENTATION.md)
 - [Audit UI Tạo đơn / Gọi thêm món](CREATE_ORDER_UI_AUDIT.md)
+- [Yêu cầu API Backend cho UI hiện có](BACKEND_API_REQUIREMENTS.md)
 - [Nhật ký tổng hợp](IMPLEMENTATION_LOG.md)
 
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và

@@ -10,6 +10,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('starts at login before opening protected staff screens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const AicosApp());
+
+    expect(find.text('Đăng nhập ca làm việc'), findsOneWidget);
+    expect(find.text('Tài khoản demo: NV1024 / 123456'), findsOneWidget);
+    expect(find.text('Cần xử lý ngay'), findsNothing);
+    expect(find.text('Sơ đồ bàn'), findsNothing);
+  });
+
   testWidgets('renders home dashboard without duplicate sections', (
     tester,
   ) async {
@@ -17,7 +28,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const AicosApp());
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     expect(find.text('AICOS Staff'), findsOneWidget);
     expect(find.text('Cần xử lý ngay'), findsOneWidget);
     expect(find.text('Theo dõi order tại Bar'), findsOneWidget);
@@ -32,7 +43,7 @@ void main() {
 
     for (final width in [360.0, 393.0, 430.0]) {
       tester.view.physicalSize = Size(width, 900);
-      await tester.pumpWidget(const AicosApp());
+      await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
       await tester.pump();
 
       expect(find.text('Thao tác một chạm'), findsOneWidget);
@@ -64,7 +75,7 @@ void main() {
   testWidgets('accepts service request and updates dashboard data', (
     tester,
   ) async {
-    await tester.pumpWidget(const AicosApp());
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     await tester.tap(find.text('Tiếp nhận'));
     await tester.pumpAndSettle();
     expect(find.text('Đã tiếp nhận'), findsOneWidget);
@@ -72,7 +83,7 @@ void main() {
   });
 
   testWidgets('opens and closes ready order detail sheet', (tester) async {
-    await tester.pumpWidget(const AicosApp());
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     await tester.tap(find.text('Xem chi tiết món'));
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết món đã hoàn thành'), findsOneWidget);
@@ -84,10 +95,6 @@ void main() {
 
   testWidgets('logs in with the local demo account', (tester) async {
     await tester.pumpWidget(const AicosApp());
-    Navigator.of(
-      tester.element(find.byType(Scaffold)),
-    ).pushNamed<void>('/login');
-    await tester.pumpAndSettle();
 
     expect(find.text('Tài khoản demo: NV1024 / 123456'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).last, '123456');
@@ -103,7 +110,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp());
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     await tester.tap(find.text('Bàn'));
     await tester.pumpAndSettle();
 
@@ -127,7 +134,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp());
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     await tester.tap(find.text('Bàn'));
     await tester.pumpAndSettle();
 
@@ -205,10 +212,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     expect(find.text('Xem giỏ hàng'), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(FloatingCartBar)).height,
-      lessThan(120),
-    );
+    expect(tester.getSize(find.byType(FloatingCartBar)).height, lessThan(120));
     await tester.tap(find.text('Xem giỏ hàng'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

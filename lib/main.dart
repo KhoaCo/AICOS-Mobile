@@ -8,7 +8,9 @@ import 'theme/app_theme.dart';
 void main() => runApp(const AicosApp());
 
 class AicosApp extends StatelessWidget {
-  const AicosApp({super.key});
+  const AicosApp({this.initialRoute = '/login', super.key});
+
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +18,7 @@ class AicosApp extends StatelessWidget {
       title: 'AICOS Staff',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      initialRoute: '/home',
+      initialRoute: initialRoute,
       routes: {
         '/home': (_) => const HomeScreen(),
         '/tables': (_) => const TableScreen(),
