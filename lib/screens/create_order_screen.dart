@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+
+import '../controllers/create_order_controller.dart';
+import '../models/demo_table_repository.dart';
+import '../models/order_creation_models.dart';
+import '../models/table_model.dart';
+import '../repositories/mock_order_repository.dart';
+import '../theme/app_theme.dart';
+import '../widgets/create_order/cart_bottom_sheet.dart';
+import '../widgets/create_order/create_order_header.dart';
+import '../widgets/create_order/floating_cart_bar.dart';
+import '../widgets/create_order/order_confirmation_sheet.dart';
+import '../widgets/create_order/order_submission_dialog.dart';
+import '../widgets/create_order/product_catalog.dart';
+import '../widgets/create_order/product_customization_sheet.dart';
+import 'table_detail_screen.dart';
+
+class CreateOrderScreen extends StatefulWidget {
+  const CreateOrderScreen({required this.tableCode, super.key});
+  final String tableCode;
+
+  @override
+  State<CreateOrderScreen> createState() => _CreateOrderScreenState();
+}
+
+class _CreateOrderScreenState extends State<CreateOrderScreen> {
+  late final CreateOrderController _controller;
+  late final MockOrderRepository _orders;
+  final _searchController = TextEditingController();
+  late int _guestCount;
+  var _isSubmitting = false;
+  var _requestSequence = 0;
+
+  TableModel? get _table =>
+      DemoTableRepository.instance.findByCode(widget.tableCode);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = CreateOrderController()..addListener(_refresh);
+    _orders = MockOrderRepository();
+    final table = _table;
+    _guestCount = table?.status == TableStatus.vacant
+        ? 1
+        : table?.guestCount ?? 1;
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_refresh);
+    _controller.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _refresh() => setState(() {});
+
+  Future<void> _openCustomization(Product product, [CartItem? initial]) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => ProductCustomizationSheet(
+        product: product,
+        allowedToppings: _controller.allowedToppings(product),
+        initialItem: initial,
+        onSave: (item) {
+          if (initial == null) {
+            _controller.addItem(item);
+          } else {
+            _controller.updateItem(initial.id, item);
+          }
+          Navigator.pop(sheetContext);
+          _showMessage(
+            initial == null
+                ? 'Đã thêm ${item.quantity}x ${item.product.name} vào giỏ'
+                : 'Đã cập nhật món trong giỏ.',
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCart() async {
+    final table = _table;
+    if (table == null || _controller.cart.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => CartBottomSheet(
+        table: table,
+        controller: _controller,
+        onEdit: (item) {
+          Navigator.pop(sheetContext);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _openCustomization(item.product, item),
+          );
+        },
+        onConfirm: () {
+          Navigator.pop(sheetContext);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _openConfirmation(),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openConfirmation() async {
+    final table = _table;
+    if (table == null || _controller.cart.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      isDismissible: !_isSubmitting,
+      enableDrag: !_isSubmitting,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => OrderConfirmationSheet(
+        table: table,
+        guestCount: _guestCount,
+        items: _controller.cart,
+        isSubmitting: _isSubmitting,
+        onBack: () {
+          Navigator.pop(sheetContext);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _openCart());
+        },
+        onSubmit: () => _submitOrder(sheetContext),
+      ),
+    );
+  }
+
+  Future<void> _submitOrder(BuildContext sheetContext) async {
+    if (_isSubmitting) return;
+    final table = _table;
+    if (table == null ||
+        _controller.cart.isEmpty ||
+        table.status == TableStatus.cleaning) {
+      return;
+    }
+    _isSubmitting = true;
+    final requestId = '${widget.tableCode}-${_requestSequence++}';
+    final items = List<CartItem>.of(_controller.cart);
+    final guestCount = _guestCount;
+    Navigator.pop(sheetContext);
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => OrderSubmissionDialog(
+        submit: () async {
+          final result = await _orders.submit(
+            tableCode: widget.tableCode,
+            guestCount: guestCount,
+            items: items,
+            requestId: requestId,
+          );
+          if (mounted) _controller.clearCart();
+          return result;
+        },
+        onViewDetails: (result) {
+          _isSubmitting = false;
+          Navigator.pop(dialogContext);
+          Navigator.pushReplacement<void, void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => TableDetailScreen(tableCode: result.tableCode),
+            ),
+          );
+        },
+        onBackToTables: (_) {
+          _isSubmitting = false;
+          Navigator.pop(dialogContext);
+          Navigator.popUntil(
+            context,
+            (route) => route.settings.name == '/tables' || route.isFirst,
+          );
+        },
+        onCloseFailure: () {
+          _isSubmitting = false;
+          Navigator.pop(dialogContext);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _openCart());
+        },
+      ),
+    );
+    _isSubmitting = false;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check, color: AppColors.tertiaryFixed, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(message)),
+            ],
+          ),
+          behavior: SnackBarBehavior.fixed,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final table = _table;
+    if (table == null) {
+      return const Scaffold(body: Center(child: Text('Không tìm thấy bàn.')));
+    }
+    if (table.status == TableStatus.cleaning) {
+      return Scaffold(
+        appBar: AppBar(title: Text('Bàn ${table.code}')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Bàn đang chờ dọn. Hãy xác nhận dọn xong trước khi tạo đơn mới.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: Column(
+        children: [
+          CreateOrderHeader(
+            table: table,
+            guestCount: _guestCount,
+            onBack: () => Navigator.pop(context),
+            onGuestChanged: (value) => setState(() => _guestCount = value),
+          ),
+          Expanded(
+            child: ProductCatalog(
+              controller: _controller,
+              searchController: _searchController,
+              onProductSelected: _openCustomization,
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _controller.cart.isEmpty
+          ? null
+          : FloatingCartBar(
+              quantity: _controller.totalQuantity,
+              total: _controller.totalPrice,
+              onTap: _openCart,
+            ),
+    );
+  }
+}

@@ -40,6 +40,29 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  bool saveSubmittedOrder({
+    required String tableCode,
+    required int guestCount,
+    required TableOrderRound order,
+  }) {
+    final index = _tables.indexWhere((table) => table.code == tableCode);
+    if (index < 0) return false;
+    final table = _tables[index];
+    if (table.status == TableStatus.cleaning) return false;
+    final isNewSession = table.status == TableStatus.vacant;
+    _tables[index] = table.copyWith(
+      status: TableStatus.occupied,
+      guestCount: isNewSession ? guestCount : table.guestCount,
+      startedAt: isNewSession ? DateTime.now() : table.startedAt,
+      servedBy: table.servedBy ?? 'Thùy Linh',
+      description: 'Order ${order.code} · ${order.barStatus.label}',
+      hasActiveGuestSession: true,
+      orders: [...table.orders, order],
+    );
+    notifyListeners();
+    return true;
+  }
+
   static List<TableModel> _buildTables() {
     return [
       _vacant('S01', TableArea.groundFloor, 4, 'Bàn sạch sẵn sàng'),

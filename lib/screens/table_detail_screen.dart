@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/demo_table_repository.dart';
 import '../models/table_model.dart';
 import '../theme/app_theme.dart';
+import 'create_order_screen.dart';
 import '../widgets/table_detail/bar_status_notices.dart';
 import '../widgets/table_detail/order_round_card.dart';
 import '../widgets/table_detail/table_detail_action_bar.dart';
@@ -100,9 +101,11 @@ class TableDetailScreen extends StatelessWidget {
           context,
           'Chức năng đổi bàn đang chờ màn hình nghiệp vụ.',
         ),
-        onAddItems: () => _showMessage(
+        onAddItems: () => Navigator.push<void>(
           context,
-          'Màn hình gọi thêm món chưa được triển khai.',
+          MaterialPageRoute(
+            builder: (_) => CreateOrderScreen(tableCode: table.code),
+          ),
         ),
       ),
     );

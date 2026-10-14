@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'responsive_two_column_wrap.dart';
 
 class QuickActionsSection extends StatelessWidget {
   const QuickActionsSection({required this.onAction, super.key});
@@ -30,28 +31,18 @@ class QuickActionsSection extends StatelessWidget {
       children: [
         const _SectionTitle(icon: Icons.bolt, title: 'Thao tác một chạm'),
         const SizedBox(height: 9),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = (constraints.maxWidth - 10) / 2;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: actions
-                  .map(
-                    (action) => SizedBox(
-                      width: width,
-                      child: _ActionCard(
-                        title: action.$1,
-                        subtitle: action.$2,
-                        icon: action.$3,
-                        primary: action.$4,
-                        onTap: () => onAction(action.$1),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
+        ResponsiveTwoColumnWrap(
+          children: actions
+              .map(
+                (action) => _ActionCard(
+                  title: action.$1,
+                  subtitle: action.$2,
+                  icon: action.$3,
+                  primary: action.$4,
+                  onTap: () => onAction(action.$1),
+                ),
+              )
+              .toList(),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/demo_table_repository.dart';
 import '../models/table_model.dart';
 import '../theme/app_theme.dart';
+import 'create_order_screen.dart';
 import 'table_detail_screen.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/tables/table_card.dart';
@@ -69,8 +70,11 @@ class _TableScreenState extends State<TableScreen> {
   void _handleTableAction(TableModel table) {
     switch (table.status) {
       case TableStatus.vacant:
-        _showMessage(
-          'Màn hình tạo order cho bàn ${table.code} chưa có trong project.',
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CreateOrderScreen(tableCode: table.code),
+          ),
         );
         return;
       case TableStatus.occupied:

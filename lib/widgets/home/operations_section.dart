@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/home_dashboard_data.dart';
 import '../../theme/app_theme.dart';
+import 'responsive_two_column_wrap.dart';
 
 class OperationsSection extends StatelessWidget {
   const OperationsSection({
@@ -77,29 +78,19 @@ class OperationsSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 9),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = (constraints.maxWidth - 10) / 2;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: metrics
-                  .map(
-                    (metric) => SizedBox(
-                      width: width,
-                      child: _MetricCard(
-                        title: metric.$1,
-                        value: metric.$2,
-                        unit: metric.$3,
-                        note: metric.$4,
-                        icon: metric.$5,
-                        color: metric.$6,
-                      ),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
+        ResponsiveTwoColumnWrap(
+          children: metrics
+              .map(
+                (metric) => _MetricCard(
+                  title: metric.$1,
+                  value: metric.$2,
+                  unit: metric.$3,
+                  note: metric.$4,
+                  icon: metric.$5,
+                  color: metric.$6,
+                ),
+              )
+              .toList(),
         ),
       ],
     );

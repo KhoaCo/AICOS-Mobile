@@ -3,6 +3,167 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-14 — Sửa thanh giỏ hàng che toàn màn Tạo đơn
+
+### Đã thực hiện
+
+- Xác định `Column` hiển thị tạm tính trong `FloatingCartBar` dùng
+  `MainAxisSize.max`, khiến `Scaffold.bottomNavigationBar` giãn theo chiều cao
+  khả dụng và container màu nâu che gần toàn bộ màn hình.
+- Đổi cột nội dung sang `MainAxisSize.min` để thanh giỏ hàng chỉ cao theo nội
+  dung, giữ nguyên số lượng, tổng tiền và nút `Xem giỏ hàng`.
+- Bổ sung regression test xác nhận thanh giỏ hàng cao dưới 120px sau khi thêm
+  món.
+
+### File liên quan
+
+- `lib/widgets/create_order/floating_cart_bar.dart`
+- `test/widget_test.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Regression test luồng tạo đơn và chiều cao `FloatingCartBar`: pass 1/1.
+- `flutter build apk --debug --no-pub`: build APK thành công.
+- Dừng kiểm tra emulator theo yêu cầu; không thao tác trên thiết bị thật đang
+  kết nối.
+
+## 2026-10-14 — Sửa lỗi chiều rộng âm tại Quick Actions
+
+### Đã thực hiện
+
+- Xác định nguyên nhân lỗi tại phép tính `(constraints.maxWidth - 10) / 2`:
+  khi `LayoutBuilder` nhận chiều rộng tạm thời bằng `0`, kết quả trở thành
+  `-5` và được truyền vào `SizedBox`.
+- Tách `ResponsiveTwoColumnWrap` để tính layout hai cột an toàn theo chiều rộng
+  hữu hạn; tự chuyển về một cột khi không đủ chỗ và không tạo width âm/infinity.
+- Áp dụng helper cho Quick Actions và Operations vì cả hai section dùng cùng
+  phép tính không an toàn; giữ nguyên toàn bộ nút và giao diện hai cột trên các
+  kích thước Android mục tiêu.
+- Bổ sung widget test cho viewport 360px, 393px, 430px và regression test với
+  constraint rộng 0px.
+
+### File liên quan
+
+- `lib/widgets/home/quick_actions_section.dart`
+- `lib/widgets/home/operations_section.dart`
+- `lib/widgets/home/responsive_two_column_wrap.dart`
+- `test/widget_test.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test`: 14/14 tests pass.
+- Build và cài debug APK thành công trên Pixel 4a emulator (Android 17/API 37).
+- Khởi chạy app bằng Android Activity, process vẫn hoạt động; log thiết bị không
+  có `BoxConstraints`, `RenderBox was not laid out`, assertion `LayoutBuilder`,
+  `FATAL EXCEPTION` hoặc lỗi rendering Flutter.
+- Phiên `flutter run` đầu tiên mất kết nối debug service protocol sau khi app đã
+  được cài và Flutter engine khởi động; việc kiểm tra runtime sau đó được thực
+  hiện trực tiếp bằng log Android.
+
+## 2026-10-13 — Audit và hoàn thiện toàn bộ UI Tạo đơn
+
+### Đã thực hiện
+
+- Đọc lại toàn bộ HTML/Tailwind/JavaScript và lập bảng đối chiếu trước khi sửa
+  tại `CREATE_ORDER_UI_AUDIT.md`.
+- Hoàn thiện màn hình chính theo thiết kế: nhãn số món, gọi nhanh, product card,
+  disabled state và floating cart có badge/CTA riêng.
+- Làm lại bottom sheet tùy chỉnh với size grid theo món; accordion đường/đá có
+  icon, mô tả, badge, chevron, selected background/border và dấu check.
+- Hoàn thiện topping: tìm kiếm không dấu, clear search, badge số lượng/phụ thu,
+  Khuyên dùng, Các topping khác, checkbox, bộ đếm tối đa 5 và empty state.
+- Làm lại footer cố định gồm bộ đếm món, CTA và giá cập nhật tức thời; giữ xử lý
+  keyboard, SafeArea và chiều cao 88%.
+- Hoàn thiện giỏ hàng với header/subtitle/badge bàn, chi tiết cấu hình, sửa/xóa,
+  tổng số lượng, tạm tính, ghi chú quy trình và hai CTA.
+- Hoàn thiện bottom sheet xác nhận với badge loại đơn, đầy đủ option món, tổng
+  cộng và card lưu ý nghiệp vụ; không thêm VAT/phí chưa được cấu hình.
+- Tách modal gửi thành ba trạng thái riêng: loading, success và failure. Failure
+  cho phép retry cùng request id hoặc quay lại giỏ; chỉ xóa giỏ sau khi lưu đơn.
+- Giữ nguyên navigation/repository và các trạng thái Chờ Bar, chưa phát hành bill,
+  chưa thanh toán.
+- Tách code theo trách nhiệm thành header, option/accordion, topping, footer,
+  sheet phối hợp và dialog trạng thái để dễ đọc, kiểm thử và debug.
+
+### File liên quan
+
+- `lib/screens/create_order_screen.dart`
+- `lib/repositories/mock_product_repository.dart`
+- `lib/widgets/create_order/product_customization_sheet.dart`
+- `lib/widgets/create_order/product_catalog.dart`
+- `lib/widgets/create_order/customization_header.dart`
+- `lib/widgets/create_order/customization_options.dart`
+- `lib/widgets/create_order/topping_selector.dart`
+- `lib/widgets/create_order/customization_footer.dart`
+- `lib/widgets/create_order/cart_bottom_sheet.dart`
+- `lib/widgets/create_order/order_confirmation_sheet.dart`
+- `lib/widgets/create_order/order_submission_dialog.dart`
+- `lib/widgets/create_order/floating_cart_bar.dart`
+- `lib/widgets/create_order/product_card.dart`
+- `test/widget_test.dart`
+- `docs/CREATE_ORDER_UI_AUDIT.md`
+- `docs/CREATE_ORDER_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test`: 12/12 tests pass.
+- Test UI chạy ở 360px, 393px và 430px; bao phủ accordion/topping và modal
+  loading/failure/retry/success, không ghi nhận overflow.
+- Không chạy Android Emulator trong phiên này.
+
+## 2026-10-13 — Tạo đơn / Gọi thêm món
+
+### Đã thực hiện
+
+- Thêm màn hình Flutter native dùng chung cho tạo đơn bàn Trống và gọi thêm món
+  ở bàn Có khách, giữ theme AICOS và tối ưu viewport 360–412px.
+- Thêm tìm kiếm món không dấu, bộ lọc danh mục và khóa chọn món Tạm hết.
+- Thêm tùy chỉnh size, đường, đá, topping, ghi chú, số lượng; giỏ hàng hỗ trợ
+  sửa, xóa, tăng giảm và gộp món cùng cấu hình.
+- Thêm bước xác nhận, loading chống bấm lặp, kết quả thành công/thất bại và giữ
+  giỏ hàng khi gửi lỗi.
+- Thêm mock product/order repository; mã order tuần tự và idempotency theo
+  `requestId`.
+- Đồng bộ đơn mới vào `DemoTableRepository`: trạng thái Bar là Chờ Bar, bill
+  chưa phát hành và chưa thanh toán; không giả lập bill thành công.
+- Nối luồng từ Sơ đồ bàn và Chi tiết bàn; chặn bàn Chờ dọn.
+- Ghi nhận project chưa có màn hình Danh sách đơn nên chưa thể nối UI đó.
+- Sửa overflow hàng điều chỉnh số lượng trong giỏ ở chiều rộng 360px.
+
+### File liên quan
+
+- `lib/screens/create_order_screen.dart`
+- `lib/controllers/create_order_controller.dart`
+- `lib/models/order_creation_models.dart`
+- `lib/repositories/mock_product_repository.dart`
+- `lib/repositories/mock_order_repository.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/widgets/create_order/`
+- `lib/screens/table_screen.dart`
+- `lib/screens/table_detail_screen.dart`
+- `test/create_order_controller_test.dart`
+- `test/widget_test.dart`
+- `docs/CREATE_ORDER_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test`: 10/10 tests pass.
+- Test mới bao phủ tìm kiếm không dấu, lọc danh mục, gộp cấu hình, chống gửi
+  trùng và luồng tạo đơn đến dữ liệu Chi tiết bàn ở viewport 360px.
+- Không chạy Android Emulator trong phiên này.
+
 ## 2026-10-12 — Màn hình đăng nhập AICOS STAFF
 
 ### Đã thực hiện

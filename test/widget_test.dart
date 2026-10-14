@@ -1,4 +1,11 @@
 import 'package:aicos_mobile/main.dart';
+import 'package:aicos_mobile/models/order_creation_models.dart';
+import 'package:aicos_mobile/repositories/mock_order_repository.dart';
+import 'package:aicos_mobile/screens/create_order_screen.dart';
+import 'package:aicos_mobile/theme/app_theme.dart';
+import 'package:aicos_mobile/widgets/create_order/floating_cart_bar.dart';
+import 'package:aicos_mobile/widgets/create_order/order_submission_dialog.dart';
+import 'package:aicos_mobile/widgets/home/responsive_two_column_wrap.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +21,44 @@ void main() {
     expect(find.text('AICOS Staff'), findsOneWidget);
     expect(find.text('Cần xử lý ngay'), findsOneWidget);
     expect(find.text('Theo dõi order tại Bar'), findsOneWidget);
+  });
+
+  testWidgets('quick actions stay responsive at supported Android widths', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    for (final width in [360.0, 393.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(const AicosApp());
+      await tester.pump();
+
+      expect(find.text('Thao tác một chạm'), findsOneWidget);
+      expect(find.text('Tạo đơn mới'), findsOneWidget);
+      expect(find.text('Sơ đồ bàn'), findsWidgets);
+      expect(find.text('Xem món đã xong'), findsOneWidget);
+      expect(find.text('Đổi / Gộp bàn'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('responsive wrap never creates a negative item width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 0,
+            child: ResponsiveTwoColumnWrap(children: [SizedBox(), SizedBox()]),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('accepts service request and updates dashboard data', (
@@ -129,6 +174,140 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Chờ dọn (2)'), findsOneWidget);
+  });
+
+  testWidgets('creates an order and opens synchronized table detail', (
+    tester,
+  ) async {
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const CreateOrderScreen(tableCode: 'S06'),
+      ),
+    );
+
+    expect(find.text('Tạo đơn mới'), findsOneWidget);
+    expect(find.text('1 / 2 khách'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextField).first, 'tra sen');
+    await tester.pump();
+    expect(find.text('Trà Sen Vàng Hạt Sen'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Xóa tìm kiếm món'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Chọn Phin Sữa Đá Đậm Vị'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Thêm vào giỏ'));
+    await tester.tap(find.text('Thêm vào giỏ'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Xem giỏ hàng'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(FloatingCartBar)).height,
+      lessThan(120),
+    );
+    await tester.tap(find.text('Xem giỏ hàng'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Xác nhận đơn'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận gửi Bar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Đang gửi order đến Bar...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Đã tạo đơn thành công!'), findsOneWidget);
+    expect(find.text('Chờ Bar'), findsOneWidget);
+    expect(find.text('Chưa phát hành'), findsOneWidget);
+    await tester.tap(find.text('Xem chi tiết bàn'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Chi tiết bàn S06'), findsOneWidget);
+    expect(find.textContaining('#BK-'), findsAtLeast(1));
+    expect(find.textContaining('Chờ Bar'), findsAtLeast(1));
+    expect(find.textContaining('Chưa phát hành'), findsAtLeast(1));
+  });
+
+  testWidgets('renders customization details at 393px and 430px', (
+    tester,
+  ) async {
+    for (final width in [393.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 860);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const CreateOrderScreen(tableCode: 'S01'),
+        ),
+      );
+      await tester.tap(find.byTooltip('Chọn Phin Sữa Đá Đậm Vị'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chọn Kích Cỡ (Size)'), findsOneWidget);
+      expect(find.text('Lượng đường'), findsOneWidget);
+      expect(find.text('Lượng đá'), findsOneWidget);
+      await tester.tap(find.text('Topping & Thêm món'));
+      await tester.pumpAndSettle();
+      expect(find.text('GỢI Ý PHÙ HỢP NHẤT VỚI MÓN NÀY'), findsOneWidget);
+      expect(find.text('CÁC TOPPING KHÁC'), findsOneWidget);
+      expect(find.text('Khuyên dùng'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Đóng tùy chỉnh'));
+      await tester.pumpAndSettle();
+    }
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  });
+
+  testWidgets('submission dialog exposes loading failure retry and success', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: OrderSubmissionDialog(
+            submit: () async {
+              attempts++;
+              await Future<void>.delayed(const Duration(milliseconds: 100));
+              if (attempts == 1) {
+                throw const OrderSubmissionException('KDS đang mất kết nối.');
+              }
+              return const OrderSubmissionResult(
+                orderCode: '#BK-999',
+                tableCode: 'S01',
+              );
+            },
+            onViewDetails: (_) {},
+            onBackToTables: (_) {},
+            onCloseFailure: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Đang gửi order đến Bar...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.text('Gửi đơn thất bại'), findsOneWidget);
+    expect(find.text('Thử gửi lại ngay'), findsOneWidget);
+    expect(find.text('Đóng & kiểm tra giỏ'), findsOneWidget);
+
+    await tester.tap(find.text('Thử gửi lại ngay'));
+    await tester.pump();
+    expect(find.text('Đang gửi order đến Bar...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tạo đơn thành công!'), findsOneWidget);
+    expect(find.textContaining('#BK-999', findRichText: true), findsOneWidget);
+    expect(find.text('Chưa phát hành'), findsOneWidget);
   });
 }
 

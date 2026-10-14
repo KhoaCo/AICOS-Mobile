@@ -9,6 +9,8 @@
 - Bộ lọc khu vực và trạng thái hoạt động kết hợp, có empty state.
 - Số liệu tổng hợp được tính trực tiếp từ danh sách mock dùng chung.
 - Bàn có khách mở màn hình Chi tiết bàn, lấy đúng order và bill của bàn được chọn.
+- Bàn Trống mở màn hình Tạo đơn; gửi thành công chuyển bàn sang Có khách ngay
+  trên repository dùng chung.
 - Trạng thái Bar, phát hành/in bill và thanh toán được mô hình hóa riêng.
 - `Dọn xong` có dialog xác nhận và chỉ đổi bàn Chờ dọn không còn phiên khách
   sang Trống trong state demo.
@@ -28,8 +30,7 @@
 ## Mock data và điểm chờ tích hợp
 
 - Toàn bộ 30 bàn, order và bill hiện là mock data trong `DemoTableRepository`.
-- `+ Tạo đơn`, `+ Thêm món` và `Xem bill` chỉ hiển thị điểm tích hợp vì project
-  chưa có các màn hình đích.
+- `+ Tạo đơn` đã được nối với màn hình Tạo đơn; `Xem bill` vẫn là điểm chờ tích hợp.
 - Không có API, backend hoặc chức năng xác nhận thanh toán/đóng bill.
 
 ## Mâu thuẫn dữ liệu cần xác nhận

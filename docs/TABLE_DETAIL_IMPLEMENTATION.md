@@ -6,7 +6,7 @@
   Google Stitch, giữ nguyên theme AICOS và dữ liệu dùng chung với Sơ đồ bàn.
 - Header riêng, thông tin bàn, cảnh báo Bar, các lượt gọi món, danh sách món,
   tổng tiền và thanh thao tác cố định phía dưới.
-- Không triển khai màn hình Tạo đơn hoặc Gọi thêm món trong hạng mục này.
+- Nút Gọi thêm món hiện đã được nối ở hạng mục Tạo đơn / Gọi thêm món kế tiếp.
 
 ## Dữ liệu demo S02
 
@@ -37,8 +37,9 @@
 
 ## Điểm chờ tích hợp
 
-- `Xem bill`, `Đổi bàn` và `Gọi thêm món` hiện chỉ phản hồi bằng SnackBar vì
-  chưa có màn hình nghiệp vụ tương ứng.
+- `Gọi thêm món` mở màn hình chọn món và thêm lượt order vào phiên hiện tại.
+- `Xem bill` và `Đổi bàn` vẫn chỉ phản hồi bằng SnackBar vì chưa có màn hình
+  nghiệp vụ tương ứng.
 - Không gọi API hoặc triển khai backend.
 
 ## Kiểm tra
