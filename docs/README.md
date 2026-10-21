@@ -9,6 +9,10 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 - [Tạo đơn / Gọi thêm món](CREATE_ORDER_IMPLEMENTATION.md)
 - [Audit UI Tạo đơn / Gọi thêm món](CREATE_ORDER_UI_AUDIT.md)
 - [Yêu cầu API Backend cho UI hiện có](BACKEND_API_REQUIREMENTS.md)
+- [Phân tích source và lộ trình phát triển](SOURCE_AUDIT_AND_ROADMAP.md)
+- [Phân quyền Staff / Thu ngân](ROLE_PERMISSION_IMPLEMENTATION.md)
+- [Order Tracking và Phục vụ món](ORDER_TRACKING_SERVING_IMPLEMENTATION.md)
+- [Bill và Thanh toán mock](BILLING_PAYMENT_IMPLEMENTATION.md)
 - [Nhật ký tổng hợp](IMPLEMENTATION_LOG.md)
 
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và

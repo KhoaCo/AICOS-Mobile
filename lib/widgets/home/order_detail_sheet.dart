@@ -82,7 +82,7 @@ class ReadyOrderDetailSheet extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Bill đã in không đồng nghĩa với đã thanh toán. Chỉ thu ngân có quyền xác nhận thanh toán và xuống bill.',
+              'Bill đã in không đồng nghĩa với đã thanh toán. Mở Chi tiết bàn để thu ngân xác nhận thanh toán và đóng bill.',
               style: TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 11,
@@ -149,7 +149,7 @@ class BarOrderDetailSheet extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Khu vực này chỉ dùng để theo dõi. Nhân viên phục vụ không thể chuyển trạng thái hoàn thành.',
+              'Thu ngân theo dõi tiến độ tại đây; trạng thái pha chế chỉ do Bar cập nhật.',
               style: TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 11,

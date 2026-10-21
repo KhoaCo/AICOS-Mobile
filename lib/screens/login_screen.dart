@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/demo_credentials.dart';
+import '../repositories/demo_session_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/login/login_brand_header.dart';
 import '../widgets/login/login_footer.dart';
@@ -51,10 +52,12 @@ class _LoginScreenState extends State<LoginScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
 
-    if (DemoCredentials.isValid(
+    final account = DemoCredentials.authenticate(
       account: _accountController.text,
       password: _passwordController.text,
-    )) {
+    );
+    if (account != null) {
+      DemoSessionRepository.instance.start(account.toSession());
       Navigator.pushReplacementNamed(context, '/home');
       return;
     }

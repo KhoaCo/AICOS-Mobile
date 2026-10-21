@@ -4,14 +4,14 @@ import '../../theme/app_theme.dart';
 
 class TableDetailActionBar extends StatelessWidget {
   const TableDetailActionBar({
+    required this.billActionLabel,
     required this.onViewBill,
-    required this.onMoveTable,
     required this.onAddItems,
     super.key,
   });
 
+  final String billActionLabel;
   final VoidCallback onViewBill;
-  final VoidCallback onMoveTable;
   final VoidCallback onAddItems;
 
   @override
@@ -34,14 +34,8 @@ class TableDetailActionBar extends StatelessWidget {
           children: [
             _SecondaryAction(
               icon: Icons.receipt_long_outlined,
-              label: 'Xem bill',
+              label: billActionLabel,
               onPressed: onViewBill,
-            ),
-            const SizedBox(width: 7),
-            _SecondaryAction(
-              icon: Icons.swap_horiz,
-              label: 'Đổi bàn',
-              onPressed: onMoveTable,
             ),
             const SizedBox(width: 7),
             Expanded(
@@ -92,7 +86,7 @@ class _SecondaryAction extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.surfaceContainerHigh,
           foregroundColor: AppColors.onSurface,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -100,7 +94,7 @@ class _SecondaryAction extends StatelessWidget {
         icon: Icon(icon, color: AppColors.secondary, size: 18),
         label: Text(
           label,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
         ),
       ),
     );

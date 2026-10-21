@@ -46,9 +46,16 @@ class ReadyOrderCard extends StatelessWidget {
                     Wrap(
                       spacing: 6,
                       runSpacing: 5,
-                      children: const [
-                        _ReadyBadge(label: 'BAR ĐÃ HOÀN THÀNH', strong: true),
-                        _ReadyBadge(label: 'Bill đã in thành công'),
+                      children: [
+                        const _ReadyBadge(
+                          label: 'BAR ĐÃ HOÀN THÀNH',
+                          strong: true,
+                        ),
+                        _ReadyBadge(
+                          label: order.billPrinted
+                              ? 'Bill đã in thành công'
+                              : 'Bill chưa in',
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),

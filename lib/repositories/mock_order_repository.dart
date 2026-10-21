@@ -1,6 +1,7 @@
 import '../models/demo_table_repository.dart';
 import '../models/order_creation_models.dart';
 import '../models/table_model.dart';
+import 'demo_session_repository.dart';
 
 abstract interface class OrderRepository {
   Future<OrderSubmissionResult> submit({
@@ -60,6 +61,9 @@ class MockOrderRepository implements OrderRepository {
       amount: items.fold(0, (sum, item) => sum + item.totalPrice),
       orderedAt:
           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+      orderedBy: DemoSessionRepository.instance.session?.staffName,
+      sentToBarAt:
+          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
       items: [
         for (final item in items)
           OrderItem(
@@ -67,7 +71,7 @@ class MockOrderRepository implements OrderRepository {
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             options: _options(item),
-            statusLabel: 'Chờ Bar',
+            status: OrderItemStatus.waiting,
             note: item.note.trim().isEmpty ? null : item.note.trim(),
           ),
       ],

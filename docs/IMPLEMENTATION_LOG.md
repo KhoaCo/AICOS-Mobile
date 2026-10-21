@@ -3,6 +3,404 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-21 — Hoàn thiện Bill và Thanh toán mock
+
+### Đã thực hiện
+
+- Thêm `DemoBillingRepository` kiểm soát transition in bill, yêu cầu thanh toán,
+  xác nhận thanh toán, đóng bill và chống thao tác sai/trùng trạng thái.
+- Phát hành/in bill cập nhật mock từ `Đang in` sang `In thành công`.
+- Thêm sheet chọn Tiền mặt/QR: tiền mặt kiểm tra tiền khách đưa và tính tiền thừa;
+  QR chỉ chuyển sang `Chờ xác nhận`, không tự coi giao dịch thành công.
+- Thu ngân phải bấm `Xác nhận tiền đã vào` cho QR trước khi bill chuyển sang đã thanh
+  toán; nhân viên phục vụ vẫn chỉ có quyền gửi yêu cầu.
+- Bill đã thanh toán có thể đóng; khi toàn bộ order không còn dư nợ, kết thúc phiên
+  chuyển bàn từ `Có khách` sang `Chờ dọn`.
+- Thêm unit test cho QR pending, xác nhận trùng, in/đóng bill và điều kiện kết thúc
+  phiên; cập nhật widget test thanh toán theo UI mới.
+
+### File liên quan
+
+- `lib/models/table_model.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/repositories/demo_billing_repository.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/billing/payment_method_sheet.dart`
+- `lib/widgets/table_detail/bill_payment_sheet.dart`
+- `test/billing_repository_test.dart`
+- `test/widget_test.dart`
+- `docs/BILLING_PAYMENT_IMPLEMENTATION.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Unit test Billing đã được viết nhưng Flutter test runner tiếp tục kẹt ở bước khởi
+  tạo, chưa xuất test case/assertion; đã dừng tiến trình treo và không ghi nhận sai
+  là test pass.
+
+## 2026-10-21 — Giới hạn danh sách đông khách trên Home
+
+### Đã thực hiện
+
+- Giới hạn khối `Đơn QR mới` và `Cần xử lý ngay` còn tối đa 2 card xem trước.
+- Khi tổng số lớn hơn 2, hiển thị `Xem tất cả (n)` và mở bottom sheet cao 82% màn
+  hình với danh sách cuộn riêng.
+- Giữ đầy đủ thao tác xem/tiếp nhận order QR và xử lý yêu cầu ngay trong danh sách
+  đầy đủ; bottom sheet tự đóng trước khi chuyển luồng.
+- Bổ sung dữ liệu mock 3 order QR và 3 yêu cầu hỗ trợ để kiểm tra trạng thái đông.
+
+### File liên quan
+
+- `lib/models/qr_order_request.dart`
+- `lib/models/home_dashboard_data.dart`
+- `lib/screens/home_screen.dart`
+- `lib/widgets/home/dashboard_queue_sheet.dart`
+- `lib/widgets/home/qr_orders_section.dart`
+- `lib/widgets/home/support_requests_section.dart`
+- `test/widget_test.dart`
+- `docs/HOME_DASHBOARD_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test Home đã được cập nhật để kiểm tra giới hạn 2 card và mở đủ 3 order
+  QR. Test runner tiếp tục kẹt ở bước khởi tạo, chưa xuất test case/assertion nên
+  tiến trình đã được dừng và không ghi nhận sai là test pass.
+
+## 2026-10-21 — Sửa tràn pixel trên card Đơn QR
+
+### Đã thực hiện
+
+- Xác định hàng tổng tiền, `Xem đơn` và `Tiếp nhận` có nguy cơ tràn ngang trên máy
+  360px hoặc khi người dùng tăng cỡ chữ hệ thống.
+- Dùng `LayoutBuilder` với breakpoint theo chiều rộng thực tế của card: màn hẹp xếp
+  tổng tiền phía trên và hai nút co giãn đều phía dưới; màn rộng giữ bố cục ngang.
+- Dùng `FittedBox` cho nhãn trạng thái dài `Đã tiếp nhận` và cho giá trị timeline
+  được co/wrap trong không gian còn lại.
+
+### File liên quan
+
+- `lib/widgets/home/qr_orders_section.dart`
+- `lib/widgets/serving/serving_task_detail_sheet.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Bố cục dùng trực tiếp `constraints.maxWidth`, không tạo width âm hoặc truyền
+  infinity cho các nút.
+
+## 2026-10-21 — Hiển thị order do khách tạo qua QR trên Home
+
+### Đã thực hiện
+
+- Thêm khối `Đơn QR mới` nổi bật trên Home và nhãn nguồn `Khách order qua QR`.
+- Card hiển thị bàn, mã order, thời gian gửi, số món, tóm tắt món và tổng tiền.
+- Thêm bottom sheet xem đầy đủ món, tùy chọn và ghi chú của khách.
+- Cho phép nhân viên tiếp nhận order bằng mock state; thao tác này không giả lập Bar
+  đã duyệt, không phát hành bill và không xác nhận thanh toán.
+- UI dùng `Wrap`, `Expanded` và nội dung cuộn để thích ứng màn hình Android nhỏ.
+
+### File liên quan
+
+- `lib/models/qr_order_request.dart`
+- `lib/screens/home_screen.dart`
+- `lib/widgets/home/qr_orders_section.dart`
+- `lib/widgets/home/qr_order_detail_sheet.dart`
+- `docs/HOME_DASHBOARD_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `test/widget_test.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Bổ sung widget test kiểm tra khối QR và mở bottom sheet chi tiết.
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Test đích bị kẹt khi khởi tạo Flutter test runner và chưa xuất test case hoặc
+  assertion; đã dừng tiến trình treo và không ghi nhận sai là test đã pass.
+
+## 2026-10-21 — Mở chi tiết đơn hàng ở chế độ theo dõi
+
+### Đã thực hiện
+
+- Sửa biểu tượng mắt/chế độ theo dõi vốn chỉ là nhãn tĩnh thành thao tác có thể bấm.
+- Thêm nút `Xem chi tiết` cho Thu ngân và nút mắt trên mọi card phục vụ món.
+- Thêm bottom sheet chỉ đọc hiển thị bàn, mã order, trạng thái, món, số lượng,
+  tùy chọn, ghi chú và nhân viên nhận món.
+- Bổ sung người tạo order, giờ gọi món/gửi Bar/Bar hoàn tất, giờ nhận/hoàn tất phục
+  vụ cùng thông tin mã bill, trạng thái in và thanh toán.
+- Mock repository lưu mốc nhận và hoàn tất phục vụ; order mới lấy người tạo từ
+  phiên nhân viên đang đăng nhập.
+- Giữ nguyên phân quyền: Thu ngân được xem nhưng không thể nhận món, trả nhiệm vụ
+  hoặc xác nhận đã phục vụ.
+- Cập nhật widget test theo thuật ngữ `phục vụ món` và bổ sung test mở chi tiết ở
+  chế độ Thu ngân.
+
+### File liên quan
+
+- `lib/screens/orders_screen.dart`
+- `lib/models/table_model.dart`
+- `lib/models/serving_task.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/repositories/demo_serving_repository.dart`
+- `lib/repositories/mock_order_repository.dart`
+- `lib/widgets/serving/serving_task_card.dart`
+- `lib/widgets/serving/serving_task_detail_sheet.dart`
+- `test/widget_test.dart`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test mới đã được khai báo cho luồng Thu ngân mở chi tiết. Test runner bị
+  kẹt ở bước khởi tạo và không xuất test case/assertion nên tiến trình đã được dừng;
+  không ghi nhận sai là test đã pass.
+
+## 2026-10-21 — Order Tracking và Phục vụ món tại bàn
+
+### Đã thực hiện
+
+- Thay trạng thái món dạng chuỗi bằng `OrderItemStatus` có state rõ ràng.
+- Thêm `DemoServingRepository` dùng chung dữ liệu với bàn/order, kiểm tra
+  `expectedStatus` và assignee trước khi mutation.
+- Nối tab Đơn hàng đến màn Theo dõi & phục vụ món với filter Sẵn sàng phục vụ/Đang
+  phục vụ/Đã phục vụ, empty state và UI responsive.
+- Cho Waiter nhận nhiệm vụ, trả nhiệm vụ và xác nhận đã phục vụ; Cashier chỉ theo
+  dõi theo permission.
+- Đồng bộ card món sẵn sàng và metric Home từ repository; loại dữ liệu tĩnh bàn
+  `N04` không tồn tại.
+- Thêm reset demo data để test/workflow không phụ thuộc trạng thái phiên trước.
+- Chuẩn hóa toàn bộ tên code và API từ `delivery` sang `serving`, tránh hiểu nhầm
+  thành tính năng giao hàng.
+- Xác định đơn mang về là khách nhận tại quầy; không triển khai địa chỉ giao hàng,
+  phí giao hàng, tài xế hoặc trạng thái vận chuyển.
+
+### File liên quan
+
+- `lib/models/table_model.dart`
+- `lib/models/serving_task.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/models/home_dashboard_data.dart`
+- `lib/repositories/demo_serving_repository.dart`
+- `lib/repositories/mock_order_repository.dart`
+- `lib/screens/orders_screen.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_screen.dart`
+- `lib/widgets/serving/`
+- `lib/widgets/home/operations_section.dart`
+- `lib/widgets/table_detail/order_round_card.dart`
+- `test/widget_test.dart`
+- `test/serving_repository_test.dart`
+- `docs/ORDER_TRACKING_SERVING_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test nhận và phục vụ món: pass.
+- `flutter test --no-pub`: 21/21 test pass, gồm kiểm tra chống hai nhân viên nhận
+  cùng một serving task.
+- Sau bước chuẩn hóa thuật ngữ, `flutter analyze` tiếp tục sạch. Lệnh test toàn bộ
+  và test riêng `serving_repository_test.dart` bị kẹt ở lúc khởi tạo Dart test
+  runner, không xuất test case hoặc assertion; đã dừng tiến trình treo và không ghi
+  nhận sai là một lần test pass mới.
+
+## 2026-10-21 — Nền tảng phân quyền Staff / Thu ngân
+
+### Đã thực hiện
+
+- Chuyển nhận diện hiện hành sang `AICOS Staff` dùng chung cho hai role `WAITER`
+  và `CASHIER`.
+- Thêm model session/permission và repository lưu phiên đăng nhập mock, không gắn
+  kiểm tra quyền trực tiếp vào widget.
+- Bổ sung tài khoản demo `NV2048 / 123456` cho Nhân viên phục vụ; giữ
+  `NV1024 / 123456` cho Thu ngân.
+- Cá nhân hóa tiêu đề, quick action và lưu ý ca trên Home theo role.
+- Dùng chung sheet bill/thanh toán: Waiter chỉ gửi yêu cầu thanh toán; Cashier mới
+  thấy phát hành/in bill, xác nhận thanh toán và đóng bill.
+- Giữ nguyên nguyên tắc mock pending, không tự giả lập thanh toán hoặc in bill
+  thành công khi chưa có Backend.
+
+### File liên quan
+
+- `lib/main.dart`
+- `lib/models/demo_credentials.dart`
+- `lib/models/staff_session.dart`
+- `lib/repositories/demo_session_repository.dart`
+- `lib/screens/login_screen.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/home/home_header.dart`
+- `lib/widgets/home/quick_actions_section.dart`
+- `lib/widgets/login/login_brand_header.dart`
+- `lib/widgets/login/login_form_card.dart`
+- `lib/widgets/table_detail/bill_payment_sheet.dart`
+- `lib/widgets/table_detail/table_detail_action_bar.dart`
+- `lib/widgets/table_detail/table_total_card.dart`
+- `test/widget_test.dart`
+- `docs/ROLE_PERMISSION_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- `flutter test --no-pub`: 19/19 test pass, gồm regression xác nhận Waiter không
+  nhìn thấy thao tác tài chính của Cashier.
+
+## 2026-10-21 — Audit source và lập lộ trình Staff Mobile
+
+### Đã thực hiện
+
+- Đọc cấu trúc Flutter hiện tại, các screen, model, controller, repository, widget,
+  navigation, mock state và test.
+- Đối chiếu 9 module trong yêu cầu mới; lập bảng phần đã có, còn thiếu, vấn đề
+  UI/UX/nghiệp vụ và hướng xử lý.
+- Phân loại roadmap P0/P1/P2, đề xuất file cần sửa/tạo nhưng chưa thay đổi code
+  nghiệp vụ theo yêu cầu phải chờ xác nhận.
+- Ghi nhận xung đột phạm vi cần chốt: prompt mô tả `AICOS Staff` cho Waiter và hỗ
+  trợ Thu ngân, trong khi source hiện nhận diện toàn app là `AICOS Cashier`.
+
+### File liên quan
+
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `flutter analyze`: không có lỗi.
+- `flutter test --no-pub`: 18/18 test pass.
+- Không thay đổi source Flutter, Gradle, commit hoặc push.
+
+## 2026-10-15 — Chuyển toàn bộ ứng dụng sang vai trò Thu ngân
+
+### Đã thực hiện
+
+- Đổi nhận diện runtime và các màn Đăng nhập/Home từ `AICOS Staff` sang
+  `AICOS Cashier`; cập nhật nội dung ca làm việc và nhóm chức năng đúng vai trò
+  Thu ngân.
+- Đổi Quick Action theo dõi món đã xong thành `Bill chờ thanh toán` và giữ các
+  thao tác bàn/tạo đơn hiện có.
+- Thêm bottom sheet `Bill & thanh toán` tại Chi tiết bàn, phân tách từng lượt
+  order/bill và hiển thị thao tác phát hành/in bill, in lại, xác nhận thanh toán
+  theo phương thức, đóng bill theo trạng thái.
+- Mọi thao tác tài chính hiện chỉ tạo mock pending; không tự đổi trạng thái máy
+  in, thanh toán hoặc đóng bill khi chưa có phản hồi Backend.
+- Không cho kết thúc phiên bàn khi còn bill chưa thanh toán; vẫn giữ quy tắc Bar
+  và luồng xin duyệt sửa/hủy món độc lập với quyền Thu ngân.
+- Cập nhật dữ liệu demo S02 với bill nháp `#BL-885` chưa phát hành và cập nhật
+  contract BE sang role `CASHIER`, quyền bill/payment, idempotency, response mẫu,
+  lỗi nghiệp vụ và thứ tự API có thể triển khai.
+
+### File liên quan
+
+- `lib/main.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/home/`
+- `lib/widgets/login/`
+- `lib/widgets/table_detail/cashier_bill_sheet.dart`
+- `lib/widgets/table_detail/table_detail_action_bar.dart`
+- `lib/widgets/table_detail/table_total_card.dart`
+- `test/widget_test.dart`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/LOGIN_IMPLEMENTATION.md`
+- `docs/HOME_DASHBOARD_IMPLEMENTATION.md`
+- `docs/TABLE_MANAGEMENT_IMPLEMENTATION.md`
+- `docs/TABLE_DETAIL_IMPLEMENTATION.md`
+- `docs/CREATE_ORDER_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test luồng Thu ngân tại Chi tiết bàn S02: pass.
+- `flutter test --no-pub`: 18/18 tests pass.
+
+## 2026-10-15 — Menu nghiệp vụ tại Chi tiết bàn
+
+### Đã thực hiện
+
+- Thêm menu ba chấm AppBar: Chuyển bàn, Ghép bàn, Tách bill, Điều chỉnh bill và
+  Kết thúc phiên phục vụ.
+- Thêm menu riêng cho từng lượt order: Xem chi tiết, Sửa/Yêu cầu sửa món,
+  Hủy/Yêu cầu hủy món và Hủy order.
+- Thêm policy `OrderChangeMode` phân biệt order chưa gửi Bar, đã gửi, đang pha,
+  hoàn thành và đã thanh toán; khóa hoặc đổi sang luồng yêu cầu phù hợp.
+- Giữ `Gọi thêm món` là CTA chính; chuyển Chuyển bàn lên menu để tránh trùng.
+- Thêm dialog xác nhận cho thao tác hủy/kết thúc phiên và banner mock state cho
+  yêu cầu đang chờ; không tự giả lập Bar/quản lý duyệt hoặc thanh toán thành công.
+- Ẩn menu nghiệp vụ và thanh Gọi thêm món ở bàn Trống/Chờ dọn.
+- Sửa popup menu responsive để không overflow tại viewport 360px.
+- Cập nhật tài liệu BE với endpoint thao tác phiên bàn, bill và change request
+  cho order.
+
+### File liên quan
+
+- `lib/models/table_model.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/table_detail/order_round_card.dart`
+- `lib/widgets/table_detail/table_detail_action_bar.dart`
+- `test/widget_test.dart`
+- `docs/TABLE_DETAIL_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Regression test menu/policy Chi tiết bàn ở viewport 360px: pass.
+- `flutter test --no-pub`: 18/18 tests pass.
+
+## 2026-10-15 — Bổ sung khu vực đơn Mang về
+
+### Đã thực hiện
+
+- Thêm chip `Mang về` riêng trên Sơ đồ bàn; không cộng đơn mang về vào 30 bàn
+  vật lý và không áp dụng trạng thái Trống/Có khách/Chờ dọn.
+- Thêm ba đơn demo `MV-*` với khách hàng, mã nhận, thời gian, danh sách món,
+  tổng tiền và trạng thái Chờ Bar/Đang pha/Sẵn sàng.
+- Hỗ trợ tìm kiếm đơn mang về theo mã order, mã nhận hoặc tên khách.
+- Thêm card responsive và bottom sheet xem chi tiết đơn mang về.
+- Sửa layout hàng tổng tiền/CTA và footer sheet để không overflow ở 360px.
+- Bổ sung contract `GET /api/v1/orders/takeaway` cho Backend.
+
+### File liên quan
+
+- `lib/models/takeaway_order.dart`
+- `lib/screens/table_screen.dart`
+- `lib/widgets/tables/table_filters.dart`
+- `lib/widgets/tables/takeaway_order_card.dart`
+- `lib/widgets/tables/takeaway_order_detail_sheet.dart`
+- `test/widget_test.dart`
+- `docs/TABLE_MANAGEMENT_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Regression test Mang về ở viewport 360px: pass 1/1, không còn RenderFlex
+  overflow và mở được bottom sheet chi tiết.
+- `flutter test --no-pub`: 16/16 tests pass.
+
 ## 2026-10-14 — Bắt buộc đăng nhập khi khởi động ứng dụng
 
 ### Đã thực hiện

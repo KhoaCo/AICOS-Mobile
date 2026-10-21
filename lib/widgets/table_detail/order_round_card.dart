@@ -3,11 +3,19 @@ import 'package:flutter/material.dart';
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
+enum OrderRoundAction { viewDetails, editItems, cancelItems, cancelOrder }
+
 class OrderRoundCard extends StatelessWidget {
-  const OrderRoundCard({required this.index, required this.order, super.key});
+  const OrderRoundCard({
+    required this.index,
+    required this.order,
+    required this.onAction,
+    super.key,
+  });
 
   final int index;
   final TableOrderRound order;
+  final ValueChanged<OrderRoundAction> onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +76,49 @@ class OrderRoundCard extends StatelessWidget {
                   fontSize: 10,
                 ),
               ),
+              const SizedBox(width: 2),
+              PopupMenuButton<OrderRoundAction>(
+                tooltip: 'Thao tác lượt ${index + 1}',
+                padding: EdgeInsets.zero,
+                iconSize: 19,
+                icon: const Icon(Icons.more_vert),
+                onSelected: onAction,
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: OrderRoundAction.viewDetails,
+                    child: _MenuLabel(
+                      icon: Icons.visibility_outlined,
+                      label: 'Xem chi tiết',
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.editItems,
+                    enabled: order.itemChangeMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.edit_note_outlined,
+                      label: _editLabel(order.itemChangeMode),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.cancelItems,
+                    enabled: order.itemChangeMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.remove_circle_outline,
+                      label: _cancelItemLabel(order.itemChangeMode),
+                      destructive: true,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.cancelOrder,
+                    enabled: order.cancelOrderMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.cancel_outlined,
+                      label: _cancelOrderLabel(order),
+                      destructive: true,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -114,6 +165,62 @@ class OrderRoundCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  static String _editLabel(OrderChangeMode mode) => switch (mode) {
+    OrderChangeMode.direct => 'Sửa món',
+    OrderChangeMode.requestBar => 'Yêu cầu sửa món',
+    OrderChangeMode.requiresApproval => 'Yêu cầu sửa món (cần duyệt)',
+    OrderChangeMode.permissionOnly => 'Điều chỉnh món theo quyền',
+    OrderChangeMode.locked => 'Sửa món (đã khóa)',
+  };
+
+  static String _cancelItemLabel(OrderChangeMode mode) => switch (mode) {
+    OrderChangeMode.direct => 'Hủy món',
+    OrderChangeMode.requestBar => 'Yêu cầu hủy món',
+    OrderChangeMode.requiresApproval => 'Yêu cầu hủy món (cần duyệt)',
+    OrderChangeMode.permissionOnly => 'Điều chỉnh/hủy theo quyền',
+    OrderChangeMode.locked => 'Hủy món (đã khóa)',
+  };
+
+  static String _cancelOrderLabel(TableOrderRound order) {
+    if (order.cancelOrderMode == OrderChangeMode.locked) {
+      return order.isPaymentLocked
+          ? 'Hủy order (đã thanh toán)'
+          : 'Hủy order (đã hoàn thành)';
+    }
+    return switch (order.cancelOrderMode) {
+      OrderChangeMode.direct => 'Hủy order',
+      OrderChangeMode.requestBar => 'Yêu cầu hủy order',
+      OrderChangeMode.requiresApproval => 'Yêu cầu hủy order (cần duyệt)',
+      OrderChangeMode.permissionOnly || OrderChangeMode.locked => 'Hủy order',
+    };
+  }
+}
+
+class _MenuLabel extends StatelessWidget {
+  const _MenuLabel({
+    required this.icon,
+    required this.label,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = destructive ? AppColors.error : AppColors.onSurface;
+    return Row(
+      children: [
+        Icon(icon, size: 19, color: color),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(label, style: TextStyle(color: color, fontSize: 12)),
+        ),
+      ],
     );
   }
 }
@@ -303,9 +410,9 @@ class _OrderItemRow extends StatelessWidget {
                 ),
               ),
               Text(
-                item.statusLabel,
+                item.status.label,
                 style: TextStyle(
-                  color: item.statusLabel == 'Đã ra món'
+                        color: item.status == OrderItemStatus.served
                       ? AppColors.tertiary
                       : AppColors.secondary,
                   fontSize: 8,

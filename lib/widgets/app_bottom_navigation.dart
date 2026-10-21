@@ -6,11 +6,13 @@ class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
     required this.selectedIndex,
     required this.onSelected,
+    this.notificationCount = 0,
     super.key,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final int notificationCount;
 
   @override
   Widget build(BuildContext context) {
@@ -31,26 +33,35 @@ class AppBottomNavigation extends StatelessWidget {
               : FontWeight.w500,
         ),
       ),
-      destinations: const [
-        NavigationDestination(
+      destinations: [
+        const NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
           selectedIcon: Icon(Icons.dashboard),
           label: 'Trang chủ',
         ),
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.table_restaurant_outlined),
           selectedIcon: Icon(Icons.table_restaurant),
           label: 'Bàn',
         ),
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
           label: 'Đơn hàng',
         ),
         NavigationDestination(
-          icon: Icon(Icons.notifications_outlined),
+          icon: Badge(
+            isLabelVisible: notificationCount > 0,
+            label: Text('$notificationCount'),
+            child: const Icon(Icons.notifications_outlined),
+          ),
+          selectedIcon: Badge(
+            isLabelVisible: notificationCount > 0,
+            label: Text('$notificationCount'),
+            child: const Icon(Icons.notifications),
+          ),
           label: 'Thông báo',
         ),
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.person_outline),
           label: 'Cá nhân',
         ),

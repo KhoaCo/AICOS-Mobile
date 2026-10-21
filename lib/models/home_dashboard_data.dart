@@ -75,18 +75,6 @@ class BarOrder {
 }
 
 abstract final class HomeDashboardData {
-  static const readyOrder = ReadyOrder(
-    tableCode: 'N04',
-    orderCode: '#BK-882',
-    itemName: 'Cà phê Muối',
-    quantity: 2,
-    note: 'Ít đá, ít ngọt',
-    pickupLocation: 'Quầy Bar tầng trệt',
-    billPrinted: true,
-    paymentStatus: 'Chưa thanh toán',
-    total: 98000,
-  );
-
   static const supportRequests = [
     SupportRequest(
       tableCode: 'S03',
@@ -101,6 +89,13 @@ abstract final class HomeDashboardData {
       description: 'Khách muốn chuyển vào khu vực trong nhà',
       timeLabel: '5 phút trước',
       type: SupportRequestType.changeTable,
+    ),
+    SupportRequest(
+      tableCode: 'B05',
+      title: 'Khách gọi phục vụ',
+      description: 'Yêu cầu thêm ly đá và khăn giấy',
+      timeLabel: '7 phút trước',
+      type: SupportRequestType.service,
     ),
   ];
 
@@ -123,7 +118,5 @@ abstract final class HomeDashboardData {
     }).toList();
   }
 
-  static const completedItemCount = 3;
-  static const completedOrderCount = 2;
   static const newGuestTableCount = 1;
 }

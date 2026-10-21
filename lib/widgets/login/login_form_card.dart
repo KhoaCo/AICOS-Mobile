@@ -125,7 +125,7 @@ class LoginFormCard extends StatelessWidget {
                 _SubmitButton(isLoading: isLoading, onPressed: onSubmit),
                 const SizedBox(height: 8),
                 const Text(
-                  'Tài khoản demo: ${DemoCredentials.account} / ${DemoCredentials.password}',
+                  'Thu ngân: ${DemoCredentials.account} · Phục vụ: NV2048 · MK: ${DemoCredentials.password}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.outline,
@@ -137,7 +137,7 @@ class LoginFormCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const _StaffRoles(),
+          const _CashierCapabilities(),
         ],
       ),
     );
@@ -318,8 +318,8 @@ class _ButtonContent extends StatelessWidget {
   }
 }
 
-class _StaffRoles extends StatelessWidget {
-  const _StaffRoles();
+class _CashierCapabilities extends StatelessWidget {
+  const _CashierCapabilities();
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +330,7 @@ class _StaffRoles extends StatelessWidget {
         SizedBox(width: 6),
         Flexible(
           child: Text(
-            'Bàn • Pha chế • Thu ngân • Bếp',
+                        'Phục vụ bàn • Order • Phục vụ món • Thu ngân',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.onSurfaceVariant,

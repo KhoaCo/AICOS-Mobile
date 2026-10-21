@@ -14,6 +14,13 @@ class DemoTableRepository extends ChangeNotifier {
   int countByStatus(TableStatus status) =>
       _tables.where((table) => table.status == status).length;
 
+  void resetDemoData() {
+    _tables
+      ..clear()
+      ..addAll(_buildTables());
+    notifyListeners();
+  }
+
   TableModel? findByCode(String code) {
     final normalized = code.trim().toUpperCase();
     for (final table in _tables) {
@@ -63,6 +70,69 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  bool updateOrderItemStatus({
+    required String tableCode,
+    required String orderCode,
+    required int itemIndex,
+    required OrderItemStatus expectedStatus,
+    required OrderItemStatus nextStatus,
+  }) {
+    final tableIndex = _tables.indexWhere((table) => table.code == tableCode);
+    if (tableIndex < 0) return false;
+    final table = _tables[tableIndex];
+    final orderIndex = table.orders.indexWhere(
+      (order) => order.code == orderCode,
+    );
+    if (orderIndex < 0) return false;
+    final order = table.orders[orderIndex];
+    if (itemIndex < 0 || itemIndex >= order.items.length) return false;
+    final item = order.items[itemIndex];
+    if (item.status != expectedStatus) return false;
+
+    final updatedItems = List<OrderItem>.of(order.items);
+    updatedItems[itemIndex] = item.copyWith(status: nextStatus);
+    final updatedOrders = List<TableOrderRound>.of(table.orders);
+    updatedOrders[orderIndex] = order.copyWith(items: updatedItems);
+    _tables[tableIndex] = table.copyWith(orders: updatedOrders);
+    notifyListeners();
+    return true;
+  }
+
+  bool updateOrderBill({
+    required String tableCode,
+    required String orderCode,
+    required TableBill bill,
+  }) {
+    final tableIndex = _tables.indexWhere((table) => table.code == tableCode);
+    if (tableIndex < 0) return false;
+    final table = _tables[tableIndex];
+    final orderIndex = table.orders.indexWhere(
+      (order) => order.code == orderCode,
+    );
+    if (orderIndex < 0) return false;
+    final orders = List<TableOrderRound>.of(table.orders);
+    orders[orderIndex] = orders[orderIndex].copyWith(bill: bill);
+    _tables[tableIndex] = table.copyWith(orders: orders);
+    notifyListeners();
+    return true;
+  }
+
+  bool endGuestSession(String tableCode) {
+    final index = _tables.indexWhere((table) => table.code == tableCode);
+    if (index < 0) return false;
+    final table = _tables[index];
+    if (table.status != TableStatus.occupied || table.unpaidAmount > 0) {
+      return false;
+    }
+    _tables[index] = table.copyWith(
+      status: TableStatus.cleaning,
+      description: 'Khách vừa rời · Cần dọn bàn',
+      hasActiveGuestSession: false,
+    );
+    notifyListeners();
+    return true;
+  }
+
   static List<TableModel> _buildTables() {
     return [
       _vacant('S01', TableArea.groundFloor, 4, 'Bàn sạch sẵn sàng'),
@@ -83,6 +153,9 @@ class DemoTableRepository extends ChangeNotifier {
             barStatus: BarOrderStatus.completed,
             amount: 110000,
             orderedAt: '14:15',
+            orderedBy: 'Thùy Linh',
+            sentToBarAt: '14:16',
+            barCompletedAt: '14:24',
             items: [
               OrderItem(
                 name: 'Cà phê Phin Sữa Kem',
@@ -90,14 +163,14 @@ class DemoTableRepository extends ChangeNotifier {
                 unitPrice: 60000,
                 options: 'Size L · 50% đường · 70% đá',
                 note: 'Kem béo để riêng',
-                statusLabel: 'Đã ra món',
+                status: OrderItemStatus.served,
               ),
               OrderItem(
                 name: 'Trà Đào Cam Sả',
                 quantity: 1,
                 unitPrice: 50000,
                 options: 'Size M · 70% đường · Bình thường',
-                statusLabel: 'Đã ra món',
+                status: OrderItemStatus.served,
               ),
             ],
             bill: TableBill(
@@ -113,6 +186,8 @@ class DemoTableRepository extends ChangeNotifier {
             barStatus: BarOrderStatus.preparing,
             amount: 55000,
             orderedAt: '14:38',
+            orderedBy: 'Thùy Linh',
+            sentToBarAt: '14:39',
             items: [
               OrderItem(
                 name: 'Bạc Xỉu Hạnh Nhân Latte',
@@ -120,9 +195,15 @@ class DemoTableRepository extends ChangeNotifier {
                 unitPrice: 55000,
                 options: 'Size M · 50% đường · Ít đá',
                 note: 'Làm ngọt nhẹ, thêm hạnh nhân',
-                statusLabel: 'Đang pha chế',
+                status: OrderItemStatus.preparing,
               ),
             ],
+            bill: TableBill(
+              code: '#BL-885',
+              amount: 55000,
+              printStatus: BillPrintStatus.notIssued,
+              paymentStatus: PaymentStatus.unpaid,
+            ),
           ),
         ],
       ),
@@ -227,6 +308,7 @@ class DemoTableRepository extends ChangeNotifier {
   }) {
     final numericCode = code.codeUnits.fold<int>(0, (sum, item) => sum + item);
     final amount = itemCount * 45000;
+    final orderedTime = DateTime.now().subtract(Duration(minutes: minutes));
     return TableModel(
       code: code,
       area: area,
@@ -243,9 +325,27 @@ class DemoTableRepository extends ChangeNotifier {
           itemCount: itemCount,
           barStatus: barStatus,
           amount: amount,
-          orderedAt: _timeLabel(
-            DateTime.now().subtract(Duration(minutes: minutes)),
-          ),
+          orderedAt: _timeLabel(orderedTime),
+          orderedBy: 'Thùy Linh',
+          sentToBarAt: _timeLabel(orderedTime.add(const Duration(minutes: 1))),
+          barCompletedAt: barStatus == BarOrderStatus.completed
+              ? _timeLabel(orderedTime.add(const Duration(minutes: 8)))
+              : null,
+          items: [
+            OrderItem(
+              name: itemCount > 1 ? 'Đồ uống tổng hợp' : 'Đồ uống tại Bar',
+              quantity: itemCount,
+              unitPrice: 45000,
+              options: 'Cấu hình theo order',
+              status: paymentStatus == PaymentStatus.paid
+                  ? OrderItemStatus.served
+                  : switch (barStatus) {
+                      BarOrderStatus.waiting => OrderItemStatus.waiting,
+                      BarOrderStatus.preparing => OrderItemStatus.preparing,
+                      BarOrderStatus.completed => OrderItemStatus.ready,
+                    },
+            ),
+          ],
           bill: barStatus == BarOrderStatus.completed
               ? TableBill(
                   code: '#BL-${800 + numericCode % 100}',

@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../models/demo_table_repository.dart';
 import '../models/table_model.dart';
+import '../models/takeaway_order.dart';
+import '../repositories/demo_notification_repository.dart';
 import '../theme/app_theme.dart';
 import 'create_order_screen.dart';
 import 'table_detail_screen.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/tables/table_card.dart';
 import '../widgets/tables/table_filters.dart';
+import '../widgets/tables/takeaway_order_card.dart';
+import '../widgets/tables/takeaway_order_detail_sheet.dart';
 
 class TableScreen extends StatefulWidget {
   const TableScreen({super.key});
@@ -22,6 +26,7 @@ class _TableScreenState extends State<TableScreen> {
 
   TableArea? _selectedArea;
   TableStatus? _selectedStatus;
+  bool _takeawaySelected = false;
   String _query = '';
 
   @override
@@ -48,6 +53,16 @@ class _TableScreenState extends State<TableScreen> {
       final matchesStatus =
           _selectedStatus == null || table.status == _selectedStatus;
       return matchesQuery && matchesArea && matchesStatus;
+    }).toList();
+  }
+
+  List<TakeawayOrder> get _filteredTakeawayOrders {
+    final query = _query.trim().toLowerCase();
+    return DemoTakeawayOrders.orders.where((order) {
+      return query.isEmpty ||
+          order.code.toLowerCase().contains(query) ||
+          order.customerName.toLowerCase().contains(query) ||
+          order.pickupCode.toLowerCase().contains(query);
     }).toList();
   }
 
@@ -95,6 +110,18 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  void _showTakeawayDetails(TakeawayOrder order) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => TakeawayOrderDetailSheet(order: order),
+    );
+  }
+
   Future<void> _confirmCleaning(TableModel table) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -127,6 +154,10 @@ class _TableScreenState extends State<TableScreen> {
   void _selectNavigation(int index) {
     if (index == 0) {
       Navigator.pushReplacementNamed(context, '/home');
+    } else if (index == 2) {
+      Navigator.pushReplacementNamed(context, '/orders');
+    } else if (index == 3) {
+      Navigator.pushReplacementNamed(context, '/notifications');
     } else if (index != 1) {
       _showMessage(
         '${['Trang chủ', 'Bàn', 'Đơn hàng', 'Thông báo', 'Cá nhân'][index]} chưa có màn hình.',
@@ -137,6 +168,7 @@ class _TableScreenState extends State<TableScreen> {
   @override
   Widget build(BuildContext context) {
     final filteredTables = _filteredTables;
+    final filteredTakeawayOrders = _filteredTakeawayOrders;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -149,8 +181,18 @@ class _TableScreenState extends State<TableScreen> {
               selectedStatus: _selectedStatus,
               areaCounts: _areaCounts,
               statusCounts: _statusCounts,
+              takeawayCount: DemoTakeawayOrders.orders.length,
+              takeawaySelected: _takeawaySelected,
               onSearchChanged: (value) => setState(() => _query = value),
-              onAreaChanged: (value) => setState(() => _selectedArea = value),
+              onAreaChanged: (value) => setState(() {
+                _takeawaySelected = false;
+                _selectedArea = value;
+              }),
+              onTakeawaySelected: () => setState(() {
+                _takeawaySelected = true;
+                _selectedArea = null;
+                _selectedStatus = null;
+              }),
               onStatusChanged: (value) =>
                   setState(() => _selectedStatus = value),
               onClearSearch: () {
@@ -159,25 +201,35 @@ class _TableScreenState extends State<TableScreen> {
               },
             ),
             Expanded(
-              child: filteredTables.isEmpty
-                  ? const _EmptyTables()
+              child:
+                  (_takeawaySelected
+                      ? filteredTakeawayOrders.isEmpty
+                      : filteredTables.isEmpty)
+                  ? _EmptyTables(takeaway: _takeawaySelected)
                   : SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
                       child: Column(
                         children: [
-                          _TableSummary(repository: _repository),
-                          const SizedBox(height: 10),
-                          for (final area in TableArea.values)
-                            if (filteredTables.any(
-                              (table) => table.area == area,
-                            ))
-                              _AreaSection(
-                                area: area,
-                                tables: filteredTables
-                                    .where((table) => table.area == area)
-                                    .toList(),
-                                onTableAction: _handleTableAction,
-                              ),
+                          if (_takeawaySelected)
+                            _TakeawaySection(
+                              orders: filteredTakeawayOrders,
+                              onView: _showTakeawayDetails,
+                            )
+                          else ...[
+                            _TableSummary(repository: _repository),
+                            const SizedBox(height: 10),
+                            for (final area in TableArea.values)
+                              if (filteredTables.any(
+                                (table) => table.area == area,
+                              ))
+                                _AreaSection(
+                                  area: area,
+                                  tables: filteredTables
+                                      .where((table) => table.area == area)
+                                      .toList(),
+                                  onTableAction: _handleTableAction,
+                                ),
+                          ],
                         ],
                       ),
                     ),
@@ -187,6 +239,7 @@ class _TableScreenState extends State<TableScreen> {
       ),
       bottomNavigationBar: AppBottomNavigation(
         selectedIndex: 1,
+        notificationCount: DemoNotificationRepository.instance.unreadCount,
         onSelected: _selectNavigation,
       ),
     );
@@ -229,7 +282,7 @@ class _TableHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'AICOS Coffee Q.1 · 30 bàn',
+                  'AICOS Coffee Q.1 · 30 bàn · 3 đơn mang về',
                   style: TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 11,
@@ -376,32 +429,89 @@ class _AreaSection extends StatelessWidget {
   }
 }
 
-class _EmptyTables extends StatelessWidget {
-  const _EmptyTables();
+class _TakeawaySection extends StatelessWidget {
+  const _TakeawaySection({required this.orders, required this.onView});
+
+  final List<TakeawayOrder> orders;
+  final ValueChanged<TakeawayOrder> onView;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    final readyCount = orders
+        .where((order) => order.barStatus == BarOrderStatus.completed)
+        .length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.takeout_dining_outlined,
+              color: AppColors.primary,
+              size: 19,
+            ),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'ĐƠN MANG VỀ',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              '${orders.length} đơn · $readyCount sẵn sàng',
+              style: const TextStyle(color: AppColors.outline, fontSize: 10),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        for (var index = 0; index < orders.length; index++) ...[
+          if (index > 0) const SizedBox(height: 9),
+          TakeawayOrderCard(
+            order: orders[index],
+            onView: () => onView(orders[index]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _EmptyTables extends StatelessWidget {
+  const _EmptyTables({this.takeaway = false});
+
+  final bool takeaway;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
+            const CircleAvatar(
               radius: 28,
               backgroundColor: AppColors.surfaceContainer,
               child: Icon(Icons.search_off, color: AppColors.outline, size: 28),
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Text(
-              'Không tìm thấy bàn phù hợp',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              takeaway
+                  ? 'Không tìm thấy đơn mang về'
+                  : 'Không tìm thấy bàn phù hợp',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
-              'Thử tìm S01, L02, B03 hoặc chọn lại bộ lọc.',
+              takeaway
+                  ? 'Thử tìm MV-901, mã nhận đơn hoặc tên khách.'
+                  : 'Thử tìm S01, L02, B03 hoặc chọn lại bộ lọc.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.outline, fontSize: 11),
+              style: const TextStyle(color: AppColors.outline, fontSize: 11),
             ),
           ],
         ),

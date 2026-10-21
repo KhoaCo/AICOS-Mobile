@@ -1,9 +1,9 @@
 # Yêu cầu API Backend cho UI hiện có
 
-Tài liệu này chỉ mô tả API cần cho các màn Flutter đã triển khai: Đăng nhập,
-Home Dashboard, Sơ đồ bàn, Chi tiết bàn và Tạo đơn / Gọi thêm món. Các màn Đơn
-hàng, Thông báo, Cá nhân, Đổi/Gộp bàn và nghiệp vụ thu ngân chưa nằm trong phạm
-vi tích hợp hiện tại.
+Tài liệu này mô tả API cần cho ứng dụng AICOS Staff dùng chung đã triển khai: Đăng nhập,
+Home Dashboard, Sơ đồ bàn, Chi tiết bàn, Tạo đơn / Gọi thêm món và nghiệp vụ
+phát hành/in bill, xác nhận thanh toán, đóng bill. Các màn Đơn hàng, Thông báo,
+Cá nhân và đối soát ca đầy đủ chưa nằm trong phạm vi tích hợp hiện tại.
 
 ## 1. Thứ tự Backend có thể triển khai
 
@@ -16,6 +16,10 @@ vi tích hợp hiện tại.
 | P2 | Tạo đơn / gọi thêm món | Sau API Bàn và Menu | Auth + Bàn + Menu |
 | P2 | Hoàn tất dọn bàn | Sau API Bàn | Auth + Bàn |
 | P3 | Dashboard và tiếp nhận yêu cầu hỗ trợ | Sau khi có dữ liệu bàn/order | Auth + Bàn + Order |
+| P3 | Theo dõi và phục vụ món tại bàn | Sau API Order | Auth + Order + Staff |
+| P3 | Danh sách đơn mang về đang hoạt động | Sau API Order | Auth + Order + Menu |
+| P3 | Yêu cầu sửa/hủy order và thao tác phiên bàn | Sau API Order/Bill | Auth + Bàn + Order + Bill |
+| P3 | Phát hành/in bill, thanh toán và đóng bill | Sau API Order/Bill | Auth + Order + Bill + Payment |
 | P4 | Realtime Bar, bill, thanh toán | Làm sau REST API | Các API P1–P3 |
 
 BE nên bàn giao theo từng lát dọc để Mobile tích hợp sớm:
@@ -25,7 +29,8 @@ BE nên bàn giao theo từng lát dọc để Mobile tích hợp sớm:
 3. Thay mock Menu.
 4. Gửi order thật và cập nhật lại bàn.
 5. Thay mock Home Dashboard.
-6. Bổ sung realtime hoặc polling.
+6. Tích hợp in bill, thanh toán và đóng bill cho Thu ngân.
+7. Bổ sung realtime hoặc polling.
 
 ## 2. Quy ước dữ liệu chung
 
@@ -45,13 +50,16 @@ BE nên bàn giao theo từng lát dọc để Mobile tích hợp sớm:
 TableArea: GROUND_FLOOR | FIRST_FLOOR | BALCONY
 TableStatus: VACANT | OCCUPIED | CLEANING
 BarStatus: WAITING | PREPARING | COMPLETED
+OrderItemStatus: WAITING | PREPARING | READY | SERVING | SERVED | CANCELLED
 BillPrintStatus: NOT_ISSUED | PRINTING | SUCCEEDED | FAILED
 PaymentStatus: UNPAID | AWAITING_CONFIRMATION | PAID | CLOSED
 ```
 
 Ba trạng thái Bar, in bill và thanh toán phải độc lập. Bar hoàn thành không đồng
-nghĩa bill đã in hoặc khách đã thanh toán. Role `WAITER` chỉ có
-`PAYMENT_VIEW`, không có `PAYMENT_CONFIRM` hoặc `PAYMENT_CLOSE`.
+nghĩa bill đã in hoặc khách đã thanh toán. Ứng dụng hỗ trợ `WAITER` và `CASHIER`.
+Waiter chỉ gửi yêu cầu thanh toán; Cashier có thể phát hành/in bill, ghi nhận thanh
+toán và đóng bill. Các quyền nhạy cảm phải do BE kiểm tra từ access token, không
+tin role hoặc trạng thái do Mobile gửi lên.
 
 ### Mẫu lỗi chung
 
@@ -86,6 +94,12 @@ PRODUCT_UNAVAILABLE
 INVALID_PRODUCT_OPTION
 ORDER_SUBMISSION_FAILED
 SUPPORT_REQUEST_ALREADY_ACCEPTED
+BILL_ALREADY_ISSUED
+BILL_NOT_PAID
+PAYMENT_ALREADY_RECORDED
+PAYMENT_PROCESSING
+UNPAID_BILL_REMAINS
+PRINTER_UNAVAILABLE
 ```
 
 ## 3. P1 — Chi nhánh và đăng nhập
@@ -132,7 +146,7 @@ Response:
       "id": "staff_1024",
       "code": "NV1024",
       "name": "Thùy Linh",
-      "role": "WAITER",
+      "role": "CASHIER",
       "avatarUrl": null
     },
     "branch": {
@@ -152,7 +166,12 @@ Response:
       "TABLE_CLEANING_COMPLETE",
       "ORDER_VIEW",
       "ORDER_CREATE",
-      "PAYMENT_VIEW"
+      "BILL_VIEW",
+      "BILL_ISSUE",
+      "BILL_PRINT",
+      "PAYMENT_VIEW",
+      "PAYMENT_CONFIRM",
+      "BILL_CLOSE"
     ]
   }
 }
@@ -434,6 +453,18 @@ BE phải từ chối nếu bàn vẫn còn phiên khách hoạt động.
     "serverTime": "2026-10-14T16:40:00+07:00",
     "unreadNotificationCount": 3,
     "readyOrders": [],
+    "qrOrders": [
+      {
+        "id": "qr_order_092",
+        "orderCode": "QR-092",
+        "tableCode": "S07",
+        "source": "CUSTOMER_QR",
+        "status": "PENDING_REVIEW",
+        "itemCount": 3,
+        "totalAmount": 133000,
+        "createdAt": "2026-10-14T16:38:00+07:00"
+      }
+    ],
     "supportRequests": [
       {
         "id": "support_001",
@@ -483,7 +514,252 @@ BE phải từ chối nếu bàn vẫn còn phiên khách hoạt động.
 }
 ```
 
-## 8. P4 — Realtime, có thể làm sau
+### `POST /api/v1/qr-orders/{orderId}/accept`
+
+Xác nhận nhân viên đã kiểm tra order do khách gửi từ QR. API này không được tự
+đánh dấu Bar hoàn tất, không phát hành bill và không xác nhận thanh toán.
+
+```json
+{
+  "data": {
+    "id": "qr_order_092",
+    "status": "ACCEPTED",
+    "acceptedBy": {
+      "id": "staff_1024",
+      "name": "Thùy Linh"
+    },
+    "acceptedAt": "2026-10-14T16:40:00+07:00"
+  }
+}
+```
+
+### Serving task tại bàn
+
+```text
+GET  /api/v1/serving-tasks?status=READY|SERVING|SERVED
+POST /api/v1/serving-tasks/{taskId}/claim
+POST /api/v1/serving-tasks/{taskId}/release
+POST /api/v1/serving-tasks/{taskId}/complete
+```
+
+Mỗi mutation nhận `expectedVersion` và `Idempotency-Key`. `claim` phải atomic;
+nếu nhân viên khác đã nhận, trả `409 SERVING_TASK_ALREADY_CLAIMED` cùng assignee
+và version mới nhất. `release`/`complete` chỉ hợp lệ với đúng assignee hoặc tài
+khoản quản lý có quyền override.
+
+```json
+{
+  "data": {
+    "id": "serving_item_887_1",
+    "tableCode": "S03",
+    "orderCode": "BK-887",
+    "orderedBy": {
+      "id": "staff_2048",
+      "name": "Minh Anh"
+    },
+    "orderedAt": "2026-10-21T14:15:00+07:00",
+    "sentToBarAt": "2026-10-21T14:16:00+07:00",
+    "barCompletedAt": "2026-10-21T14:24:00+07:00",
+    "item": {
+      "id": "item_887_1",
+      "name": "Phin Sữa Đá",
+      "quantity": 2,
+      "status": "SERVING"
+    },
+    "assignee": {
+      "id": "staff_2048",
+      "name": "Minh Anh"
+    },
+    "claimedAt": "2026-10-21T14:25:00+07:00",
+    "servedAt": null,
+    "bill": {
+      "code": "BL-887",
+      "printStatus": "NOT_ISSUED",
+      "paymentStatus": "UNPAID"
+    },
+    "version": 4
+  }
+}
+```
+
+## 8. P3 — Danh sách đơn mang về
+
+`TAKEAWAY` trong AICOS là khách mua mang về và nhận đồ tại quầy. Phạm vi hiện tại
+không có giao hàng: BE không cần địa chỉ nhận, phí giao hàng, tài xế/shipper hoặc
+trạng thái vận chuyển.
+
+### `GET /api/v1/orders/takeaway`
+
+Query hỗ trợ: `branchId`, `status`, `search`. `search` tìm theo mã order, mã
+nhận hoặc tên khách.
+
+```json
+{
+  "data": [
+    {
+      "id": "order_901",
+      "code": "MV-901",
+      "customerName": "Anh Minh",
+      "pickupCode": "A12",
+      "orderedAt": "2026-10-15T15:05:00+07:00",
+      "barStatus": "WAITING",
+      "itemCount": 2,
+      "items": [
+        {
+          "name": "Phin Sữa Đá",
+          "quantity": 1
+        },
+        {
+          "name": "Croissant Bơ Tỏi",
+          "quantity": 1
+        }
+      ],
+      "totalAmount": 67000
+    }
+  ]
+}
+```
+
+Đơn mang về không có `tableId`, `seatCount`, `guestCount` hoặc trạng thái dọn
+bàn. Trạng thái hiển thị hiện tại lấy từ `barStatus`: `WAITING`, `PREPARING`,
+`COMPLETED`.
+
+## 9. P3 — Thao tác Chi tiết bàn và order
+
+Các endpoint Mobile cần sau khi UI menu được nối Backend:
+
+```text
+POST   /api/v1/tables/{tableId}/transfer-requests
+POST   /api/v1/tables/{tableId}/merge-requests
+POST   /api/v1/bills/{billId}/split-requests
+POST   /api/v1/bills/{billId}/adjustment-requests
+POST   /api/v1/orders/{orderId}/bills
+POST   /api/v1/bills/{billId}/print-jobs
+POST   /api/v1/bills/{billId}/payments
+POST   /api/v1/bills/{billId}/close
+POST   /api/v1/table-sessions/{sessionId}/end-requests
+GET    /api/v1/orders/{orderId}
+PATCH  /api/v1/orders/{orderId}/items/{itemId}
+DELETE /api/v1/orders/{orderId}/items/{itemId}
+DELETE /api/v1/orders/{orderId}
+POST   /api/v1/orders/{orderId}/change-requests
+```
+
+`PATCH`/`DELETE` trực tiếp chỉ được dùng khi order chưa gửi Bar. Sau khi đã gửi,
+Mobile gọi `change-requests` với một trong các loại:
+
+```text
+MODIFY_ITEM
+CANCEL_ITEM
+CANCEL_ORDER
+```
+
+Request mẫu:
+
+```json
+{
+  "type": "CANCEL_ITEM",
+  "itemId": "item_885_1",
+  "reason": "Khách đổi món",
+  "expectedOrderVersion": 3
+}
+```
+
+Response chỉ xác nhận yêu cầu đang chờ, không trả trạng thái đã duyệt:
+
+```json
+{
+  "data": {
+    "requestId": "change_request_001",
+    "orderId": "order_885",
+    "type": "CANCEL_ITEM",
+    "status": "PENDING_APPROVAL",
+    "requiredApprover": "BAR_OR_MANAGER",
+    "createdAt": "2026-10-15T16:10:00+07:00"
+  }
+}
+```
+
+BE phải khóa sửa/hủy trực tiếp khi order đã gửi Bar, đang pha, hoàn thành hoặc đã
+thanh toán. Thu ngân được ghi nhận thanh toán và đóng bill khi có quyền tương ứng,
+nhưng không được tự duyệt yêu cầu sửa/hủy cần Bar hoặc quản lý xác nhận.
+
+### Luồng bill và thanh toán dành cho Thu ngân
+
+Các lệnh ghi phải nhận header `Idempotency-Key`. Mobile không gửi tổng tiền làm
+nguồn sự thật; BE lấy số tiền từ bill hiện hành và trả lại trạng thái đã lưu.
+
+Phát hành bill từ một lượt order chưa có bill:
+
+```json
+POST /api/v1/orders/{orderId}/bills
+{
+  "expectedOrderVersion": 3,
+  "printAfterIssue": true
+}
+```
+
+```json
+{
+  "data": {
+    "id": "bill_885",
+    "code": "BL-885",
+    "amount": 55000,
+    "printStatus": "PRINTING",
+    "paymentStatus": "UNPAID",
+    "version": 1
+  }
+}
+```
+
+In hoặc in lại bill:
+
+```json
+POST /api/v1/bills/{billId}/print-jobs
+{
+  "printerId": "printer_cashier_01",
+  "copyReason": "CUSTOMER_REQUEST"
+}
+```
+
+Response ban đầu chỉ nên trả `QUEUED`/`PRINTING`; không trả `SUCCEEDED` trước khi
+nhận kết quả thực tế từ dịch vụ in.
+
+Ghi nhận thanh toán:
+
+```json
+POST /api/v1/bills/{billId}/payments
+{
+  "method": "CASH",
+  "receivedAmount": 100000,
+  "referenceCode": null,
+  "expectedBillVersion": 1
+}
+```
+
+```json
+{
+  "data": {
+    "paymentId": "payment_885_01",
+    "billId": "bill_885",
+    "amount": 55000,
+    "method": "CASH",
+    "receivedAmount": 100000,
+    "changeAmount": 45000,
+    "status": "PENDING_PROCESSING",
+    "createdBy": "staff_1024",
+    "createdAt": "2026-10-15T16:20:00+07:00"
+  }
+}
+```
+
+Với QR/thẻ, chỉ chuyển `PaymentStatus` sang `PAID` sau callback/xác nhận thật từ
+cổng thanh toán. Với tiền mặt, BE kiểm tra quyền `PAYMENT_CONFIRM` và lưu audit log.
+
+Đóng bill chỉ hợp lệ khi `PaymentStatus = PAID`; kết thúc phiên bàn chỉ hợp lệ khi
+mọi bill đã `PAID` hoặc `CLOSED`. Nếu còn nợ, trả lỗi `UNPAID_BILL_REMAINS`.
+
+## 10. P4 — Realtime, có thể làm sau
 
 Khi REST API ổn định, BE có thể cung cấp WebSocket hoặc SSE cho các event:
 
@@ -492,6 +768,9 @@ TABLE_UPDATED
 ORDER_CREATED
 ORDER_BAR_STATUS_CHANGED
 ORDER_ITEM_STATUS_CHANGED
+SERVING_TASK_CLAIMED
+SERVING_TASK_RELEASED
+SERVING_TASK_COMPLETED
 BILL_PRINT_STATUS_CHANGED
 PAYMENT_STATUS_CHANGED
 SUPPORT_REQUEST_CREATED
@@ -501,14 +780,14 @@ SUPPORT_REQUEST_UPDATED
 Nếu chưa có realtime, Mobile có thể polling Dashboard và Sơ đồ bàn mỗi 10–15
 giây trong giai đoạn đầu.
 
-## 9. Chưa cần làm cho UI hiện tại
+## 11. Chưa cần làm cho UI hiện tại
 
 - API trang Danh sách đơn riêng.
 - Trung tâm Thông báo đầy đủ.
 - Trang Cá nhân và chỉnh sửa hồ sơ.
-- Đổi bàn hoặc gộp bàn.
-- API Waiter xác nhận thanh toán hoặc đóng bill.
-- API Waiter xác nhận in bill.
+- Hoàn tiền toàn phần/một phần.
+- Hủy giao dịch thẻ/QR đã quyết toán.
+- Đối soát và chốt két cuối ca hoàn chỉnh.
 
-Các nghiệp vụ thanh toán và in bill có thể thuộc app/quyền Thu ngân; AICOS Staff
-hiện tại chỉ cần đọc trạng thái để hiển thị.
+Phát hành/in bill, xác nhận thanh toán và đóng bill là nghiệp vụ bắt buộc của
+AICOS Staff với role `CASHIER` và thuộc nhóm API P3 nêu trên.

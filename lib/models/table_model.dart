@@ -4,9 +4,19 @@ enum TableStatus { vacant, occupied, cleaning }
 
 enum BarOrderStatus { waiting, preparing, completed }
 
+enum OrderItemStatus { waiting, preparing, ready, serving, served, cancelled }
+
 enum BillPrintStatus { notIssued, printing, succeeded, failed }
 
 enum PaymentStatus { unpaid, awaitingConfirmation, paid, closed }
+
+enum OrderChangeMode {
+  direct,
+  requestBar,
+  requiresApproval,
+  permissionOnly,
+  locked,
+}
 
 class TableBill {
   const TableBill({
@@ -20,6 +30,16 @@ class TableBill {
   final int amount;
   final BillPrintStatus printStatus;
   final PaymentStatus paymentStatus;
+
+  TableBill copyWith({
+    BillPrintStatus? printStatus,
+    PaymentStatus? paymentStatus,
+  }) => TableBill(
+    code: code,
+    amount: amount,
+    printStatus: printStatus ?? this.printStatus,
+    paymentStatus: paymentStatus ?? this.paymentStatus,
+  );
 }
 
 class TableOrderRound {
@@ -29,8 +49,12 @@ class TableOrderRound {
     required this.barStatus,
     required this.amount,
     required this.orderedAt,
+    this.orderedBy,
+    this.sentToBarAt,
+    this.barCompletedAt,
     this.items = const [],
     this.bill,
+    this.sentToBar = true,
   });
 
   final String code;
@@ -38,8 +62,56 @@ class TableOrderRound {
   final BarOrderStatus barStatus;
   final int amount;
   final String orderedAt;
+  final String? orderedBy;
+  final String? sentToBarAt;
+  final String? barCompletedAt;
   final List<OrderItem> items;
   final TableBill? bill;
+  final bool sentToBar;
+
+  bool get isPaymentLocked =>
+      bill?.paymentStatus == PaymentStatus.paid ||
+      bill?.paymentStatus == PaymentStatus.closed;
+
+  OrderChangeMode get itemChangeMode {
+    if (isPaymentLocked) return OrderChangeMode.locked;
+    if (!sentToBar) return OrderChangeMode.direct;
+    return switch (barStatus) {
+      BarOrderStatus.waiting => OrderChangeMode.requestBar,
+      BarOrderStatus.preparing => OrderChangeMode.requiresApproval,
+      BarOrderStatus.completed => OrderChangeMode.permissionOnly,
+    };
+  }
+
+  OrderChangeMode get cancelOrderMode {
+    if (isPaymentLocked || barStatus == BarOrderStatus.completed) {
+      return OrderChangeMode.locked;
+    }
+    if (!sentToBar) return OrderChangeMode.direct;
+    return switch (barStatus) {
+      BarOrderStatus.waiting => OrderChangeMode.requestBar,
+      BarOrderStatus.preparing => OrderChangeMode.requiresApproval,
+      BarOrderStatus.completed => OrderChangeMode.locked,
+    };
+  }
+
+  TableOrderRound copyWith({
+    BarOrderStatus? barStatus,
+    List<OrderItem>? items,
+    TableBill? bill,
+  }) => TableOrderRound(
+    code: code,
+    itemCount: itemCount,
+    barStatus: barStatus ?? this.barStatus,
+    amount: amount,
+    orderedAt: orderedAt,
+    orderedBy: orderedBy,
+    sentToBarAt: sentToBarAt,
+    barCompletedAt: barCompletedAt,
+    items: items ?? this.items,
+    bill: bill ?? this.bill,
+    sentToBar: sentToBar,
+  );
 }
 
 class OrderItem {
@@ -48,7 +120,7 @@ class OrderItem {
     required this.quantity,
     required this.unitPrice,
     required this.options,
-    required this.statusLabel,
+    required this.status,
     this.note,
   });
 
@@ -56,10 +128,19 @@ class OrderItem {
   final int quantity;
   final int unitPrice;
   final String options;
-  final String statusLabel;
+  final OrderItemStatus status;
   final String? note;
 
   int get totalPrice => quantity * unitPrice;
+
+  OrderItem copyWith({OrderItemStatus? status}) => OrderItem(
+    name: name,
+    quantity: quantity,
+    unitPrice: unitPrice,
+    options: options,
+    status: status ?? this.status,
+    note: note,
+  );
 }
 
 class TableModel {
@@ -157,6 +238,17 @@ extension BarOrderStatusLabel on BarOrderStatus {
     BarOrderStatus.waiting => 'Chờ pha chế',
     BarOrderStatus.preparing => 'Đang pha chế',
     BarOrderStatus.completed => 'Bar đã hoàn thành',
+  };
+}
+
+extension OrderItemStatusLabel on OrderItemStatus {
+  String get label => switch (this) {
+    OrderItemStatus.waiting => 'Chờ Bar',
+    OrderItemStatus.preparing => 'Đang pha chế',
+    OrderItemStatus.ready => 'Sẵn sàng phục vụ',
+    OrderItemStatus.serving => 'Đang phục vụ',
+    OrderItemStatus.served => 'Đã phục vụ',
+    OrderItemStatus.cancelled => 'Đã hủy',
   };
 }
 

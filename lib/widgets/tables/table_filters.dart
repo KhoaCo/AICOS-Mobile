@@ -10,8 +10,11 @@ class TableFilters extends StatelessWidget {
     required this.selectedStatus,
     required this.areaCounts,
     required this.statusCounts,
+    required this.takeawayCount,
+    required this.takeawaySelected,
     required this.onSearchChanged,
     required this.onAreaChanged,
+    required this.onTakeawaySelected,
     required this.onStatusChanged,
     required this.onClearSearch,
     super.key,
@@ -22,8 +25,11 @@ class TableFilters extends StatelessWidget {
   final TableStatus? selectedStatus;
   final Map<TableArea, int> areaCounts;
   final Map<TableStatus, int> statusCounts;
+  final int takeawayCount;
+  final bool takeawaySelected;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<TableArea?> onAreaChanged;
+  final VoidCallback onTakeawaySelected;
   final ValueChanged<TableStatus?> onStatusChanged;
   final VoidCallback onClearSearch;
 
@@ -48,7 +54,9 @@ class TableFilters extends StatelessWidget {
               textCapitalization: TextCapitalization.characters,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Tìm số bàn: S01, L02, B03...',
+                hintText: takeawaySelected
+                    ? 'Tìm mã đơn hoặc tên khách...'
+                    : 'Tìm số bàn: S01, L02, B03...',
                 hintStyle: const TextStyle(
                   color: AppColors.outline,
                   fontSize: 12,
@@ -80,43 +88,51 @@ class TableFilters extends StatelessWidget {
             children: [
               _FilterChip(
                 label: 'Tất cả ($total)',
-                selected: selectedArea == null,
+                selected: selectedArea == null && !takeawaySelected,
                 strong: true,
                 onTap: () => onAreaChanged(null),
               ),
               for (final area in TableArea.values)
                 _FilterChip(
                   label: '${area.label} (${areaCounts[area] ?? 0})',
-                  selected: selectedArea == area,
+                  selected: !takeawaySelected && selectedArea == area,
                   strong: true,
                   onTap: () => onAreaChanged(area),
                 ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          _HorizontalFilters(
-            leading: const Padding(
-              padding: EdgeInsets.only(right: 2),
-              child: Text(
-                'Lọc:',
-                style: TextStyle(color: AppColors.outline, fontSize: 11),
-              ),
-            ),
-            children: [
               _FilterChip(
-                label: 'Tất cả',
-                selected: selectedStatus == null,
-                onTap: () => onStatusChanged(null),
+                label: 'Mang về ($takeawayCount)',
+                selected: takeawaySelected,
+                strong: true,
+                onTap: onTakeawaySelected,
               ),
-              for (final status in TableStatus.values)
-                _FilterChip(
-                  label: '${status.label} (${statusCounts[status] ?? 0})',
-                  selected: selectedStatus == status,
-                  dotColor: _statusColor(status),
-                  onTap: () => onStatusChanged(status),
-                ),
             ],
           ),
+          if (!takeawaySelected) ...[
+            const SizedBox(height: 7),
+            _HorizontalFilters(
+              leading: const Padding(
+                padding: EdgeInsets.only(right: 2),
+                child: Text(
+                  'Lọc:',
+                  style: TextStyle(color: AppColors.outline, fontSize: 11),
+                ),
+              ),
+              children: [
+                _FilterChip(
+                  label: 'Tất cả',
+                  selected: selectedStatus == null,
+                  onTap: () => onStatusChanged(null),
+                ),
+                for (final status in TableStatus.values)
+                  _FilterChip(
+                    label: '${status.label} (${statusCounts[status] ?? 0})',
+                    selected: selectedStatus == status,
+                    dotColor: _statusColor(status),
+                    onTap: () => onStatusChanged(status),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

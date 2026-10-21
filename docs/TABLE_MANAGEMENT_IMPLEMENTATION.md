@@ -4,9 +4,13 @@
 
 - Header Sơ đồ bàn và thông tin chi nhánh.
 - Danh sách 30 bàn bằng grid 2 cột theo ba khu vực S01–S10, L01–L10 và B01–B10.
+- Khu vực `Mang về` tách riêng khỏi bàn vật lý, hiển thị các đơn `MV-*`, mã
+  nhận đơn, khách hàng, món, tổng tiền và trạng thái Bar.
 - Ba trạng thái độc lập: Trống, Có khách và Chờ dọn.
 - Tìm kiếm mã bàn không phân biệt hoa thường.
 - Bộ lọc khu vực và trạng thái hoạt động kết hợp, có empty state.
+- Chip `Mang về` có tìm kiếm theo mã đơn, mã nhận hoặc tên khách; trạng thái
+  Trống/Có khách/Chờ dọn không áp dụng cho đơn mang về.
 - Số liệu tổng hợp được tính trực tiếp từ danh sách mock dùng chung.
 - Bàn có khách mở màn hình Chi tiết bàn, lấy đúng order và bill của bàn được chọn.
 - Bàn Trống mở màn hình Tạo đơn; gửi thành công chuyển bàn sang Có khách ngay
@@ -21,8 +25,11 @@
 - `lib/screens/table_screen.dart`
 - `lib/models/table_model.dart`
 - `lib/models/demo_table_repository.dart`
+- `lib/models/takeaway_order.dart`
 - `lib/widgets/tables/table_card.dart`
 - `lib/widgets/tables/table_filters.dart`
+- `lib/widgets/tables/takeaway_order_card.dart`
+- `lib/widgets/tables/takeaway_order_detail_sheet.dart`
 - `lib/screens/table_detail_screen.dart`
 - `lib/widgets/table_detail/`
 - `lib/widgets/app_bottom_navigation.dart`
@@ -30,7 +37,10 @@
 ## Mock data và điểm chờ tích hợp
 
 - Toàn bộ 30 bàn, order và bill hiện là mock data trong `DemoTableRepository`.
-- `+ Tạo đơn` đã được nối với màn hình Tạo đơn; `Xem bill` vẫn là điểm chờ tích hợp.
+- Ba đơn mang về hiện là mock UI trong `DemoTakeawayOrders`, chờ API danh sách
+  order mang về từ Backend.
+- `+ Tạo đơn` đã được nối với màn hình Tạo đơn; nghiệp vụ bill/thanh toán mở từ
+  Chi tiết bàn và đang chờ tích hợp Backend.
 - Không có API, backend hoặc chức năng xác nhận thanh toán/đóng bill.
 
 ## Mâu thuẫn dữ liệu cần xác nhận

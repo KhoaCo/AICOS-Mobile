@@ -7,12 +7,16 @@ import 'responsive_two_column_wrap.dart';
 class OperationsSection extends StatelessWidget {
   const OperationsSection({
     required this.pendingSupportCount,
+    required this.completedItemCount,
+    required this.completedOrderCount,
     required this.occupiedTableCount,
     required this.totalTableCount,
     super.key,
   });
 
   final int pendingSupportCount;
+  final int completedItemCount;
+  final int completedOrderCount;
   final int occupiedTableCount;
   final int totalTableCount;
 
@@ -21,9 +25,9 @@ class OperationsSection extends StatelessWidget {
     final metrics = [
       (
         'Món đã xong',
-        '${HomeDashboardData.completedItemCount}'.padLeft(2, '0'),
+        '$completedItemCount'.padLeft(2, '0'),
         'món',
-        '${HomeDashboardData.completedOrderCount} order đã pha xong',
+        '$completedOrderCount order đã pha xong',
         Icons.room_service_outlined,
         AppColors.tertiary,
       ),

@@ -8,12 +8,14 @@ class SupportRequestsSection extends StatelessWidget {
     required this.requests,
     required this.onAccept,
     required this.onChangeTable,
+    required this.onViewAll,
     super.key,
   });
 
   final List<SupportRequest> requests;
   final ValueChanged<int> onAccept;
   final ValueChanged<SupportRequest> onChangeTable;
+  final VoidCallback onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -46,13 +48,13 @@ class SupportRequestsSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        ...List.generate(requests.length, (index) {
+        ...List.generate(requests.length > 2 ? 2 : requests.length, (index) {
           final request = requests[index];
           return Padding(
             padding: EdgeInsets.only(
               bottom: index == requests.length - 1 ? 0 : 8,
             ),
-            child: _RequestCard(
+            child: SupportRequestCard(
               request: request,
               onPressed: request.type == SupportRequestType.service
                   ? () => onAccept(index)
@@ -60,6 +62,15 @@ class SupportRequestsSection extends StatelessWidget {
             ),
           );
         }),
+        if (requests.length > 2)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onViewAll,
+              icon: const Icon(Icons.list_alt_outlined, size: 18),
+              label: Text('Xem tất cả (${requests.length})'),
+            ),
+          ),
       ],
     );
   }
@@ -74,8 +85,12 @@ class _Title extends StatelessWidget {
   );
 }
 
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request, required this.onPressed});
+class SupportRequestCard extends StatelessWidget {
+  const SupportRequestCard({
+    required this.request,
+    required this.onPressed,
+    super.key,
+  });
   final SupportRequest request;
   final VoidCallback onPressed;
 

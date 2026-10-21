@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({required this.onUnavailable, super.key});
+  const HomeHeader({
+    required this.onUnavailable,
+    required this.roleLabel,
+    super.key,
+  });
 
   final VoidCallback onUnavailable;
+  final String roleLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -36,19 +41,19 @@ class HomeHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'AICOS Staff',
+                        'AICOS Staff · $roleLabel',
                         style: TextStyle(
                           color: AppColors.primary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(
+                      const Text(
                         'AICOS Coffee · Chi nhánh Q.1',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

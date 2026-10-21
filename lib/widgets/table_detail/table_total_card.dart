@@ -4,9 +4,14 @@ import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
 class TableTotalCard extends StatelessWidget {
-  const TableTotalCard({required this.table, super.key});
+  const TableTotalCard({
+    required this.table,
+    required this.canManagePayments,
+    super.key,
+  });
 
   final TableModel table;
+  final bool canManagePayments;
 
   @override
   Widget build(BuildContext context) {
@@ -34,19 +39,21 @@ class TableTotalCard extends StatelessWidget {
             emphasized: true,
           ),
           const Divider(height: 19, color: AppColors.outlineVariant),
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.visibility_outlined,
+              const Icon(
+                Icons.point_of_sale_outlined,
                 color: AppColors.secondary,
                 size: 16,
               ),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Nhân viên phục vụ chỉ được xem trạng thái thanh toán. Chỉ Thu ngân được xác nhận thanh toán và đóng bill.',
-                  style: TextStyle(
+                  canManagePayments
+                      ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
+                      : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.',
+                  style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 9,
                     height: 1.4,

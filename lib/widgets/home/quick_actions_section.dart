@@ -4,13 +4,18 @@ import '../../theme/app_theme.dart';
 import 'responsive_two_column_wrap.dart';
 
 class QuickActionsSection extends StatelessWidget {
-  const QuickActionsSection({required this.onAction, super.key});
+  const QuickActionsSection({
+    required this.canManagePayments,
+    required this.onAction,
+    super.key,
+  });
 
+  final bool canManagePayments;
   final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
-    const actions = [
+    final actions = [
       ('Tạo đơn mới', 'Order tại bàn', Icons.add_circle_outline, true),
       (
         'Sơ đồ bàn',
@@ -19,9 +24,11 @@ class QuickActionsSection extends StatelessWidget {
         false,
       ),
       (
-        'Xem món đã xong',
-        'Sẵn sàng tại Bar',
-        Icons.room_service_outlined,
+        canManagePayments ? 'Bill chờ thanh toán' : 'Món cần phục vụ',
+        canManagePayments ? 'Kiểm tra và thu tiền' : 'Nhận món tại Bar',
+        canManagePayments
+            ? Icons.payments_outlined
+            : Icons.room_service_outlined,
         false,
       ),
       ('Đổi / Gộp bàn', 'Chuyển bàn, ghép nhóm', Icons.swap_horiz, false),
