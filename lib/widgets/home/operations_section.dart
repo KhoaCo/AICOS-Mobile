@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../models/home_dashboard_data.dart';
 import '../../theme/app_theme.dart';
 import 'responsive_two_column_wrap.dart';
 
@@ -9,6 +8,7 @@ class OperationsSection extends StatelessWidget {
     required this.pendingSupportCount,
     required this.completedItemCount,
     required this.completedOrderCount,
+    required this.newGuestTableCount,
     required this.occupiedTableCount,
     required this.totalTableCount,
     super.key,
@@ -17,6 +17,7 @@ class OperationsSection extends StatelessWidget {
   final int pendingSupportCount;
   final int completedItemCount;
   final int completedOrderCount;
+  final int newGuestTableCount;
   final int occupiedTableCount;
   final int totalTableCount;
 
@@ -41,7 +42,7 @@ class OperationsSection extends StatelessWidget {
       ),
       (
         'Khách mới chờ',
-        '${HomeDashboardData.newGuestTableCount}'.padLeft(2, '0'),
+        '$newGuestTableCount'.padLeft(2, '0'),
         'bàn',
         'Vừa vào, cần xếp bàn',
         Icons.person_add_alt,

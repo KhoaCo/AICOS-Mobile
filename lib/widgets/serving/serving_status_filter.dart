@@ -16,6 +16,8 @@ class ServingStatusFilter extends StatelessWidget {
   final ValueChanged<OrderItemStatus> onSelected;
 
   static const statuses = [
+    OrderItemStatus.waiting,
+    OrderItemStatus.preparing,
     OrderItemStatus.ready,
     OrderItemStatus.serving,
     OrderItemStatus.served,

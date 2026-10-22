@@ -57,7 +57,11 @@ class _LoginScreenState extends State<LoginScreen> {
       password: _passwordController.text,
     );
     if (account != null) {
-      DemoSessionRepository.instance.start(account.toSession());
+      DemoSessionRepository.instance.start(
+        account.toSession(
+          branchName: 'AICOS Coffee · ${_branchController.text}',
+        ),
+      );
       Navigator.pushReplacementNamed(context, '/home');
       return;
     }

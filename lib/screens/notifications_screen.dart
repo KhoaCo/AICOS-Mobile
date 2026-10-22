@@ -69,6 +69,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       0 => '/home',
       1 => '/tables',
       2 => '/orders',
+      4 => '/profile',
       _ => null,
     };
     if (route != null) Navigator.pushReplacementNamed(context, route);

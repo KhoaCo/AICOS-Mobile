@@ -1,9 +1,9 @@
 # Yêu cầu API Backend cho UI hiện có
 
 Tài liệu này mô tả API cần cho ứng dụng AICOS Staff dùng chung đã triển khai: Đăng nhập,
-Home Dashboard, Sơ đồ bàn, Chi tiết bàn, Tạo đơn / Gọi thêm món và nghiệp vụ
-phát hành/in bill, xác nhận thanh toán, đóng bill. Các màn Đơn hàng, Thông báo,
-Cá nhân và đối soát ca đầy đủ chưa nằm trong phạm vi tích hợp hiện tại.
+Home Dashboard, Sơ đồ bàn, Chi tiết bàn, Tạo đơn / Gọi thêm món, Đơn hàng,
+Thông báo, Cá nhân/Ca làm việc và nghiệp vụ phát hành/in bill, xác nhận thanh
+toán, đóng bill. Đối soát và chốt két cuối ca chưa nằm trong phạm vi hiện tại.
 
 ## 1. Thứ tự Backend có thể triển khai
 
@@ -179,7 +179,9 @@ Response:
 ```
 
 API bổ trợ cần có: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` và
-`GET /api/v1/auth/me`.
+`GET /api/v1/auth/me`. Response `/auth/me` cần trả cùng cấu trúc `staff`,
+`branch`, `shift` và `permissions` để phục hồi màn Cá nhân mà không suy quyền từ
+role ở phía Mobile.
 
 ## 4. P1 — Sơ đồ bàn và Chi tiết bàn
 

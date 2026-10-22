@@ -11,22 +11,25 @@ class LoginFooter extends StatelessWidget {
       padding: EdgeInsets.only(top: 24),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.terminal, size: 14, color: AppColors.outline),
-              SizedBox(width: 6),
-              Text(
-                'Phiên bản v2.4.0 (Build 412)',
-                style: TextStyle(
-                  color: AppColors.outline,
-                  fontFamily: 'SpaceGrotesk',
-                  fontSize: 13,
-                  height: 16 / 13,
-                  fontWeight: FontWeight.w500,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.terminal, size: 14, color: AppColors.outline),
+                SizedBox(width: 6),
+                Text(
+                  'Phiên bản v2.4.0 (Build 412)',
+                  style: TextStyle(
+                    color: AppColors.outline,
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 13,
+                    height: 16 / 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           SizedBox(height: 4),
           Text(

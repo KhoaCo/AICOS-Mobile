@@ -3,6 +3,90 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-22 — Đồng bộ dữ liệu Home – Bàn – Đơn hàng
+
+### Đã thực hiện
+
+- Thêm facade repository cho dữ liệu vận hành Dashboard.
+- Chuyển QR order và yêu cầu hỗ trợ khỏi state cục bộ của Home; giữ trạng thái
+  tiếp nhận khi đổi màn hình.
+- Tính metric Home, order Bar, món sẵn sàng, bill chờ và badge thông báo từ các
+  repository dùng chung.
+- Loại dữ liệu Bar hardcode theo vài bàn; danh sách được suy ra từ order thật.
+- Giới hạn preview Bar còn 2 card và thêm danh sách `Xem tất cả` cuộn độc lập.
+- Bổ sung `Chờ Bar`, `Đang pha chế` vào màn Đơn hàng để order mới tạo xuất hiện.
+- Nối quick action tới bàn Trống, bàn Có khách, món Sẵn sàng và bill chờ thanh toán.
+- Thêm test repository và widget test đồng bộ chéo màn hình.
+
+### File liên quan
+
+- `lib/models/home_dashboard_data.dart`
+- `lib/repositories/demo_staff_operations_repository.dart`
+- `lib/repositories/demo_serving_repository.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_screen.dart`
+- `lib/screens/orders_screen.dart`
+- `lib/widgets/home/`
+- `lib/widgets/serving/`
+- `test/staff_operations_repository_test.dart`
+- `test/widget_test.dart`
+- `docs/SHARED_OPERATIONS_DATA_IMPLEMENTATION.md`
+- `docs/HOME_DASHBOARD_IMPLEMENTATION.md`
+- `docs/ORDER_TRACKING_SERVING_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Formatter: thành công.
+- `flutter analyze`: không có lỗi.
+- Unit test facade repository: 2/2 pass.
+- Widget test: 28/28 pass.
+- Toàn bộ test project: 56/56 pass.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
+## 2026-10-22 — Cá nhân và Ca làm việc
+
+### Đã thực hiện
+
+- Thêm route và màn Cá nhân, hoàn thiện destination cuối của Bottom Navigation.
+- Hiển thị danh tính nhân viên, vai trò, chi nhánh và quyền từ session hiện tại.
+- Mô hình hóa ca Sáng/Chiều/Tối; tính thời gian đã làm, còn lại và tiến độ theo
+  thời gian thực thay vì hardcode số giờ.
+- Thêm xác nhận đổi tài khoản/đăng xuất, xóa session local và quay về Đăng nhập.
+- Nối icon Cá nhân và Thông báo trên Home tới màn hình thật.
+- Sửa responsive màn Đăng nhập 360px được phát hiện từ luồng đăng xuất: tiêu đề,
+  tùy chọn, nội dung nút và footer không còn overflow ngang.
+
+### File liên quan
+
+- `lib/main.dart`
+- `lib/models/staff_session.dart`
+- `lib/models/demo_credentials.dart`
+- `lib/screens/login_screen.dart`
+- `lib/screens/profile_screen.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_screen.dart`
+- `lib/screens/orders_screen.dart`
+- `lib/screens/notifications_screen.dart`
+- `lib/widgets/app_bottom_navigation.dart`
+- `lib/widgets/home/home_header.dart`
+- `lib/widgets/login/`
+- `lib/widgets/profile/`
+- `test/widget_test.dart`
+- `docs/PROFILE_SHIFT_IMPLEMENTATION.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Formatter: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test: 25/25 pass, gồm responsive Cá nhân và luồng đăng xuất.
+- Toàn bộ test project: 51/51 pass, gồm unit test ca qua mốc ngày mới.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
 ## 2026-10-22 — Khu vực Mang về trên Sơ đồ bàn
 
 ### Đã thực hiện

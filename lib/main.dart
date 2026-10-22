@@ -4,6 +4,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/orders_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/table_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -26,6 +27,7 @@ class AicosApp extends StatelessWidget {
         '/tables': (_) => const TableScreen(),
         '/orders': (_) => const OrdersScreen(),
         '/notifications': (_) => const NotificationsScreen(),
+        '/profile': (_) => const ProfileScreen(),
         '/login': (_) => const LoginScreen(),
       },
     );

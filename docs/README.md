@@ -18,6 +18,8 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 - [Nghiệp vụ Chuyển/Ghép bàn, Tách/Điều chỉnh bill](TABLE_OPERATIONS_IMPLEMENTATION.md)
 - [Sửa và hủy order](ORDER_CHANGE_IMPLEMENTATION.md)
 - [Tạo đơn mang về tại quầy](TAKEAWAY_ORDER_IMPLEMENTATION.md)
+- [Cá nhân và Ca làm việc](PROFILE_SHIFT_IMPLEMENTATION.md)
+- [Đồng bộ dữ liệu Home – Bàn – Đơn hàng](SHARED_OPERATIONS_DATA_IMPLEMENTATION.md)
 - [Nhật ký tổng hợp](IMPLEMENTATION_LOG.md)
 
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và

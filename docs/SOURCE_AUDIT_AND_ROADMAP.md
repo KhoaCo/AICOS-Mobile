@@ -11,7 +11,8 @@ chung theme và có test responsive cơ bản.
 Tuy nhiên, workflow vận hành chưa khép kín. Order chưa có state machine để chuyển
 từ chờ pha chế đến phục vụ món; chưa có luồng nhận/phục vụ món; thao tác bill chỉ tạo
 pending message và không cập nhật mock state; chưa có màn Đơn hàng hoặc Thông báo.
-Dashboard còn dùng dữ liệu tĩnh tách khỏi repository nên có thể lệch với Sơ đồ bàn.
+Dashboard đã được chuyển sang facade repository dùng chung ngày 2026-10-22; phần
+còn lại cần Backend realtime hoặc polling để đồng bộ giữa nhiều thiết bị.
 
 ### Quyết định vai trò đã xác nhận
 
@@ -32,9 +33,9 @@ kiểm tra quyền độc lập trên mỗi request.
 | --- | --- | --- |
 | Framework | Flutter, Dart 3.11, Material 3 | Phù hợp, không cần đổi framework |
 | Design system | `AppTheme`, Be Vietnam Pro, Space Grotesk, bảng màu AICOS | Đã dùng khá nhất quán |
-| Navigation | Named route cho Login/Home/Bàn; `MaterialPageRoute` cho Tạo đơn/Chi tiết bàn | Hoạt động nhưng chưa có route tập trung và auth guard thực sự |
+| Navigation | Named route cho Login/Home/Bàn/Đơn hàng/Thông báo/Cá nhân; `MaterialPageRoute` cho Tạo đơn/Chi tiết bàn | Năm tab chính đã hoạt động nhưng chưa có auth guard tập trung |
 | State management | `StatefulWidget`, `ChangeNotifier`, callback | Đủ cho mock hiện tại; chưa cần thêm package mới |
-| Data layer | Singleton `DemoTableRepository`; repository riêng cho sản phẩm/order; một số static mock | Chưa có một nguồn dữ liệu duy nhất cho Dashboard, serving, payment và notification |
+| Data layer | Repository chuyên biệt và `DemoStaffOperationsRepository` làm facade Dashboard | Mock đã đồng bộ trong một process; chưa có nguồn Backend đa thiết bị |
 | Backend | Chưa kết nối | Đúng phạm vi hiện tại |
 | Test | 3 unit test và 15 widget test | Bao phủ tốt Create Order cơ bản; thiếu state transition và workflow cuối |
 
@@ -47,7 +48,7 @@ nhồi UI vào hai file này.
 
 | Module | Đã có | Còn thiếu | Vấn đề UI/UX/nghiệp vụ | Đề xuất |
 | --- | --- | --- | --- | --- |
-| 1. Dashboard | Header ca, món sẵn sàng, yêu cầu hỗ trợ, quick actions, theo dõi Bar, metric bàn | Số bàn trống, chờ pha, chờ thanh toán theo dữ liệu thật; điều hướng Đơn hàng/Thông báo | `ReadyOrder` đang dùng bàn `N04` không tồn tại; metric tĩnh và chưa tự đồng bộ sau mutation | Tạo dashboard selector từ repository; card metric theo workflow; nối quick action đến danh sách đã lọc |
+| 1. Dashboard | Header ca, QR/hỗ trợ, quick actions lọc đúng dữ liệu, Bar preview, metric dùng chung | Backend realtime/polling và trạng thái loading/error | Mock đồng bộ trong một process | Thay facade mock bằng API/realtime nhưng giữ selector UI |
 | 2. Table Management | 30 bàn, khu vực, tìm kiếm, lọc, trạng thái trống/có khách/chờ dọn, bàn mang về | Trạng thái vận hành Waiting/Serving/Payment Pending; đồng bộ tên khu vực Trong nhà/Ngoài sân/Lầu | `TableStatus` đang trộn lifecycle bàn với mô tả order trong chuỗi `description`; card không thể hiện rõ order state | Giữ lifecycle bàn riêng, thêm `TableOperationalStatus` được suy ra từ order/bill; filter theo trạng thái dẫn xuất |
 | 3. Table Detail | Thông tin phiên, thời lượng, nhiều lượt order, item/options/note, Bar/print/payment status, menu bàn/order, gọi thêm món | Lịch sử thao tác; màn/flow chuyển-ghép-tách thực; edit trực tiếp draft; phục vụ món | Screen dài; nhiều thao tác chỉ thêm chuỗi pending; bill đang gắn từng order nên chưa mô tả rõ bill chung/tách bill | Tách coordinator/controller, action history sheet và các dialog nghiệp vụ; mọi mutation đi qua repository |
 | 4. Create Order | Menu, category, tìm không dấu, size/đường/đá/topping/note/quantity, món hết hàng, tính tổng, lưu/khôi phục draft theo bàn và tạo đơn mang về nhận tại quầy | Trạng thái loading/error của catalog; lưu bền qua lần tắt app | Draft hiện sống trong memory của process | Có thể thêm local persistence hoặc API draft theo table session nếu nghiệp vụ cần |
@@ -59,17 +60,16 @@ nhồi UI vào hai file này.
 
 ## 4. Các vấn đề xuyên suốt
 
-1. **Nguồn dữ liệu chưa thống nhất:** `HomeDashboardData`, `DemoTakeawayOrders` và
-   `DemoTableRepository` có vòng đời khác nhau; mutation ở một nơi không bảo đảm
-   các màn khác cập nhật.
+1. **Nguồn dữ liệu:** Home/Bàn/Đơn hàng/Thông báo đã đồng bộ qua facade trong một
+   process; đơn mang về vẫn có repository riêng đúng domain và cần Backend chung.
 2. **Model trạng thái chưa đủ:** chưa phân biệt preparation, serving, table
    lifecycle và trạng thái trình bày của bàn.
 3. **Mock action chưa thật sự tương tác:** nhiều nút chỉ hiện SnackBar/pending text,
    chưa thay đổi domain state để demo workflow.
 4. **Thiếu reset demo:** singleton repository biến đổi xuyên suốt phiên nhưng không
    có API reset; test và demo lặp lại có thể phụ thuộc trạng thái trước đó.
-5. **Navigation chưa hoàn chỉnh:** ba tab Đơn hàng, Thông báo, Cá nhân vẫn là
-   placeholder; chưa có session/permission guard.
+5. **Navigation:** năm tab chính đã có màn thật; vẫn chưa có auth guard tập trung
+   và phục hồi token/session sau khi khởi động lại ứng dụng.
 6. **Thiếu loading/error/empty đồng bộ:** Create Order có đủ nhất; các module danh
    sách khác chủ yếu chỉ có empty state.
 7. **Khả năng thay Backend:** đã có repository interface cho submit order nhưng
@@ -89,7 +89,8 @@ phần bàn, dashboard, serving, bill và notification vẫn phụ thuộc trự
 5. Hoàn thiện Bill & Payment mock: tiền mặt/QR, pending/failure/success/duplicate,
    đóng bill và kết thúc phiên bàn đúng điều kiện. Đã triển khai bản mock đầu tiên
    ngày 2026-10-21.
-6. Tính lại Dashboard từ cùng nguồn dữ liệu và nối các quick action.
+6. Tính lại Dashboard từ cùng nguồn dữ liệu và nối các quick action. Đã triển
+   khai bản mock ngày 2026-10-22.
 
 Kết quả P0 phải demo được:
 
@@ -159,7 +160,7 @@ Không đề xuất đổi framework, cấu hình Gradle hoặc viết lại cá
 ## 7. Baseline kiểm tra
 
 - `flutter analyze`: không có lỗi.
-- `flutter test --no-pub`: 18/18 test pass.
+- `flutter test --no-pub`: 56/56 test pass tại lần cập nhật 2026-10-22.
 - Test hiện có bao phủ login, Home responsive, bảng bàn/mang về, Table Detail,
   Create Order, customization, retry và idempotency cơ bản.
 - Chưa có test cho serving, notification, payment transition, reset demo, draft

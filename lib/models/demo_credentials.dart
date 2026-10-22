@@ -13,8 +13,15 @@ class DemoAccount {
   final String name;
   final StaffRole role;
 
-  StaffSession toSession() =>
-      StaffSession(staffCode: account, staffName: name, role: role);
+  StaffSession toSession({
+    String branchName = 'AICOS Coffee · Nguyễn Huệ (Q.1)',
+  }) => StaffSession(
+    staffCode: account,
+    staffName: name,
+    role: role,
+    branchName: branchName,
+    shift: StaffShift.current(),
+  );
 }
 
 abstract final class DemoCredentials {

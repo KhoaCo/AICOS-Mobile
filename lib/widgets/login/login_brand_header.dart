@@ -109,37 +109,40 @@ class _BrandTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(
-          'AICOS STAFF',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 28,
-            height: 36 / 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -.7,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.secondaryContainer.withValues(alpha: .4),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: const Text(
-            'POS',
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'AICOS STAFF',
             style: TextStyle(
-              color: AppColors.onSecondaryContainer,
-              fontSize: 11,
-              height: 14 / 11,
+              color: AppColors.primary,
+              fontSize: 28,
+              height: 36 / 28,
               fontWeight: FontWeight.w700,
+              letterSpacing: -.7,
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppColors.secondaryContainer.withValues(alpha: .4),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              'POS',
+              style: TextStyle(
+                color: AppColors.onSecondaryContainer,
+                fontSize: 11,
+                height: 14 / 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

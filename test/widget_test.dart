@@ -7,6 +7,7 @@ import 'package:aicos_mobile/repositories/mock_order_repository.dart';
 import 'package:aicos_mobile/repositories/demo_session_repository.dart';
 import 'package:aicos_mobile/repositories/demo_serving_repository.dart';
 import 'package:aicos_mobile/repositories/demo_notification_repository.dart';
+import 'package:aicos_mobile/repositories/demo_staff_operations_repository.dart';
 import 'package:aicos_mobile/repositories/demo_order_change_repository.dart';
 import 'package:aicos_mobile/repositories/demo_table_operations_repository.dart';
 import 'package:aicos_mobile/repositories/demo_takeaway_order_repository.dart';
@@ -16,6 +17,7 @@ import 'package:aicos_mobile/theme/app_theme.dart';
 import 'package:aicos_mobile/widgets/create_order/floating_cart_bar.dart';
 import 'package:aicos_mobile/widgets/create_order/order_submission_dialog.dart';
 import 'package:aicos_mobile/widgets/home/responsive_two_column_wrap.dart';
+import 'package:aicos_mobile/widgets/home/bar_order_card.dart';
 import 'package:aicos_mobile/widgets/table_detail/order_round_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ void main() {
     DemoOrderChangeRepository.instance.resetDemoData();
     DemoTableOperationsRepository.instance.resetDemoData();
     DemoTakeawayOrderRepository.instance.resetDemoData();
+    DemoStaffOperationsRepository.instance.resetDemoData();
   });
 
   testWidgets('starts at login before opening protected staff screens', (
@@ -143,6 +146,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Đã tiếp nhận'), findsOneWidget);
     expect(find.text('Đã tiếp nhận yêu cầu tại bàn S03.'), findsOneWidget);
+
+    await tester.tap(find.text('Bàn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trang chủ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tiếp nhận'), findsOneWidget);
+  });
+
+  testWidgets('home quick actions open filtered operational data', (
+    tester,
+  ) async {
+    _startDemoAccount('NV1024');
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+
+    await tester.scrollUntilVisible(find.text('Bill chờ thanh toán'), 180);
+    await tester.tap(find.text('Bill chờ thanh toán'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bill chờ thanh toán ('), findsOneWidget);
+    expect(find.textContaining('Còn '), findsWidgets);
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+
+    final createOrderAction = find.text('Tạo đơn mới');
+    await tester.ensureVisible(createOrderAction);
+    await tester.pumpAndSettle();
+    await tester.tap(createOrderAction);
+    await tester.pumpAndSettle();
+    expect(find.text('Trống (14)'), findsOneWidget);
+    expect(find.text('S01'), findsOneWidget);
+    expect(find.text('S02'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('new waiting order appears in the orders screen', (tester) async {
+    const order = TableOrderRound(
+      code: '#BK-SYNC',
+      itemCount: 1,
+      barStatus: BarOrderStatus.waiting,
+      amount: 35000,
+      orderedAt: '17:20',
+      items: [
+        OrderItem(
+          name: 'Phin Sữa Đá',
+          quantity: 1,
+          unitPrice: 35000,
+          options: 'Size M',
+          status: OrderItemStatus.waiting,
+        ),
+      ],
+    );
+    DemoTableRepository.instance.saveSubmittedOrder(
+      tableCode: 'S01',
+      guestCount: 2,
+      order: order,
+    );
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/orders'));
+
+    await tester.tap(find.textContaining('Chờ Bar ('));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('#BK-SYNC'), findsOneWidget);
+    expect(
+      DemoTableRepository.instance
+          .findByCode('S01')!
+          .orders
+          .any((item) => item.code == '#BK-SYNC'),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('opens and closes ready order detail sheet', (tester) async {
@@ -156,6 +229,28 @@ void main() {
     expect(find.text('Chi tiết món đã hoàn thành'), findsNothing);
   });
 
+  testWidgets('limits Bar preview and opens the complete synchronized list', (
+    tester,
+  ) async {
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+
+    final viewAll = find.byKey(const ValueKey('bar-orders-view-all'));
+    await tester.ensureVisible(viewAll);
+    await tester.drag(
+      find.byKey(const ValueKey('home-dashboard-scroll')),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BarOrderCard), findsNWidgets(2));
+
+    tester.widget<TextButton>(viewAll).onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Order đang xử lý tại Bar ('), findsOneWidget);
+    expect(find.byType(BarOrderCard), findsAtLeast(3));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('logs in with the local demo account', (tester) async {
     await tester.pumpWidget(const AicosApp());
 
@@ -167,6 +262,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.text('AICOS Staff · Thu ngân'), findsOneWidget);
+  });
+
+  testWidgets('shows the signed-in cashier profile on supported widths', (
+    tester,
+  ) async {
+    _startDemoAccount('NV1024');
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await tester.tap(find.text('Cá nhân'));
+    await tester.pumpAndSettle();
+
+    for (final width in [360.0, 393.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pump();
+
+      expect(find.text('Tài khoản và ca làm việc'), findsOneWidget);
+      expect(find.text('Thùy Linh'), findsOneWidget);
+      expect(find.text('Mã nhân viên · NV1024'), findsOneWidget);
+      expect(find.text('Thu ngân'), findsOneWidget);
+      expect(find.text('AICOS Coffee · Nguyễn Huệ (Q.1)'), findsOneWidget);
+      expect(find.text('Phát hành và in bill'), findsOneWidget);
+      expect(find.text('Xác nhận thanh toán'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('confirms logout and returns to login', (tester) async {
+    _startDemoAccount('NV1024');
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/profile'));
+
+    final logoutAction = find.byKey(const ValueKey('profile-logout-action'));
+    await tester.ensureVisible(logoutAction);
+    await tester.pumpAndSettle();
+    await tester.tap(logoutAction);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Bạn có chắc muốn đăng xuất khỏi AICOS Staff?'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Đăng xuất'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Đăng nhập ca làm việc'), findsOneWidget);
+    expect(DemoSessionRepository.instance.session, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('navigates to tables and combines search with status filter', (

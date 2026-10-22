@@ -174,6 +174,14 @@ class ServingTaskCard extends StatelessWidget {
         icon: Icons.check_circle_outline,
         label: 'Đã phục vụ tại bàn',
       ),
+      OrderItemStatus.waiting => const _InfoLabel(
+        icon: Icons.hourglass_empty,
+        label: 'Đang chờ Bar tiếp nhận',
+      ),
+      OrderItemStatus.preparing => const _InfoLabel(
+        icon: Icons.coffee_maker_outlined,
+        label: 'Bar đang pha chế',
+      ),
       _ => const SizedBox.shrink(),
     };
   }

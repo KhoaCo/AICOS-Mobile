@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../../models/home_dashboard_data.dart';
 import '../../theme/app_theme.dart';
+import 'bar_order_card.dart';
 
 class BarOrdersSection extends StatelessWidget {
   const BarOrdersSection({
     required this.orders,
+    required this.totalCount,
     required this.onView,
+    required this.onViewAll,
     super.key,
   });
 
   final List<BarOrder> orders;
+  final int totalCount;
   final ValueChanged<BarOrder> onView;
+  final VoidCallback onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +42,7 @@ class BarOrdersSection extends StatelessWidget {
               ),
             ),
             Text(
-              '${orders.length} đơn',
+              '$totalCount đơn',
               style: const TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 11,
@@ -46,133 +51,21 @@ class BarOrdersSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 9),
-        ...orders.map(
-          (order) => Padding(
+        for (final order in orders)
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                onTap: () => onView(order),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.outlineVariant.withValues(alpha: .45),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 19,
-                        backgroundColor: order.isPreparing
-                            ? AppColors.primary.withValues(alpha: .1)
-                            : AppColors.secondaryFixed.withValues(alpha: .6),
-                        child: Icon(
-                          order.isPreparing
-                              ? Icons.blender_outlined
-                              : Icons.hourglass_empty,
-                          size: 20,
-                          color: order.isPreparing
-                              ? AppColors.primary
-                              : AppColors.secondary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  'Bàn ${order.tableCode}',
-                                  style: const TextStyle(
-                                    color: AppColors.primary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  order.orderCode,
-                                  style: const TextStyle(
-                                    color: AppColors.onSurfaceVariant,
-                                    fontFamily: 'SpaceGrotesk',
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: order.isPreparing
-                                        ? AppColors.primary.withValues(
-                                            alpha: .1,
-                                          )
-                                        : AppColors.secondaryFixed.withValues(
-                                            alpha: .55,
-                                          ),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    order.status,
-                                    style: TextStyle(
-                                      color: order.isPreparing
-                                          ? AppColors.primary
-                                          : AppColors.secondary,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              order.summary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Column(
-                        children: [
-                          Text(
-                            order.timeLabel,
-                            style: const TextStyle(
-                              color: AppColors.outline,
-                              fontSize: 9,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Icon(
-                            Icons.visibility_outlined,
-                            color: AppColors.primary,
-                            size: 19,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            child: BarOrderCard(order: order, onPressed: () => onView(order)),
+          ),
+        if (totalCount > orders.length)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const ValueKey('bar-orders-view-all'),
+              onPressed: onViewAll,
+              icon: const Icon(Icons.list_alt_outlined, size: 18),
+              label: Text('Xem tất cả ($totalCount)'),
             ),
           ),
-        ),
       ],
     );
   }

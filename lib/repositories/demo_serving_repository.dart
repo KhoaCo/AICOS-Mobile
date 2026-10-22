@@ -23,9 +23,7 @@ class DemoServingRepository extends ChangeNotifier {
       for (final order in table.orders) {
         for (var index = 0; index < order.items.length; index++) {
           final item = order.items[index];
-          if (item.status != OrderItemStatus.ready &&
-              item.status != OrderItemStatus.serving &&
-              item.status != OrderItemStatus.served) {
+          if (item.status == OrderItemStatus.cancelled) {
             continue;
           }
           final task = ServingTask(

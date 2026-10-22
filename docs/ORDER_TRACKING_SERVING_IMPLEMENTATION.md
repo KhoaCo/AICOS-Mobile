@@ -28,7 +28,8 @@ trả hoặc xác nhận đã phục vụ.
 
 ## UI
 
-- Ba filter ngang: `Sẵn sàng phục vụ`, `Đang phục vụ`, `Đã phục vụ`.
+- Năm filter ngang: `Chờ Bar`, `Đang pha chế`, `Sẵn sàng phục vụ`,
+  `Đang phục vụ`, `Đã phục vụ`.
 - Card hiển thị bàn, order, món, số lượng, tùy chỉnh, ghi chú và người nhận.
 - `Nhận phục vụ món` là CTA chính cho món sẵn sàng.
 - `Không thể phục vụ` trả món về danh sách sẵn sàng.
@@ -40,6 +41,9 @@ trả hoặc xác nhận đã phục vụ.
 Card món sẵn sàng và metric món/order đã xong trên Home được lấy từ cùng serving
 repository. Dữ liệu tĩnh bàn `N04` trước đây đã được loại bỏ.
 
+Order vừa tạo ở màn Tạo đơn được lưu vào `DemoTableRepository`; màn Đơn hàng đọc
+cùng danh sách item nên order xuất hiện ngay trong filter `Chờ Bar`.
+
 ## File liên quan
 
 - `lib/models/table_model.dart`
@@ -47,6 +51,7 @@ repository. Dữ liệu tĩnh bàn `N04` trước đây đã được loại b�
 - `lib/models/demo_table_repository.dart`
 - `lib/models/home_dashboard_data.dart`
 - `lib/repositories/demo_serving_repository.dart`
+- `lib/repositories/demo_staff_operations_repository.dart`
 - `lib/repositories/mock_order_repository.dart`
 - `lib/screens/orders_screen.dart`
 - `lib/screens/home_screen.dart`
@@ -76,4 +81,4 @@ repository. Dữ liệu tĩnh bàn `N04` trước đây đã được loại b�
 
 - `flutter analyze`: không có lỗi sau bước compile đầu tiên.
 - Widget test nhận nhiệm vụ và xác nhận đã phục vụ: pass.
-- `flutter test --no-pub`: 21/21 test pass.
+- `flutter test --no-pub`: 56/56 test pass sau khi bổ sung đồng bộ order mới.

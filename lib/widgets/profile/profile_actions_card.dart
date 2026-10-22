@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
+
+class ProfileActionsCard extends StatelessWidget {
+  const ProfileActionsCard({
+    required this.onSwitchAccount,
+    required this.onLogout,
+    super.key,
+  });
+
+  final VoidCallback onSwitchAccount;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            key: const ValueKey('profile-switch-account-action'),
+            leading: const Icon(Icons.switch_account_outlined),
+            title: const Text('Đổi tài khoản'),
+            subtitle: const Text('Kết thúc phiên hiện tại và đăng nhập lại'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onSwitchAccount,
+          ),
+          const Divider(height: 1, indent: 56),
+          ListTile(
+            key: const ValueKey('profile-logout-action'),
+            leading: const Icon(Icons.logout, color: AppColors.error),
+            title: const Text(
+              'Đăng xuất',
+              style: TextStyle(color: AppColors.error),
+            ),
+            subtitle: const Text('Thoát khỏi AICOS Staff trên thiết bị này'),
+            trailing: const Icon(Icons.chevron_right, color: AppColors.error),
+            onTap: onLogout,
+          ),
+        ],
+      ),
+    );
+  }
+}

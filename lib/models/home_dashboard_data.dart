@@ -1,6 +1,3 @@
-import 'demo_table_repository.dart';
-import 'table_model.dart';
-
 enum SupportRequestType { service, changeTable }
 
 enum SupportRequestStatus { pending, accepted }
@@ -98,25 +95,4 @@ abstract final class HomeDashboardData {
       type: SupportRequestType.service,
     ),
   ];
-
-  static List<BarOrder> get barOrders {
-    final repository = DemoTableRepository.instance;
-    final sources = [
-      (repository.findByCode('S03')!, 0, '2 phút trước'),
-      (repository.findByCode('S02')!, 1, '4 phút trước'),
-    ];
-    return sources.map((source) {
-      final order = source.$1.orders[source.$2];
-      return BarOrder(
-        tableCode: source.$1.code,
-        orderCode: order.code,
-        status: order.barStatus.label,
-        summary: '${order.itemCount} món',
-        timeLabel: source.$3,
-        isPreparing: order.barStatus == BarOrderStatus.preparing,
-      );
-    }).toList();
-  }
-
-  static const newGuestTableCount = 1;
 }

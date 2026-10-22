@@ -5,21 +5,25 @@ import '../models/home_dashboard_data.dart';
 import '../models/qr_order_request.dart';
 import '../models/staff_session.dart';
 import '../models/table_model.dart';
-import '../repositories/demo_serving_repository.dart';
-import '../repositories/demo_notification_repository.dart';
 import '../repositories/demo_session_repository.dart';
+import '../repositories/demo_staff_operations_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/home/bar_orders_section.dart';
+import '../widgets/home/bar_order_card.dart';
 import '../widgets/home/dashboard_queue_sheet.dart';
 import '../widgets/home/home_header.dart';
 import '../widgets/home/operations_section.dart';
 import '../widgets/home/order_detail_sheet.dart';
+import '../widgets/home/pending_payments_sheet.dart';
 import '../widgets/home/quick_actions_section.dart';
 import '../widgets/home/qr_order_detail_sheet.dart';
 import '../widgets/home/qr_orders_section.dart';
 import '../widgets/home/ready_order_card.dart';
 import '../widgets/home/support_requests_section.dart';
+import 'orders_screen.dart';
+import 'table_detail_screen.dart';
+import 'table_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,10 +33,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late List<SupportRequest> _requests;
-  late List<QrOrderRequest> _qrOrders;
-  final _tableRepository = DemoTableRepository.instance;
-  final _servingRepository = DemoServingRepository.instance;
+  final _operations = DemoStaffOperationsRepository.instance;
 
   StaffRole get _role =>
       DemoSessionRepository.instance.session?.role ?? StaffRole.waiter;
@@ -40,41 +41,35 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _requests = List.of(HomeDashboardData.supportRequests);
-    _qrOrders = DemoQrOrders.build();
-    _tableRepository.addListener(_refreshTables);
+    _operations.addListener(_refresh);
   }
 
   @override
   void dispose() {
-    _tableRepository.removeListener(_refreshTables);
+    _operations.removeListener(_refresh);
     super.dispose();
   }
 
-  void _refreshTables() => setState(() {});
-
-  int get _pendingSupportCount => _requests
-      .where((request) => request.status == SupportRequestStatus.pending)
-      .length;
+  void _refresh() => setState(() {});
 
   void _acceptRequest(int index) {
-    setState(() {
-      _requests[index] = _requests[index].copyWith(
-        status: SupportRequestStatus.accepted,
-      );
-    });
-    _showMessage('Đã tiếp nhận yêu cầu tại bàn ${_requests[index].tableCode}.');
+    final requests = _operations.supportRequests;
+    if (index < 0 || index >= requests.length) return;
+    final request = requests[index];
+    if (_operations.acceptSupportRequest(index)) {
+      _showMessage('Đã tiếp nhận yêu cầu tại bàn ${request.tableCode}.');
+    }
   }
 
   void _acceptQrOrder(int index) {
-    setState(() {
-      _qrOrders[index] = _qrOrders[index].copyWith(
-        status: QrOrderStatus.accepted,
+    final orders = _operations.qrOrders;
+    if (index < 0 || index >= orders.length) return;
+    final order = orders[index];
+    if (_operations.acceptQrOrder(order.code)) {
+      _showMessage(
+        'Đã tiếp nhận ${order.code} tại bàn ${order.tableCode}. Đơn chưa tự chuyển trạng thái Bar.',
       );
-    });
-    _showMessage(
-      'Đã tiếp nhận ${_qrOrders[index].code} tại bàn ${_qrOrders[index].tableCode}. Đơn chưa tự chuyển trạng thái Bar.',
-    );
+    }
   }
 
   void _showQrOrder(QrOrderRequest order) {
@@ -90,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showAllQrOrders() {
+    final orders = _operations.qrOrders;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -101,9 +97,9 @@ class _HomeScreenState extends State<HomeScreen> {
         heightFactor: .82,
         child: DashboardQueueSheet(
           title: 'Tất cả đơn QR',
-          itemCount: _qrOrders.length,
+          itemCount: orders.length,
           itemBuilder: (sheetContext, index) {
-            final order = _qrOrders[index];
+            final order = orders[index];
             return QrOrderCard(
               order: order,
               onView: () {
@@ -122,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showAllSupportRequests() {
+    final requests = _operations.supportRequests;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -133,9 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
         heightFactor: .82,
         child: DashboardQueueSheet(
           title: 'Tất cả yêu cầu',
-          itemCount: _requests.length,
+          itemCount: requests.length,
           itemBuilder: (sheetContext, index) {
-            final request = _requests[index];
+            final request = requests[index];
             return SupportRequestCard(
               request: request,
               onPressed: () {
@@ -166,12 +163,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   ReadyOrder? get _readyOrder {
-    final readyTasks = _servingRepository.tasks
-        .where((task) => task.item.status == OrderItemStatus.ready)
-        .toList();
+    final readyTasks = _operations.readyItems;
     if (readyTasks.isEmpty) return null;
     final task = readyTasks.first;
-    final table = _tableRepository.findByCode(task.tableCode);
+    final table = DemoTableRepository.instance.findByCode(task.tableCode);
     final order = table?.orders
         .where((item) => item.code == task.orderCode)
         .firstOrNull;
@@ -212,6 +207,79 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _showAllBarOrders() {
+    final orders = _operations.barOrders;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .82,
+        child: DashboardQueueSheet(
+          title: 'Order đang xử lý tại Bar',
+          itemCount: orders.length,
+          itemBuilder: (sheetContext, index) => BarOrderCard(
+            order: orders[index],
+            onPressed: () {
+              Navigator.pop(sheetContext);
+              _showBarOrder(orders[index]);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openFilteredTables(TableStatus status) {
+    Navigator.pushReplacement<void, void>(
+      context,
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/tables'),
+        builder: (_) => TableScreen(initialStatus: status),
+      ),
+    );
+  }
+
+  void _openReadyOrders() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/orders'),
+        builder: (_) =>
+            const OrdersScreen(initialStatus: OrderItemStatus.ready),
+      ),
+    );
+  }
+
+  void _showPendingPayments() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: .82,
+        child: PendingPaymentsSheet(
+          tables: _operations.pendingPaymentTables,
+          onSelected: (table) {
+            Navigator.pop(sheetContext);
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TableDetailScreen(tableCode: table.code),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   void _selectNavigation(int index) {
     if (index == 0) return;
     if (index == 1) {
@@ -226,18 +294,30 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.pushReplacementNamed(context, '/notifications');
       return;
     }
-    _showUnavailable(
-      ['Trang chủ', 'Bàn', 'Đơn hàng', 'Thông báo', 'Cá nhân'][index],
-    );
+    if (index == 4) {
+      Navigator.pushReplacementNamed(context, '/profile');
+    }
   }
 
   void _handleQuickAction(String action) {
+    if (action == 'Tạo đơn mới') {
+      _openFilteredTables(TableStatus.vacant);
+      return;
+    }
     if (action == 'Sơ đồ bàn') {
       Navigator.pushReplacementNamed(context, '/tables');
       return;
     }
     if (action == 'Món cần phục vụ') {
-      Navigator.pushNamed(context, '/orders');
+      _openReadyOrders();
+      return;
+    }
+    if (action == 'Bill chờ thanh toán') {
+      _showPendingPayments();
+      return;
+    }
+    if (action == 'Đổi / Gộp bàn') {
+      _openFilteredTables(TableStatus.occupied);
       return;
     }
     _showUnavailable(action);
@@ -246,17 +326,25 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final readyOrder = _readyOrder;
-    final readyTasks = _servingRepository.tasks
-        .where((task) => task.item.status == OrderItemStatus.ready)
-        .toList();
+    final readyTasks = _operations.readyItems;
+    final qrOrders = _operations.qrOrders;
+    final supportRequests = _operations.supportRequests;
+    final barOrders = _operations.barOrders;
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            HomeHeader(onUnavailable: _showUnavailable, roleLabel: _role.label),
+            HomeHeader(
+              onNotifications: () =>
+                  Navigator.pushReplacementNamed(context, '/notifications'),
+              onProfile: () =>
+                  Navigator.pushReplacementNamed(context, '/profile'),
+              roleLabel: _role.label,
+            ),
             Expanded(
               child: SingleChildScrollView(
+                key: const ValueKey('home-dashboard-scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,14 +357,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 20),
                     ],
                     QrOrdersSection(
-                      orders: _qrOrders,
+                      orders: qrOrders,
                       onView: _showQrOrder,
                       onAccept: _acceptQrOrder,
                       onViewAll: _showAllQrOrders,
                     ),
                     const SizedBox(height: 20),
                     SupportRequestsSection(
-                      requests: _requests,
+                      requests: supportRequests,
                       onAccept: _acceptRequest,
                       onChangeTable: (_) =>
                           Navigator.pushReplacementNamed(context, '/tables'),
@@ -289,12 +377,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 20),
                     BarOrdersSection(
-                      orders: HomeDashboardData.barOrders,
+                      orders: barOrders.take(2).toList(),
+                      totalCount: barOrders.length,
                       onView: _showBarOrder,
+                      onViewAll: _showAllBarOrders,
                     ),
                     const SizedBox(height: 12),
                     OperationsSection(
-                      pendingSupportCount: _pendingSupportCount,
+                      pendingSupportCount: _operations.pendingSupportCount,
                       completedItemCount: readyTasks.fold(
                         0,
                         (sum, task) => sum + task.item.quantity,
@@ -303,10 +393,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           .map((task) => task.orderCode)
                           .toSet()
                           .length,
-                      occupiedTableCount: _tableRepository.countByStatus(
-                        TableStatus.occupied,
-                      ),
-                      totalTableCount: _tableRepository.tables.length,
+                      newGuestTableCount: _operations.newGuestTableCount,
+                      occupiedTableCount: _operations.occupiedTableCount,
+                      totalTableCount: _operations.totalTableCount,
                     ),
                     const SizedBox(height: 20),
                     _ShiftNote(role: _role),
@@ -319,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: AppBottomNavigation(
         selectedIndex: 0,
-        notificationCount: DemoNotificationRepository.instance.unreadCount,
+        notificationCount: _operations.unreadNotificationCount,
         onSelected: _selectNavigation,
       ),
     );

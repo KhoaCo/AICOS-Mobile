@@ -4,12 +4,14 @@ import '../../theme/app_theme.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
-    required this.onUnavailable,
+    required this.onNotifications,
+    required this.onProfile,
     required this.roleLabel,
     super.key,
   });
 
-  final VoidCallback onUnavailable;
+  final VoidCallback onNotifications;
+  final VoidCallback onProfile;
   final String roleLabel;
 
   @override
@@ -68,7 +70,7 @@ class HomeHeader extends StatelessWidget {
                   children: [
                     IconButton(
                       tooltip: 'Thông báo',
-                      onPressed: onUnavailable,
+                      onPressed: onNotifications,
                       icon: const Icon(Icons.notifications_outlined),
                     ),
                     const Positioned(
@@ -87,7 +89,7 @@ class HomeHeader extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Cá nhân',
-                  onPressed: onUnavailable,
+                  onPressed: onProfile,
                   icon: const CircleAvatar(
                     radius: 17,
                     backgroundColor: AppColors.primaryFixed,

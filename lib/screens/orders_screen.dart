@@ -13,7 +13,9 @@ import '../widgets/serving/serving_task_card.dart';
 import '../widgets/serving/serving_task_detail_sheet.dart';
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  const OrdersScreen({this.initialStatus = OrderItemStatus.ready, super.key});
+
+  final OrderItemStatus initialStatus;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -21,7 +23,7 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final _servingRepository = DemoServingRepository.instance;
-  var _selectedStatus = OrderItemStatus.ready;
+  late OrderItemStatus _selectedStatus;
 
   StaffSession? get _session => DemoSessionRepository.instance.session;
   String get _staffName => _session?.staffName ?? 'Nhân viên demo';
@@ -30,6 +32,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedStatus = widget.initialStatus;
     _servingRepository.addListener(_refresh);
   }
 
@@ -126,10 +129,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       Navigator.pushReplacementNamed(context, '/tables');
     } else if (index == 3) {
       Navigator.pushReplacementNamed(context, '/notifications');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Màn hình này chưa được triển khai.')),
-      );
+    } else if (index == 4) {
+      Navigator.pushReplacementNamed(context, '/profile');
     }
   }
 

@@ -16,7 +16,9 @@ import '../widgets/tables/takeaway_order_card.dart';
 import '../widgets/tables/takeaway_order_detail_sheet.dart';
 
 class TableScreen extends StatefulWidget {
-  const TableScreen({super.key});
+  const TableScreen({this.initialStatus, super.key});
+
+  final TableStatus? initialStatus;
 
   @override
   State<TableScreen> createState() => _TableScreenState();
@@ -35,6 +37,7 @@ class _TableScreenState extends State<TableScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedStatus = widget.initialStatus;
     _repository.addListener(_refresh);
     _takeawayRepository.addListener(_refresh);
   }
@@ -180,10 +183,8 @@ class _TableScreenState extends State<TableScreen> {
       Navigator.pushReplacementNamed(context, '/orders');
     } else if (index == 3) {
       Navigator.pushReplacementNamed(context, '/notifications');
-    } else if (index != 1) {
-      _showMessage(
-        '${['Trang chủ', 'Bàn', 'Đơn hàng', 'Thông báo', 'Cá nhân'][index]} chưa có màn hình.',
-      );
+    } else if (index == 4) {
+      Navigator.pushReplacementNamed(context, '/profile');
     }
   }
 
