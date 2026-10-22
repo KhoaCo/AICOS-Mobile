@@ -20,13 +20,16 @@ class OrderRoundCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompleted = order.barStatus == BarOrderStatus.completed;
+    final isCancelled = order.isCancelled;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isCompleted
+          color: isCancelled
+              ? AppColors.error.withValues(alpha: .35)
+              : isCompleted
               ? AppColors.outlineVariant.withValues(alpha: .45)
               : AppColors.secondaryContainer,
         ),
@@ -42,7 +45,9 @@ class OrderRoundCard extends StatelessWidget {
                 height: 22,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isCompleted
+                  color: isCancelled
+                      ? AppColors.errorContainer
+                      : isCompleted
                       ? AppColors.tertiaryFixed
                       : AppColors.secondaryFixed,
                   borderRadius: BorderRadius.circular(5),
@@ -50,7 +55,9 @@ class OrderRoundCard extends StatelessWidget {
                 child: Text(
                   '${index + 1}',
                   style: TextStyle(
-                    color: isCompleted
+                    color: isCancelled
+                        ? AppColors.error
+                        : isCompleted
                         ? AppColors.tertiary
                         : AppColors.secondary,
                     fontSize: 11,
@@ -77,6 +84,27 @@ class OrderRoundCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
+              if (isCancelled) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorContainer,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'ĐÃ HỦY',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+              ],
               PopupMenuButton<OrderRoundAction>(
                 tooltip: 'Thao tác lượt ${index + 1}',
                 padding: EdgeInsets.zero,
@@ -412,7 +440,9 @@ class _OrderItemRow extends StatelessWidget {
               Text(
                 item.status.label,
                 style: TextStyle(
-                        color: item.status == OrderItemStatus.served
+                  color: item.status == OrderItemStatus.cancelled
+                      ? AppColors.error
+                      : item.status == OrderItemStatus.served
                       ? AppColors.tertiary
                       : AppColors.secondary,
                   fontSize: 8,

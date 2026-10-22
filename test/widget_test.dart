@@ -1,11 +1,15 @@
 import 'package:aicos_mobile/main.dart';
 import 'package:aicos_mobile/models/demo_credentials.dart';
+import 'package:aicos_mobile/models/demo_table_repository.dart';
 import 'package:aicos_mobile/models/order_creation_models.dart';
 import 'package:aicos_mobile/models/table_model.dart';
 import 'package:aicos_mobile/repositories/mock_order_repository.dart';
 import 'package:aicos_mobile/repositories/demo_session_repository.dart';
 import 'package:aicos_mobile/repositories/demo_serving_repository.dart';
 import 'package:aicos_mobile/repositories/demo_notification_repository.dart';
+import 'package:aicos_mobile/repositories/demo_order_change_repository.dart';
+import 'package:aicos_mobile/repositories/demo_table_operations_repository.dart';
+import 'package:aicos_mobile/repositories/demo_takeaway_order_repository.dart';
 import 'package:aicos_mobile/screens/create_order_screen.dart';
 import 'package:aicos_mobile/screens/table_detail_screen.dart';
 import 'package:aicos_mobile/theme/app_theme.dart';
@@ -17,6 +21,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  tearDown(() {
+    DemoSessionRepository.instance.clear();
+    DemoTableRepository.instance.resetDemoData();
+    DemoServingRepository.instance.resetDemoData();
+    DemoNotificationRepository.instance.resetDemoData();
+    DemoOrderChangeRepository.instance.resetDemoData();
+    DemoTableOperationsRepository.instance.resetDemoData();
+    DemoTakeawayOrderRepository.instance.resetDemoData();
+  });
+
   testWidgets('starts at login before opening protected staff screens', (
     tester,
   ) async {
@@ -39,12 +53,12 @@ void main() {
     await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
     expect(find.textContaining('AICOS Staff'), findsOneWidget);
     expect(find.text('Đơn QR mới'), findsOneWidget);
-    expect(find.text('KHÁCH ORDER QUA QR'), findsOneWidget);
+    expect(find.text('KHÁCH ORDER QUA QR'), findsWidgets);
     expect(find.text('Cần xử lý ngay'), findsOneWidget);
     expect(find.text('Theo dõi order tại Bar'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Xem đơn'), 180);
-    await tester.tap(find.text('Xem đơn'));
+    await tester.scrollUntilVisible(find.text('Xem đơn').first, 180);
+    await tester.tap(find.text('Xem đơn').first);
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết đơn QR'), findsOneWidget);
     expect(find.text('Khách order qua QR'), findsOneWidget);
@@ -122,7 +136,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
-    await tester.tap(find.text('Tiếp nhận'));
+    final acceptButton = find.widgetWithText(FilledButton, 'Tiếp nhận').last;
+    await tester.ensureVisible(acceptButton);
+    await tester.pumpAndSettle();
+    await tester.tap(acceptButton);
     await tester.pumpAndSettle();
     expect(find.text('Đã tiếp nhận'), findsOneWidget);
     expect(find.text('Đã tiếp nhận yêu cầu tại bàn S03.'), findsOneWidget);
@@ -203,6 +220,104 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('shows takeaway as a table-map area on supported widths', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    for (final width in [360.0, 393.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+      await tester.pump();
+
+      expect(find.text('MANG VỀ (NHẬN TẠI QUẦY)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('takeaway-area-view')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('takeaway-area-create')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('opens takeaway list from the table-map area card', (
+    tester,
+  ) async {
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+
+    await tester.tap(find.byKey(const ValueKey('takeaway-area-view')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ĐƠN MANG VỀ'), findsOneWidget);
+    expect(find.text('MV-901'), findsOneWidget);
+    expect(find.text('MV-902'), findsOneWidget);
+    expect(find.text('MV-903'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opens takeaway creation from the table-map area card', (
+    tester,
+  ) async {
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+
+    await tester.tap(find.byKey(const ValueKey('takeaway-area-create')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tạo đơn mang về'), findsOneWidget);
+    expect(find.text('Nhận tại quầy · Không giao hàng'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('creates a counter-pickup takeaway order from takeaway tab', (
+    tester,
+  ) async {
+    await _usePhoneViewport(tester);
+    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+
+    await tester.ensureVisible(find.text('Mang về (3)'));
+    await tester.tap(find.text('Mang về (3)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tạo đơn mang về · Nhận tại quầy'), findsOneWidget);
+    await tester.tap(find.text('Tạo đơn mang về · Nhận tại quầy'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tạo đơn mang về'), findsOneWidget);
+    expect(find.text('Nhận tại quầy · Không giao hàng'), findsOneWidget);
+    await tester.tap(find.byTooltip('Chọn Phin Sữa Đá Đậm Vị'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Thêm vào giỏ'));
+    await tester.tap(find.text('Thêm vào giỏ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem giỏ hàng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận đơn'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thông tin nhận món'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Anh Nam');
+    await tester.tap(find.text('Tiếp tục xác nhận đơn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đơn mang về · Nhận tại quầy'), findsOneWidget);
+    expect(find.textContaining('Anh Nam'), findsOneWidget);
+    await tester.tap(find.text('Xác nhận gửi Bar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Đã tạo đơn mang về!'), findsOneWidget);
+    expect(find.textContaining('MV-904'), findsOneWidget);
+    expect(find.textContaining('Mã nhận A15'), findsOneWidget);
+    await tester.tap(find.text('Về danh sách mang về'));
+    await tester.pumpAndSettle();
+    expect(find.text('MV-904'), findsOneWidget);
+    expect(find.text('Mang về (4)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows selected table data and marks a cleaning table vacant', (
     tester,
   ) async {
@@ -279,7 +394,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tapAt(const Offset(8, 300));
     await tester.pumpAndSettle();
-    expect(find.text('THAO TÁC ĐANG CHỜ XỬ LÝ'), findsOneWidget);
+    expect(find.text('THAO TÁC ĐANG CHỜ XỬ LÝ'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Thao tác lượt 1'));
@@ -300,10 +415,13 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Yêu cầu sửa món (cần duyệt)'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bar đang pha chế'), findsOneWidget);
-    await tester.tap(find.text('Gửi yêu cầu'));
+    expect(find.text('Sửa món · #BK-885'), findsOneWidget);
+    expect(find.textContaining('Bar đang pha'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Khách muốn giảm ngọt');
+    await tester.tap(find.text('Gửi yêu cầu Sửa món'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Yêu cầu đang chờ duyệt'), findsWidgets);
+    expect(find.textContaining('1 yêu cầu sửa/hủy đang chờ'), findsOneWidget);
+    expect(find.textContaining('Đã gửi yêu cầu sửa món'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Quay lại'));
@@ -364,6 +482,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Đã nhận phục vụ'), findsOneWidget);
 
+    await tester.ensureVisible(find.textContaining('Đang phục vụ ('));
     await tester.tap(find.textContaining('Đang phục vụ ('));
     await tester.pumpAndSettle();
     expect(find.text('Người nhận: Minh Anh'), findsOneWidget);

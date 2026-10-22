@@ -9,6 +9,7 @@ enum StaffPermission {
   billPrint,
   paymentConfirm,
   billClose,
+  tableOperations,
 }
 
 extension StaffRoleDetails on StaffRole {
@@ -33,6 +34,7 @@ extension StaffRoleDetails on StaffRole {
       StaffPermission.billPrint,
       StaffPermission.paymentConfirm,
       StaffPermission.billClose,
+      StaffPermission.tableOperations,
     },
   };
 }

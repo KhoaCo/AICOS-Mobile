@@ -4,12 +4,14 @@ import '../models/demo_table_repository.dart';
 import '../models/table_model.dart';
 import '../models/takeaway_order.dart';
 import '../repositories/demo_notification_repository.dart';
+import '../repositories/demo_takeaway_order_repository.dart';
 import '../theme/app_theme.dart';
 import 'create_order_screen.dart';
 import 'table_detail_screen.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/tables/table_card.dart';
 import '../widgets/tables/table_filters.dart';
+import '../widgets/tables/takeaway_area_card.dart';
 import '../widgets/tables/takeaway_order_card.dart';
 import '../widgets/tables/takeaway_order_detail_sheet.dart';
 
@@ -22,6 +24,7 @@ class TableScreen extends StatefulWidget {
 
 class _TableScreenState extends State<TableScreen> {
   final _repository = DemoTableRepository.instance;
+  final _takeawayRepository = DemoTakeawayOrderRepository.instance;
   final _searchController = TextEditingController();
 
   TableArea? _selectedArea;
@@ -33,11 +36,13 @@ class _TableScreenState extends State<TableScreen> {
   void initState() {
     super.initState();
     _repository.addListener(_refresh);
+    _takeawayRepository.addListener(_refresh);
   }
 
   @override
   void dispose() {
     _repository.removeListener(_refresh);
+    _takeawayRepository.removeListener(_refresh);
     _searchController.dispose();
     super.dispose();
   }
@@ -58,7 +63,7 @@ class _TableScreenState extends State<TableScreen> {
 
   List<TakeawayOrder> get _filteredTakeawayOrders {
     final query = _query.trim().toLowerCase();
-    return DemoTakeawayOrders.orders.where((order) {
+    return _takeawayRepository.orders.where((order) {
       return query.isEmpty ||
           order.code.toLowerCase().contains(query) ||
           order.customerName.toLowerCase().contains(query) ||
@@ -122,6 +127,23 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  void _createTakeawayOrder() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateOrderScreen.takeaway()),
+    );
+  }
+
+  void _openTakeawayArea() {
+    _searchController.clear();
+    setState(() {
+      _takeawaySelected = true;
+      _selectedArea = null;
+      _selectedStatus = null;
+      _query = '';
+    });
+  }
+
   Future<void> _confirmCleaning(TableModel table) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -174,14 +196,14 @@ class _TableScreenState extends State<TableScreen> {
         bottom: false,
         child: Column(
           children: [
-            const _TableHeader(),
+            _TableHeader(takeawayCount: _takeawayRepository.orders.length),
             TableFilters(
               searchController: _searchController,
               selectedArea: _selectedArea,
               selectedStatus: _selectedStatus,
               areaCounts: _areaCounts,
               statusCounts: _statusCounts,
-              takeawayCount: DemoTakeawayOrders.orders.length,
+              takeawayCount: _takeawayRepository.orders.length,
               takeawaySelected: _takeawaySelected,
               onSearchChanged: (value) => setState(() => _query = value),
               onAreaChanged: (value) => setState(() {
@@ -207,17 +229,31 @@ class _TableScreenState extends State<TableScreen> {
                       : filteredTables.isEmpty)
                   ? _EmptyTables(takeaway: _takeawaySelected)
                   : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        10,
+                        16,
+                        _takeawaySelected ? 90 : 22,
+                      ),
                       child: Column(
                         children: [
                           if (_takeawaySelected)
                             _TakeawaySection(
                               orders: filteredTakeawayOrders,
                               onView: _showTakeawayDetails,
+                              onCreate: _createTakeawayOrder,
                             )
                           else ...[
                             _TableSummary(repository: _repository),
                             const SizedBox(height: 10),
+                            if (_selectedArea == null &&
+                                _selectedStatus == null &&
+                                _query.trim().isEmpty)
+                              _TakeawayAreaSection(
+                                orders: _takeawayRepository.orders,
+                                onView: _openTakeawayArea,
+                                onCreate: _createTakeawayOrder,
+                              ),
                             for (final area in TableArea.values)
                               if (filteredTables.any(
                                 (table) => table.area == area,
@@ -242,12 +278,21 @@ class _TableScreenState extends State<TableScreen> {
         notificationCount: DemoNotificationRepository.instance.unreadCount,
         onSelected: _selectNavigation,
       ),
+      floatingActionButton: _takeawaySelected
+          ? FloatingActionButton.extended(
+              onPressed: _createTakeawayOrder,
+              icon: const Icon(Icons.add),
+              label: const Text('Tạo đơn mang về'),
+            )
+          : null,
     );
   }
 }
 
 class _TableHeader extends StatelessWidget {
-  const _TableHeader();
+  const _TableHeader({required this.takeawayCount});
+
+  final int takeawayCount;
 
   @override
   Widget build(BuildContext context) {
@@ -269,11 +314,11 @@ class _TableHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Sơ đồ bàn',
                   style: TextStyle(
                     color: AppColors.primary,
@@ -282,8 +327,8 @@ class _TableHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'AICOS Coffee Q.1 · 30 bàn · 3 đơn mang về',
-                  style: TextStyle(
+                  'AICOS Coffee Q.1 · 30 bàn · $takeawayCount đơn mang về',
+                  style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 11,
                   ),
@@ -429,11 +474,91 @@ class _AreaSection extends StatelessWidget {
   }
 }
 
+class _TakeawayAreaSection extends StatelessWidget {
+  const _TakeawayAreaSection({
+    required this.orders,
+    required this.onView,
+    required this.onCreate,
+  });
+
+  final List<TakeawayOrder> orders;
+  final VoidCallback onView;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final readyCount = orders
+        .where((order) => order.barStatus == BarOrderStatus.completed)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 4,
+                  backgroundColor: AppColors.primary,
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'MANG VỀ (NHẬN TẠI QUẦY)',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${orders.length} đơn',
+                  style: const TextStyle(
+                    color: AppColors.outline,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            mainAxisExtent: 146,
+            children: [
+              TakeawayAreaCard(
+                type: TakeawayAreaCardType.orders,
+                orderCount: orders.length,
+                readyCount: readyCount,
+                onPressed: onView,
+              ),
+              TakeawayAreaCard(
+                type: TakeawayAreaCardType.create,
+                onPressed: onCreate,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TakeawaySection extends StatelessWidget {
-  const _TakeawaySection({required this.orders, required this.onView});
+  const _TakeawaySection({
+    required this.orders,
+    required this.onView,
+    required this.onCreate,
+  });
 
   final List<TakeawayOrder> orders;
   final ValueChanged<TakeawayOrder> onView;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -443,6 +568,15 @@ class _TakeawaySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: onCreate,
+            icon: const Icon(Icons.add_shopping_cart_outlined, size: 18),
+            label: const Text('Tạo đơn mang về · Nhận tại quầy'),
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             const Icon(

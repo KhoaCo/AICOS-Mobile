@@ -9,15 +9,17 @@ class CreateOrderHeader extends StatelessWidget {
     required this.guestCount,
     required this.onBack,
     required this.onGuestChanged,
+    this.isTakeaway = false,
     super.key,
   });
 
-  final TableModel table;
+  final TableModel? table;
   final int guestCount;
   final VoidCallback onBack;
   final ValueChanged<int> onGuestChanged;
+  final bool isTakeaway;
 
-  bool get isNewOrder => table.status == TableStatus.vacant;
+  bool get isNewOrder => table?.status == TableStatus.vacant;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +47,11 @@ class CreateOrderHeader extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isNewOrder ? 'Tạo đơn mới' : 'Gọi thêm món',
+                          isTakeaway
+                              ? 'Tạo đơn mang về'
+                              : isNewOrder
+                              ? 'Tạo đơn mới'
+                              : 'Gọi thêm món',
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontSize: 17,
@@ -53,7 +59,9 @@ class CreateOrderHeader extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${table.area.label} · ${table.seatCount} ghế · ${table.status.label}',
+                          isTakeaway
+                              ? 'Nhận tại quầy · Không giao hàng'
+                              : '${table!.area.label} · ${table!.seatCount} ghế · ${table!.status.label}',
                           style: const TextStyle(
                             color: AppColors.onSurfaceVariant,
                             fontSize: 10,
@@ -72,7 +80,7 @@ class CreateOrderHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Text(
-                      table.code,
+                      isTakeaway ? 'MANG VỀ' : table!.code,
                       style: const TextStyle(
                         color: Colors.white,
                         fontFamily: 'SpaceGrotesk',
@@ -95,8 +103,10 @@ class CreateOrderHeader extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.group_outlined,
+                    Icon(
+                      isTakeaway
+                          ? Icons.takeout_dining_outlined
+                          : Icons.group_outlined,
                       color: AppColors.secondary,
                       size: 19,
                     ),
@@ -105,17 +115,19 @@ class CreateOrderHeader extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Số lượng khách',
-                            style: TextStyle(
+                          Text(
+                            isTakeaway ? 'Hình thức phục vụ' : 'Số lượng khách',
+                            style: const TextStyle(
                               color: AppColors.onSurfaceVariant,
                               fontSize: 9,
                             ),
                           ),
                           Text(
-                            isNewOrder
-                                ? '$guestCount / ${table.seatCount} khách'
-                                : '${table.guestCount} khách hiện tại',
+                            isTakeaway
+                                ? 'Khách nhận món trực tiếp tại quầy'
+                                : isNewOrder
+                                ? '$guestCount / ${table!.seatCount} khách'
+                                : '${table!.guestCount} khách hiện tại',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -124,11 +136,30 @@ class CreateOrderHeader extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isNewOrder)
+                    if (isTakeaway)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'TẠI QUẦY',
+                          style: TextStyle(
+                            color: AppColors.secondary,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    else if (isNewOrder)
                       _Counter(
                         value: guestCount,
                         canDecrease: guestCount > 1,
-                        canIncrease: guestCount < table.seatCount,
+                        canIncrease: guestCount < table!.seatCount,
                         onChanged: onGuestChanged,
                       )
                     else
@@ -142,7 +173,7 @@ class CreateOrderHeader extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          'Lượt gọi ${table.orders.length + 1}',
+                          'Lượt gọi ${table!.orders.length + 1}',
                           style: const TextStyle(
                             color: AppColors.tertiary,
                             fontSize: 9,

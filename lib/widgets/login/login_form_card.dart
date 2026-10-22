@@ -330,7 +330,7 @@ class _CashierCapabilities extends StatelessWidget {
         SizedBox(width: 6),
         Flexible(
           child: Text(
-                        'Phục vụ bàn • Order • Phục vụ món • Thu ngân',
+            'Phục vụ bàn • Order • Phục vụ món • Thu ngân',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.onSurfaceVariant,

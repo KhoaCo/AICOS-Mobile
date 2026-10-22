@@ -13,6 +13,11 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 - [Phân quyền Staff / Thu ngân](ROLE_PERMISSION_IMPLEMENTATION.md)
 - [Order Tracking và Phục vụ món](ORDER_TRACKING_SERVING_IMPLEMENTATION.md)
 - [Bill và Thanh toán mock](BILLING_PAYMENT_IMPLEMENTATION.md)
+- [Trung tâm Thông báo](NOTIFICATIONS_IMPLEMENTATION.md)
+- [Lưu và khôi phục đơn nháp](ORDER_DRAFT_IMPLEMENTATION.md)
+- [Nghiệp vụ Chuyển/Ghép bàn, Tách/Điều chỉnh bill](TABLE_OPERATIONS_IMPLEMENTATION.md)
+- [Sửa và hủy order](ORDER_CHANGE_IMPLEMENTATION.md)
+- [Tạo đơn mang về tại quầy](TAKEAWAY_ORDER_IMPLEMENTATION.md)
 - [Nhật ký tổng hợp](IMPLEMENTATION_LOG.md)
 
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và

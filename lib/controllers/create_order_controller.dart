@@ -92,6 +92,20 @@ class CreateOrderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void restoreCart(List<CartItem> items) {
+    _cart
+      ..clear()
+      ..addAll(items);
+    final restoredIds = items
+        .map((item) => int.tryParse(item.id.replaceFirst('cart_', '')) ?? 0)
+        .toList();
+    final largestId = restoredIds.isEmpty
+        ? 0
+        : restoredIds.reduce((left, right) => left > right ? left : right);
+    _nextCartId = largestId + 1;
+    notifyListeners();
+  }
+
   static String _normalize(String value) {
     var normalized = value.toLowerCase();
     const groups = {

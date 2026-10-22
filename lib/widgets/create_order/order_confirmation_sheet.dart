@@ -12,21 +12,25 @@ class OrderConfirmationSheet extends StatelessWidget {
     required this.isSubmitting,
     required this.onBack,
     required this.onSubmit,
+    this.isTakeaway = false,
+    this.customerName,
     super.key,
   });
 
-  final TableModel table;
+  final TableModel? table;
   final int guestCount;
   final List<CartItem> items;
   final bool isSubmitting;
   final VoidCallback onBack;
   final VoidCallback onSubmit;
+  final bool isTakeaway;
+  final String? customerName;
 
   @override
   Widget build(BuildContext context) {
     final quantity = items.fold<int>(0, (sum, item) => sum + item.quantity);
     final total = items.fold<int>(0, (sum, item) => sum + item.totalPrice);
-    final isNewOrder = table.status == TableStatus.vacant;
+    final isNewOrder = table?.status == TableStatus.vacant;
     return SafeArea(
       top: false,
       child: FractionallySizedBox(
@@ -89,6 +93,8 @@ class OrderConfirmationSheet extends StatelessWidget {
                     table: table,
                     guestCount: guestCount,
                     isNewOrder: isNewOrder,
+                    isTakeaway: isTakeaway,
+                    customerName: customerName,
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -252,10 +258,14 @@ class _TableCard extends StatelessWidget {
     required this.table,
     required this.guestCount,
     required this.isNewOrder,
+    required this.isTakeaway,
+    this.customerName,
   });
-  final TableModel table;
+  final TableModel? table;
   final int guestCount;
   final bool isNewOrder;
+  final bool isTakeaway;
+  final String? customerName;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -276,7 +286,7 @@ class _TableCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(11),
           ),
           child: Text(
-            table.code,
+            isTakeaway ? 'MV' : table!.code,
             style: const TextStyle(
               color: Colors.white,
               fontFamily: 'SpaceGrotesk',
@@ -291,7 +301,9 @@ class _TableCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Bàn ${table.code} · ${table.area.label}',
+                isTakeaway
+                    ? 'Đơn mang về · Nhận tại quầy'
+                    : 'Bàn ${table!.code} · ${table!.area.label}',
                 style: const TextStyle(
                   color: AppColors.primary,
                   fontSize: 12,
@@ -299,7 +311,9 @@ class _TableCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '$guestCount khách · ${isNewOrder ? 'Đơn đầu tiên' : 'Gọi bổ sung lượt ${table.orders.length + 1}'}',
+                isTakeaway
+                    ? '${customerName?.trim().isEmpty ?? true ? 'Khách lẻ' : customerName!.trim()} · Không giao hàng'
+                    : '$guestCount khách · ${isNewOrder ? 'Đơn đầu tiên' : 'Gọi bổ sung lượt ${table!.orders.length + 1}'}',
                 style: const TextStyle(
                   color: AppColors.onSurfaceVariant,
                   fontSize: 9,
@@ -317,9 +331,15 @@ class _TableCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            isNewOrder ? 'Đơn mới' : 'Gọi thêm món',
+            isTakeaway
+                ? 'Mang về'
+                : isNewOrder
+                ? 'Đơn mới'
+                : 'Gọi thêm món',
             style: TextStyle(
-              color: isNewOrder ? AppColors.secondary : AppColors.tertiary,
+              color: isTakeaway || isNewOrder
+                  ? AppColors.secondary
+                  : AppColors.tertiary,
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),

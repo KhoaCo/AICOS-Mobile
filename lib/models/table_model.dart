@@ -10,6 +10,8 @@ enum BillPrintStatus { notIssued, printing, succeeded, failed }
 
 enum PaymentStatus { unpaid, awaitingConfirmation, paid, closed }
 
+enum OrderRecordStatus { active, cancelled }
+
 enum OrderChangeMode {
   direct,
   requestBar,
@@ -55,6 +57,7 @@ class TableOrderRound {
     this.items = const [],
     this.bill,
     this.sentToBar = true,
+    this.recordStatus = OrderRecordStatus.active,
   });
 
   final String code;
@@ -68,13 +71,16 @@ class TableOrderRound {
   final List<OrderItem> items;
   final TableBill? bill;
   final bool sentToBar;
+  final OrderRecordStatus recordStatus;
+
+  bool get isCancelled => recordStatus == OrderRecordStatus.cancelled;
 
   bool get isPaymentLocked =>
       bill?.paymentStatus == PaymentStatus.paid ||
       bill?.paymentStatus == PaymentStatus.closed;
 
   OrderChangeMode get itemChangeMode {
-    if (isPaymentLocked) return OrderChangeMode.locked;
+    if (isCancelled || isPaymentLocked) return OrderChangeMode.locked;
     if (!sentToBar) return OrderChangeMode.direct;
     return switch (barStatus) {
       BarOrderStatus.waiting => OrderChangeMode.requestBar,
@@ -84,7 +90,9 @@ class TableOrderRound {
   }
 
   OrderChangeMode get cancelOrderMode {
-    if (isPaymentLocked || barStatus == BarOrderStatus.completed) {
+    if (isCancelled ||
+        isPaymentLocked ||
+        barStatus == BarOrderStatus.completed) {
       return OrderChangeMode.locked;
     }
     if (!sentToBar) return OrderChangeMode.direct;
@@ -96,14 +104,17 @@ class TableOrderRound {
   }
 
   TableOrderRound copyWith({
+    int? itemCount,
     BarOrderStatus? barStatus,
+    int? amount,
     List<OrderItem>? items,
     TableBill? bill,
+    OrderRecordStatus? recordStatus,
   }) => TableOrderRound(
     code: code,
-    itemCount: itemCount,
+    itemCount: itemCount ?? this.itemCount,
     barStatus: barStatus ?? this.barStatus,
-    amount: amount,
+    amount: amount ?? this.amount,
     orderedAt: orderedAt,
     orderedBy: orderedBy,
     sentToBarAt: sentToBarAt,
@@ -111,6 +122,7 @@ class TableOrderRound {
     items: items ?? this.items,
     bill: bill ?? this.bill,
     sentToBar: sentToBar,
+    recordStatus: recordStatus ?? this.recordStatus,
   );
 }
 
@@ -133,13 +145,19 @@ class OrderItem {
 
   int get totalPrice => quantity * unitPrice;
 
-  OrderItem copyWith({OrderItemStatus? status}) => OrderItem(
+  OrderItem copyWith({
+    int? quantity,
+    String? options,
+    OrderItemStatus? status,
+    String? note,
+    bool clearNote = false,
+  }) => OrderItem(
     name: name,
-    quantity: quantity,
+    quantity: quantity ?? this.quantity,
     unitPrice: unitPrice,
-    options: options,
+    options: options ?? this.options,
     status: status ?? this.status,
-    note: note,
+    note: clearNote ? null : note ?? this.note,
   );
 }
 
@@ -267,5 +285,12 @@ extension PaymentStatusLabel on PaymentStatus {
     PaymentStatus.awaitingConfirmation => 'Chờ xác nhận',
     PaymentStatus.paid => 'Đã thanh toán',
     PaymentStatus.closed => 'Đã đóng bill',
+  };
+}
+
+extension OrderRecordStatusLabel on OrderRecordStatus {
+  String get label => switch (this) {
+    OrderRecordStatus.active => 'Đang hoạt động',
+    OrderRecordStatus.cancelled => 'Đã hủy',
   };
 }

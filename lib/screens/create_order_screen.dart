@@ -5,6 +5,8 @@ import '../models/demo_table_repository.dart';
 import '../models/order_creation_models.dart';
 import '../models/table_model.dart';
 import '../repositories/mock_order_repository.dart';
+import '../repositories/demo_takeaway_order_repository.dart';
+import '../repositories/order_draft_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/create_order/cart_bottom_sheet.dart';
 import '../widgets/create_order/create_order_header.dart';
@@ -13,11 +15,18 @@ import '../widgets/create_order/order_confirmation_sheet.dart';
 import '../widgets/create_order/order_submission_dialog.dart';
 import '../widgets/create_order/product_catalog.dart';
 import '../widgets/create_order/product_customization_sheet.dart';
+import '../widgets/create_order/takeaway_customer_sheet.dart';
+import '../widgets/create_order/takeaway_submission_dialog.dart';
 import 'table_detail_screen.dart';
+
+enum _DraftExitAction { stay, saveAndLeave, discard }
 
 class CreateOrderScreen extends StatefulWidget {
   const CreateOrderScreen({required this.tableCode, super.key});
-  final String tableCode;
+
+  const CreateOrderScreen.takeaway({super.key}) : tableCode = null;
+
+  final String? tableCode;
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -26,23 +35,39 @@ class CreateOrderScreen extends StatefulWidget {
 class _CreateOrderScreenState extends State<CreateOrderScreen> {
   late final CreateOrderController _controller;
   late final MockOrderRepository _orders;
+  final _takeawayOrders = DemoTakeawayOrderRepository.instance;
+  final _drafts = OrderDraftRepository.instance;
   final _searchController = TextEditingController();
   late int _guestCount;
   var _isSubmitting = false;
   var _requestSequence = 0;
+  var _allowPop = false;
+  var _customerName = '';
 
-  TableModel? get _table =>
-      DemoTableRepository.instance.findByCode(widget.tableCode);
+  bool get _isTakeaway => widget.tableCode == null;
+  String get _draftKey => widget.tableCode ?? 'TAKEAWAY';
+
+  TableModel? get _table => widget.tableCode == null
+      ? null
+      : DemoTableRepository.instance.findByCode(widget.tableCode!);
 
   @override
   void initState() {
     super.initState();
-    _controller = CreateOrderController()..addListener(_refresh);
     _orders = MockOrderRepository();
     final table = _table;
-    _guestCount = table?.status == TableStatus.vacant
-        ? 1
-        : table?.guestCount ?? 1;
+    final draft = _drafts.findByTable(_draftKey);
+    _guestCount =
+        draft?.guestCount ??
+        (table?.status == TableStatus.vacant ? 1 : table?.guestCount ?? 1);
+    _controller = CreateOrderController();
+    if (draft != null) _controller.restoreCart(draft.items);
+    _controller.addListener(_refresh);
+    if (draft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showMessage('Đã khôi phục ${draft.items.length} món từ đơn nháp.');
+      });
+    }
   }
 
   @override
@@ -53,7 +78,62 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     super.dispose();
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    _persistDraft();
+    setState(() {});
+  }
+
+  void _persistDraft() {
+    _drafts.save(
+      tableCode: _draftKey,
+      guestCount: _guestCount,
+      items: _controller.cart,
+    );
+  }
+
+  Future<void> _handleBackAttempt() async {
+    if (_allowPop || _isSubmitting || _controller.cart.isEmpty) {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    final action = await showDialog<_DraftExitAction>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Bạn đang có đơn nháp'),
+        content: Text(
+          'Giỏ hiện có ${_controller.totalQuantity} món. Bạn muốn lưu lại để tiếp tục sau hay xóa đơn nháp?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _DraftExitAction.stay),
+            child: const Text('Ở lại'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _DraftExitAction.discard),
+            child: const Text('Xóa nháp'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _DraftExitAction.saveAndLeave),
+            child: const Text('Lưu nháp & thoát'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || action == _DraftExitAction.stay) return;
+    if (action == _DraftExitAction.discard) {
+      _drafts.delete(_draftKey);
+      _controller.clearCart();
+    } else {
+      _persistDraft();
+    }
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.pop(context);
+    });
+  }
 
   Future<void> _openCustomization(Product product, [CartItem? initial]) async {
     await showModalBottomSheet<void>(
@@ -86,7 +166,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   Future<void> _openCart() async {
     final table = _table;
-    if (table == null || _controller.cart.isEmpty) return;
+    if ((!_isTakeaway && table == null) || _controller.cart.isEmpty) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -109,13 +189,27 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             (_) => _openConfirmation(),
           );
         },
+        isTakeaway: _isTakeaway,
       ),
     );
   }
 
   Future<void> _openConfirmation() async {
     final table = _table;
-    if (table == null || _controller.cart.isEmpty) return;
+    if ((!_isTakeaway && table == null) || _controller.cart.isEmpty) return;
+    if (_isTakeaway) {
+      final customerName = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (_) => TakeawayCustomerSheet(initialName: _customerName),
+      );
+      if (customerName == null || !mounted) return;
+      _customerName = customerName;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -135,6 +229,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
           WidgetsBinding.instance.addPostFrameCallback((_) => _openCart());
         },
         onSubmit: () => _submitOrder(sheetContext),
+        isTakeaway: _isTakeaway,
+        customerName: _customerName,
       ),
     );
   }
@@ -142,9 +238,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   Future<void> _submitOrder(BuildContext sheetContext) async {
     if (_isSubmitting) return;
     final table = _table;
-    if (table == null ||
+    if ((!_isTakeaway && table == null) ||
         _controller.cart.isEmpty ||
-        table.status == TableStatus.cleaning) {
+        (!_isTakeaway && table!.status == TableStatus.cleaning)) {
       return;
     }
     _isSubmitting = true;
@@ -154,18 +250,23 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     Navigator.pop(sheetContext);
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
+    if (_isTakeaway) {
+      await _submitTakeaway(items);
+      return;
+    }
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => OrderSubmissionDialog(
         submit: () async {
           final result = await _orders.submit(
-            tableCode: widget.tableCode,
+            tableCode: widget.tableCode!,
             guestCount: guestCount,
             items: items,
             requestId: requestId,
           );
           if (mounted) _controller.clearCart();
+          _drafts.delete(_draftKey);
           return result;
         },
         onViewDetails: (result) {
@@ -185,6 +286,35 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             context,
             (route) => route.settings.name == '/tables' || route.isFirst,
           );
+        },
+        onCloseFailure: () {
+          _isSubmitting = false;
+          Navigator.pop(dialogContext);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _openCart());
+        },
+      ),
+    );
+    _isSubmitting = false;
+  }
+
+  Future<void> _submitTakeaway(List<CartItem> items) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => TakeawaySubmissionDialog(
+        submit: () async {
+          final order = await _takeawayOrders.submit(
+            customerName: _customerName,
+            items: items,
+          );
+          if (mounted) _controller.clearCart();
+          _drafts.delete(_draftKey);
+          return order;
+        },
+        onCompleted: (_) {
+          _isSubmitting = false;
+          Navigator.pop(dialogContext);
+          Navigator.pop(context);
         },
         onCloseFailure: () {
           _isSubmitting = false;
@@ -217,10 +347,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   Widget build(BuildContext context) {
     final table = _table;
-    if (table == null) {
+    if (!_isTakeaway && table == null) {
       return const Scaffold(body: Center(child: Text('Không tìm thấy bàn.')));
     }
-    if (table.status == TableStatus.cleaning) {
+    if (!_isTakeaway && table!.status == TableStatus.cleaning) {
       return Scaffold(
         appBar: AppBar(title: Text('Bàn ${table.code}')),
         body: const Center(
@@ -234,32 +364,42 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         ),
       );
     }
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      body: Column(
-        children: [
-          CreateOrderHeader(
-            table: table,
-            guestCount: _guestCount,
-            onBack: () => Navigator.pop(context),
-            onGuestChanged: (value) => setState(() => _guestCount = value),
-          ),
-          Expanded(
-            child: ProductCatalog(
-              controller: _controller,
-              searchController: _searchController,
-              onProductSelected: _openCustomization,
+    return PopScope(
+      canPop: _allowPop || _isSubmitting || _controller.cart.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackAttempt();
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        body: Column(
+          children: [
+            CreateOrderHeader(
+              table: table,
+              guestCount: _guestCount,
+              onBack: _handleBackAttempt,
+              onGuestChanged: (value) {
+                setState(() => _guestCount = value);
+                _persistDraft();
+              },
+              isTakeaway: _isTakeaway,
             ),
-          ),
-        ],
+            Expanded(
+              child: ProductCatalog(
+                controller: _controller,
+                searchController: _searchController,
+                onProductSelected: _openCustomization,
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _controller.cart.isEmpty
+            ? null
+            : FloatingCartBar(
+                quantity: _controller.totalQuantity,
+                total: _controller.totalPrice,
+                onTap: _openCart,
+              ),
       ),
-      bottomNavigationBar: _controller.cart.isEmpty
-          ? null
-          : FloatingCartBar(
-              quantity: _controller.totalQuantity,
-              total: _controller.totalPrice,
-              onTap: _openCart,
-            ),
     );
   }
 }

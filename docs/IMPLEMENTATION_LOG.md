@@ -3,6 +3,222 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-22 — Khu vực Mang về trên Sơ đồ bàn
+
+### Đã thực hiện
+
+- Hiển thị `Mang về (nhận tại quầy)` ngay đầu Sơ đồ bàn như một khu vực riêng,
+  không còn phụ thuộc vào việc cuộn tới chip lọc mới tìm thấy.
+- Bổ sung hai card cùng lưới, kích thước và phong cách với card bàn: một card
+  theo dõi danh sách/mã nhận món và một card tạo đơn mới.
+- Card danh sách hiển thị số đơn đang hoạt động và số đơn Bar đã hoàn thành.
+- Giữ nguyên chip lọc Mang về, danh sách chi tiết và toàn bộ luồng tạo đơn cũ.
+- Dùng vùng nội dung co giãn để card không overflow khi font hiển thị thay đổi.
+
+### File liên quan
+
+- `lib/screens/table_screen.dart`
+- `lib/widgets/tables/takeaway_area_card.dart`
+- `test/widget_test.dart`
+- `docs/TAKEAWAY_ORDER_IMPLEMENTATION.md`
+- `docs/TABLE_MANAGEMENT_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: thành công.
+- `flutter analyze`: không có lỗi.
+- Widget test màn hình Sơ đồ bàn: 23/23 pass.
+- Toàn bộ test project: 47/47 pass.
+- Responsive card Mang về: pass tại 360px, 393px và 430px; không có overflow.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
+## 2026-10-22 — Tạo đơn mang về nhận tại quầy
+
+### Đã thực hiện
+
+- Bổ sung nút tạo đơn và FAB trong tab Mang về của Sơ đồ bàn.
+- Dùng lại menu, tùy chỉnh món, giỏ hàng và xác nhận gửi Bar hiện có.
+- Thêm chế độ Create Order không phụ thuộc bàn, số khách hoặc phiên bàn.
+- Thu thập tên khách tùy chọn; không thu thập địa chỉ hay thông tin giao hàng.
+- Sinh mock mã order `MV-*`, mã nhận `A*` và thêm đơn mới ngay vào danh sách.
+- Lưu draft mang về riêng, không trộn draft của các bàn.
+- Cập nhật yêu cầu API POST takeaway với `TAKEAWAY_COUNTER_PICKUP`.
+
+### File liên quan
+
+- `lib/models/takeaway_order.dart`
+- `lib/repositories/demo_takeaway_order_repository.dart`
+- `lib/screens/table_screen.dart`
+- `lib/screens/create_order_screen.dart`
+- `lib/widgets/create_order/`
+- `test/takeaway_order_repository_test.dart`
+- `test/widget_test.dart`
+- `docs/TAKEAWAY_ORDER_IMPLEMENTATION.md`
+- `docs/TABLE_MANAGEMENT_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Formatter: thành công.
+- `flutter analyze`: không có lỗi.
+- Toàn bộ test project: 44/44 pass, gồm unit test repository và widget test trọn
+  luồng tạo đơn mang về nhận tại quầy.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
+## 2026-10-22 — Sửa và hủy order theo trạng thái Bar
+
+### Đã thực hiện
+
+- Thay thao tác pending dạng chuỗi bằng repository và model request có cấu trúc.
+- Sửa số lượng/ghi chú, hủy món và hủy toàn order trực tiếp khi chưa gửi Bar.
+- Tính lại số món, tổng order và tổng bàn sau direct mutation; giữ order hủy để audit.
+- Sau khi gửi Bar chỉ tạo yêu cầu chờ Bar hoặc Bar/Quản lý duyệt, không tự thay đổi
+  order hay bill.
+- Khóa order đã thanh toán/đóng bill/đã hủy và chống gửi request trùng.
+- Bổ sung bottom sheet chi tiết order cùng lịch sử người thao tác, thời gian và lý do.
+- Sửa dropdown chọn món để không overflow ở màn hình Android nhỏ.
+
+### File liên quan
+
+- `lib/models/order_change_request.dart`
+- `lib/models/table_model.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/repositories/demo_order_change_repository.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/table_detail/order_*.dart`
+- `test/order_change_repository_test.dart`
+- `test/order_change_widget_test.dart`
+- `test/widget_test.dart`
+- `docs/ORDER_CHANGE_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Formatter: thành công.
+- `flutter analyze`: không có lỗi.
+- Toàn bộ test project: 42/42 pass, gồm responsive 360/393/430px cho chi tiết
+  order và luồng request sửa món trên Chi tiết bàn.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
+## 2026-10-22 — Chuyển/Ghép bàn, Tách/Điều chỉnh bill
+
+### Đã thực hiện
+
+- Thay bốn menu placeholder ở Chi tiết bàn bằng UI và mock state có kiểm tra.
+- Chuyển phiên khách sang bàn trống đủ chỗ, giữ order/bill và đưa bàn nguồn sang
+  `Chờ dọn`.
+- Ghép hai phiên bàn khi bàn đích đủ ghế, cộng khách và gộp danh sách order.
+- Tách bill theo món/số lượng thành bản nháp, không tự thay đổi bill hiện tại.
+- Gửi yêu cầu tăng/giảm tiền bill với lý do; giữ trạng thái chờ quản lý duyệt.
+- Thêm lịch sử người thao tác, mã nhân viên, thời gian, nội dung và trạng thái.
+- Bổ sung permission thao tác bàn cho role Thu ngân và unit test repository.
+- Ghi rõ contract API Backend cho move/merge/split/adjust/audit history.
+- Sửa danh sách notification demo thành mutable để `markRead/resetDemoData` không
+  còn ném `Unsupported operation`; chuẩn hóa reset mock state giữa widget tests.
+
+### File liên quan
+
+- `lib/models/table_operation.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/models/staff_session.dart`
+- `lib/repositories/demo_table_operations_repository.dart`
+- `lib/repositories/demo_notification_repository.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/table_detail/`
+- `test/table_operations_repository_test.dart`
+- `test/table_operations_widget_test.dart`
+- `docs/TABLE_OPERATIONS_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- 6/6 unit/widget test riêng của module pass: chuyển bàn, thiếu chỗ, ghép bàn, tách
+  bill, điều chỉnh bill và responsive màn Chi tiết bàn ở 360/393/430px.
+- Toàn bộ test project: 35/35 pass.
+- Không chạy máy ảo theo yêu cầu; người dùng kiểm tra ứng dụng trên máy thật.
+
+## 2026-10-22 — Lưu và khôi phục đơn nháp theo bàn
+
+### Đã thực hiện
+
+- Thêm `OrderDraftRepository` lưu giỏ và số khách riêng theo mã bàn.
+- Tự động lưu draft khi thêm/sửa/xóa món, đổi số lượng hoặc số khách.
+- Khôi phục draft khi mở lại màn Tạo đơn/Gọi thêm món và thông báo số món đã khôi phục.
+- Cảnh báo khi rời màn với ba lựa chọn: ở lại, xóa nháp, lưu nháp và thoát.
+- Xóa draft sau khi gửi order thành công; giữ draft khi submit thất bại.
+- Khôi phục sequence ID cart để món mới không trùng ID với món trong draft.
+- Thêm unit test kiểm tra draft tách biệt theo bàn và xóa khi giỏ rỗng.
+
+### File liên quan
+
+- `lib/models/order_draft.dart`
+- `lib/repositories/order_draft_repository.dart`
+- `lib/controllers/create_order_controller.dart`
+- `lib/screens/create_order_screen.dart`
+- `test/order_draft_repository_test.dart`
+- `docs/ORDER_DRAFT_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Unit test draft đã được viết. Flutter test runner bị kẹt ở bước khởi tạo và chưa
+  xuất test case/assertion nên tiến trình đã được dừng; không ghi nhận sai là test
+  pass.
+
+## 2026-10-22 — Trung tâm Thông báo
+
+### Đã thực hiện
+
+- Thay tab Thông báo placeholder bằng màn hình danh sách thật dùng mock state.
+- Thêm badge chưa đọc trên Bottom Navigation và bộ lọc Tất cả/Chưa đọc/Ưu tiên.
+- Cho phép đánh dấu từng thông báo hoặc toàn bộ là đã đọc.
+- Phân loại yêu cầu thanh toán, món sẵn sàng, order QR và yêu cầu phục vụ bằng icon,
+  màu ưu tiên và nội dung riêng.
+- Deep-link thông báo đến Chi tiết bàn, màn Đơn hàng hoặc Home theo loại target.
+- Thêm repository có reset demo, unit test read state và widget test mở màn/đọc tất cả.
+- Bổ sung yêu cầu API phân trang, read state và target ID cho Backend.
+
+### File liên quan
+
+- `lib/models/staff_notification.dart`
+- `lib/repositories/demo_notification_repository.dart`
+- `lib/screens/notifications_screen.dart`
+- `lib/widgets/notifications/`
+- `lib/widgets/app_bottom_navigation.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_screen.dart`
+- `lib/screens/orders_screen.dart`
+- `lib/main.dart`
+- `test/notification_repository_test.dart`
+- `test/widget_test.dart`
+- `docs/NOTIFICATIONS_IMPLEMENTATION.md`
+- `docs/BACKEND_API_REQUIREMENTS.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format`: thành công.
+- `flutter analyze`: không có lỗi.
+- Unit/widget test đã được bổ sung. Test đích bị kẹt ở bước khởi tạo Flutter test
+  runner, chưa xuất test case/assertion nên tiến trình đã được dừng; không ghi nhận
+  sai là test pass.
+
 ## 2026-10-21 — Hoàn thiện Bill và Thanh toán mock
 
 ### Đã thực hiện

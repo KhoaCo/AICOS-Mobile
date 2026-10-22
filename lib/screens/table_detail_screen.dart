@@ -3,15 +3,26 @@ import 'package:flutter/material.dart';
 import '../models/demo_table_repository.dart';
 import '../models/staff_session.dart';
 import '../models/table_model.dart';
+import '../models/table_operation.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/demo_billing_repository.dart';
+import '../repositories/demo_order_change_repository.dart';
+import '../repositories/demo_table_operations_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/table_detail/bar_status_notices.dart';
 import '../widgets/table_detail/bill_payment_sheet.dart';
 import '../widgets/table_detail/order_round_card.dart';
+import '../widgets/table_detail/order_cancel_dialog.dart';
+import '../widgets/table_detail/order_change_notice.dart';
+import '../widgets/table_detail/order_detail_sheet.dart';
+import '../widgets/table_detail/order_item_change_sheet.dart';
 import '../widgets/table_detail/table_detail_action_bar.dart';
 import '../widgets/table_detail/table_information_card.dart';
 import '../widgets/table_detail/table_total_card.dart';
+import '../widgets/table_detail/bill_adjustment_sheet.dart';
+import '../widgets/table_detail/split_bill_sheet.dart';
+import '../widgets/table_detail/table_operation_history_sheet.dart';
+import '../widgets/table_detail/table_target_sheet.dart';
 import '../widgets/billing/payment_method_sheet.dart';
 import 'create_order_screen.dart';
 
@@ -20,6 +31,7 @@ enum _TableMenuAction {
   mergeTable,
   splitBill,
   adjustBill,
+  operationHistory,
   endSession,
 }
 
@@ -33,11 +45,15 @@ class TableDetailScreen extends StatefulWidget {
 }
 
 class _TableDetailScreenState extends State<TableDetailScreen> {
-  final Set<String> _pendingOperations = {};
   final _billing = DemoBillingRepository.instance;
+  final _operations = DemoTableOperationsRepository.instance;
+  final _orderChanges = DemoOrderChangeRepository.instance;
 
   bool get _canManagePayments =>
       DemoSessionRepository.instance.can(StaffPermission.paymentConfirm);
+
+  bool get _canManageTableOperations =>
+      DemoSessionRepository.instance.can(StaffPermission.tableOperations);
 
   @override
   Widget build(BuildContext context) {
@@ -87,38 +103,49 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
               icon: const Icon(Icons.more_vert),
               onSelected: (action) => _handleTableAction(table, action),
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _TableMenuAction.moveTable,
-                  child: _TableMenuLabel(
+                  enabled: _canManageTableOperations,
+                  child: const _TableMenuLabel(
                     icon: Icons.swap_horiz,
                     label: 'Chuyển bàn',
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _TableMenuAction.mergeTable,
-                  child: _TableMenuLabel(
+                  enabled: _canManageTableOperations,
+                  child: const _TableMenuLabel(
                     icon: Icons.call_merge,
                     label: 'Ghép bàn',
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _TableMenuAction.splitBill,
-                  child: _TableMenuLabel(
+                  enabled: _canManageTableOperations,
+                  child: const _TableMenuLabel(
                     icon: Icons.call_split,
                     label: 'Tách bill',
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _TableMenuAction.adjustBill,
-                  child: _TableMenuLabel(
+                  enabled: _canManageTableOperations,
+                  child: const _TableMenuLabel(
                     icon: Icons.edit_document,
                     label: 'Điều chỉnh bill',
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _TableMenuAction.operationHistory,
+                  child: _TableMenuLabel(
+                    icon: Icons.history,
+                    label: 'Lịch sử thao tác',
                   ),
                 ),
                 const PopupMenuDivider(),
                 PopupMenuItem(
                   value: _TableMenuAction.endSession,
-                  enabled: table.unpaidAmount == 0,
+                  enabled: _canManageTableOperations && table.unpaidAmount == 0,
                   child: _TableMenuLabel(
                     icon: Icons.stop_circle_outlined,
                     label: table.unpaidAmount == 0
@@ -139,9 +166,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TableInformationCard(table: table),
-            if (_pendingOperations.isNotEmpty) ...[
+            if (_orderChanges.pendingCountForTable(table.code) > 0) ...[
               const SizedBox(height: 10),
-              _PendingOperationsNotice(operations: _pendingOperations),
+              OrderChangeNotice(
+                pendingCount: _orderChanges.pendingCountForTable(table.code),
+              ),
             ],
             const SizedBox(height: 10),
             BarStatusNotices(orders: table.orders),
@@ -196,32 +225,33 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     TableModel table,
     _TableMenuAction action,
   ) async {
+    if (action == _TableMenuAction.moveTable) {
+      await _showTargetTable(table, TableTargetMode.move);
+      return;
+    }
+    if (action == _TableMenuAction.mergeTable) {
+      await _showTargetTable(table, TableTargetMode.merge);
+      return;
+    }
+    if (action == _TableMenuAction.splitBill) {
+      await _showSplitBill(table);
+      return;
+    }
+    if (action == _TableMenuAction.adjustBill) {
+      await _showBillAdjustment(table);
+      return;
+    }
+    if (action == _TableMenuAction.operationHistory) {
+      await _showOperationHistory(table.code);
+      return;
+    }
     final data = switch (action) {
-      _TableMenuAction.moveTable => (
-        'Chuyển bàn',
-        'Chọn bàn đích sẽ được triển khai khi nối API. Hiện tại chỉ ghi nhận thao tác trong UI.',
-        false,
-      ),
-      _TableMenuAction.mergeTable => (
-        'Ghép bàn',
-        'Việc ghép phiên và bill cần Backend kiểm tra bàn đích trước khi thực hiện.',
-        false,
-      ),
-      _TableMenuAction.splitBill => (
-        'Tách bill',
-        'Chỉ các món chưa đóng bill mới được đưa vào yêu cầu tách bill.',
-        false,
-      ),
-      _TableMenuAction.adjustBill => (
-        'Điều chỉnh bill',
-        'Thu ngân có thể lập yêu cầu điều chỉnh bill. Các thay đổi cần quyền quản lý vẫn ở trạng thái chờ duyệt.',
-        false,
-      ),
       _TableMenuAction.endSession => (
         'Kết thúc phiên phục vụ',
-        'Chỉ kết thúc phiên khi toàn bộ bill đã thanh toán. UI chỉ ghi nhận yêu cầu chờ Backend, không tự đóng phiên.',
+        'Chỉ kết thúc phiên khi toàn bộ bill đã thanh toán. Bàn sẽ chuyển sang trạng thái Chờ dọn.',
         true,
       ),
+      _ => throw StateError('Table action was handled separately.'),
     };
     final confirmed = await _showConfirmation(
       title: data.$1,
@@ -232,6 +262,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     if (!confirmed || !mounted) return;
     if (action == _TableMenuAction.endSession) {
       if (_billing.endSession(table.code)) {
+        _operations.recordEndSession(table.code);
         setState(() {});
         _showMessage(
           'Đã kết thúc phiên. Bàn ${table.code} chuyển sang Chờ dọn.',
@@ -243,8 +274,134 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       }
       return;
     }
-    _recordPending('${data.$1} · bàn ${table.code}');
   }
+
+  Future<void> _showTargetTable(TableModel table, TableTargetMode mode) async {
+    final targets = mode == TableTargetMode.move
+        ? _operations.moveTargetsFor(table)
+        : _operations.mergeTargetsFor(table);
+    final targetCode = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) =>
+          TableTargetSheet(source: table, targets: targets, mode: mode),
+    );
+    if (targetCode == null || !mounted) return;
+    final isMove = mode == TableTargetMode.move;
+    final confirmed = await _showConfirmation(
+      title: isMove
+          ? 'Chuyển sang bàn $targetCode?'
+          : 'Ghép vào bàn $targetCode?',
+      message: isMove
+          ? 'Toàn bộ phiên, order và bill của ${table.code} sẽ chuyển sang $targetCode. ${table.code} chuyển sang Chờ dọn.'
+          : 'Khách, order và bill của ${table.code} sẽ ghép vào $targetCode. ${table.code} chuyển sang Chờ dọn.',
+      confirmLabel: isMove ? 'Xác nhận chuyển bàn' : 'Xác nhận ghép bàn',
+      destructive: false,
+    );
+    if (!confirmed || !mounted) return;
+    final result = isMove
+        ? _operations.moveTable(sourceCode: table.code, targetCode: targetCode)
+        : _operations.mergeTables(
+            sourceCode: table.code,
+            targetCode: targetCode,
+          );
+    if (!mounted) return;
+    if (result == TableOperationResult.success) {
+      _showMessage(
+        isMove
+            ? 'Đã chuyển bàn ${table.code} sang $targetCode.'
+            : 'Đã ghép bàn ${table.code} vào $targetCode.',
+      );
+      Navigator.pushReplacement<void, void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TableDetailScreen(tableCode: targetCode),
+        ),
+      );
+      return;
+    }
+    _showMessage(_operationError(result));
+  }
+
+  Future<void> _showSplitBill(TableModel table) async {
+    final lines = await showModalBottomSheet<List<SplitBillLine>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => SplitBillSheet(table: table),
+    );
+    if (lines == null || !mounted) return;
+    final result = _operations.createSplitDraft(
+      tableCode: table.code,
+      lines: lines,
+    );
+    setState(() {});
+    _showMessage(
+      result == TableOperationResult.success
+          ? 'Đã lưu bản nháp tách bill. Bill hiện tại chưa bị thay đổi.'
+          : _operationError(result),
+    );
+  }
+
+  Future<void> _showBillAdjustment(TableModel table) async {
+    final input = await showModalBottomSheet<BillAdjustmentInput>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => BillAdjustmentSheet(table: table),
+    );
+    if (input == null || !mounted) return;
+    final result = _operations.requestBillAdjustment(
+      tableCode: table.code,
+      orderCode: input.orderCode,
+      amount: input.amount,
+      reason: input.reason,
+    );
+    setState(() {});
+    _showMessage(
+      result == TableOperationResult.success
+          ? 'Đã gửi yêu cầu điều chỉnh. Tổng bill chưa thay đổi khi chưa được duyệt.'
+          : _operationError(result),
+    );
+  }
+
+  Future<void> _showOperationHistory(String tableCode) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => TableOperationHistorySheet(
+        tableCode: tableCode,
+        records: _operations.historyFor(tableCode),
+      ),
+    );
+  }
+
+  static String _operationError(TableOperationResult result) =>
+      switch (result) {
+        TableOperationResult.success => 'Thao tác thành công.',
+        TableOperationResult.invalidState =>
+          'Trạng thái bàn hoặc bill đã thay đổi. Vui lòng kiểm tra lại.',
+        TableOperationResult.targetUnavailable =>
+          'Bàn đích không còn phù hợp với thao tác này.',
+        TableOperationResult.insufficientSeats =>
+          'Bàn đích không đủ chỗ cho số khách hiện tại.',
+        TableOperationResult.invalidSelection =>
+          'Lựa chọn không hợp lệ hoặc đã bao gồm toàn bộ bill.',
+      };
 
   Future<void> _showBillPaymentSheet(TableModel table) async {
     await showModalBottomSheet<void>(
@@ -397,62 +554,98 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     required OrderRoundAction action,
   }) async {
     if (action == OrderRoundAction.viewDetails) {
-      await showDialog<void>(
+      await _showOrderDetail(index, order);
+      return;
+    }
+    if (action == OrderRoundAction.cancelOrder) {
+      final reason = await showDialog<String>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('Chi tiết ${order.code}'),
-          content: Text(
-            'Lượt ${index + 1} · ${order.itemCount} món\n'
-            'Bar: ${order.barStatus.label}\n'
-            'Tổng tiền: ${_formatMoney(order.amount)}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Đóng'),
-            ),
-          ],
+        builder: (_) => OrderCancelDialog(order: order),
+      );
+      if (reason == null || !mounted) return;
+      final wasDirect = order.cancelOrderMode == OrderChangeMode.direct;
+      _showOrderChangeResult(
+        _orderChanges.cancelOrder(
+          tableCode: widget.tableCode,
+          orderCode: order.code,
+          reason: reason,
         ),
+        success: wasDirect
+            ? 'Đã hủy trực tiếp ${order.code}.'
+            : 'Đã gửi yêu cầu hủy ${order.code}. Chưa tự hủy order.',
       );
       return;
     }
-
-    final mode = action == OrderRoundAction.cancelOrder
-        ? order.cancelOrderMode
-        : order.itemChangeMode;
-    if (mode == OrderChangeMode.locked) return;
-    final actionLabel = switch (action) {
-      OrderRoundAction.editItems => 'sửa món',
-      OrderRoundAction.cancelItems => 'hủy món',
-      OrderRoundAction.cancelOrder => 'hủy order',
-      OrderRoundAction.viewDetails => 'xem chi tiết',
-    };
-    final message = switch (mode) {
-      OrderChangeMode.direct =>
-        'Order chưa gửi Bar nên có thể $actionLabel trực tiếp trong mock state.',
-      OrderChangeMode.requestBar =>
-        'Order đã gửi Bar. Thao tác này chỉ tạo yêu cầu $actionLabel và chờ Bar xử lý.',
-      OrderChangeMode.requiresApproval =>
-        'Bar đang pha chế. Yêu cầu $actionLabel cần Bar hoặc quản lý xác nhận.',
-      OrderChangeMode.permissionOnly =>
-        'Order đã hoàn thành. Chỉ gửi yêu cầu điều chỉnh nếu tài khoản có quyền phù hợp.',
-      OrderChangeMode.locked => '',
-    };
-    final confirmed = await _showConfirmation(
-      title: '${_capitalize(actionLabel)} ${order.code}?',
-      message: message,
-      confirmLabel: mode == OrderChangeMode.direct
-          ? _capitalize(actionLabel)
-          : 'Gửi yêu cầu',
-      destructive:
-          action == OrderRoundAction.cancelItems ||
-          action == OrderRoundAction.cancelOrder,
+    final isEdit = action == OrderRoundAction.editItems;
+    final input = await showModalBottomSheet<OrderItemChangeInput>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => OrderItemChangeSheet(
+        order: order,
+        action: isEdit
+            ? OrderItemChangeAction.edit
+            : OrderItemChangeAction.cancel,
+      ),
     );
-    if (!confirmed || !mounted) return;
-    final stateLabel = mode == OrderChangeMode.direct
-        ? 'Thao tác mock'
-        : 'Yêu cầu đang chờ duyệt';
-    _recordPending('$stateLabel: ${_capitalize(actionLabel)} ${order.code}');
+    if (input == null || !mounted) return;
+    final wasDirect = order.itemChangeMode == OrderChangeMode.direct;
+    final result = isEdit
+        ? _orderChanges.updateItem(
+            tableCode: widget.tableCode,
+            orderCode: order.code,
+            itemIndex: input.itemIndex,
+            quantity: input.quantity,
+            note: input.note,
+            reason: input.reason,
+          )
+        : _orderChanges.cancelItem(
+            tableCode: widget.tableCode,
+            orderCode: order.code,
+            itemIndex: input.itemIndex,
+            reason: input.reason,
+          );
+    _showOrderChangeResult(
+      result,
+      success: wasDirect
+          ? 'Đã ${isEdit ? 'sửa' : 'hủy'} món trực tiếp trong ${order.code}.'
+          : 'Đã gửi yêu cầu ${isEdit ? 'sửa' : 'hủy'} món. Order và bill chưa tự thay đổi.',
+    );
+  }
+
+  Future<void> _showOrderDetail(int index, TableOrderRound order) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => OrderDetailSheet(
+        roundNumber: index + 1,
+        order: order,
+        history: _orderChanges.historyFor(order.code),
+      ),
+    );
+  }
+
+  void _showOrderChangeResult(
+    OrderChangeResult result, {
+    required String success,
+  }) {
+    setState(() {});
+    _showMessage(switch (result) {
+      OrderChangeResult.success => success,
+      OrderChangeResult.invalidState =>
+        'Dữ liệu order không hợp lệ hoặc trạng thái vừa thay đổi.',
+      OrderChangeResult.locked =>
+        'Order đã hoàn thành thanh toán hoặc đã hủy nên không thể sửa.',
+      OrderChangeResult.duplicate =>
+        'Đã có yêu cầu cùng loại đang chờ xử lý, không gửi trùng.',
+    });
   }
 
   Future<bool> _showConfirmation({
@@ -484,22 +677,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
         false;
   }
 
-  void _recordPending(String operation) {
-    setState(() => _pendingOperations.add(operation));
-    _showMessage('$operation. Chưa có xác nhận từ Backend/Bar.');
-  }
-
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
-
-  static String _capitalize(String value) =>
-      '${value[0].toUpperCase()}${value.substring(1)}';
-
-  static String _formatMoney(int value) =>
-      '${value.toString().replaceAllMapped(RegExp(r'(?=(\d{3})+(?!\d))'), (_) => '.')}đ';
 }
 
 class _TableMenuLabel extends StatelessWidget {
@@ -528,61 +710,6 @@ class _TableMenuLabel extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _PendingOperationsNotice extends StatelessWidget {
-  const _PendingOperationsNotice({required this.operations});
-
-  final Set<String> operations;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.secondaryFixed.withValues(alpha: .45),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.secondaryContainer),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.pending_actions,
-            color: AppColors.secondary,
-            size: 19,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'THAO TÁC ĐANG CHỜ XỬ LÝ',
-                  style: TextStyle(
-                    color: AppColors.secondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                for (final operation in operations)
-                  Text(
-                    '• $operation',
-                    style: const TextStyle(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 10,
-                      height: 1.4,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

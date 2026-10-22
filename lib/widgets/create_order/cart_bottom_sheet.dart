@@ -11,13 +11,15 @@ class CartBottomSheet extends StatelessWidget {
     required this.controller,
     required this.onEdit,
     required this.onConfirm,
+    this.isTakeaway = false,
     super.key,
   });
 
-  final TableModel table;
+  final TableModel? table;
   final CreateOrderController controller;
   final ValueChanged<CartItem> onEdit;
   final VoidCallback onConfirm;
+  final bool isTakeaway;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +74,9 @@ class CartBottomSheet extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  '${table.code} · ${table.status == TableStatus.vacant ? 'Đơn mới' : 'Lượt ${table.orders.length + 1}'}',
+                                  isTakeaway
+                                      ? 'MANG VỀ · TẠI QUẦY'
+                                      : '${table!.code} · ${table!.status == TableStatus.vacant ? 'Đơn mới' : 'Lượt ${table!.orders.length + 1}'}',
                                   style: const TextStyle(
                                     color: AppColors.secondary,
                                     fontFamily: 'SpaceGrotesk',

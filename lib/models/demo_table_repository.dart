@@ -117,6 +117,25 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  bool replaceOrder({
+    required String tableCode,
+    required String orderCode,
+    required TableOrderRound updatedOrder,
+  }) {
+    final tableIndex = _indexOf(tableCode);
+    if (tableIndex < 0 || updatedOrder.code != orderCode) return false;
+    final table = _tables[tableIndex];
+    final orderIndex = table.orders.indexWhere(
+      (order) => order.code == orderCode,
+    );
+    if (orderIndex < 0) return false;
+    final orders = List<TableOrderRound>.of(table.orders);
+    orders[orderIndex] = updatedOrder;
+    _tables[tableIndex] = table.copyWith(orders: orders);
+    notifyListeners();
+    return true;
+  }
+
   bool endGuestSession(String tableCode) {
     final index = _tables.indexWhere((table) => table.code == tableCode);
     if (index < 0) return false;
@@ -131,6 +150,125 @@ class DemoTableRepository extends ChangeNotifier {
     );
     notifyListeners();
     return true;
+  }
+
+  bool moveGuestSession({
+    required String sourceCode,
+    required String targetCode,
+  }) {
+    final sourceIndex = _indexOf(sourceCode);
+    final targetIndex = _indexOf(targetCode);
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) {
+      return false;
+    }
+    final source = _tables[sourceIndex];
+    final target = _tables[targetIndex];
+    if (source.status != TableStatus.occupied ||
+        !source.hasActiveGuestSession ||
+        target.status != TableStatus.vacant ||
+        target.hasActiveGuestSession ||
+        source.guestCount > target.seatCount) {
+      return false;
+    }
+
+    _tables[targetIndex] = _withSession(
+      physicalTable: target,
+      sessionTable: source,
+      description: 'Chuyển từ ${source.code} · ${source.guestCount} khách',
+    );
+    _tables[sourceIndex] = _clearedTable(
+      source,
+      status: TableStatus.cleaning,
+      description: 'Đã chuyển sang ${target.code} · Cần dọn bàn',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  bool mergeGuestSessions({
+    required String sourceCode,
+    required String targetCode,
+  }) {
+    final sourceIndex = _indexOf(sourceCode);
+    final targetIndex = _indexOf(targetCode);
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) {
+      return false;
+    }
+    final source = _tables[sourceIndex];
+    final target = _tables[targetIndex];
+    final totalGuests = source.guestCount + target.guestCount;
+    if (source.status != TableStatus.occupied ||
+        target.status != TableStatus.occupied ||
+        !source.hasActiveGuestSession ||
+        !target.hasActiveGuestSession ||
+        totalGuests > target.seatCount) {
+      return false;
+    }
+
+    final startedAt = _earliest(source.startedAt, target.startedAt);
+    _tables[targetIndex] = TableModel(
+      code: target.code,
+      area: target.area,
+      status: TableStatus.occupied,
+      seatCount: target.seatCount,
+      description: 'Ghép ${source.code} · $totalGuests khách',
+      guestCount: totalGuests,
+      startedAt: startedAt,
+      servedBy: target.servedBy ?? source.servedBy,
+      hasActiveGuestSession: true,
+      orders: [...target.orders, ...source.orders],
+    );
+    _tables[sourceIndex] = _clearedTable(
+      source,
+      status: TableStatus.cleaning,
+      description: 'Đã ghép vào ${target.code} · Cần dọn bàn',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  int _indexOf(String code) {
+    final normalized = code.trim().toUpperCase();
+    return _tables.indexWhere((table) => table.code == normalized);
+  }
+
+  static TableModel _withSession({
+    required TableModel physicalTable,
+    required TableModel sessionTable,
+    required String description,
+  }) {
+    return TableModel(
+      code: physicalTable.code,
+      area: physicalTable.area,
+      status: TableStatus.occupied,
+      seatCount: physicalTable.seatCount,
+      description: description,
+      guestCount: sessionTable.guestCount,
+      startedAt: sessionTable.startedAt,
+      servedBy: sessionTable.servedBy,
+      hasActiveGuestSession: true,
+      orders: sessionTable.orders,
+    );
+  }
+
+  static TableModel _clearedTable(
+    TableModel table, {
+    required TableStatus status,
+    required String description,
+  }) {
+    return TableModel(
+      code: table.code,
+      area: table.area,
+      status: status,
+      seatCount: table.seatCount,
+      description: description,
+    );
+  }
+
+  static DateTime? _earliest(DateTime? first, DateTime? second) {
+    if (first == null) return second;
+    if (second == null) return first;
+    return first.isBefore(second) ? first : second;
   }
 
   static List<TableModel> _buildTables() {
@@ -234,7 +372,7 @@ class DemoTableRepository extends ChangeNotifier {
       _occupied('S09', TableArea.groundFloor, 2, 2, 15, 'Đã lên đủ món'),
       _vacant('S10', TableArea.groundFloor, 4, 'Bàn sạch sẵn sàng'),
       _vacant('L01', TableArea.firstFloor, 2, 'Gần quầy pha chế'),
-      _occupied('L02', TableArea.firstFloor, 6, 4, 25, 'Chuyển từ L05'),
+      _occupied('L02', TableArea.firstFloor, 6, 2, 25, 'Chuyển từ L05'),
       _vacant('L03', TableArea.firstFloor, 4, 'Bàn sạch sẵn sàng'),
       _occupied('L04', TableArea.firstFloor, 2, 2, 35, 'Đã phục vụ xong'),
       _vacant('L05', TableArea.firstFloor, 4, 'Khu vực yên tĩnh'),

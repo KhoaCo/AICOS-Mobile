@@ -37,8 +37,8 @@ class DemoNotificationRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  static List<StaffNotification> _buildDemoItems() => const [
-    StaffNotification(
+  static List<StaffNotification> _buildDemoItems() => <StaffNotification>[
+    const StaffNotification(
       id: 'notification_001',
       type: StaffNotificationType.paymentRequest,
       priority: StaffNotificationPriority.urgent,
@@ -47,7 +47,7 @@ class DemoNotificationRepository extends ChangeNotifier {
       timeLabel: '1 phút trước',
       tableCode: 'S02',
     ),
-    StaffNotification(
+    const StaffNotification(
       id: 'notification_002',
       type: StaffNotificationType.orderReady,
       priority: StaffNotificationPriority.urgent,
@@ -56,7 +56,7 @@ class DemoNotificationRepository extends ChangeNotifier {
       timeLabel: '2 phút trước',
       tableCode: 'S03',
     ),
-    StaffNotification(
+    const StaffNotification(
       id: 'notification_003',
       type: StaffNotificationType.qrOrder,
       priority: StaffNotificationPriority.normal,
@@ -65,7 +65,7 @@ class DemoNotificationRepository extends ChangeNotifier {
       timeLabel: '4 phút trước',
       tableCode: 'S07',
     ),
-    StaffNotification(
+    const StaffNotification(
       id: 'notification_004',
       type: StaffNotificationType.service,
       priority: StaffNotificationPriority.normal,

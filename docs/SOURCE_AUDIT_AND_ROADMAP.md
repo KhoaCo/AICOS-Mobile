@@ -50,12 +50,12 @@ nhồi UI vào hai file này.
 | 1. Dashboard | Header ca, món sẵn sàng, yêu cầu hỗ trợ, quick actions, theo dõi Bar, metric bàn | Số bàn trống, chờ pha, chờ thanh toán theo dữ liệu thật; điều hướng Đơn hàng/Thông báo | `ReadyOrder` đang dùng bàn `N04` không tồn tại; metric tĩnh và chưa tự đồng bộ sau mutation | Tạo dashboard selector từ repository; card metric theo workflow; nối quick action đến danh sách đã lọc |
 | 2. Table Management | 30 bàn, khu vực, tìm kiếm, lọc, trạng thái trống/có khách/chờ dọn, bàn mang về | Trạng thái vận hành Waiting/Serving/Payment Pending; đồng bộ tên khu vực Trong nhà/Ngoài sân/Lầu | `TableStatus` đang trộn lifecycle bàn với mô tả order trong chuỗi `description`; card không thể hiện rõ order state | Giữ lifecycle bàn riêng, thêm `TableOperationalStatus` được suy ra từ order/bill; filter theo trạng thái dẫn xuất |
 | 3. Table Detail | Thông tin phiên, thời lượng, nhiều lượt order, item/options/note, Bar/print/payment status, menu bàn/order, gọi thêm món | Lịch sử thao tác; màn/flow chuyển-ghép-tách thực; edit trực tiếp draft; phục vụ món | Screen dài; nhiều thao tác chỉ thêm chuỗi pending; bill đang gắn từng order nên chưa mô tả rõ bill chung/tách bill | Tách coordinator/controller, action history sheet và các dialog nghiệp vụ; mọi mutation đi qua repository |
-| 4. Create Order | Menu, category, tìm không dấu, size/đường/đá/topping/note/quantity, món hết hàng, tính tổng | Lưu draft khi rời màn; trạng thái loading/error của catalog; tạo đơn mang về | Controller chỉ sống trong screen; thoát screen sẽ mất giỏ; mock product repository đồng bộ nhưng chưa có reset | Thêm `OrderDraftRepository`; khôi phục draft theo table/session; giữ nguyên UI đã tốt |
+| 4. Create Order | Menu, category, tìm không dấu, size/đường/đá/topping/note/quantity, món hết hàng, tính tổng, lưu/khôi phục draft theo bàn và tạo đơn mang về nhận tại quầy | Trạng thái loading/error của catalog; lưu bền qua lần tắt app | Draft hiện sống trong memory của process | Có thể thêm local persistence hoặc API draft theo table session nếu nghiệp vụ cần |
 | 5. Cart & Confirmation | Xem/sửa/xóa/tăng giảm món, tổng tiền, xác nhận, loading/failure/retry/success, chống double tap | Xác nhận bỏ draft; kiểm tra lại availability trước confirm ở UI; discount nếu phạm vi cần | `MockOrderRepository` và request sequence được tạo lại theo screen; idempotency chỉ có hiệu lực trong instance | Đưa submit/draft vào repository dùng chung; test retry không tạo order trùng và phục hồi giỏ |
 | 6. Order Tracking | Đã có item-level enum và các trạng thái chờ/đang pha/sẵn sàng/đang giao/đã phục vụ | Transition Bar mock và tình huống partial-ready nhiều item chi tiết hơn | Bar state hiện vẫn chỉ đọc; chưa có realtime | Bổ sung simulator Bar ở bước sau, giữ state machine hiện có |
 | 7. Phục vụ món | Đã có danh sách ready/serving/served, claim/release/serve, kiểm tra assignee và đồng bộ Dashboard | Xử lý order hủy và xung đột từ Backend thật | Mock kiểm soát đồng thời trong một process | Khi tích hợp API dùng version/optimistic locking và realtime |
 | 8. Bill & Payment | Đã có mock state in bill, tiền mặt/tiền thừa, QR chờ xác nhận, xác nhận/đóng bill, chống transition sai và kết thúc phiên sang chờ dọn | Discount, hoàn tiền, print failure có thể điều khiển từ UI và đối soát Backend thật | Mock chỉ hoạt động trong một process, chưa có giao dịch thật | Khi tích hợp API dùng version/idempotency và webhook QR; không tự coi quét QR là thành công |
-| 9. Notifications | Badge và dữ liệu hiển thị rải rác trên Home | Notification center, filter/read state/deep link, mock events | Tab Thông báo hiện chỉ báo “chưa có màn hình” | Tạo model/repository/screen; sinh event từ order ready, change request và payment request |
+| 9. Notifications | Đã có badge chưa đọc, filter, read state, deep-link đến bàn/đơn và mock repository có reset | Sinh event tự động từ mọi mutation và Backend realtime | Mock chưa nhận push/realtime | Tích hợp API phân trang và SSE/WebSocket; giữ deep-link theo target type/ID |
 
 ## 4. Các vấn đề xuyên suốt
 
@@ -97,10 +97,14 @@ Kết quả P0 phải demo được:
 
 ### P1 — Tình huống vận hành quan trọng
 
-- Chuyển bàn, ghép bàn, tách bill và lịch sử thao tác bằng mock state thật.
-- Notification center và deep link đến đúng bàn/order.
-- Lưu/khôi phục draft cart và cảnh báo khi rời màn.
+- Chuyển bàn, ghép bàn, tách bill và lịch sử thao tác bằng mock state thật. Đã
+  triển khai bản mock đầu tiên ngày 2026-10-22.
+- Notification center và deep link đến đúng bàn/order. Đã triển khai bản mock đầu
+  tiên ngày 2026-10-22.
+- Lưu/khôi phục draft cart và cảnh báo khi rời màn. Đã triển khai bản memory mock
+  ngày 2026-10-22.
 - Xử lý nhận phục vụ món trùng, order hủy, thanh toán trùng và bill điều chỉnh.
+  Luồng sửa/hủy order mock đã triển khai ngày 2026-10-22.
 - Bổ sung unit test cho state machine/repository và widget test cho workflow P0.
 
 ### P2 — Hoàn thiện UX và khả năng tích hợp

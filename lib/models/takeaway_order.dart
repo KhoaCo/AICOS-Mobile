@@ -23,7 +23,7 @@ class TakeawayOrder {
 }
 
 abstract final class DemoTakeawayOrders {
-  static const orders = [
+  static const initialOrders = [
     TakeawayOrder(
       code: 'MV-901',
       customerName: 'Anh Minh',

@@ -19,6 +19,7 @@ Cá nhân và đối soát ca đầy đủ chưa nằm trong phạm vi tích h�
 | P3 | Theo dõi và phục vụ món tại bàn | Sau API Order | Auth + Order + Staff |
 | P3 | Danh sách đơn mang về đang hoạt động | Sau API Order | Auth + Order + Menu |
 | P3 | Yêu cầu sửa/hủy order và thao tác phiên bàn | Sau API Order/Bill | Auth + Bàn + Order + Bill |
+| P3 | Chuyển/Ghép bàn, Tách/Điều chỉnh bill và audit log | Sau API Order/Bill | Auth + Bàn + Order + Bill |
 | P3 | Phát hành/in bill, thanh toán và đóng bill | Sau API Order/Bill | Auth + Order + Bill + Payment |
 | P4 | Realtime Bar, bill, thanh toán | Làm sau REST API | Các API P1–P3 |
 
@@ -588,6 +589,50 @@ khoản quản lý có quyền override.
 không có giao hàng: BE không cần địa chỉ nhận, phí giao hàng, tài xế/shipper hoặc
 trạng thái vận chuyển.
 
+### `POST /api/v1/orders/takeaway`
+
+Request phải có `Idempotency-Key`. Mobile không gửi địa chỉ giao hàng:
+
+```json
+{
+  "branchId": "branch_q1",
+  "fulfillmentType": "TAKEAWAY_COUNTER_PICKUP",
+  "customerName": "Anh Nam",
+  "items": [
+    {
+      "productId": "p1",
+      "sizeId": "size_m",
+      "quantity": 1,
+      "sugar": "FIFTY_PERCENT",
+      "ice": "LESS",
+      "note": "Ít ngọt",
+      "toppings": []
+    }
+  ]
+}
+```
+
+Backend tự tính giá và sinh mã nhận tại quầy:
+
+```json
+{
+  "data": {
+    "id": "order_takeaway_904",
+    "code": "MV-904",
+    "pickupCode": "A15",
+    "customerName": "Anh Nam",
+    "fulfillmentType": "TAKEAWAY_COUNTER_PICKUP",
+    "barStatus": "WAITING",
+    "paymentStatus": "UNPAID",
+    "totalAmount": 35000,
+    "orderedAt": "2026-10-22T17:15:00+07:00"
+  }
+}
+```
+
+Không nhận các field `deliveryAddress`, `deliveryFee`, `driverId` hoặc trạng thái
+giao hàng trong phạm vi ứng dụng hiện tại.
+
 ### `GET /api/v1/orders/takeaway`
 
 Query hỗ trợ: `branchId`, `status`, `search`. `search` tìm theo mã order, mã
@@ -759,7 +804,42 @@ cổng thanh toán. Với tiền mặt, BE kiểm tra quyền `PAYMENT_CONFIRM` 
 Đóng bill chỉ hợp lệ khi `PaymentStatus = PAID`; kết thúc phiên bàn chỉ hợp lệ khi
 mọi bill đã `PAID` hoặc `CLOSED`. Nếu còn nợ, trả lỗi `UNPAID_BILL_REMAINS`.
 
-## 10. P4 — Realtime, có thể làm sau
+## 10. P3 — Trung tâm Thông báo
+
+```text
+GET  /api/v1/staff/notifications?status=ALL|UNREAD&priority=ALL|URGENT&cursor=...
+POST /api/v1/staff/notifications/{notificationId}/read
+POST /api/v1/staff/notifications/read-all
+```
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "notification_001",
+        "type": "PAYMENT_REQUEST",
+        "priority": "URGENT",
+        "title": "Bàn S02 yêu cầu thanh toán",
+        "message": "Lượt BK-885 đang chờ Thu ngân xử lý.",
+        "isRead": false,
+        "createdAt": "2026-10-22T09:20:00+07:00",
+        "target": {
+          "type": "TABLE_DETAIL",
+          "tableCode": "S02",
+          "orderId": "order_885"
+        }
+      }
+    ],
+    "unreadCount": 3,
+    "nextCursor": null
+  }
+}
+```
+
+Deep-link phải dùng mã loại và ID riêng, không gửi route Flutter từ Backend.
+
+## 11. P4 — Realtime, có thể làm sau
 
 Khi REST API ổn định, BE có thể cung cấp WebSocket hoặc SSE cho các event:
 
@@ -780,10 +860,85 @@ SUPPORT_REQUEST_UPDATED
 Nếu chưa có realtime, Mobile có thể polling Dashboard và Sơ đồ bàn mỗi 10–15
 giây trong giai đoạn đầu.
 
-## 11. Chưa cần làm cho UI hiện tại
+## 12. P3 — Chuyển/Ghép bàn, Tách/Điều chỉnh bill
+
+Các lệnh phải kiểm tra `expectedSessionVersion`, quyền `TABLE_OPERATIONS` và
+`Idempotency-Key`. Backend thực hiện transaction và trả lại trạng thái hai bàn.
+
+```text
+POST /api/v1/table-sessions/{sessionId}/move
+POST /api/v1/table-sessions/{sessionId}/merge
+POST /api/v1/bills/{billId}/split-drafts
+POST /api/v1/bills/{billId}/adjustment-requests
+GET  /api/v1/tables/{tableId}/operation-history?cursor=...
+```
+
+Chuyển/Ghép bàn:
+
+```json
+{
+  "targetTableId": "table_s08",
+  "expectedSessionVersion": 7,
+  "reason": "Khách yêu cầu đổi vị trí"
+}
+```
+
+```json
+{
+  "data": {
+    "operationId": "table_op_901",
+    "type": "MOVE",
+    "status": "COMPLETED",
+    "sourceTable": { "code": "S02", "status": "CLEANING" },
+    "targetTable": { "code": "S08", "status": "OCCUPIED" },
+    "performedBy": { "id": "staff_1024", "name": "Thùy Linh" },
+    "performedAt": "2026-10-22T16:30:00+07:00"
+  }
+}
+```
+
+Tách bill phải gửi ID dòng order và số lượng; Backend tự lấy đơn giá/tính tổng:
+
+```json
+{
+  "expectedBillVersion": 4,
+  "lines": [
+    { "orderItemId": "order_item_885_01", "quantity": 1 }
+  ]
+}
+```
+
+```json
+{
+  "data": {
+    "draftId": "split_draft_01",
+    "status": "DRAFT",
+    "sourceBillId": "bill_885",
+    "newBillAmount": 55000,
+    "remainingAmount": 55000,
+    "version": 1
+  }
+}
+```
+
+Điều chỉnh bill luôn tạo yêu cầu chờ duyệt, không trả bill đã đổi ngay:
+
+```json
+{
+  "amount": -5000,
+  "reason": "Khuyến mãi tại quầy",
+  "expectedBillVersion": 4
+}
+```
+
+Response trả `status: PENDING_APPROVAL`, người tạo và thời gian. Chỉ event duyệt
+thật từ Backend mới làm thay đổi bill. Các lỗi tối thiểu: `TABLE_NOT_AVAILABLE`,
+`INSUFFICIENT_SEATS`, `SESSION_VERSION_CONFLICT`, `BILL_ALREADY_PAID`,
+`INVALID_SPLIT_QUANTITY` và `APPROVAL_REQUIRED`.
+
+## 13. Chưa cần làm cho UI hiện tại
 
 - API trang Danh sách đơn riêng.
-- Trung tâm Thông báo đầy đủ.
 - Trang Cá nhân và chỉnh sửa hồ sơ.
 - Hoàn tiền toàn phần/một phần.
 - Hủy giao dịch thẻ/QR đã quyết toán.
