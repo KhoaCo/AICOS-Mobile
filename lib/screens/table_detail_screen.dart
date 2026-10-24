@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../models/demo_table_repository.dart';
-import '../models/staff_session.dart';
 import '../models/table_model.dart';
 import '../models/table_operation.dart';
-import '../repositories/demo_session_repository.dart';
+import '../controllers/table_detail_controller.dart';
 import '../repositories/demo_billing_repository.dart';
 import '../repositories/demo_order_change_repository.dart';
 import '../repositories/demo_table_operations_repository.dart';
+import '../repositories/demo_session_repository.dart';
+import '../repositories/table_detail_repository.dart';
+import '../services/app_dependencies.dart';
+import '../services/authenticated_api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/table_detail/bar_status_notices.dart';
 import '../widgets/table_detail/bill_payment_sheet.dart';
@@ -17,7 +19,9 @@ import '../widgets/table_detail/order_change_notice.dart';
 import '../widgets/table_detail/order_detail_sheet.dart';
 import '../widgets/table_detail/order_item_change_sheet.dart';
 import '../widgets/table_detail/table_detail_action_bar.dart';
+import '../widgets/table_detail/table_detail_app_bar.dart';
 import '../widgets/table_detail/table_information_card.dart';
+import '../widgets/table_detail/table_orders_section.dart';
 import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/table_detail/bill_adjustment_sheet.dart';
 import '../widgets/table_detail/split_bill_sheet.dart';
@@ -26,38 +30,60 @@ import '../widgets/table_detail/table_target_sheet.dart';
 import '../widgets/billing/payment_method_sheet.dart';
 import 'create_order_screen.dart';
 
-enum _TableMenuAction {
-  moveTable,
-  mergeTable,
-  splitBill,
-  adjustBill,
-  operationHistory,
-  endSession,
-}
-
 class TableDetailScreen extends StatefulWidget {
-  const TableDetailScreen({required this.tableCode, super.key});
+  const TableDetailScreen({
+    required this.tableCode,
+    this.repository,
+    super.key,
+  });
 
   final String tableCode;
+  final TableDetailRepository? repository;
 
   @override
   State<TableDetailScreen> createState() => _TableDetailScreenState();
 }
 
 class _TableDetailScreenState extends State<TableDetailScreen> {
-  final _billing = DemoBillingRepository.instance;
-  final _operations = DemoTableOperationsRepository.instance;
-  final _orderChanges = DemoOrderChangeRepository.instance;
+  late final TableDetailController _controller;
 
-  bool get _canManagePayments =>
-      DemoSessionRepository.instance.can(StaffPermission.paymentConfirm);
+  bool get _canManagePayments => _controller.canManagePayments;
 
-  bool get _canManageTableOperations =>
-      DemoSessionRepository.instance.can(StaffPermission.tableOperations);
+  @override
+  void initState() {
+    super.initState();
+    _controller = TableDetailController(
+      tableCode: widget.tableCode,
+      repository: widget.repository,
+    )..addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDetails());
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_refresh)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadDetails() async {
+    try {
+      await _controller.refresh();
+    } on SessionExpiredException {
+      DemoSessionRepository.instance.clear();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final table = DemoTableRepository.instance.findByCode(widget.tableCode);
+    final table = _controller.table;
     if (table == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Chi tiết bàn')),
@@ -65,142 +91,52 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          tooltip: 'Quay lại',
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Chi tiết bàn ${table.code}',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const Text(
-              'AICOS Coffee · Chi nhánh Q.1',
-              style: TextStyle(
-                color: AppColors.onSurfaceVariant,
-                fontSize: 10,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          const CircleAvatar(
-            radius: 17,
-            backgroundColor: AppColors.primaryFixed,
-            child: Icon(Icons.person, color: AppColors.primary, size: 20),
-          ),
-          if (table.status == TableStatus.occupied)
-            PopupMenuButton<_TableMenuAction>(
-              tooltip: 'Thao tác bàn',
-              icon: const Icon(Icons.more_vert),
-              onSelected: (action) => _handleTableAction(table, action),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: _TableMenuAction.moveTable,
-                  enabled: _canManageTableOperations,
-                  child: const _TableMenuLabel(
-                    icon: Icons.swap_horiz,
-                    label: 'Chuyển bàn',
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _TableMenuAction.mergeTable,
-                  enabled: _canManageTableOperations,
-                  child: const _TableMenuLabel(
-                    icon: Icons.call_merge,
-                    label: 'Ghép bàn',
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _TableMenuAction.splitBill,
-                  enabled: _canManageTableOperations,
-                  child: const _TableMenuLabel(
-                    icon: Icons.call_split,
-                    label: 'Tách bill',
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _TableMenuAction.adjustBill,
-                  enabled: _canManageTableOperations,
-                  child: const _TableMenuLabel(
-                    icon: Icons.edit_document,
-                    label: 'Điều chỉnh bill',
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: _TableMenuAction.operationHistory,
-                  child: _TableMenuLabel(
-                    icon: Icons.history,
-                    label: 'Lịch sử thao tác',
-                  ),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: _TableMenuAction.endSession,
-                  enabled: _canManageTableOperations && table.unpaidAmount == 0,
-                  child: _TableMenuLabel(
-                    icon: Icons.stop_circle_outlined,
-                    label: table.unpaidAmount == 0
-                        ? 'Kết thúc phiên phục vụ'
-                        : 'Kết thúc phiên (còn bill chưa thanh toán)',
-                    destructive: true,
-                  ),
-                ),
-              ],
-            )
-          else
-            const SizedBox(width: 12),
-        ],
+      appBar: TableDetailAppBar(
+        table: table,
+        canManageOperations: _controller.canManageTableOperations,
+        showActions: _controller.supportsMutations,
+        onBack: () => Navigator.pop(context),
+        onSelected: (action) => _handleTableAction(table, action),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_controller.isLoading) const LinearProgressIndicator(),
+            if (_controller.isLoading) const SizedBox(height: 8),
+            if (_controller.loadError case final error?) ...[
+              _TableDetailError(message: error, onRetry: _loadDetails),
+              const SizedBox(height: 10),
+            ],
             TableInformationCard(table: table),
-            if (_orderChanges.pendingCountForTable(table.code) > 0) ...[
+            if (_controller.pendingOrderChangeCount > 0) ...[
               const SizedBox(height: 10),
               OrderChangeNotice(
-                pendingCount: _orderChanges.pendingCountForTable(table.code),
+                pendingCount: _controller.pendingOrderChangeCount,
               ),
             ],
             const SizedBox(height: 10),
-            BarStatusNotices(orders: table.orders),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Các lượt gọi món',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                _OrderCount(table: table),
-              ],
+            BarStatusNotices(
+              orders: table.orders,
+              showBillingStatus: _controller.supportsMutations,
             ),
-            const SizedBox(height: 9),
-            for (var index = 0; index < table.orders.length; index++) ...[
-              if (index > 0) const SizedBox(height: 10),
-              OrderRoundCard(
+            const SizedBox(height: 16),
+            TableOrdersSection(
+              table: table,
+              readOnly: !_controller.supportsMutations,
+              onAction: (index, order, action) => _handleOrderAction(
                 index: index,
-                order: table.orders[index],
-                onAction: (action) => _handleOrderAction(
-                  index: index,
-                  order: table.orders[index],
-                  action: action,
-                ),
+                order: order,
+                action: action,
               ),
-            ],
+            ),
             const SizedBox(height: 14),
-            TableTotalCard(table: table, canManagePayments: _canManagePayments),
+            TableTotalCard(
+              table: table,
+              canManagePayments: _canManagePayments,
+              backendReadOnly: !_controller.supportsMutations,
+            ),
           ],
         ),
       ),
@@ -210,12 +146,20 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
                   ? 'Bill & thanh toán'
                   : 'Yêu cầu thanh toán',
               onViewBill: () => _showBillPaymentSheet(table),
-              onAddItems: () => Navigator.push<void>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CreateOrderScreen(tableCode: table.code),
-                ),
-              ),
+              showBillAction: _controller.supportsMutations,
+              onAddItems: () async {
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateOrderScreen(
+                      tableCode: table.code,
+                      initialTable: table,
+                      orderRepository: AppDependencies.orders,
+                    ),
+                  ),
+                );
+                if (mounted) await _loadDetails();
+              },
             )
           : null,
     );
@@ -223,30 +167,30 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
 
   Future<void> _handleTableAction(
     TableModel table,
-    _TableMenuAction action,
+    TableDetailMenuAction action,
   ) async {
-    if (action == _TableMenuAction.moveTable) {
+    if (action == TableDetailMenuAction.moveTable) {
       await _showTargetTable(table, TableTargetMode.move);
       return;
     }
-    if (action == _TableMenuAction.mergeTable) {
+    if (action == TableDetailMenuAction.mergeTable) {
       await _showTargetTable(table, TableTargetMode.merge);
       return;
     }
-    if (action == _TableMenuAction.splitBill) {
+    if (action == TableDetailMenuAction.splitBill) {
       await _showSplitBill(table);
       return;
     }
-    if (action == _TableMenuAction.adjustBill) {
+    if (action == TableDetailMenuAction.adjustBill) {
       await _showBillAdjustment(table);
       return;
     }
-    if (action == _TableMenuAction.operationHistory) {
+    if (action == TableDetailMenuAction.operationHistory) {
       await _showOperationHistory(table.code);
       return;
     }
     final data = switch (action) {
-      _TableMenuAction.endSession => (
+      TableDetailMenuAction.endSession => (
         'Kết thúc phiên phục vụ',
         'Chỉ kết thúc phiên khi toàn bộ bill đã thanh toán. Bàn sẽ chuyển sang trạng thái Chờ dọn.',
         true,
@@ -260,10 +204,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       destructive: data.$3,
     );
     if (!confirmed || !mounted) return;
-    if (action == _TableMenuAction.endSession) {
-      if (_billing.endSession(table.code)) {
-        _operations.recordEndSession(table.code);
-        setState(() {});
+    if (action == TableDetailMenuAction.endSession) {
+      if (_controller.endSession()) {
         _showMessage(
           'Đã kết thúc phiên. Bàn ${table.code} chuyển sang Chờ dọn.',
         );
@@ -278,8 +220,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
 
   Future<void> _showTargetTable(TableModel table, TableTargetMode mode) async {
     final targets = mode == TableTargetMode.move
-        ? _operations.moveTargetsFor(table)
-        : _operations.mergeTargetsFor(table);
+        ? _controller.moveTargetsFor(table)
+        : _controller.mergeTargetsFor(table);
     final targetCode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -304,11 +246,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     );
     if (!confirmed || !mounted) return;
     final result = isMove
-        ? _operations.moveTable(sourceCode: table.code, targetCode: targetCode)
-        : _operations.mergeTables(
-            sourceCode: table.code,
-            targetCode: targetCode,
-          );
+        ? _controller.moveTable(targetCode)
+        : _controller.mergeTable(targetCode);
     if (!mounted) return;
     if (result == TableOperationResult.success) {
       _showMessage(
@@ -338,11 +277,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       builder: (_) => SplitBillSheet(table: table),
     );
     if (lines == null || !mounted) return;
-    final result = _operations.createSplitDraft(
-      tableCode: table.code,
-      lines: lines,
-    );
-    setState(() {});
+    final result = _controller.createSplitDraft(lines);
     _showMessage(
       result == TableOperationResult.success
           ? 'Đã lưu bản nháp tách bill. Bill hiện tại chưa bị thay đổi.'
@@ -361,13 +296,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       builder: (_) => BillAdjustmentSheet(table: table),
     );
     if (input == null || !mounted) return;
-    final result = _operations.requestBillAdjustment(
-      tableCode: table.code,
+    final result = _controller.requestBillAdjustment(
       orderCode: input.orderCode,
       amount: input.amount,
       reason: input.reason,
     );
-    setState(() {});
     _showMessage(
       result == TableOperationResult.success
           ? 'Đã gửi yêu cầu điều chỉnh. Tổng bill chưa thay đổi khi chưa được duyệt.'
@@ -385,7 +318,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       ),
       builder: (_) => TableOperationHistorySheet(
         tableCode: tableCode,
-        records: _operations.historyFor(tableCode),
+        records: _controller.operationHistory(),
       ),
     );
   }
@@ -432,10 +365,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
         destructive: false,
       );
       if (!confirmed || !mounted) return;
-      final result = _billing.requestPayment(
-        tableCode: widget.tableCode,
-        order: action.order,
-      );
+      final result = _controller.requestPayment(action.order);
       _showBillingResult(
         result,
         success: 'Đã gửi yêu cầu thanh toán ${action.order.code}.',
@@ -478,15 +408,9 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     );
     if (!confirmed || !mounted) return;
     final result = switch (action.type) {
-      BillPaymentActionType.issueAndPrint ||
-      BillPaymentActionType.reprint => await _billing.issueAndPrint(
-        tableCode: widget.tableCode,
-        order: action.order,
-      ),
-      BillPaymentActionType.closeBill => _billing.closeBill(
-        tableCode: widget.tableCode,
-        order: action.order,
-      ),
+      BillPaymentActionType.issueAndPrint || BillPaymentActionType.reprint =>
+        await _controller.issueAndPrint(action.order),
+      BillPaymentActionType.closeBill => _controller.closeBill(action.order),
       _ => BillingActionResult.invalidState,
     };
     if (!mounted) return;
@@ -507,7 +431,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       );
       if (!confirmed || !mounted) return;
       _showBillingResult(
-        _billing.confirmPayment(tableCode: widget.tableCode, order: order),
+        _controller.confirmPayment(order),
         success: 'Đã xác nhận thanh toán ${order.code}.',
       );
       return;
@@ -524,8 +448,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     );
     if (selection == null || !mounted) return;
     final result = selection.method == PaymentMethod.qr
-        ? _billing.requestPayment(tableCode: widget.tableCode, order: order)
-        : _billing.confirmPayment(tableCode: widget.tableCode, order: order);
+        ? _controller.requestPayment(order)
+        : _controller.confirmPayment(order);
     _showBillingResult(
       result,
       success: selection.method == PaymentMethod.qr
@@ -538,7 +462,6 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     BillingActionResult result, {
     required String success,
   }) {
-    setState(() {});
     _showMessage(switch (result) {
       BillingActionResult.success => success,
       BillingActionResult.duplicate =>
@@ -565,11 +488,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       if (reason == null || !mounted) return;
       final wasDirect = order.cancelOrderMode == OrderChangeMode.direct;
       _showOrderChangeResult(
-        _orderChanges.cancelOrder(
-          tableCode: widget.tableCode,
-          orderCode: order.code,
-          reason: reason,
-        ),
+        _controller.cancelOrder(order: order, reason: reason),
         success: wasDirect
             ? 'Đã hủy trực tiếp ${order.code}.'
             : 'Đã gửi yêu cầu hủy ${order.code}. Chưa tự hủy order.',
@@ -594,17 +513,15 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     if (input == null || !mounted) return;
     final wasDirect = order.itemChangeMode == OrderChangeMode.direct;
     final result = isEdit
-        ? _orderChanges.updateItem(
-            tableCode: widget.tableCode,
-            orderCode: order.code,
+        ? _controller.updateItem(
+            order: order,
             itemIndex: input.itemIndex,
             quantity: input.quantity,
             note: input.note,
             reason: input.reason,
           )
-        : _orderChanges.cancelItem(
-            tableCode: widget.tableCode,
-            orderCode: order.code,
+        : _controller.cancelItem(
+            order: order,
             itemIndex: input.itemIndex,
             reason: input.reason,
           );
@@ -627,7 +544,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       builder: (_) => OrderDetailSheet(
         roundNumber: index + 1,
         order: order,
-        history: _orderChanges.historyFor(order.code),
+        history: _controller.orderHistory(order.code),
       ),
     );
   }
@@ -636,7 +553,6 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     OrderChangeResult result, {
     required String success,
   }) {
-    setState(() {});
     _showMessage(switch (result) {
       OrderChangeResult.success => success,
       OrderChangeResult.invalidState =>
@@ -684,57 +600,26 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
   }
 }
 
-class _TableMenuLabel extends StatelessWidget {
-  const _TableMenuLabel({
-    required this.icon,
-    required this.label,
-    this.destructive = false,
-  });
+class _TableDetailError extends StatelessWidget {
+  const _TableDetailError({required this.message, required this.onRetry});
 
-  final IconData icon;
-  final String label;
-  final bool destructive;
+  final String message;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    final color = destructive ? AppColors.error : AppColors.onSurface;
-    return Row(
-      children: [
-        Icon(icon, color: color, size: 19),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 2,
-            style: TextStyle(color: color, fontSize: 12),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _OrderCount extends StatelessWidget {
-  const _OrderCount({required this.table});
-
-  final TableModel table;
-
-  @override
-  Widget build(BuildContext context) {
-    final itemCount = table.orders.fold<int>(
-      0,
-      (sum, order) => sum + order.itemCount,
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
+  Widget build(BuildContext context) => Material(
+    color: AppColors.errorContainer,
+    borderRadius: BorderRadius.circular(12),
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined, color: AppColors.error),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: 11))),
+          TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+        ],
       ),
-      child: Text(
-        '${table.orders.length} lượt · $itemCount món',
-        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-      ),
-    );
-  }
+    ),
+  );
 }

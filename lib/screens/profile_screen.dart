@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../repositories/demo_notification_repository.dart';
 import '../repositories/demo_session_repository.dart';
+import '../services/app_dependencies.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/profile/profile_actions_card.dart';
@@ -22,6 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _sessionRepository = DemoSessionRepository.instance;
   late final Timer _clock;
   var _now = DateTime.now();
+  var _isSigningOut = false;
 
   @override
   void initState() {
@@ -54,6 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmSessionExit({required bool switchAccount}) async {
+    if (_isSigningOut) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -79,8 +82,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+
+    setState(() => _isSigningOut = true);
+    final revoked = await AppDependencies.authentication.logout();
+    if (!mounted) return;
     _sessionRepository.clear();
     Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    if (!revoked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Đã đăng xuất trên thiết bị. Backend chưa thể thu hồi phiên do mất kết nối.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -130,6 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ProfilePermissionsCard(role: session.role),
                 const SizedBox(height: 12),
                 ProfileActionsCard(
+                  isBusy: _isSigningOut,
                   onSwitchAccount: () =>
                       _confirmSessionExit(switchAccount: true),
                   onLogout: () => _confirmSessionExit(switchAccount: false),

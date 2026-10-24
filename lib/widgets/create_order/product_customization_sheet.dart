@@ -53,13 +53,33 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
   var _iceExpanded = false;
   var _toppingExpanded = false;
 
+  Map<String, String> get _availableSugarOptions =>
+      widget.product.sugarOptions.isEmpty
+      ? _sugarOptions
+      : {
+          for (final option in widget.product.sugarOptions)
+            option.name: option.name,
+        };
+
+  Map<String, String> get _availableIceOptions =>
+      widget.product.iceOptions.isEmpty
+      ? _iceOptions
+      : {
+          for (final option in widget.product.iceOptions)
+            option.name: option.name,
+        };
+
   @override
   void initState() {
     super.initState();
     final initial = widget.initialItem;
     _size = initial?.size ?? widget.product.sizes.first;
-    _sugar = widget.product.supportsSugar ? initial?.sugar ?? '100%' : null;
-    _ice = widget.product.supportsIce ? initial?.ice ?? 'Bình thường' : null;
+    _sugar = widget.product.supportsSugar
+        ? initial?.sugar ?? _availableSugarOptions.keys.first
+        : null;
+    _ice = widget.product.supportsIce
+        ? initial?.ice ?? _availableIceOptions.keys.first
+        : null;
     _quantity = initial?.quantity ?? 1;
     _toppingQuantities = {
       for (final item in initial?.toppings ?? const <CartTopping>[])
@@ -97,7 +117,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
       if (quantity <= 0) {
         _toppingQuantities.remove(topping.id);
       } else {
-        _toppingQuantities[topping.id] = quantity.clamp(1, 5);
+        _toppingQuantities[topping.id] = quantity.clamp(1, topping.maxQuantity);
       }
     });
   }
@@ -162,13 +182,13 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                         icon: Icons.cookie_outlined,
                         title: 'Lượng đường',
                         description: 'Tùy chọn độ ngọt',
-                        badge: _sugarOptions[_sugar] ?? _sugar!,
+                        badge: _availableSugarOptions[_sugar] ?? _sugar!,
                         expanded: _sugarExpanded,
                         onToggle: () =>
                             setState(() => _sugarExpanded = !_sugarExpanded),
                         child: Column(
                           children: [
-                            for (final option in _sugarOptions.entries)
+                            for (final option in _availableSugarOptions.entries)
                               CustomizationSelectionRow(
                                 label: option.value,
                                 selected: _sugar == option.key,
@@ -187,13 +207,13 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
                         icon: Icons.ac_unit,
                         title: 'Lượng đá',
                         description: 'Tùy chọn độ lạnh',
-                        badge: _iceOptions[_ice] ?? _ice!,
+                        badge: _availableIceOptions[_ice] ?? _ice!,
                         expanded: _iceExpanded,
                         onToggle: () =>
                             setState(() => _iceExpanded = !_iceExpanded),
                         child: Column(
                           children: [
-                            for (final option in _iceOptions.entries)
+                            for (final option in _availableIceOptions.entries)
                               CustomizationSelectionRow(
                                 label: option.value,
                                 selected: _ice == option.key,

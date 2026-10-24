@@ -10,12 +10,14 @@ class ProductCatalog extends StatelessWidget {
     required this.controller,
     required this.searchController,
     required this.onProductSelected,
+    required this.onRetry,
     super.key,
   });
 
   final CreateOrderController controller;
   final TextEditingController searchController;
   final ValueChanged<Product> onProductSelected;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -99,7 +101,14 @@ class ProductCatalog extends StatelessWidget {
         ),
       ),
       Expanded(
-        child: controller.filteredProducts.isEmpty
+        child: controller.isLoading && !controller.hasCatalogProducts
+            ? const _CatalogLoadingState()
+            : controller.loadError != null && !controller.hasCatalogProducts
+            ? _CatalogErrorState(
+                message: controller.loadError!,
+                onRetry: onRetry,
+              )
+            : controller.filteredProducts.isEmpty
             ? const _EmptyProducts()
             : ListView.separated(
                 keyboardDismissBehavior:
@@ -122,6 +131,54 @@ class ProductCatalog extends StatelessWidget {
               ),
       ),
     ],
+  );
+}
+
+class _CatalogLoadingState extends StatelessWidget {
+  const _CatalogLoadingState();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircularProgressIndicator(),
+        SizedBox(height: 10),
+        Text('Đang tải menu...'),
+      ],
+    ),
+  );
+}
+
+class _CatalogErrorState extends StatelessWidget {
+  const _CatalogErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 38,
+            color: AppColors.outline,
+          ),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Thử lại'),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

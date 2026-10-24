@@ -1,6 +1,7 @@
 import '../models/order_creation_models.dart';
+import 'product_catalog_repository.dart';
 
-class MockProductRepository {
+class MockProductRepository implements ProductCatalogRepository {
   const MockProductRepository();
 
   static const _allToppingIds = [
@@ -189,4 +190,11 @@ class MockProductRepository {
       supportsIce: false,
     ),
   ];
+
+  @override
+  ProductCatalogData get initialData =>
+      ProductCatalogData(products: products, toppings: toppings);
+
+  @override
+  Future<ProductCatalogData> load() async => initialData;
 }

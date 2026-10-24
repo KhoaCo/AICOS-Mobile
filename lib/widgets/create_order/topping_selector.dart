@@ -170,7 +170,9 @@ class _ToppingRow extends StatelessWidget {
           _ToppingQuantity(
             value: quantity,
             onDecrease: () => onChanged(quantity - 1),
-            onIncrease: quantity < 5 ? () => onChanged(quantity + 1) : null,
+            onIncrease: quantity < topping.maxQuantity
+                ? () => onChanged(quantity + 1)
+                : null,
           ),
       ],
     ),

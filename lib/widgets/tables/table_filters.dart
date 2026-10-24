@@ -8,14 +8,18 @@ class TableFilters extends StatelessWidget {
     required this.searchController,
     required this.selectedArea,
     required this.selectedStatus,
+    required this.selectedOperationalStatus,
     required this.areaCounts,
     required this.statusCounts,
+    required this.operationalStatusCounts,
     required this.takeawayCount,
     required this.takeawaySelected,
+    this.showTakeaway = true,
     required this.onSearchChanged,
     required this.onAreaChanged,
     required this.onTakeawaySelected,
     required this.onStatusChanged,
+    required this.onOperationalStatusChanged,
     required this.onClearSearch,
     super.key,
   });
@@ -23,14 +27,18 @@ class TableFilters extends StatelessWidget {
   final TextEditingController searchController;
   final TableArea? selectedArea;
   final TableStatus? selectedStatus;
+  final TableOperationalStatus? selectedOperationalStatus;
   final Map<TableArea, int> areaCounts;
   final Map<TableStatus, int> statusCounts;
+  final Map<TableOperationalStatus, int> operationalStatusCounts;
   final int takeawayCount;
   final bool takeawaySelected;
+  final bool showTakeaway;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<TableArea?> onAreaChanged;
   final VoidCallback onTakeawaySelected;
   final ValueChanged<TableStatus?> onStatusChanged;
+  final ValueChanged<TableOperationalStatus?> onOperationalStatusChanged;
   final VoidCallback onClearSearch;
 
   @override
@@ -99,12 +107,13 @@ class TableFilters extends StatelessWidget {
                   strong: true,
                   onTap: () => onAreaChanged(area),
                 ),
-              _FilterChip(
-                label: 'Mang về ($takeawayCount)',
-                selected: takeawaySelected,
-                strong: true,
-                onTap: onTakeawaySelected,
-              ),
+              if (showTakeaway)
+                _FilterChip(
+                  label: 'Mang về ($takeawayCount)',
+                  selected: takeawaySelected,
+                  strong: true,
+                  onTap: onTakeawaySelected,
+                ),
             ],
           ),
           if (!takeawaySelected) ...[
@@ -132,6 +141,31 @@ class TableFilters extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 7),
+            _HorizontalFilters(
+              leading: const Padding(
+                padding: EdgeInsets.only(right: 2),
+                child: Text(
+                  'Vận hành:',
+                  style: TextStyle(color: AppColors.outline, fontSize: 11),
+                ),
+              ),
+              children: [
+                _FilterChip(
+                  label: 'Tất cả',
+                  selected: selectedOperationalStatus == null,
+                  onTap: () => onOperationalStatusChanged(null),
+                ),
+                for (final status in TableOperationalStatus.values)
+                  _FilterChip(
+                    label:
+                        '${status.label} (${operationalStatusCounts[status] ?? 0})',
+                    selected: selectedOperationalStatus == status,
+                    dotColor: _operationalStatusColor(status),
+                    onTap: () => onOperationalStatusChanged(status),
+                  ),
+              ],
+            ),
           ],
         ],
       ),
@@ -143,6 +177,16 @@ class TableFilters extends StatelessWidget {
     TableStatus.occupied => AppColors.secondary,
     TableStatus.cleaning => AppColors.outline,
   };
+
+  static Color _operationalStatusColor(TableOperationalStatus status) =>
+      switch (status) {
+        TableOperationalStatus.waitingBar => const Color(0xFFF59E0B),
+        TableOperationalStatus.preparing => AppColors.secondary,
+        TableOperationalStatus.readyToServe => AppColors.tertiary,
+        TableOperationalStatus.paymentPending => const Color(0xFF2563EB),
+        TableOperationalStatus.paid => const Color(0xFF15803D),
+        TableOperationalStatus.changeRequest => const Color(0xFFB91C1C),
+      };
 }
 
 class _HorizontalFilters extends StatelessWidget {

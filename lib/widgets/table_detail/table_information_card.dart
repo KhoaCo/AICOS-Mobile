@@ -117,7 +117,9 @@ class TableInformationCard extends StatelessWidget {
                   child: _InfoCell(
                     icon: Icons.group_outlined,
                     label: 'Khách',
-                    value: '${table.guestCount} người',
+                    value: table.guestCount > 0
+                        ? '${table.guestCount} người'
+                        : 'Chưa có dữ liệu',
                   ),
                 ),
                 Expanded(

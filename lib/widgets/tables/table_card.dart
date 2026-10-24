@@ -4,10 +4,16 @@ import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
 class TableCard extends StatelessWidget {
-  const TableCard({required this.table, required this.onAction, super.key});
+  const TableCard({
+    required this.table,
+    required this.onAction,
+    this.operationalStatus,
+    super.key,
+  });
 
   final TableModel table;
   final VoidCallback onAction;
+  final TableOperationalStatus? operationalStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +80,9 @@ class TableCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       table.status == TableStatus.occupied
-                          ? '${table.guestCount} khách'
+                          ? table.guestCount > 0
+                                ? '${table.guestCount} khách'
+                                : 'Đang phục vụ'
                           : '${table.seatCount} ghế',
                       style: TextStyle(color: style.foreground, fontSize: 11),
                     ),
@@ -102,6 +110,10 @@ class TableCard extends StatelessWidget {
                   height: 1.25,
                 ),
               ),
+              if (operationalStatus != null) ...[
+                const SizedBox(height: 5),
+                _OperationalStatusBadge(status: operationalStatus!),
+              ],
               const Spacer(),
               SizedBox(
                 width: double.infinity,
@@ -157,6 +169,50 @@ class TableCard extends StatelessWidget {
     if (duration == null) return '--';
     if (duration.inHours == 0) return '${duration.inMinutes}m';
     return '${duration.inHours}g${duration.inMinutes.remainder(60)}p';
+  }
+}
+
+class _OperationalStatusBadge extends StatelessWidget {
+  const _OperationalStatusBadge({required this.status});
+
+  final TableOperationalStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      TableOperationalStatus.waitingBar => const Color(0xFFB45309),
+      TableOperationalStatus.preparing => AppColors.secondary,
+      TableOperationalStatus.readyToServe => AppColors.tertiary,
+      TableOperationalStatus.paymentPending => const Color(0xFF1D4ED8),
+      TableOperationalStatus.paid => const Color(0xFF15803D),
+      TableOperationalStatus.changeRequest => const Color(0xFFB91C1C),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(radius: 3, backgroundColor: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              status.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

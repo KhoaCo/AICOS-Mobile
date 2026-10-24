@@ -69,6 +69,14 @@ class StaffSession {
   final StaffShift shift;
 
   bool can(StaffPermission permission) => role.permissions.contains(permission);
+
+  StaffSession copyWith({String? branchName}) => StaffSession(
+    staffCode: staffCode,
+    staffName: staffName,
+    role: role,
+    branchName: branchName ?? this.branchName,
+    shift: shift,
+  );
 }
 
 class StaffShift {

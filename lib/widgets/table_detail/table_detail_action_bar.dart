@@ -7,12 +7,14 @@ class TableDetailActionBar extends StatelessWidget {
     required this.billActionLabel,
     required this.onViewBill,
     required this.onAddItems,
+    this.showBillAction = true,
     super.key,
   });
 
   final String billActionLabel;
   final VoidCallback onViewBill;
   final VoidCallback onAddItems;
+  final bool showBillAction;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +34,14 @@ class TableDetailActionBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _SecondaryAction(
-              icon: Icons.receipt_long_outlined,
-              label: billActionLabel,
-              onPressed: onViewBill,
-            ),
-            const SizedBox(width: 7),
+            if (showBillAction) ...[
+              _SecondaryAction(
+                icon: Icons.receipt_long_outlined,
+                label: billActionLabel,
+                onPressed: onViewBill,
+              ),
+              const SizedBox(width: 7),
+            ],
             Expanded(
               child: SizedBox(
                 height: 48,

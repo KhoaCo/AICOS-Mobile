@@ -4,9 +4,14 @@ import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
 class BarStatusNotices extends StatelessWidget {
-  const BarStatusNotices({required this.orders, super.key});
+  const BarStatusNotices({
+    required this.orders,
+    this.showBillingStatus = true,
+    super.key,
+  });
 
   final List<TableOrderRound> orders;
+  final bool showBillingStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +19,11 @@ class BarStatusNotices extends StatelessWidget {
       children: [
         for (var index = 0; index < orders.length; index++) ...[
           if (index > 0) const SizedBox(height: 7),
-          _Notice(index: index, order: orders[index]),
+          _Notice(
+            index: index,
+            order: orders[index],
+            showBillingStatus: showBillingStatus,
+          ),
         ],
       ],
     );
@@ -22,10 +31,15 @@ class BarStatusNotices extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({required this.index, required this.order});
+  const _Notice({
+    required this.index,
+    required this.order,
+    required this.showBillingStatus,
+  });
 
   final int index;
   final TableOrderRound order;
+  final bool showBillingStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +102,9 @@ class _Notice extends StatelessWidget {
   }
 
   String get _description {
+    if (!showBillingStatus) {
+      return 'Trạng thái pha chế từ Ordering · Bill và thanh toán đang chờ Billing API.';
+    }
     final bill = order.bill;
     if (bill == null) {
       return 'Bill: ${BillPrintStatus.notIssued.label} · Thanh toán: ${PaymentStatus.unpaid.label}.';

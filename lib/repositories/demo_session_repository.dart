@@ -11,6 +11,8 @@ class DemoSessionRepository extends ChangeNotifier {
 
   StaffSession? get session => _session;
 
+  bool get hasActiveSession => _session != null;
+
   bool can(StaffPermission permission) => _session?.can(permission) ?? false;
 
   void start(StaffSession session) {

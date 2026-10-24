@@ -7,11 +7,13 @@ class TableTotalCard extends StatelessWidget {
   const TableTotalCard({
     required this.table,
     required this.canManagePayments,
+    this.backendReadOnly = false,
     super.key,
   });
 
   final TableModel table;
   final bool canManagePayments;
+  final bool backendReadOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +31,19 @@ class TableTotalCard extends StatelessWidget {
       child: Column(
         children: [
           _TotalRow(
-            label: 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
+            label: backendReadOnly
+                ? 'Tổng Ordering (${table.orders.length} lượt · $itemCount món)'
+                : 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
             value: _formatCurrency(table.totalAmount),
           ),
-          const SizedBox(height: 8),
-          _TotalRow(
-            label: 'Còn chưa thanh toán',
-            value: _formatCurrency(table.unpaidAmount),
-            emphasized: true,
-          ),
+          if (!backendReadOnly) ...[
+            const SizedBox(height: 8),
+            _TotalRow(
+              label: 'Còn chưa thanh toán',
+              value: _formatCurrency(table.unpaidAmount),
+              emphasized: true,
+            ),
+          ],
           const Divider(height: 19, color: AppColors.outlineVariant),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +56,9 @@ class TableTotalCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  canManagePayments
+                  backendReadOnly
+                      ? 'Đang hiển thị tổng tiền từ Ordering. Trạng thái bill và thanh toán sẽ được bổ sung từ Billing API.'
+                      : canManagePayments
                       ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
                       : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.',
                   style: const TextStyle(

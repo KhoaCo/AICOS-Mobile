@@ -48,11 +48,26 @@
 ## File liên quan
 
 - `lib/screens/table_detail_screen.dart`
+- `lib/controllers/table_detail_controller.dart`
 - `lib/models/table_model.dart`
 - `lib/models/demo_table_repository.dart`
+- `lib/widgets/table_detail/table_detail_app_bar.dart`
+- `lib/widgets/table_detail/table_orders_section.dart`
 - `lib/widgets/table_detail/`
 - `lib/screens/table_screen.dart`
+- `test/table_detail_controller_test.dart`
 - `test/widget_test.dart`
+
+## Cấu trúc code
+
+- `TableDetailScreen` điều phối bottom sheet, dialog và navigation.
+- `TableDetailController` tập trung permission và mutation liên quan bàn,
+  order-change, bill/payment; screen không gọi các repository này rải rác.
+- `TableDetailAppBar` sở hữu header và menu thao tác bàn.
+- `TableOrdersSection` sở hữu tiêu đề, số lượt/món và danh sách order card.
+- Controller lắng nghe table/order-change repository và phát cập nhật về screen.
+- Sau refactor, `table_detail_screen.dart` giảm từ 740 xuống 556 dòng, không đổi
+  business rule hoặc trạng thái mock.
 
 ## Điểm chờ tích hợp
 
@@ -65,7 +80,8 @@
 
 - `dart format lib test`: thành công.
 - `flutter analyze`: không có lỗi.
-- `flutter test`: 6/6 widget tests pass.
+- Test controller/UI liên quan gần nhất: 32/32 đạt.
+- Toàn bộ test suite gần nhất: 63/63 đạt.
 - Đã kiểm tra Chi tiết bàn ở viewport 360px, dữ liệu S02, ba nhóm trạng thái và
   luồng thao tác thu ngân không tự giả lập thành công.
 - Không chạy Android Emulator trong phiên này.

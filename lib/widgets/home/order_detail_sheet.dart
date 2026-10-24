@@ -140,7 +140,7 @@ class BarOrderDetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _DetailRow(label: 'Bàn', value: order.tableCode),
+            _DetailRow(label: 'Khu vực', value: order.displayLocation),
             _DetailRow(label: 'Món', value: order.summary),
             _DetailRow(
               label: 'Trạng thái Bar',

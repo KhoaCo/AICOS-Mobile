@@ -1,37 +1,56 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_config.dart';
+import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
+import '../repositories/authentication_repository.dart';
 import '../repositories/demo_session_repository.dart';
+import '../services/app_dependencies.dart';
 import '../theme/app_theme.dart';
 import '../widgets/login/login_brand_header.dart';
 import '../widgets/login/login_footer.dart';
 import '../widgets/login/login_form_card.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({this.authentication, super.key});
+
+  final AuthenticationRepository? authentication;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const _branches = [
+  static const _demoBranches = [
     'Hồ Con Rùa (Q.3)',
     'Nguyễn Huệ (Q.1)',
     'Phan Xích Long (Phú Nhuận)',
   ];
+  static const _apiBranches = ['Tự động theo tài khoản'];
 
   final _formKey = GlobalKey<FormState>();
-  final _branchController = TextEditingController(text: _branches.first);
-  final _accountController = TextEditingController(
-    text: DemoCredentials.account,
-  );
+  late final AuthenticationRepository _authentication;
+  late final TextEditingController _branchController;
+  late final TextEditingController _accountController;
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _rememberShift = true;
   bool _isLoading = false;
   bool _showError = false;
+
+  List<String> get _branches =>
+      AppConfig.apiMode ? _apiBranches : _demoBranches;
+
+  @override
+  void initState() {
+    super.initState();
+    _authentication = widget.authentication ?? AppDependencies.authentication;
+    _branchController = TextEditingController(text: _branches.first);
+    _accountController = TextEditingController(
+      text: AppConfig.apiMode ? '' : DemoCredentials.account,
+    );
+  }
 
   @override
   void dispose() {
@@ -49,28 +68,81 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = true;
       _showError = false;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-
-    final account = DemoCredentials.authenticate(
-      account: _accountController.text,
-      password: _passwordController.text,
-    );
-    if (account != null) {
-      DemoSessionRepository.instance.start(
-        account.toSession(
-          branchName: 'AICOS Coffee · ${_branchController.text}',
-        ),
+    try {
+      var result = await _authentication.login(
+        account: _accountController.text,
+        password: _passwordController.text,
       );
-      Navigator.pushReplacementNamed(context, '/home');
-      return;
-    }
+      if (result is BranchSelectionRequired) {
+        final branch = await _selectBranch(result.branches);
+        if (branch == null) {
+          if (mounted) setState(() => _isLoading = false);
+          return;
+        }
+        result = await _authentication.login(
+          account: _accountController.text,
+          password: _passwordController.text,
+          branchId: branch.id,
+        );
+      }
 
+      if (result is! AuthenticatedStaff) {
+        throw const AuthenticationException('Máy chủ chưa hoàn tất đăng nhập.');
+      }
+      if (!mounted) return;
+      final session = AppConfig.apiMode
+          ? result.session
+          : result.session.copyWith(
+              branchName: 'AICOS Coffee · ${_branchController.text}',
+            );
+      DemoSessionRepository.instance.start(session);
+      Navigator.pushReplacementNamed(context, '/home');
+    } on AuthenticationException {
+      _showLoginError();
+    } catch (_) {
+      _showLoginError();
+    }
+  }
+
+  void _showLoginError() {
+    if (!mounted) return;
     setState(() {
       _isLoading = false;
       _showError = true;
     });
   }
+
+  Future<StaffBranch?> _selectBranch(List<StaffBranch> branches) =>
+      showDialog<StaffBranch>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Chọn chi nhánh làm việc'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: branches
+                  .map(
+                    (branch) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.storefront_outlined),
+                      title: Text(branch.name),
+                      subtitle: Text(branch.code),
+                      onTap: () => Navigator.pop(dialogContext, branch),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Hủy'),
+            ),
+          ],
+        ),
+      );
 
   void _showForgotPasswordDialog() {
     showDialog<void>(
@@ -128,6 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     rememberShift: _rememberShift,
                     isLoading: _isLoading,
                     showError: _showError,
+                    showDemoCredentials: !AppConfig.apiMode,
                     onTogglePassword: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     onRememberChanged: (value) =>

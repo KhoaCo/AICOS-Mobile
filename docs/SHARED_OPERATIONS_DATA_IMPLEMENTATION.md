@@ -8,6 +8,12 @@ Chi tiết bàn, Đơn hàng, Thông báo hoặc Home đều được phản án
 ## Đã thực hiện
 
 - Thêm `DemoStaffOperationsRepository` làm facade đọc dữ liệu vận hành chung.
+- Thêm `TableRepository` và `StaffOperationsRepository` làm contract ổn định
+  giữa UI/controller với nguồn dữ liệu. `HomeScreen`, `TableScreen`,
+  `TableDetailController` và `TableSummary` không còn khai báo phụ thuộc bằng
+  kiểu concrete mock.
+- Cho phép truyền repository qua constructor ở Home, Sơ đồ bàn và controller
+  Chi tiết bàn. Mặc định vẫn dùng singleton demo để không thay đổi luồng hiện tại.
 - QR order và yêu cầu hỗ trợ chuyển khỏi `State` của Home, nên trạng thái tiếp
   nhận không bị reset khi đổi tab.
 - Các số liệu bàn có khách, khách mới, món sẵn sàng và bill chưa thanh toán được
@@ -32,11 +38,12 @@ WebSocket hoặc giả lập Bar tự duyệt/thanh toán thành công.
 
 ```text
 DemoTableRepository ─┐
-DemoServingRepository ├─> DemoStaffOperationsRepository ─> Home Dashboard
-NotificationRepository┤
-QR/Support mock state ┘
+DemoServingRepository ├─> DemoStaffOperationsRepository
+NotificationRepository┤              │
+QR/Support mock state ┘               ▼
+                         StaffOperationsRepository ─> Home / Sơ đồ bàn
 
-DemoTableRepository ───────────────> Sơ đồ bàn / Chi tiết bàn
+DemoTableRepository ─> TableRepository ─> Sơ đồ bàn / Chi tiết bàn
 DemoServingRepository ─────────────> Đơn hàng
 ```
 
@@ -49,6 +56,8 @@ bộ thủ công sang một danh sách Dashboard khác.
 - `lib/models/home_dashboard_data.dart`
 - `lib/models/demo_table_repository.dart`
 - `lib/repositories/demo_staff_operations_repository.dart`
+- `lib/repositories/staff_operations_repository.dart`
+- `lib/repositories/table_repository.dart`
 - `lib/repositories/demo_serving_repository.dart`
 - `lib/screens/home_screen.dart`
 - `lib/screens/table_screen.dart`
@@ -72,9 +81,9 @@ bộ thủ công sang một danh sách Dashboard khác.
 ## Kiểm tra
 
 - Unit test trạng thái QR/hỗ trợ không phụ thuộc vòng đời Home.
+- Unit test xác nhận implementation demo thỏa contract có thể thay thế.
 - Unit test tạo order tại bàn cập nhật đồng thời metric, Bar, Đơn hàng và bill chờ.
 - Widget test trạng thái hỗ trợ còn nguyên sau Home → Bàn → Home.
 - Widget test quick action, order mới và danh sách Bar đông.
-- Widget test: 28/28 pass.
+- Toàn bộ test project: 64/64 pass.
 - `flutter analyze`: không có lỗi.
-- Toàn bộ test project: 56/56 pass.

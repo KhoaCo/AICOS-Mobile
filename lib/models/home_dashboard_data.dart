@@ -61,6 +61,7 @@ class BarOrder {
     required this.summary,
     required this.timeLabel,
     required this.isPreparing,
+    this.locationLabel,
   });
 
   final String tableCode;
@@ -69,6 +70,9 @@ class BarOrder {
   final String summary;
   final String timeLabel;
   final bool isPreparing;
+  final String? locationLabel;
+
+  String get displayLocation => locationLabel ?? 'Bàn $tableCode';
 }
 
 abstract final class HomeDashboardData {

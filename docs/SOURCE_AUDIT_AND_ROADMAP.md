@@ -33,9 +33,9 @@ kiểm tra quyền độc lập trên mỗi request.
 | --- | --- | --- |
 | Framework | Flutter, Dart 3.11, Material 3 | Phù hợp, không cần đổi framework |
 | Design system | `AppTheme`, Be Vietnam Pro, Space Grotesk, bảng màu AICOS | Đã dùng khá nhất quán |
-| Navigation | Named route cho Login/Home/Bàn/Đơn hàng/Thông báo/Cá nhân; `MaterialPageRoute` cho Tạo đơn/Chi tiết bàn | Năm tab chính đã hoạt động nhưng chưa có auth guard tập trung |
+| Navigation | Router tập trung cho Login/Home/Bàn/Đơn hàng/Thông báo/Cá nhân; `MaterialPageRoute` cho Tạo đơn/Chi tiết bàn | Route Staff đã có auth guard theo mock session; chưa có token recovery Backend |
 | State management | `StatefulWidget`, `ChangeNotifier`, callback | Đủ cho mock hiện tại; chưa cần thêm package mới |
-| Data layer | Repository chuyên biệt và `DemoStaffOperationsRepository` làm facade Dashboard | Mock đã đồng bộ trong một process; chưa có nguồn Backend đa thiết bị |
+| Data layer | Repository chuyên biệt, facade Dashboard và contract cho Bàn/Dashboard | UI Bàn/Home đã có điểm thay implementation; các domain còn lại vẫn là mock |
 | Backend | Chưa kết nối | Đúng phạm vi hiện tại |
 | Test | 3 unit test và 15 widget test | Bao phủ tốt Create Order cơ bản; thiếu state transition và workflow cuối |
 
@@ -68,13 +68,13 @@ nhồi UI vào hai file này.
    chưa thay đổi domain state để demo workflow.
 4. **Thiếu reset demo:** singleton repository biến đổi xuyên suốt phiên nhưng không
    có API reset; test và demo lặp lại có thể phụ thuộc trạng thái trước đó.
-5. **Navigation:** năm tab chính đã có màn thật; vẫn chưa có auth guard tập trung
-   và phục hồi token/session sau khi khởi động lại ứng dụng.
+5. **Navigation:** năm tab chính và auth guard tập trung đã có; chưa có secure
+   token storage hoặc phục hồi token/session sau khi khởi động lại ứng dụng.
 6. **Thiếu loading/error/empty đồng bộ:** Create Order có đủ nhất; các module danh
    sách khác chủ yếu chỉ có empty state.
-7. **Khả năng thay Backend:** đã có repository interface cho submit order nhưng
-phần bàn, dashboard, serving, bill và notification vẫn phụ thuộc trực tiếp
-   static/singleton mock.
+7. **Khả năng thay Backend:** submit order, bàn và dashboard đã có repository
+   interface; serving, bill, notification và session vẫn còn phụ thuộc trực tiếp
+   implementation mock và cần được tách contract ở các bước tiếp theo.
 
 ## 5. Mức độ ưu tiên đề xuất
 
@@ -115,6 +115,8 @@ Kết quả P0 phải demo được:
 - Gom route/session handling; chuẩn hóa dependency injection thủ công trước khi
   cân nhắc package state management.
 - Chuẩn hóa DTO/repository boundary để thay mock bằng API mà không sửa widget.
+  Contract Bàn/Dashboard và constructor injection thủ công đã hoàn thành bước đầu
+  ngày 2026-10-22; còn serving, bill, notification và session.
 
 ## 6. Danh sách file đề xuất cho P0
 

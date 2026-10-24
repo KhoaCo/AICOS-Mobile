@@ -16,6 +16,7 @@ class LoginFormCard extends StatelessWidget {
     required this.rememberShift,
     required this.isLoading,
     required this.showError,
+    required this.showDemoCredentials,
     required this.onTogglePassword,
     required this.onRememberChanged,
     required this.onDismissError,
@@ -33,6 +34,7 @@ class LoginFormCard extends StatelessWidget {
   final bool rememberShift;
   final bool isLoading;
   final bool showError;
+  final bool showDemoCredentials;
   final VoidCallback onTogglePassword;
   final ValueChanged<bool?> onRememberChanged;
   final VoidCallback onDismissError;
@@ -123,16 +125,18 @@ class LoginFormCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 _SubmitButton(isLoading: isLoading, onPressed: onSubmit),
-                const SizedBox(height: 8),
-                const Text(
-                  'Thu ngân: ${DemoCredentials.account} · Phục vụ: NV2048 · MK: ${DemoCredentials.password}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.outline,
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 11,
+                if (showDemoCredentials) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Thu ngân: ${DemoCredentials.account} · Phục vụ: NV2048 · MK: ${DemoCredentials.password}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.outline,
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: 11,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

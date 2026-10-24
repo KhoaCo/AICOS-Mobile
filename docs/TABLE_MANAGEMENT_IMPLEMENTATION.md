@@ -1,5 +1,8 @@
 # Sơ đồ bàn AICOS Staff
 
+> API Mode đã có repository đọc sơ đồ và xác nhận dọn bàn thật. Chi tiết cấu
+> hình và giới hạn theo từng mode xem tại [TABLE_API_INTEGRATION.md](TABLE_API_INTEGRATION.md).
+
 ## Phạm vi UI
 
 - Header Sơ đồ bàn và thông tin chi nhánh.
@@ -11,6 +14,10 @@
 - Có nút tạo đơn mang về trực tiếp, dùng chung menu/giỏ hàng và sinh mã nhận món
   tại quầy; không có luồng giao hàng.
 - Ba trạng thái độc lập: Trống, Có khách và Chờ dọn.
+- Trạng thái vận hành được tách riêng: Chờ Bar, Đang pha chế, Chờ phục vụ,
+  Chờ thanh toán, Đã thanh toán và Có yêu cầu sửa/hủy.
+- Card bàn có badge vận hành; filter vận hành kết hợp với khu vực, trạng thái
+  vật lý và tìm kiếm.
 - Tìm kiếm mã bàn không phân biệt hoa thường.
 - Bộ lọc khu vực và trạng thái hoạt động kết hợp, có empty state.
 - Chip `Mang về` có tìm kiếm theo mã đơn, mã nhận hoặc tên khách; trạng thái
@@ -33,6 +40,11 @@
 - `lib/repositories/demo_takeaway_order_repository.dart`
 - `lib/widgets/tables/table_card.dart`
 - `lib/widgets/tables/table_filters.dart`
+- `lib/widgets/tables/table_screen_header.dart`
+- `lib/widgets/tables/table_summary.dart`
+- `lib/widgets/tables/table_area_section.dart`
+- `lib/widgets/tables/table_empty_state.dart`
+- `lib/widgets/tables/takeaway_sections.dart`
 - `lib/widgets/tables/takeaway_area_card.dart`
 - `lib/widgets/tables/takeaway_order_card.dart`
 - `lib/widgets/tables/takeaway_order_detail_sheet.dart`
@@ -49,19 +61,18 @@
   Chi tiết bàn và đang chờ tích hợp Backend.
 - Không có API, backend hoặc chức năng xác nhận thanh toán/đóng bill.
 
-## Mâu thuẫn dữ liệu cần xác nhận
+## Cấu trúc code
 
-- Home dùng bàn N04 cho banner Bar hoàn thành món.
-- Sơ đồ bàn được yêu cầu chỉ có mã S01–S10, L01–L10 và B01–B10.
-- N04 chưa được thêm hoặc đổi mã để tránh tự ý sửa nghiệp vụ mẫu.
-- 30 card trong HTML gồm 14 bàn Trống, 13 bàn Có khách và 3 bàn Chờ dọn,
-  nhưng dòng tổng hợp HTML lại ghi 17/10/3. UI tính 14/13/3 trực tiếp từ danh
-  sách card để không hardcode số liệu sai lệch.
+- `TableScreen` chỉ quản lý state, lọc, điều hướng và phối hợp repository.
+- Header, summary, khu vực bàn, khu vực mang về và empty state nằm trong các
+  widget riêng tại `lib/widgets/tables/`.
+- Sau refactor, `table_screen.dart` giảm từ 694 xuống 327 dòng mà không thay đổi
+  hành vi nghiệp vụ.
 
 ## Kiểm tra
 
 - `dart format lib test`: thành công.
 - `flutter analyze`: không có lỗi.
-- `flutter test`: 5/5 tests pass; có kiểm tra viewport 360px, lọc kết hợp,
-  bottom sheet và xác nhận dọn bàn.
+- Toàn bộ test suite gần nhất: 63/63 đạt; có kiểm tra viewport 360/393/430px,
+  lọc kết hợp, trạng thái vận hành, bottom sheet và xác nhận dọn bàn.
 - Chưa chạy Android Emulator trong phiên triển khai này.

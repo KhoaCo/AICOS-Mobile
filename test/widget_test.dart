@@ -3,7 +3,7 @@ import 'package:aicos_mobile/models/demo_credentials.dart';
 import 'package:aicos_mobile/models/demo_table_repository.dart';
 import 'package:aicos_mobile/models/order_creation_models.dart';
 import 'package:aicos_mobile/models/table_model.dart';
-import 'package:aicos_mobile/repositories/mock_order_repository.dart';
+import 'package:aicos_mobile/repositories/order_repository.dart';
 import 'package:aicos_mobile/repositories/demo_session_repository.dart';
 import 'package:aicos_mobile/repositories/demo_serving_repository.dart';
 import 'package:aicos_mobile/repositories/demo_notification_repository.dart';
@@ -13,6 +13,7 @@ import 'package:aicos_mobile/repositories/demo_table_operations_repository.dart'
 import 'package:aicos_mobile/repositories/demo_takeaway_order_repository.dart';
 import 'package:aicos_mobile/screens/create_order_screen.dart';
 import 'package:aicos_mobile/screens/table_detail_screen.dart';
+import 'package:aicos_mobile/screens/table_screen.dart';
 import 'package:aicos_mobile/theme/app_theme.dart';
 import 'package:aicos_mobile/widgets/create_order/floating_cart_bar.dart';
 import 'package:aicos_mobile/widgets/create_order/order_submission_dialog.dart';
@@ -46,6 +47,24 @@ void main() {
     expect(find.text('Sơ đồ bàn'), findsNothing);
   });
 
+  testWidgets('redirects protected initial routes to login without a session', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+
+    expect(find.text('Đăng nhập ca làm việc'), findsOneWidget);
+    expect(find.text('Cần xử lý ngay'), findsNothing);
+    expect(DemoSessionRepository.instance.hasActiveSession, isFalse);
+  });
+
+  testWidgets('shows a safe fallback for an unknown route', (tester) async {
+    await tester.pumpWidget(const AicosApp(initialRoute: '/not-found'));
+
+    expect(find.text('Không tìm thấy màn hình'), findsOneWidget);
+    expect(find.textContaining('/not-found'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('renders home dashboard without duplicate sections', (
     tester,
   ) async {
@@ -53,7 +72,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     expect(find.textContaining('AICOS Staff'), findsOneWidget);
     expect(find.text('Đơn QR mới'), findsOneWidget);
     expect(find.text('KHÁCH ORDER QUA QR'), findsWidgets);
@@ -80,13 +99,14 @@ void main() {
   testWidgets('quick actions stay responsive at supported Android widths', (
     tester,
   ) async {
+    _startDemoAccount('NV2048');
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     tester.view.devicePixelRatio = 1;
 
     for (final width in [360.0, 393.0, 430.0]) {
       tester.view.physicalSize = Size(width, 900);
-      await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+      await _pumpAuthenticatedApp(tester, '/home');
       await tester.pump();
 
       expect(find.text('Thao tác một chạm'), findsOneWidget);
@@ -104,7 +124,7 @@ void main() {
     DemoNotificationRepository.instance.resetDemoData();
     addTearDown(DemoNotificationRepository.instance.resetDemoData);
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
 
     await tester.tap(find.text('Thông báo'));
     await tester.pumpAndSettle();
@@ -138,7 +158,7 @@ void main() {
   testWidgets('accepts service request and updates dashboard data', (
     tester,
   ) async {
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     final acceptButton = find.widgetWithText(FilledButton, 'Tiếp nhận').last;
     await tester.ensureVisible(acceptButton);
     await tester.pumpAndSettle();
@@ -159,7 +179,7 @@ void main() {
   ) async {
     _startDemoAccount('NV1024');
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
 
     await tester.scrollUntilVisible(find.text('Bill chờ thanh toán'), 180);
     await tester.tap(find.text('Bill chờ thanh toán'));
@@ -203,7 +223,7 @@ void main() {
       order: order,
     );
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/orders'));
+    await _pumpAuthenticatedApp(tester, '/orders');
 
     await tester.tap(find.textContaining('Chờ Bar ('));
     await tester.pumpAndSettle();
@@ -219,7 +239,7 @@ void main() {
   });
 
   testWidgets('opens and closes ready order detail sheet', (tester) async {
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     await tester.tap(find.text('Xem chi tiết món'));
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết món đã hoàn thành'), findsOneWidget);
@@ -233,7 +253,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
 
     final viewAll = find.byKey(const ValueKey('bar-orders-view-all'));
     await tester.ensureVisible(viewAll);
@@ -272,7 +292,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     await tester.tap(find.text('Cá nhân'));
     await tester.pumpAndSettle();
 
@@ -294,7 +314,7 @@ void main() {
   testWidgets('confirms logout and returns to login', (tester) async {
     _startDemoAccount('NV1024');
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/profile'));
+    await _pumpAuthenticatedApp(tester, '/profile');
 
     final logoutAction = find.byKey(const ValueKey('profile-logout-action'));
     await tester.ensureVisible(logoutAction);
@@ -323,7 +343,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     await tester.tap(find.text('Bàn'));
     await tester.pumpAndSettle();
 
@@ -343,11 +363,37 @@ void main() {
     expect(find.text('S02'), findsOneWidget);
   });
 
+  testWidgets('table operational filters stay responsive on Android widths', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    for (final width in [360.0, 393.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 860);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TableScreen(
+            initialOperationalStatus: TableOperationalStatus.preparing,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Vận hành:'), findsOneWidget);
+      expect(find.textContaining('Đang pha chế ('), findsOneWidget);
+      expect(find.text('S02'), findsOneWidget);
+      expect(find.text('Đang pha chế'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('shows takeaway orders separately from physical tables', (
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     await tester.tap(find.text('Bàn'));
     await tester.pumpAndSettle();
 
@@ -379,7 +425,7 @@ void main() {
 
     for (final width in [360.0, 393.0, 430.0]) {
       tester.view.physicalSize = Size(width, 800);
-      await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+      await _pumpAuthenticatedApp(tester, '/tables');
       await tester.pump();
 
       expect(find.text('MANG VỀ (NHẬN TẠI QUẦY)'), findsOneWidget);
@@ -396,7 +442,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+    await _pumpAuthenticatedApp(tester, '/tables');
 
     await tester.tap(find.byKey(const ValueKey('takeaway-area-view')));
     await tester.pumpAndSettle();
@@ -412,7 +458,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+    await _pumpAuthenticatedApp(tester, '/tables');
 
     await tester.tap(find.byKey(const ValueKey('takeaway-area-create')));
     await tester.pumpAndSettle();
@@ -426,7 +472,7 @@ void main() {
     tester,
   ) async {
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/tables'));
+    await _pumpAuthenticatedApp(tester, '/tables');
 
     await tester.ensureVisible(find.text('Mang về (3)'));
     await tester.tap(find.text('Mang về (3)'));
@@ -473,7 +519,7 @@ void main() {
   ) async {
     _startDemoAccount('NV1024');
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
     await tester.tap(find.text('Bàn'));
     await tester.pumpAndSettle();
 
@@ -621,7 +667,7 @@ void main() {
     addTearDown(DemoSessionRepository.instance.clear);
     addTearDown(DemoServingRepository.instance.resetDemoData);
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/home'));
+    await _pumpAuthenticatedApp(tester, '/home');
 
     await tester.tap(find.text('Đơn hàng'));
     await tester.pumpAndSettle();
@@ -659,7 +705,7 @@ void main() {
     addTearDown(DemoSessionRepository.instance.clear);
     addTearDown(DemoServingRepository.instance.resetDemoData);
     await _usePhoneViewport(tester);
-    await tester.pumpWidget(const AicosApp(initialRoute: '/orders'));
+    await _pumpAuthenticatedApp(tester, '/orders');
 
     expect(find.text('Xem chi tiết'), findsWidgets);
     expect(find.text('Nhận phục vụ món'), findsNothing);
@@ -863,6 +909,16 @@ Future<void> _usePhoneViewport(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> _pumpAuthenticatedApp(
+  WidgetTester tester,
+  String initialRoute,
+) async {
+  if (!DemoSessionRepository.instance.hasActiveSession) {
+    _startDemoAccount('NV1024');
+  }
+  await tester.pumpWidget(AicosApp(initialRoute: initialRoute));
 }
 
 void _startDemoAccount(String accountCode) {

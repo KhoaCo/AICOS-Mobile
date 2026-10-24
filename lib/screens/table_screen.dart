@@ -1,56 +1,99 @@
 import 'package:flutter/material.dart';
 
-import '../models/demo_table_repository.dart';
 import '../models/table_model.dart';
 import '../models/takeaway_order.dart';
 import '../repositories/demo_notification_repository.dart';
+import '../repositories/demo_staff_operations_repository.dart';
 import '../repositories/demo_takeaway_order_repository.dart';
-import '../theme/app_theme.dart';
+import '../repositories/api_table_detail_repository.dart';
+import '../repositories/staff_operations_repository.dart';
+import '../repositories/table_repository.dart';
+import '../repositories/demo_session_repository.dart';
+import '../services/app_dependencies.dart';
+import '../services/authenticated_api_client.dart';
 import 'create_order_screen.dart';
 import 'table_detail_screen.dart';
 import '../widgets/app_bottom_navigation.dart';
-import '../widgets/tables/table_card.dart';
+import '../widgets/tables/table_area_section.dart';
+import '../widgets/tables/table_empty_state.dart';
 import '../widgets/tables/table_filters.dart';
-import '../widgets/tables/takeaway_area_card.dart';
-import '../widgets/tables/takeaway_order_card.dart';
+import '../widgets/tables/table_load_state.dart';
+import '../widgets/tables/table_screen_header.dart';
+import '../widgets/tables/table_summary.dart';
 import '../widgets/tables/takeaway_order_detail_sheet.dart';
+import '../widgets/tables/takeaway_sections.dart';
 
 class TableScreen extends StatefulWidget {
-  const TableScreen({this.initialStatus, super.key});
+  const TableScreen({
+    this.initialStatus,
+    this.initialOperationalStatus,
+    this.tableRepository,
+    this.operations,
+    super.key,
+  });
 
   final TableStatus? initialStatus;
+  final TableOperationalStatus? initialOperationalStatus;
+  final TableMapRepository? tableRepository;
+  final StaffOperationsRepository? operations;
 
   @override
   State<TableScreen> createState() => _TableScreenState();
 }
 
 class _TableScreenState extends State<TableScreen> {
-  final _repository = DemoTableRepository.instance;
+  late final TableMapRepository _repository;
+  late final StaffOperationsRepository _operations;
   final _takeawayRepository = DemoTakeawayOrderRepository.instance;
   final _searchController = TextEditingController();
 
   TableArea? _selectedArea;
   TableStatus? _selectedStatus;
+  TableOperationalStatus? _selectedOperationalStatus;
   bool _takeawaySelected = false;
   String _query = '';
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.tableRepository ?? AppDependencies.tables;
+    _operations = widget.operations ?? DemoStaffOperationsRepository.instance;
     _selectedStatus = widget.initialStatus;
+    _selectedOperationalStatus = widget.initialOperationalStatus;
     _repository.addListener(_refresh);
+    _operations.addListener(_refresh);
     _takeawayRepository.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadTables());
   }
 
   @override
   void dispose() {
     _repository.removeListener(_refresh);
+    _operations.removeListener(_refresh);
     _takeawayRepository.removeListener(_refresh);
     _searchController.dispose();
     super.dispose();
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _supportsOrderWorkflows => _repository is TableRepository;
+
+  Future<void> _loadTables() async {
+    try {
+      await _repository.refresh();
+    } on SessionExpiredException {
+      _handleExpiredSession();
+    }
+  }
+
+  void _handleExpiredSession() {
+    DemoSessionRepository.instance.clear();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+  }
 
   List<TableModel> get _filteredTables {
     final normalizedQuery = _query.trim().toUpperCase();
@@ -60,7 +103,13 @@ class _TableScreenState extends State<TableScreen> {
       final matchesArea = _selectedArea == null || table.area == _selectedArea;
       final matchesStatus =
           _selectedStatus == null || table.status == _selectedStatus;
-      return matchesQuery && matchesArea && matchesStatus;
+      final matchesOperationalStatus =
+          _selectedOperationalStatus == null ||
+          _operations.operationalStatusFor(table) == _selectedOperationalStatus;
+      return matchesQuery &&
+          matchesArea &&
+          matchesStatus &&
+          matchesOperationalStatus;
     }).toList();
   }
 
@@ -84,6 +133,13 @@ class _TableScreenState extends State<TableScreen> {
       status: _repository.countByStatus(status),
   };
 
+  Map<TableOperationalStatus, int> get _operationalStatusCounts => {
+    for (final status in TableOperationalStatus.values)
+      status: _repository.tables
+          .where((table) => _operations.operationalStatusFor(table) == status)
+          .length,
+  };
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -91,6 +147,23 @@ class _TableScreenState extends State<TableScreen> {
   }
 
   void _handleTableAction(TableModel table) {
+    if (!_supportsOrderWorkflows && table.status != TableStatus.cleaning) {
+      if (table.status == TableStatus.vacant) {
+        Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CreateOrderScreen(
+              tableCode: table.code,
+              initialTable: table,
+              orderRepository: AppDependencies.orders,
+            ),
+          ),
+        );
+        return;
+      }
+      _showTableDetails(table);
+      return;
+    }
     switch (table.status) {
       case TableStatus.vacant:
         Navigator.push<void>(
@@ -113,7 +186,15 @@ class _TableScreenState extends State<TableScreen> {
     Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => TableDetailScreen(tableCode: table.code),
+        builder: (_) => TableDetailScreen(
+          tableCode: table.code,
+          repository: _supportsOrderWorkflows
+              ? null
+              : ApiTableDetailRepository(
+                  initialTable: table,
+                  client: AppDependencies.apiClient,
+                ),
+        ),
       ),
     );
   }
@@ -143,6 +224,7 @@ class _TableScreenState extends State<TableScreen> {
       _takeawaySelected = true;
       _selectedArea = null;
       _selectedStatus = null;
+      _selectedOperationalStatus = null;
       _query = '';
     });
   }
@@ -168,12 +250,19 @@ class _TableScreenState extends State<TableScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final updated = _repository.markCleaningComplete(table.code);
-    _showMessage(
-      updated
-          ? 'Bàn ${table.code} đã chuyển sang trạng thái Trống.'
-          : 'Không thể cập nhật bàn ${table.code} khi phiên khách còn hoạt động.',
-    );
+    try {
+      final updated = await _repository.markCleaningComplete(table.code);
+      if (!mounted) return;
+      _showMessage(
+        updated
+            ? 'Bàn ${table.code} đã chuyển sang trạng thái Trống.'
+            : 'Không thể cập nhật bàn ${table.code} khi phiên khách còn hoạt động.',
+      );
+    } on SessionExpiredException {
+      _handleExpiredSession();
+    } on ApiRequestException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
   }
 
   void _selectNavigation(int index) {
@@ -197,15 +286,22 @@ class _TableScreenState extends State<TableScreen> {
         bottom: false,
         child: Column(
           children: [
-            _TableHeader(takeawayCount: _takeawayRepository.orders.length),
+            TableScreenHeader(
+              tableCount: _repository.tables.length,
+              takeawayCount: _takeawayRepository.orders.length,
+              showTakeaway: _supportsOrderWorkflows,
+            ),
             TableFilters(
               searchController: _searchController,
               selectedArea: _selectedArea,
               selectedStatus: _selectedStatus,
+              selectedOperationalStatus: _selectedOperationalStatus,
               areaCounts: _areaCounts,
               statusCounts: _statusCounts,
+              operationalStatusCounts: _operationalStatusCounts,
               takeawayCount: _takeawayRepository.orders.length,
               takeawaySelected: _takeawaySelected,
+              showTakeaway: _supportsOrderWorkflows,
               onSearchChanged: (value) => setState(() => _query = value),
               onAreaChanged: (value) => setState(() {
                 _takeawaySelected = false;
@@ -215,20 +311,35 @@ class _TableScreenState extends State<TableScreen> {
                 _takeawaySelected = true;
                 _selectedArea = null;
                 _selectedStatus = null;
+                _selectedOperationalStatus = null;
               }),
-              onStatusChanged: (value) =>
-                  setState(() => _selectedStatus = value),
+              onStatusChanged: (value) => setState(() {
+                _selectedStatus = value;
+                if (value != TableStatus.occupied) {
+                  _selectedOperationalStatus = null;
+                }
+              }),
+              onOperationalStatusChanged: (value) => setState(() {
+                _selectedOperationalStatus = value;
+                if (value != null) _selectedStatus = TableStatus.occupied;
+              }),
               onClearSearch: () {
                 _searchController.clear();
                 setState(() => _query = '');
               },
             ),
             Expanded(
-              child:
-                  (_takeawaySelected
-                      ? filteredTakeawayOrders.isEmpty
-                      : filteredTables.isEmpty)
-                  ? _EmptyTables(takeaway: _takeawaySelected)
+              child: _repository.isLoading && _repository.tables.isEmpty
+                  ? const TableLoadingState()
+                  : _repository.loadError != null && _repository.tables.isEmpty
+                  ? TableLoadErrorState(
+                      message: _repository.loadError!,
+                      onRetry: _loadTables,
+                    )
+                  : (_takeawaySelected
+                        ? filteredTakeawayOrders.isEmpty
+                        : filteredTables.isEmpty)
+                  ? TableEmptyState(takeaway: _takeawaySelected)
                   : SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
                         16,
@@ -239,18 +350,20 @@ class _TableScreenState extends State<TableScreen> {
                       child: Column(
                         children: [
                           if (_takeawaySelected)
-                            _TakeawaySection(
+                            TakeawayOrderSection(
                               orders: filteredTakeawayOrders,
                               onView: _showTakeawayDetails,
                               onCreate: _createTakeawayOrder,
                             )
                           else ...[
-                            _TableSummary(repository: _repository),
+                            TableSummary(repository: _repository),
                             const SizedBox(height: 10),
-                            if (_selectedArea == null &&
+                            if (_supportsOrderWorkflows &&
+                                _selectedArea == null &&
                                 _selectedStatus == null &&
+                                _selectedOperationalStatus == null &&
                                 _query.trim().isEmpty)
-                              _TakeawayAreaSection(
+                              TakeawayAreaSection(
                                 orders: _takeawayRepository.orders,
                                 onView: _openTakeawayArea,
                                 onCreate: _createTakeawayOrder,
@@ -259,12 +372,14 @@ class _TableScreenState extends State<TableScreen> {
                               if (filteredTables.any(
                                 (table) => table.area == area,
                               ))
-                                _AreaSection(
+                                TableAreaSection(
                                   area: area,
                                   tables: filteredTables
                                       .where((table) => table.area == area)
                                       .toList(),
                                   onTableAction: _handleTableAction,
+                                  operationalStatusFor:
+                                      _operations.operationalStatusFor,
                                 ),
                           ],
                         ],
@@ -279,378 +394,13 @@ class _TableScreenState extends State<TableScreen> {
         notificationCount: DemoNotificationRepository.instance.unreadCount,
         onSelected: _selectNavigation,
       ),
-      floatingActionButton: _takeawaySelected
+      floatingActionButton: _takeawaySelected && _supportsOrderWorkflows
           ? FloatingActionButton.extended(
               onPressed: _createTakeawayOrder,
               icon: const Icon(Icons.add),
               label: const Text('Tạo đơn mang về'),
             )
           : null,
-    );
-  }
-}
-
-class _TableHeader extends StatelessWidget {
-  const _TableHeader({required this.takeawayCount});
-
-  final int takeawayCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Icon(
-              Icons.table_restaurant,
-              color: Colors.white,
-              size: 19,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sơ đồ bàn',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  'AICOS Coffee Q.1 · 30 bàn · $takeawayCount đơn mang về',
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: null,
-            icon: Icon(
-              Icons.notifications_outlined,
-              color: AppColors.onSurfaceVariant,
-            ),
-          ),
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.primaryFixed,
-            child: Icon(Icons.person, color: AppColors.primary, size: 20),
-          ),
-          SizedBox(width: 4),
-        ],
-      ),
-    );
-  }
-}
-
-class _TableSummary extends StatelessWidget {
-  const _TableSummary({required this.repository});
-  final DemoTableRepository repository;
-
-  @override
-  Widget build(BuildContext context) {
-    final occupied = repository.tables.where(
-      (table) => table.status == TableStatus.occupied,
-    );
-    final guests = occupied.fold<int>(
-      0,
-      (sum, table) => sum + table.guestCount,
-    );
-    return Row(
-      children: [
-        const Icon(
-          Icons.analytics_outlined,
-          color: AppColors.primary,
-          size: 17,
-        ),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: 'Đang phục vụ: ',
-              children: [
-                TextSpan(
-                  text: '${occupied.length} bàn / $guests khách',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            style: const TextStyle(
-              color: AppColors.onSurfaceVariant,
-              fontSize: 11,
-            ),
-          ),
-        ),
-        Text(
-          'Trống ${repository.countByStatus(TableStatus.vacant)} · Dọn ${repository.countByStatus(TableStatus.cleaning)}',
-          style: const TextStyle(color: AppColors.outline, fontSize: 9),
-        ),
-      ],
-    );
-  }
-}
-
-class _AreaSection extends StatelessWidget {
-  const _AreaSection({
-    required this.area,
-    required this.tables,
-    required this.onTableAction,
-  });
-  final TableArea area;
-  final List<TableModel> tables;
-  final ValueChanged<TableModel> onTableAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  radius: 4,
-                  backgroundColor: AppColors.primary,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '${area.label.toUpperCase()} (${area.range})',
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${tables.length} bàn',
-                  style: const TextStyle(
-                    color: AppColors.outline,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: tables.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              mainAxisExtent: 146,
-            ),
-            itemBuilder: (context, index) {
-              final table = tables[index];
-              return TableCard(
-                table: table,
-                onAction: () => onTableAction(table),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TakeawayAreaSection extends StatelessWidget {
-  const _TakeawayAreaSection({
-    required this.orders,
-    required this.onView,
-    required this.onCreate,
-  });
-
-  final List<TakeawayOrder> orders;
-  final VoidCallback onView;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final readyCount = orders
-        .where((order) => order.barStatus == BarOrderStatus.completed)
-        .length;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  radius: 4,
-                  backgroundColor: AppColors.primary,
-                ),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    'MANG VỀ (NHẬN TẠI QUẦY)',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${orders.length} đơn',
-                  style: const TextStyle(
-                    color: AppColors.outline,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            mainAxisExtent: 146,
-            children: [
-              TakeawayAreaCard(
-                type: TakeawayAreaCardType.orders,
-                orderCount: orders.length,
-                readyCount: readyCount,
-                onPressed: onView,
-              ),
-              TakeawayAreaCard(
-                type: TakeawayAreaCardType.create,
-                onPressed: onCreate,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TakeawaySection extends StatelessWidget {
-  const _TakeawaySection({
-    required this.orders,
-    required this.onView,
-    required this.onCreate,
-  });
-
-  final List<TakeawayOrder> orders;
-  final ValueChanged<TakeawayOrder> onView;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final readyCount = orders
-        .where((order) => order.barStatus == BarOrderStatus.completed)
-        .length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: onCreate,
-            icon: const Icon(Icons.add_shopping_cart_outlined, size: 18),
-            label: const Text('Tạo đơn mang về · Nhận tại quầy'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            const Icon(
-              Icons.takeout_dining_outlined,
-              color: AppColors.primary,
-              size: 19,
-            ),
-            const SizedBox(width: 6),
-            const Expanded(
-              child: Text(
-                'ĐƠN MANG VỀ',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Text(
-              '${orders.length} đơn · $readyCount sẵn sàng',
-              style: const TextStyle(color: AppColors.outline, fontSize: 10),
-            ),
-          ],
-        ),
-        const SizedBox(height: 9),
-        for (var index = 0; index < orders.length; index++) ...[
-          if (index > 0) const SizedBox(height: 9),
-          TakeawayOrderCard(
-            order: orders[index],
-            onView: () => onView(orders[index]),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _EmptyTables extends StatelessWidget {
-  const _EmptyTables({this.takeaway = false});
-
-  final bool takeaway;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircleAvatar(
-              radius: 28,
-              backgroundColor: AppColors.surfaceContainer,
-              child: Icon(Icons.search_off, color: AppColors.outline, size: 28),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              takeaway
-                  ? 'Không tìm thấy đơn mang về'
-                  : 'Không tìm thấy bàn phù hợp',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              takeaway
-                  ? 'Thử tìm MV-901, mã nhận đơn hoặc tên khách.'
-                  : 'Thử tìm S01, L02, B03 hoặc chọn lại bộ lọc.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.outline, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

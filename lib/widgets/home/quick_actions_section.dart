@@ -7,22 +7,27 @@ class QuickActionsSection extends StatelessWidget {
   const QuickActionsSection({
     required this.canManagePayments,
     required this.onAction,
+    this.showQueueAction = true,
+    this.showTableOperations = true,
     super.key,
   });
 
   final bool canManagePayments;
   final ValueChanged<String> onAction;
+  final bool showQueueAction;
+  final bool showTableOperations;
 
   @override
   Widget build(BuildContext context) {
     final actions = [
       ('Tạo đơn mới', 'Order tại bàn', Icons.add_circle_outline, true),
-      (
-        'Sơ đồ bàn',
-        'Kiểm tra trạng thái',
-        Icons.table_restaurant_outlined,
-        false,
-      ),
+      if (showQueueAction)
+        (
+          'Sơ đồ bàn',
+          'Kiểm tra trạng thái',
+          Icons.table_restaurant_outlined,
+          false,
+        ),
       (
         canManagePayments ? 'Bill chờ thanh toán' : 'Món cần phục vụ',
         canManagePayments ? 'Kiểm tra và thu tiền' : 'Nhận món tại Bar',
@@ -31,7 +36,8 @@ class QuickActionsSection extends StatelessWidget {
             : Icons.room_service_outlined,
         false,
       ),
-      ('Đổi / Gộp bàn', 'Chuyển bàn, ghép nhóm', Icons.swap_horiz, false),
+      if (showTableOperations)
+        ('Đổi / Gộp bàn', 'Chuyển bàn, ghép nhóm', Icons.swap_horiz, false),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -12,16 +12,43 @@ extension ProductCategoryLabel on ProductCategory {
 }
 
 class ProductSize {
-  const ProductSize({required this.name, required this.extraPrice});
+  const ProductSize({required this.name, required this.extraPrice, this.id});
+  final String? id;
   final String name;
   final int extraPrice;
 }
 
+enum ProductOptionGroupKind { sugar, ice, topping, other }
+
+class ProductOptionGroup {
+  const ProductOptionGroup({
+    required this.id,
+    required this.name,
+    required this.minSelect,
+    required this.maxSelect,
+    required this.options,
+    this.kind = ProductOptionGroupKind.other,
+  });
+
+  final String id;
+  final String name;
+  final int minSelect;
+  final int maxSelect;
+  final List<Topping> options;
+  final ProductOptionGroupKind kind;
+}
+
 class Topping {
-  const Topping({required this.id, required this.name, required this.price});
+  const Topping({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.maxQuantity = 5,
+  });
   final String id;
   final String name;
   final int price;
+  final int maxQuantity;
 }
 
 class Product {
@@ -38,6 +65,9 @@ class Product {
     this.suggestedToppingIds = const [],
     this.supportsSugar = true,
     this.supportsIce = true,
+    this.categoryName,
+    this.imageUrl,
+    this.optionGroups = const [],
   });
 
   final String id;
@@ -52,6 +82,29 @@ class Product {
   final List<String> suggestedToppingIds;
   final bool supportsSugar;
   final bool supportsIce;
+  final String? categoryName;
+  final String? imageUrl;
+  final List<ProductOptionGroup> optionGroups;
+
+  List<Topping> get sugarOptions => optionGroups
+      .where((group) => group.kind == ProductOptionGroupKind.sugar)
+      .expand((group) => group.options)
+      .toList();
+
+  List<Topping> get iceOptions => optionGroups
+      .where((group) => group.kind == ProductOptionGroupKind.ice)
+      .expand((group) => group.options)
+      .toList();
+
+  Topping? optionByName(String? name) {
+    if (name == null) return null;
+    for (final group in optionGroups) {
+      for (final option in group.options) {
+        if (option.name == name) return option;
+      }
+    }
+    return null;
+  }
 }
 
 class CartTopping {
@@ -88,8 +141,16 @@ class CartItem {
   int get unitPrice =>
       product.price +
       size.extraPrice +
+      (product.optionByName(sugar)?.price ?? 0) +
+      (product.optionByName(ice)?.price ?? 0) +
       toppings.fold<int>(0, (sum, item) => sum + item.totalPrice);
   int get totalPrice => unitPrice * quantity;
+
+  List<String> get selectedOptionIds => {
+    if (product.optionByName(sugar) case final option?) option.id,
+    if (product.optionByName(ice) case final option?) option.id,
+    for (final topping in toppings) topping.topping.id,
+  }.toList();
 
   String get configurationKey {
     final toppingKey = [...toppings]

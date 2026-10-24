@@ -6,11 +6,13 @@ class ProfileActionsCard extends StatelessWidget {
   const ProfileActionsCard({
     required this.onSwitchAccount,
     required this.onLogout,
+    this.isBusy = false,
     super.key,
   });
 
   final VoidCallback onSwitchAccount;
   final VoidCallback onLogout;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +29,13 @@ class ProfileActionsCard extends StatelessWidget {
             leading: const Icon(Icons.switch_account_outlined),
             title: const Text('Đổi tài khoản'),
             subtitle: const Text('Kết thúc phiên hiện tại và đăng nhập lại'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onSwitchAccount,
+            trailing: isBusy
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.chevron_right),
+            onTap: isBusy ? null : onSwitchAccount,
           ),
           const Divider(height: 1, indent: 56),
           ListTile(
@@ -40,7 +47,7 @@ class ProfileActionsCard extends StatelessWidget {
             ),
             subtitle: const Text('Thoát khỏi AICOS Staff trên thiết bị này'),
             trailing: const Icon(Icons.chevron_right, color: AppColors.error),
-            onTap: onLogout,
+            onTap: isBusy ? null : onLogout,
           ),
         ],
       ),

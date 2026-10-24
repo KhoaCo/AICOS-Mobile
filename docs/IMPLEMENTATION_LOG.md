@@ -3,6 +3,621 @@
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 
+## 2026-10-24 — Home đọc hàng đợi Bar từ Kitchen API
+
+- Thêm `ApiStaffOperationsRepository` và nối qua `AppDependencies` để Home API
+  Mode đọc `GET /api/v1/kitchen/queue` cùng Table Map thật.
+- Ánh xạ mã order, loại phục vụ, món, size, số lượng, trạng thái và thời gian;
+  trạng thái `PREPARING` được phân biệt với `PENDING`.
+- Thêm loading, lỗi/thử lại và xử lý phiên hết hạn trên Home.
+- API Mode ẩn QR, hỗ trợ, payment queue, ready queue và thao tác bàn chưa có
+  contract Backend; không hiển thị dữ liệu demo dưới dạng dữ liệu thật.
+- Kitchen chưa trả bàn/session nên UI ghi `Phục vụ tại bàn` thay vì tự đoán mã
+  bàn; order `TAKEAWAY` ghi `Mang về · Nhận tại quầy`.
+- Xác minh Billing hiện chưa đủ để bật an toàn: thiếu query theo session/order,
+  in bill, thanh toán và đóng bill. Xác minh Takeaway còn thiếu tên khách, mã
+  nhận món và API danh sách.
+- Thêm tài liệu `docs/KITCHEN_QUEUE_API_INTEGRATION.md`, cập nhật API gap và
+  thêm unit test mapping Kitchen Queue.
+- Không thay đổi schema, migration hoặc dữ liệu PostgreSQL.
+- `flutter analyze --no-pub`: không có issue; toàn bộ 86/86 Flutter test pass.
+
+## 2026-10-23 — Chi tiết bàn đọc dữ liệu Ordering thật
+
+- Tách `TableDetailRepository` với implementation Demo/API để tái sử dụng đúng
+  màn Chi tiết bàn hiện có, không tạo screen trùng.
+- API Mode đọc order theo session từ `GET /api/v1/orders/?sessionId=...` và ánh
+  xạ món, variant, option, giá, ghi chú cùng trạng thái pha chế.
+- Tự refresh chi tiết sau khi quay lại từ Gọi thêm món.
+- Thêm loading, lỗi/thử lại và xử lý session hết hạn.
+- Ẩn toàn bộ mutation, bill và thanh toán mock trong API Mode; chỉ giữ xem chi
+  tiết và Gọi thêm món bằng API thật.
+- Không gắn nhãn chưa thanh toán khi chưa đọc Billing API; dùng `Tổng Ordering`
+  và thông báo trạng thái Billing đang chờ tích hợp.
+- Thêm test mapping session orders sang Table Detail read-only.
+- Không thay đổi schema hoặc dữ liệu PostgreSQL.
+- `flutter analyze --no-pub`: không có issue; toàn bộ 85/85 Flutter test pass.
+
+## 2026-10-23 — Tạo order tại bàn bằng API thật
+
+- Thêm `ApiOrderRepository`; API Mode mở Table Session rồi tạo order `DINE_IN`
+  bằng các endpoint Table và Ordering thật.
+- Thêm UUID v4 request ID để giữ idempotency khi người dùng retry cùng request.
+- Gửi đúng `variantId` và `optionIds` từ Catalog, kiểm tra `minSelect/maxSelect`
+  trước khi gửi.
+- Giữ option ID cho Đường/Đá và giới hạn topping API về một lựa chọn đúng với
+  contract tập `optionIds` của Backend.
+- Xử lý conflict mở phiên bằng refresh và tái sử dụng session đang mở; response
+  session được dùng ngay cả khi refresh map tạm lỗi.
+- Bật Tạo đơn thật từ bàn Trống trong API Mode; chưa mở Chi tiết order hoặc đơn
+  mang về API để tránh trộn dữ liệu mock.
+- Ghi rõ số khách hiện chỉ là state UI vì Backend chưa có trường lưu tương ứng.
+- Thêm test UUID và integration repository mở phiên → refresh map → tạo order.
+- Không thay đổi schema hoặc dữ liệu PostgreSQL.
+- `flutter analyze --no-pub`: không có issue; toàn bộ 84/84 Flutter test pass.
+
+## 2026-10-23 — Kết nối Mobile với Catalog API
+
+- Thêm `ProductCatalogRepository` và `ApiProductCatalogRepository` để API Mode
+  đọc menu thật từ `GET /api/v1/menu/catalog`.
+- Giữ `MockProductRepository` cho Demo Mode qua cùng một abstraction.
+- Ánh xạ category, sản phẩm, variant ID, giá, option group và option; quy đổi
+  variant rẻ nhất thành giá cơ sở và các size còn lại thành phần chênh lệch.
+- Không trộn nhóm Đường/Đá vào topping; giữ metadata option group cho bước nối
+  payload Ordering tiếp theo.
+- Thêm loading, lỗi, thử lại và xử lý session hết hạn trên màn Tạo đơn.
+- Thêm 2 test contract cho mapping Catalog và lỗi API có nội dung từ Backend.
+- Không thay đổi schema hoặc dữ liệu PostgreSQL.
+- `flutter analyze --no-pub`: không có issue; toàn bộ 82/82 Flutter test pass.
+
+## 2026-10-23 — Kết nối Mobile với Table API
+
+- Tách `TableMapRepository` khỏi các mutation order demo để API Mode không dùng
+  nhầm dữ liệu giả cho workflow chưa tích hợp.
+- Thêm `ApiTableRepository` đọc `GET /api/v1/tables/map`, ánh xạ ID bàn, ID phiên,
+  khu vực, sức chứa và ba trạng thái bàn từ Backend.
+- Nối thao tác `Dọn xong` với `POST /api/v1/tables/{tableId}/cleaned` và refresh
+  map sau khi Backend xác nhận.
+- Thêm loading, lỗi tải, thử lại và xử lý session hết hạn tập trung về Login.
+- API Mode ẩn đơn mang về mock và không mở Tạo đơn/Chi tiết order mock; Demo Mode
+  giữ nguyên toàn bộ luồng UI hiện tại.
+- Không giả số khách khi Backend chưa trả trường này; UI dùng nhãn `Đang phục vụ`.
+- Thêm 3 test cho mapping map thật, dọn bàn + refresh và giữ dữ liệu cũ khi API lỗi.
+- Không thay đổi schema hoặc dữ liệu PostgreSQL.
+- `flutter analyze --no-pub`: không có issue; toàn bộ 80/80 Flutter test pass.
+
+## 2026-10-23 — HTTP client xác thực dùng chung
+
+- Thêm `AuthenticatedApiClient` làm hạ tầng chung cho các repository API tiếp theo.
+- Tự gắn Bearer token, refresh trước hạn 30 giây và retry đúng một lần sau `401`.
+- Gom request refresh đang chạy để tránh nhiều API đồng thời rotate token lặp.
+- Phiên hết hạn/bị từ chối sẽ xóa secure token và trả lỗi session rõ ràng.
+- `AppDependencies` dùng chung một `TokenStore` cho Identity và API client, tránh
+  mỗi repository giữ một nguồn token khác nhau.
+- Thêm tài liệu riêng và 4 test cho Bearer, proactive refresh, retry 401 và token
+  hết hạn. Không thay đổi UI hoặc schema database.
+- `flutter analyze`: không có issue; toàn bộ 77/77 Flutter test pass.
+
+## 2026-10-23 — Sửa crash khi khởi động API Mode trên máy thật
+
+- Sửa lỗi `Null check operator used on a null value` tại `MaterialApp` khi app
+  chuyển từ trạng thái khôi phục session sang router đăng nhập.
+- Nguyên nhân là hai `MaterialApp` có cấu hình navigation khác nhau bị Flutter
+  tái sử dụng cùng element/state; gán key riêng để vòng đời navigation tách biệt.
+- Cho phép inject chế độ API và `AuthenticationRepository` vào `AicosApp` phục
+  vụ test, không thay đổi cấu hình production.
+- Thêm widget test tái hiện startup API không có session và xác nhận chuyển tới
+  Login mà không phát sinh exception.
+- Xác nhận trực tiếp trên điện thoại Android thật: màn Login hiển thị bình thường,
+  không còn màn lỗi đỏ sau hot restart.
+- Build/chạy lại với `AICOS_API_MODE=true` và Backend URL mạng LAN trên thiết bị
+  CPH2333 thành công; Login hiển thị chế độ tự chọn chi nhánh, không lộ tài khoản demo.
+- `flutter analyze`: không có issue; toàn bộ 73/73 Flutter test pass.
+
+## 2026-10-23 — Tạo tài khoản development cho Identity Backend
+
+- Seed idempotent trực tiếp vào `aicos_db` một tenant `AICOS-DEV`, chi nhánh
+  `HCR`, role `MANAGER`/`CASHIER` và hai tài khoản development tương ứng.
+- Dữ liệu được ghi trong transaction, tái sử dụng cấu trúc `public` hiện có;
+  không tạo migration, không đổi schema và không xóa dữ liệu nghiệp vụ.
+- Password được hash theo định dạng ASP.NET Core Identity V3; không lưu mật khẩu
+  plaintext trong source code hoặc tài liệu repository.
+- Kiểm thử bằng Identity service thật: Cashier/Manager login `200`, `/auth/me`
+  trả đúng Cashier tại HCR và logout revoke refresh session trả `204`.
+- Không thêm mã Backend hoặc công cụ C# vào repository Flutter Mobile.
+
+## 2026-10-23 — Hoàn thiện vòng đời phiên Identity trên Flutter
+
+- API Mode khôi phục phiên lúc mở app bằng token trong secure storage và
+  `GET /api/v1/identity/auth/me`; có màn hình chờ, lỗi kết nối và nút thử lại.
+- Tự gọi `POST /api/v1/identity/auth/refresh` khi access token sắp hết hạn hoặc
+  `/auth/me` trả 401; refresh token mới được thay thế an toàn trong secure storage.
+- Refresh token hết hạn, bị từ chối hoặc tài khoản mất quyền sẽ xóa session cục
+  bộ và đưa người dùng về Login, không cho đi thẳng vào màn hình protected.
+- Đăng xuất/đổi tài khoản gọi `POST /api/v1/identity/auth/logout` để Backend thu
+  hồi refresh token. Nếu mất mạng, ứng dụng vẫn xóa token cục bộ và thông báo rõ.
+- Khóa các nút đổi tài khoản/đăng xuất trong lúc xử lý để tránh gửi yêu cầu lặp.
+- Bổ sung 5 test repository cho `/auth/me`, refresh chủ động, refresh sau 401,
+  token hết hạn và logout revoke token.
+- `flutter analyze`: không có issue; toàn bộ 72/72 Flutter test pass.
+
+## 2026-10-23 — Flutter Identity API Mode
+
+- Giữ nguyên Login UI và Demo Mode mặc định; thêm API Mode qua `--dart-define`.
+- Tách `AuthenticationRepository` thành implementation demo/API, không để screen
+  xử lý HTTP hoặc parse JSON.
+- Nối `POST /api/v1/identity/auth/login`, gồm luồng tài khoản thuộc nhiều chi nhánh.
+- Lưu access/refresh token và hạn dùng bằng `flutter_secure_storage`; không hiển
+  thị tài khoản demo khi chạy API Mode.
+- Thêm Internet permission production và chỉ cho HTTP nội bộ ở Android debug;
+  không thay đổi Gradle.
+- Thêm 3 test cho mapping Cashier, chọn branch và lỗi 401.
+- `flutter analyze`: không có issue; toàn bộ 67/67 Flutter test pass.
+
+## 2026-10-23 — Bắt đầu Backend Billing
+
+- Ánh xạ `bills`, `bill_items`, `payments`, `refunds` có sẵn trong `aicos_db.public`;
+  không tạo migration hay sửa Flutter UI.
+- Thêm Ordering REST contract liệt kê order theo session và API tạo/đọc bill cho
+  tại bàn hoặc mang về; tổng tiền luôn lấy từ Backend.
+- Dùng `requestId` chống bill trùng và transaction `SERIALIZABLE` cho thao tác ghi.
+- 4 test foundation và PostgreSQL HTTP create → retry → read đạt; dữ liệu bill/order
+  thử nghiệm được cleanup. Chưa giả lập thanh toán/in thành công vì schema thiếu
+  actor audit và trạng thái in độc lập; thay đổi DB phải trình SQL trước.
+- Đã tạo bản xem trước `AICOS-BE/docs/PENDING_PAYMENT_AUDIT_MIGRATION.sql`; chưa
+  chạy SQL, chưa apply migration và chưa thay đổi dữ liệu thật.
+- Toàn Backend hiện đạt 59/59 test: 6 BuildingBlocks và 53 smoke/integration.
+
+## 2026-10-23 — Hoàn thành Backend Preparation
+
+- Thêm hàng đợi pha chế theo branch và state machine `PENDING → PREPARING → READY`.
+- Cashier/Waiter chỉ xem; Manager/SystemAdmin mới được đổi trạng thái do database
+  và role hiện chưa có Barista. Backend không giả lập Bar đã duyệt.
+- Tái sử dụng `orders`, `order_items`, `order_item_events`; không tạo migration.
+- Thêm transaction `SERIALIZABLE` chống hai thiết bị cập nhật cùng item; conflict
+  không làm mất event hoặc ghi sai trạng thái.
+- Thêm 4 unit/HTTP test và 1 PostgreSQL integration test cho queue, branch scope,
+  state machine, actor event và cleanup dữ liệu.
+- PostgreSQL thật đạt queue → `PREPARING` → `READY`; không còn dữ liệu test sau chạy.
+- Toàn Backend đạt 54/54 test: 6 BuildingBlocks và 48 smoke/integration.
+
+## 2026-10-23 — Bắt đầu Backend Ordering
+
+- Audit `orders`, `order_items`, `order_item_options`, `order_item_events` trong
+  `aicos_db.public`; cả bốn bảng hiện có 0 row.
+- Xác nhận Staff Mobile chỉ dùng `DINE_IN` và `TAKEAWAY`, không triển khai giao hàng.
+- Bổ sung Table session read contract để Ordering kiểm tra phiên qua REST thay vì
+  đọc chéo bảng của Table service.
+- Test contract Table liên quan đạt 5/5; không tạo migration và không sửa UI Mobile.
+- Đã ánh xạ bước đầu bốn entity Ordering và quan hệ `NO ACTION` trong Backend;
+  build toàn solution 16 project đạt 0 warning/error.
+- Đã thêm API Create/Add Order và GET Tracking; chỉ hỗ trợ tại bàn/mang về, tính
+  giá phía Backend, chống request trùng và lưu người gọi món qua item event.
+- Ordering HTTP PostgreSQL integration đạt create → retry idempotent → tracking;
+  actor và tổng tiền đúng, dữ liệu test cleanup về 0.
+- Toàn Backend đạt 49/49 test; cross-service E2E được dành cho Phase 6.
+
+## 2026-10-23 — Backend Catalog read API
+
+### Đã thực hiện
+
+- Tiếp tục Phase 3 master plan tại `AICOS-BE`; không tạo UI Mobile mới.
+- Ánh xạ sáu bảng Catalog trong `aicos_db.public`, không tạo migration.
+- Thêm API menu theo branch JWT, category và tìm kiếm; response gồm products,
+  variants, option groups và options đang active/available.
+- Tách Domain, Persistence, Contracts, Query Service và Endpoints theo service boundary.
+
+### Kiểm tra
+
+- Build Backend: 16 project, 0 warning/error.
+- PostgreSQL HTTP integration với branch/category/search thành công.
+- Sau cleanup, sáu bảng Catalog cùng tenant/branch test đều có 0 row.
+- Không thay đổi source Flutter ngoài nhật ký này.
+
+## 2026-10-23 — Backend Table map và session lifecycle
+
+### Đã thực hiện
+
+- Tiếp tục Phase 3 master plan trong repository `AICOS-BE`; không tạo UI Mobile mới.
+- Ánh xạ `table_areas`, `cafe_tables`, `table_sessions`, `table_session_tables`
+  hiện có trong `aicos_db.public`; không tạo migration.
+- Thêm API lấy sơ đồ theo branch JWT, mở phiên bàn, đóng phiên và xác nhận dọn xong.
+- Áp dụng state machine `AVAILABLE → OCCUPIED → CLEANING → AVAILABLE` và transaction
+  `SERIALIZABLE` cho thao tác thay đổi trạng thái.
+- Không giả lập số khách/người mở phiên vì schema hiện chưa có hai trường này.
+
+### File Backend liên quan
+
+- `src/Services/TableReservation/AICOS.TableReservation.Api/Domain/TableModels.cs`
+- `src/Services/TableReservation/AICOS.TableReservation.Api/Features/TableOperations/`
+- `src/Services/TableReservation/AICOS.TableReservation.Api/Persistence/`
+- `src/Services/TableReservation/AICOS.TableReservation.Api/Program.cs`
+- `tests/AICOS.Services.SmokeTests/TableOperationsServiceTests.cs`
+- `tests/AICOS.Services.SmokeTests/PostgresTableOperationsIntegrationTests.cs`
+- Các tài liệu Markdown Backend liên quan.
+
+### Kiểm tra
+
+- Build Backend: 16 project, 0 warning/error.
+- Smoke tests tại thời điểm triển khai: 37/37 pass.
+- PostgreSQL HTTP integration: map (`200`) → mở phiên (`201`) → đóng phiên (`200`)
+  → dọn xong (`200`).
+- Sau cleanup, `tenants`, `branches`, `table_areas`, `cafe_tables`,
+  `table_sessions`, `table_session_tables` đều có 0 row như trước test.
+- Không thay đổi source Flutter ngoài nhật ký này.
+
+## 2026-10-23 — Backend Identity staff provisioning
+
+### Đã thực hiện
+
+- Tiếp tục Phase 3 của master plan tại repository `AICOS-BE`; không tạo UI Mobile mới.
+- Thêm API Management để tạo tài khoản nhân viên, membership và assignment thật
+  trong `aicos_db.public`.
+- Giới hạn Manager theo branch, chỉ SystemAdmin được tạo Manager; không mở đăng
+  ký công khai và không hardcode credential.
+- Không tạo migration vì sáu bảng Identity cần dùng đã tồn tại.
+
+### File Backend liên quan
+
+- `Features/StaffProvisioning/StaffProvisioningContracts.cs`
+- `Features/StaffProvisioning/StaffProvisioningService.cs`
+- `Features/StaffProvisioning/StaffProvisioningEndpoints.cs`
+- `Program.cs`
+- `tests/AICOS.Services.SmokeTests/AuthenticationServiceTests.cs`
+- `tests/AICOS.Services.SmokeTests/PostgresStaffProvisioningIntegrationTests.cs`
+- Các tài liệu Markdown API/workflow/status/changelog/TODO.
+
+### Kiểm tra
+
+- Build Backend: 16 project, 0 warning/error.
+- Smoke tests: 31/31 pass.
+- PostgreSQL HTTP integration: Manager login → tạo Cashier (`201`) → email trùng
+  (`409`) → Cashier login thành công.
+- Sau cleanup, `tenants`, `branches`, `users`, `roles`, `tenant_users`,
+  `staff_assignments`, `refresh_sessions` đều có 0 row như trước test.
+- Không thay đổi source Flutter ngoài nhật ký này.
+
+## 2026-10-23 — Apply Identity migration vào `aicos_db`
+
+### Đã thực hiện
+
+- Sau khi người dùng duyệt SQL, apply baseline public và refresh session vào
+  database chính thức.
+- Giữ nguyên 35 bảng gốc; thêm EF history và `refresh_sessions`.
+- Xác minh hai migration đã applied, không còn pending.
+
+### Kiểm tra
+
+- `aicos_db`: 37 bảng, trong đó 35 bảng gốc.
+- EF history: 2 migration.
+- `refresh_sessions`: 3/3 FK `NO ACTION`, 5 index, 0 bản ghi ban đầu.
+- Sáu bảng Identity gốc vẫn có 0 bản ghi như trước migration.
+- HTTP integration trên `aicos_db`: login 200, me 200, refresh 200, logout 204.
+- Dữ liệu test dùng ID ngẫu nhiên đã cleanup; 7 bảng Identity/refresh
+  trở về 0 bản ghi.
+
+## 2026-10-23 — Map Backend trực tiếp vào `aicos_db.public`
+
+### Đã thực hiện
+
+- Xác nhận `aicos_db` là database chính thức, có 35 bảng trong `public`.
+- Chuyển Identity DbContext sang dùng trực tiếp sáu bảng có sẵn; không
+  tạo bảng trùng trong schema `identity`.
+- Hai migration cũ chưa apply đã được thay bằng baseline không DDL và
+  migration chỉ thêm `public.refresh_sessions`.
+- Sinh SQL chờ duyệt; chưa apply vào database chính thức.
+
+### File liên quan
+
+- Backend `IdentityOrganizationService.cs`
+- Backend `Domain/IdentityModels.cs`
+- Backend `Persistence/IdentityOrganizationDbContext.cs`
+- Backend `Persistence/IdentityModelConfiguration.cs`
+- Backend `Persistence/Migrations/20261023040204_BaselineExistingIdentityTables.cs`
+- Backend `Persistence/Migrations/20261023040310_AddRefreshSessions.cs`
+- Backend `docs/PENDING_IDENTITY_PUBLIC_MIGRATION.sql`
+- Backend `docs/DATABASE_ANALYSIS.md`, `MICROSERVICES_ARCHITECTURE.md`,
+  `API_INTEGRATION.md`, `FEATURES_STATUS.md`, `CHANGELOG.md`, `TODO.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Connection read-only: `aicos_db@localhost:5432`, 35 bảng `public`.
+- SQL review: không create/alter/drop sáu bảng gốc; không delete/truncate.
+- Migration test trên bản sao schema-only: đạt; database tạm đã xóa.
+- Backend build: 16 project, 0 warning, 0 error.
+- Backend tests: 32/32 đạt.
+- `aicos_db` chính thức chưa bị thay đổi.
+
+## 2026-10-23 — Refresh session Identity Backend
+
+### Đã thực hiện
+
+- Bổ sung refresh-token rotation, revoke/logout idempotent và `/auth/me`.
+- Raw refresh token không lưu database; chỉ lưu SHA-256 hash.
+- Bổ sung concurrency token và migration `AddRefreshSessions` có 3 FK
+  `NO ACTION`.
+- Review SQL và apply thử hai migration trên PostgreSQL tạm; không apply
+  vào `aicos_db`.
+
+### File liên quan
+
+- Backend `Domain/IdentityModels.cs`
+- Backend `Features/Authentication/AuthenticationService.cs`
+- Backend `Features/Authentication/SessionService.cs`
+- Backend `Features/Authentication/RefreshTokenFactory.cs`
+- Backend `Features/Authentication/AuthenticationEndpoints.cs`
+- Backend `Persistence/IdentityModelConfiguration.cs`
+- Backend `Persistence/Migrations/20261023034706_AddRefreshSessions.cs`
+- Backend `tests/AICOS.Services.SmokeTests/AuthenticationServiceTests.cs`
+- Backend `docs/API_DOCUMENTATION.md`, `BUSINESS_WORKFLOWS.md`,
+  `DATABASE_ANALYSIS.md`, `FEATURES_STATUS.md`, `CHANGELOG.md`, `TODO.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Backend build: 16 project, 0 warning, 0 error.
+- Backend tests: 32/32 đạt.
+- Migration test DB: 8 table trong schema `identity` gồm history, 2 migration
+  recorded, 3/3 FK của refresh session là `NO ACTION`.
+- `aicos_db` thật không thay đổi.
+
+## 2026-10-23 — Harden migration Identity Backend
+
+### Đã thực hiện
+
+- Backup `aicos_db` bằng custom-format và schema-only trước thay đổi.
+- Regenerate migration Identity pending sau khi sửa FK `NO ACTION`, branch mặc
+  định `INACTIVE` và quy tắc chuẩn hóa email.
+- Review SQL idempotent và test migration trên database PostgreSQL tạm.
+- Không apply migration vào `aicos_db`; database thật không thay đổi.
+
+### File liên quan
+
+- Backend `Domain/IdentityModels.cs`
+- Backend `Persistence/IdentityModelConfiguration.cs`
+- Backend `Persistence/Migrations/20261023032947_InitialIdentitySchema.cs`
+- Backend `tests/AICOS.Services.SmokeTests/AuthenticationServiceTests.cs`
+- Backend `docs/DATABASE_ANALYSIS.md`, `CHANGELOG.md`, `FEATURES_STATUS.md`, `TODO.md`
+- `docs/BACKEND_MIGRATION_AUDIT.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Backend build: 16 project, 0 warning, 0 error.
+- Backend tests: 27/27 đạt.
+- Migration test DB: 6/6 FK `NO ACTION`, check/default/history đầy đủ.
+- `aicos_db`: 35 bảng, chỉ schema `public`, 0 bảng lịch sử EF.
+
+## 2026-10-23 — Đối chiếu lịch sử migration Backend
+
+### Đã thực hiện
+
+- Kiểm tra mọi schema và xác nhận `aicos_db` không có bảng
+  `__EFMigrationsHistory`.
+- Chạy `dotnet ef migrations list` với database thực tế; migration duy nhất
+  `20261022161359_InitialIdentitySchema` đang `Pending`.
+- Đối chiếu 33 cột, PK, FK, unique và index của sáu bảng Identity giữa
+  schema `public` và migration `identity`.
+- Xác định migration trùng chức năng nhưng không tương đương cấu trúc;
+  vì vậy không xóa, không sửa và không apply trong lần audit này.
+- Lập danh sách migration cần giữ, migration có thể regenerate và các
+  điều kiện backup/review bắt buộc trước thay đổi.
+
+### File liên quan
+
+- `docs/BACKEND_MIGRATION_AUDIT.md`
+- `docs/README.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dotnet ef migrations list`: 1 migration pending, 0 migration applied.
+- PostgreSQL metadata: 35 bảng, 208 cột; không có lịch sử EF.
+- Database và migration Backend không bị thay đổi.
+- `flutter analyze`: không có lỗi.
+- Toàn bộ test suite: 64/64 đạt.
+
+## 2026-10-23 — Audit toàn bộ PostgreSQL và migration
+
+### Đã thực hiện
+
+- Audit read-only toàn bộ 35 bảng/208 cột trong `aicos_db`.
+- Kiểm tra 35 PK, 50 FK, 16 unique constraint/index và trạng thái validation.
+- Xác nhận tất cả bảng đều rỗng nên chưa có duplicate, orphan hoặc quan hệ cần
+  remap ID.
+- Xác nhận runtime khớp `Database.sql` và chưa có bảng/cột ngoài thiết kế.
+- Phát hiện 41 FK chưa có index hỗ trợ và toàn database chưa có check constraint.
+- Đối chiếu migration Identity, phát hiện trùng chức năng với bảng `public` và
+  khác biệt về timezone, nullability, default branch, email uniqueness, cascade.
+- Lập phương án backup, service-owned migration và cutover an toàn.
+- Không tạo/apply migration, không xóa/gộp bảng và không thay đổi dữ liệu.
+
+### File liên quan
+
+- `docs/DATABASE_ANALYSIS.md`
+- `docs/SYSTEM_AUDIT.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- Mọi truy vấn audit chạy read-only; 35/35 bảng có PK, 50/50 FK validated.
+- `git diff --check`: đạt.
+
+## 2026-10-23 — Xác minh PostgreSQL cho Backend
+
+### Đã thực hiện
+
+- Kết nối read-only thành công tới PostgreSQL 18.4, database `aicos_db`.
+- Xác nhận database có 35 bảng trong schema `public`, chưa có schema `identity`.
+- Xác nhận sáu bảng Identity đang trống; chưa chạy migration hay sửa dữ liệu.
+- Không lưu password Database vào source Mobile hoặc Backend.
+- Sửa tài liệu audit từ số đếm 31 chưa chính xác thành 35 bảng thực tế.
+
+### File liên quan
+
+- `docs/DATABASE_ANALYSIS.md`
+- `docs/SYSTEM_AUDIT.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `SELECT current_database(), current_user, version()`: kết nối đạt.
+- Truy vấn metadata và row count: đạt, chỉ đọc.
+
+## 2026-10-22 — Repository boundary cho Bàn và Dashboard
+
+### Đã thực hiện
+
+- Thêm contract `TableRepository` cho dữ liệu và mutation phiên bàn.
+- Thêm contract `StaffOperationsRepository` cho dữ liệu vận hành Home/Sơ đồ bàn.
+- Cho phép inject repository vào `HomeScreen`, `TableScreen` và
+  `TableDetailController`; mặc định vẫn dùng demo singleton.
+- Loại truy cập trực tiếp `DemoTableRepository` khỏi Home và chuyển lookup bàn
+  qua facade vận hành.
+- Chuyển `TableSummary` sang phụ thuộc abstraction, giữ nguyên UI/mock state.
+- Chưa gọi API và không giả lập Backend, Bar hoặc thanh toán thành công.
+
+### File liên quan
+
+- `lib/repositories/table_repository.dart`
+- `lib/repositories/staff_operations_repository.dart`
+- `lib/repositories/demo_staff_operations_repository.dart`
+- `lib/models/demo_table_repository.dart`
+- `lib/screens/home_screen.dart`
+- `lib/screens/table_screen.dart`
+- `lib/controllers/table_detail_controller.dart`
+- `lib/widgets/tables/table_summary.dart`
+- `test/staff_operations_repository_test.dart`
+- `test/table_detail_controller_test.dart`
+- `docs/SHARED_OPERATIONS_DATA_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: đạt.
+- `flutter analyze`: không có lỗi.
+- Toàn bộ test suite: 64/64 đạt.
+
+## 2026-10-22 — Router và auth guard tập trung
+
+### Đã thực hiện
+
+- Gom route chính và tên route vào `AppRouter`/`AppRoutes`.
+- Chặn năm màn Staff khi chưa có mock session và chuyển về Login.
+- Thêm fallback an toàn cho route không tồn tại.
+- Bổ sung `hasActiveSession` trong session repository.
+- Chỉnh test để mọi màn protected phải khởi tạo WAITER/CASHIER session rõ ràng.
+- Không giả lập token storage, refresh token hoặc token expiration khi Backend
+  Identity chưa có API.
+
+### File liên quan
+
+- `lib/navigation/app_router.dart`
+- `lib/repositories/demo_session_repository.dart`
+- `lib/main.dart`
+- `test/widget_test.dart`
+- `docs/LOGIN_IMPLEMENTATION.md`
+- `docs/SOURCE_AUDIT_AND_ROADMAP.md`
+- `docs/SYSTEM_AUDIT.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: đạt.
+- `flutter analyze`: không có lỗi.
+- Widget test: 31/31 đạt.
+- Toàn bộ test suite: 63/63 đạt.
+
+## 2026-10-22 — Refactor clean code màn Chi tiết bàn
+
+### Đã thực hiện
+
+- Thêm `TableDetailController` để tập trung permission và mutation mock của bàn,
+  order-change, bill/payment.
+- Screen không còn gọi trực tiếp nhiều singleton repository cho từng thao tác.
+- Tách AppBar/menu bàn và danh sách lượt gọi món thành widget riêng.
+- Controller lắng nghe dữ liệu bàn/yêu cầu sửa-hủy và tự cập nhật screen.
+- Giảm `table_detail_screen.dart` từ 740 xuống 556 dòng, giữ nguyên UI và rule.
+
+### File liên quan
+
+- `lib/controllers/table_detail_controller.dart`
+- `lib/screens/table_detail_screen.dart`
+- `lib/widgets/table_detail/table_detail_app_bar.dart`
+- `lib/widgets/table_detail/table_orders_section.dart`
+- `test/table_detail_controller_test.dart`
+- `docs/TABLE_DETAIL_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: đạt.
+- `flutter analyze`: không có lỗi.
+- Test controller/UI liên quan: 32/32 đạt.
+- Toàn bộ test suite: 63/63 đạt.
+
+## 2026-10-22 — Refactor clean code màn Sơ đồ bàn
+
+### Đã thực hiện
+
+- Giữ `TableScreen` làm coordinator cho state, lọc dữ liệu và điều hướng.
+- Tách header, summary, grid khu vực, khu vực mang về và empty state thành widget
+  riêng trong `lib/widgets/tables/`.
+- Giảm `table_screen.dart` từ 694 xuống 327 dòng.
+- Không thay đổi UI, mock state, nghiệp vụ hoặc navigation hiện có.
+
+### File liên quan
+
+- `lib/screens/table_screen.dart`
+- `lib/widgets/tables/table_screen_header.dart`
+- `lib/widgets/tables/table_summary.dart`
+- `lib/widgets/tables/table_area_section.dart`
+- `lib/widgets/tables/table_empty_state.dart`
+- `lib/widgets/tables/takeaway_sections.dart`
+- `docs/TABLE_MANAGEMENT_IMPLEMENTATION.md`
+- `docs/IMPLEMENTATION_LOG.md`
+
+### Kiểm tra
+
+- `dart format lib test`: đạt.
+- `flutter analyze`: không có lỗi.
+- `flutter test --no-pub`: 59/59 đạt.
+
+## 2026-10-22 — Audit hệ thống và trạng thái vận hành bàn
+
+### Đã thực hiện
+
+- Audit Flutter Mobile, Backend microservices skeleton và `Database.sql` thực tế.
+- Xác nhận Mobile Mock Only và Backend chưa có endpoint nghiệp vụ ngoài `_info`.
+- Phân tích API gap, service ownership và độ phù hợp của schema SQL.
+- Tách trạng thái vật lý của bàn khỏi trạng thái vận hành dẫn xuất.
+- Thêm badge/filter Chờ Bar, Đang pha, Chờ phục vụ, Chờ thanh toán, Đã thanh toán và Có yêu cầu sửa/hủy.
+- Giữ nguyên luồng bàn, order, bill và mang về; không sửa Backend/Database/Gradle.
+
+### File liên quan
+
+- `lib/models/table_model.dart`
+- `lib/repositories/demo_staff_operations_repository.dart`
+- `lib/screens/table_screen.dart`
+- `lib/widgets/tables/table_card.dart`
+- `lib/widgets/tables/table_filters.dart`
+- `test/staff_operations_repository_test.dart`
+- `test/widget_test.dart`
+- `docs/SYSTEM_AUDIT.md`
+- `docs/DATABASE_ANALYSIS.md`
+- `docs/BACKEND_API_GAP.md`
+- `docs/TABLE_OPERATIONAL_STATUS_IMPLEMENTATION.md`
+- `docs/README.md`
+
+### Kiểm tra
+
+- `dart format lib test`: đạt.
+- `flutter analyze`: không có lỗi.
+- Test liên quan: 33/33 đạt.
+- Toàn bộ test suite: 59/59 đạt.
+
 ## 2026-10-22 — Đồng bộ dữ liệu Home – Bàn – Đơn hàng
 
 ### Đã thực hiện

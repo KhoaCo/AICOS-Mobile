@@ -10,12 +10,14 @@ class OrderRoundCard extends StatelessWidget {
     required this.index,
     required this.order,
     required this.onAction,
+    this.readOnly = false,
     super.key,
   });
 
   final int index;
   final TableOrderRound order;
   final ValueChanged<OrderRoundAction> onAction;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -119,38 +121,40 @@ class OrderRoundCard extends StatelessWidget {
                       label: 'Xem chi tiết',
                     ),
                   ),
-                  PopupMenuItem(
-                    value: OrderRoundAction.editItems,
-                    enabled: order.itemChangeMode != OrderChangeMode.locked,
-                    child: _MenuLabel(
-                      icon: Icons.edit_note_outlined,
-                      label: _editLabel(order.itemChangeMode),
+                  if (!readOnly) ...[
+                    PopupMenuItem(
+                      value: OrderRoundAction.editItems,
+                      enabled: order.itemChangeMode != OrderChangeMode.locked,
+                      child: _MenuLabel(
+                        icon: Icons.edit_note_outlined,
+                        label: _editLabel(order.itemChangeMode),
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: OrderRoundAction.cancelItems,
-                    enabled: order.itemChangeMode != OrderChangeMode.locked,
-                    child: _MenuLabel(
-                      icon: Icons.remove_circle_outline,
-                      label: _cancelItemLabel(order.itemChangeMode),
-                      destructive: true,
+                    PopupMenuItem(
+                      value: OrderRoundAction.cancelItems,
+                      enabled: order.itemChangeMode != OrderChangeMode.locked,
+                      child: _MenuLabel(
+                        icon: Icons.remove_circle_outline,
+                        label: _cancelItemLabel(order.itemChangeMode),
+                        destructive: true,
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: OrderRoundAction.cancelOrder,
-                    enabled: order.cancelOrderMode != OrderChangeMode.locked,
-                    child: _MenuLabel(
-                      icon: Icons.cancel_outlined,
-                      label: _cancelOrderLabel(order),
-                      destructive: true,
+                    PopupMenuItem(
+                      value: OrderRoundAction.cancelOrder,
+                      enabled: order.cancelOrderMode != OrderChangeMode.locked,
+                      child: _MenuLabel(
+                        icon: Icons.cancel_outlined,
+                        label: _cancelOrderLabel(order),
+                        destructive: true,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _StatusGroups(order: order),
+          _StatusGroups(order: order, showBillingStatus: !readOnly),
           const Divider(height: 17, color: AppColors.outlineVariant),
           if (order.items.isEmpty)
             Padding(
@@ -254,9 +258,10 @@ class _MenuLabel extends StatelessWidget {
 }
 
 class _StatusGroups extends StatelessWidget {
-  const _StatusGroups({required this.order});
+  const _StatusGroups({required this.order, required this.showBillingStatus});
 
   final TableOrderRound order;
+  final bool showBillingStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -270,16 +275,18 @@ class _StatusGroups extends StatelessWidget {
           value: order.barStatus.label,
           color: _barColor(order.barStatus),
         ),
-        _StatusBadge(
-          label: 'In bill',
-          value: (bill?.printStatus ?? BillPrintStatus.notIssued).label,
-          color: _printColor(bill?.printStatus ?? BillPrintStatus.notIssued),
-        ),
-        _StatusBadge(
-          label: 'Thanh toán',
-          value: (bill?.paymentStatus ?? PaymentStatus.unpaid).label,
-          color: _paymentColor(bill?.paymentStatus ?? PaymentStatus.unpaid),
-        ),
+        if (showBillingStatus) ...[
+          _StatusBadge(
+            label: 'In bill',
+            value: (bill?.printStatus ?? BillPrintStatus.notIssued).label,
+            color: _printColor(bill?.printStatus ?? BillPrintStatus.notIssued),
+          ),
+          _StatusBadge(
+            label: 'Thanh toán',
+            value: (bill?.paymentStatus ?? PaymentStatus.unpaid).label,
+            color: _paymentColor(bill?.paymentStatus ?? PaymentStatus.unpaid),
+          ),
+        ],
       ],
     );
   }

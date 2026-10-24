@@ -1,16 +1,25 @@
 import 'package:flutter/foundation.dart';
 
+import '../repositories/table_repository.dart';
 import 'table_model.dart';
 
-class DemoTableRepository extends ChangeNotifier {
+class DemoTableRepository extends ChangeNotifier implements TableRepository {
   DemoTableRepository._() : _tables = _buildTables();
 
   static final instance = DemoTableRepository._();
 
   final List<TableModel> _tables;
 
+  @override
+  bool get isLoading => false;
+
+  @override
+  String? get loadError => null;
+
+  @override
   List<TableModel> get tables => List.unmodifiable(_tables);
 
+  @override
   int countByStatus(TableStatus status) =>
       _tables.where((table) => table.status == status).length;
 
@@ -21,6 +30,7 @@ class DemoTableRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  @override
   TableModel? findByCode(String code) {
     final normalized = code.trim().toUpperCase();
     for (final table in _tables) {
@@ -29,7 +39,11 @@ class DemoTableRepository extends ChangeNotifier {
     return null;
   }
 
-  bool markCleaningComplete(String code) {
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  Future<bool> markCleaningComplete(String code) async {
     final index = _tables.indexWhere((table) => table.code == code);
     if (index < 0) return false;
     final table = _tables[index];
@@ -47,6 +61,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool saveSubmittedOrder({
     required String tableCode,
     required int guestCount,
@@ -70,6 +85,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool updateOrderItemStatus({
     required String tableCode,
     required String orderCode,
@@ -98,6 +114,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool updateOrderBill({
     required String tableCode,
     required String orderCode,
@@ -117,6 +134,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool replaceOrder({
     required String tableCode,
     required String orderCode,
@@ -136,6 +154,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool endGuestSession(String tableCode) {
     final index = _tables.indexWhere((table) => table.code == tableCode);
     if (index < 0) return false;
@@ -152,6 +171,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool moveGuestSession({
     required String sourceCode,
     required String targetCode,
@@ -185,6 +205,7 @@ class DemoTableRepository extends ChangeNotifier {
     return true;
   }
 
+  @override
   bool mergeGuestSessions({
     required String sourceCode,
     required String targetCode,

@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../models/demo_table_repository.dart';
 import '../models/home_dashboard_data.dart';
 import '../models/qr_order_request.dart';
 import '../models/staff_session.dart';
 import '../models/table_model.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/demo_staff_operations_repository.dart';
+import '../repositories/staff_operations_repository.dart';
+import '../services/authenticated_api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/home/bar_orders_section.dart';
 import '../widgets/home/bar_order_card.dart';
 import '../widgets/home/dashboard_queue_sheet.dart';
+import '../widgets/home/dashboard_load_state.dart';
 import '../widgets/home/home_header.dart';
 import '../widgets/home/operations_section.dart';
 import '../widgets/home/order_detail_sheet.dart';
@@ -26,14 +28,16 @@ import 'table_detail_screen.dart';
 import 'table_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({this.operations, super.key});
+
+  final StaffOperationsRepository? operations;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _operations = DemoStaffOperationsRepository.instance;
+  late final StaffOperationsRepository _operations;
 
   StaffRole get _role =>
       DemoSessionRepository.instance.session?.role ?? StaffRole.waiter;
@@ -41,7 +45,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _operations = widget.operations ?? DemoStaffOperationsRepository.instance;
     _operations.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOperations());
   }
 
   @override
@@ -51,6 +57,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _refresh() => setState(() {});
+
+  Future<void> _loadOperations() async {
+    try {
+      await _operations.refresh();
+    } on SessionExpiredException {
+      DemoSessionRepository.instance.clear();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    }
+  }
 
   void _acceptRequest(int index) {
     final requests = _operations.supportRequests;
@@ -166,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final readyTasks = _operations.readyItems;
     if (readyTasks.isEmpty) return null;
     final task = readyTasks.first;
-    final table = DemoTableRepository.instance.findByCode(task.tableCode);
+    final table = _operations.findTableByCode(task.tableCode);
     final order = table?.orders
         .where((item) => item.code == task.orderCode)
         .firstOrNull;
@@ -349,6 +365,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    DashboardLoadState(
+                      isLoading: _operations.isLoading,
+                      error: _operations.loadError,
+                      onRetry: _loadOperations,
+                    ),
+                    if (_operations.isLoading || _operations.loadError != null)
+                      const SizedBox(height: 12),
                     if (readyOrder != null) ...[
                       ReadyOrderCard(
                         order: readyOrder,
@@ -356,23 +379,33 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 20),
                     ],
-                    QrOrdersSection(
-                      orders: qrOrders,
-                      onView: _showQrOrder,
-                      onAccept: _acceptQrOrder,
-                      onViewAll: _showAllQrOrders,
-                    ),
-                    const SizedBox(height: 20),
-                    SupportRequestsSection(
-                      requests: supportRequests,
-                      onAccept: _acceptRequest,
-                      onChangeTable: (_) =>
-                          Navigator.pushReplacementNamed(context, '/tables'),
-                      onViewAll: _showAllSupportRequests,
-                    ),
-                    const SizedBox(height: 20),
+                    if (_operations.supportsQrOrders) ...[
+                      QrOrdersSection(
+                        orders: qrOrders,
+                        onView: _showQrOrder,
+                        onAccept: _acceptQrOrder,
+                        onViewAll: _showAllQrOrders,
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                    if (_operations.supportsSupportRequests) ...[
+                      SupportRequestsSection(
+                        requests: supportRequests,
+                        onAccept: _acceptRequest,
+                        onChangeTable: (_) =>
+                            Navigator.pushReplacementNamed(context, '/tables'),
+                        onViewAll: _showAllSupportRequests,
+                      ),
+                      const SizedBox(height: 20),
+                    ],
                     QuickActionsSection(
-                      canManagePayments: _role == StaffRole.cashier,
+                      canManagePayments:
+                          _role == StaffRole.cashier &&
+                          _operations.supportsPaymentQueue,
+                      showQueueAction:
+                          _operations.supportsPaymentQueue ||
+                          _operations.supportsReadyItems,
+                      showTableOperations: _operations.supportsTableOperations,
                       onAction: _handleQuickAction,
                     ),
                     const SizedBox(height: 20),
@@ -396,6 +429,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       newGuestTableCount: _operations.newGuestTableCount,
                       occupiedTableCount: _operations.occupiedTableCount,
                       totalTableCount: _operations.totalTableCount,
+                      showSupportMetrics: _operations.supportsSupportRequests,
+                      showReadyMetrics: _operations.supportsReadyItems,
                     ),
                     const SizedBox(height: 20),
                     _ShiftNote(role: _role),

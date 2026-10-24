@@ -2,15 +2,7 @@ import '../models/demo_table_repository.dart';
 import '../models/order_creation_models.dart';
 import '../models/table_model.dart';
 import 'demo_session_repository.dart';
-
-abstract interface class OrderRepository {
-  Future<OrderSubmissionResult> submit({
-    required String tableCode,
-    required int guestCount,
-    required List<CartItem> items,
-    required String requestId,
-  });
-}
+import 'order_repository.dart';
 
 class MockOrderRepository implements OrderRepository {
   MockOrderRepository({DemoTableRepository? tables})
@@ -102,11 +94,4 @@ class MockOrderRepository implements OrderRepository {
     }
     return parts.join(' · ');
   }
-}
-
-class OrderSubmissionException implements Exception {
-  const OrderSubmissionException(this.message);
-  final String message;
-  @override
-  String toString() => message;
 }

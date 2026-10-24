@@ -11,6 +11,8 @@ class OperationsSection extends StatelessWidget {
     required this.newGuestTableCount,
     required this.occupiedTableCount,
     required this.totalTableCount,
+    this.showSupportMetrics = true,
+    this.showReadyMetrics = true,
     super.key,
   });
 
@@ -20,26 +22,30 @@ class OperationsSection extends StatelessWidget {
   final int newGuestTableCount;
   final int occupiedTableCount;
   final int totalTableCount;
+  final bool showSupportMetrics;
+  final bool showReadyMetrics;
 
   @override
   Widget build(BuildContext context) {
     final metrics = [
-      (
-        'Món đã xong',
-        '$completedItemCount'.padLeft(2, '0'),
-        'món',
-        '$completedOrderCount order đã pha xong',
-        Icons.room_service_outlined,
-        AppColors.tertiary,
-      ),
-      (
-        'Yêu cầu hỗ trợ',
-        '$pendingSupportCount'.padLeft(2, '0'),
-        'bàn',
-        pendingSupportCount == 0 ? 'Đã xử lý hết' : 'Khách đang gọi',
-        Icons.pan_tool_outlined,
-        AppColors.secondary,
-      ),
+      if (showReadyMetrics)
+        (
+          'Món đã xong',
+          '$completedItemCount'.padLeft(2, '0'),
+          'món',
+          '$completedOrderCount order đã pha xong',
+          Icons.room_service_outlined,
+          AppColors.tertiary,
+        ),
+      if (showSupportMetrics)
+        (
+          'Yêu cầu hỗ trợ',
+          '$pendingSupportCount'.padLeft(2, '0'),
+          'bàn',
+          pendingSupportCount == 0 ? 'Đã xử lý hết' : 'Khách đang gọi',
+          Icons.pan_tool_outlined,
+          AppColors.secondary,
+        ),
       (
         'Khách mới chờ',
         '$newGuestTableCount'.padLeft(2, '0'),
@@ -52,7 +58,9 @@ class OperationsSection extends StatelessWidget {
         'Bàn có khách',
         '$occupiedTableCount',
         '/ $totalTableCount bàn',
-        '${(occupiedTableCount / totalTableCount * 100).round()}% công suất',
+        totalTableCount == 0
+            ? 'Chưa có dữ liệu bàn'
+            : '${(occupiedTableCount / totalTableCount * 100).round()}% công suất',
         Icons.groups_outlined,
         AppColors.onSurfaceVariant,
       ),

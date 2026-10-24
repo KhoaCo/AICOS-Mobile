@@ -50,7 +50,7 @@ class BarOrderCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Bàn ${order.tableCode}',
+                          order.displayLocation,
                           style: const TextStyle(
                             color: AppColors.primary,
                             fontSize: 13,

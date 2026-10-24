@@ -2,24 +2,33 @@ import 'package:flutter/foundation.dart';
 
 import '../models/order_creation_models.dart';
 import '../repositories/mock_product_repository.dart';
+import '../repositories/product_catalog_repository.dart';
+import '../services/authenticated_api_client.dart';
 
 class CreateOrderController extends ChangeNotifier {
   CreateOrderController({
-    MockProductRepository products = const MockProductRepository(),
+    ProductCatalogRepository products = const MockProductRepository(),
   }) : _repository = products,
-       _products = products.products;
+       _products = List.of(products.initialData?.products ?? const <Product>[]),
+       _toppings = List.of(products.initialData?.toppings ?? const <Topping>[]);
 
-  final MockProductRepository _repository;
+  final ProductCatalogRepository _repository;
   final List<Product> _products;
+  final List<Topping> _toppings;
   final List<CartItem> _cart = [];
   var _category = ProductCategory.all;
   var _query = '';
   var _nextCartId = 1;
+  var _isLoading = false;
+  String? _loadError;
 
   ProductCategory get category => _category;
   String get query => _query;
   List<CartItem> get cart => List.unmodifiable(_cart);
-  List<Topping> get toppings => _repository.toppings;
+  List<Topping> get toppings => List.unmodifiable(_toppings);
+  bool get isLoading => _isLoading;
+  String? get loadError => _loadError;
+  bool get hasCatalogProducts => _products.isNotEmpty;
   int get totalQuantity => _cart.fold(0, (sum, item) => sum + item.quantity);
   int get totalPrice => _cart.fold(0, (sum, item) => sum + item.totalPrice);
 
@@ -34,9 +43,33 @@ class CreateOrderController extends ChangeNotifier {
     }).toList();
   }
 
-  List<Topping> allowedToppings(Product product) => _repository.toppings
+  List<Topping> allowedToppings(Product product) => _toppings
       .where((topping) => product.allowedToppingIds.contains(topping.id))
       .toList();
+
+  Future<void> loadCatalog() async {
+    _isLoading = true;
+    _loadError = null;
+    notifyListeners();
+    try {
+      final catalog = await _repository.load();
+      _products
+        ..clear()
+        ..addAll(catalog.products);
+      _toppings
+        ..clear()
+        ..addAll(catalog.toppings);
+    } on SessionExpiredException {
+      rethrow;
+    } on ApiRequestException catch (error) {
+      _loadError = error.message;
+    } on Object {
+      _loadError = 'Không thể tải menu. Vui lòng thử lại.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
   void setCategory(ProductCategory category) {
     _category = category;

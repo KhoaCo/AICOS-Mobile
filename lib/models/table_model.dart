@@ -2,6 +2,15 @@ enum TableArea { groundFloor, firstFloor, balcony }
 
 enum TableStatus { vacant, occupied, cleaning }
 
+enum TableOperationalStatus {
+  waitingBar,
+  preparing,
+  readyToServe,
+  paymentPending,
+  paid,
+  changeRequest,
+}
+
 enum BarOrderStatus { waiting, preparing, completed }
 
 enum OrderItemStatus { waiting, preparing, ready, serving, served, cancelled }
@@ -163,11 +172,14 @@ class OrderItem {
 
 class TableModel {
   const TableModel({
+    this.id,
     required this.code,
     required this.area,
     required this.status,
     required this.seatCount,
     required this.description,
+    this.areaName,
+    this.activeSessionId,
     this.guestCount = 0,
     this.startedAt,
     this.servedBy,
@@ -175,11 +187,14 @@ class TableModel {
     this.orders = const [],
   });
 
+  final String? id;
   final String code;
   final TableArea area;
   final TableStatus status;
   final int seatCount;
   final String description;
+  final String? areaName;
+  final String? activeSessionId;
   final int guestCount;
   final DateTime? startedAt;
   final String? servedBy;
@@ -214,11 +229,14 @@ class TableModel {
     List<TableOrderRound>? orders,
   }) {
     return TableModel(
+      id: id,
       code: code,
       area: area,
       status: status ?? this.status,
       seatCount: seatCount,
       description: description ?? this.description,
+      areaName: areaName,
+      activeSessionId: activeSessionId,
       guestCount: guestCount ?? this.guestCount,
       startedAt: startedAt ?? this.startedAt,
       servedBy: servedBy ?? this.servedBy,
@@ -248,6 +266,17 @@ extension TableStatusLabel on TableStatus {
     TableStatus.vacant => 'Trống',
     TableStatus.occupied => 'Có khách',
     TableStatus.cleaning => 'Chờ dọn',
+  };
+}
+
+extension TableOperationalStatusLabel on TableOperationalStatus {
+  String get label => switch (this) {
+    TableOperationalStatus.waitingBar => 'Chờ Bar',
+    TableOperationalStatus.preparing => 'Đang pha chế',
+    TableOperationalStatus.readyToServe => 'Chờ phục vụ',
+    TableOperationalStatus.paymentPending => 'Chờ thanh toán',
+    TableOperationalStatus.paid => 'Đã thanh toán',
+    TableOperationalStatus.changeRequest => 'Có yêu cầu sửa/hủy',
   };
 }
 

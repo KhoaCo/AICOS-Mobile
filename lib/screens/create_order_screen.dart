@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/create_order_controller.dart';
-import '../models/demo_table_repository.dart';
+import '../config/app_config.dart';
 import '../models/order_creation_models.dart';
 import '../models/table_model.dart';
-import '../repositories/mock_order_repository.dart';
+import '../repositories/order_repository.dart';
 import '../repositories/demo_takeaway_order_repository.dart';
 import '../repositories/order_draft_repository.dart';
+import '../repositories/demo_session_repository.dart';
+import '../services/app_dependencies.dart';
+import '../services/authenticated_api_client.dart';
+import '../services/request_id_generator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/create_order/cart_bottom_sheet.dart';
 import '../widgets/create_order/create_order_header.dart';
@@ -22,11 +26,21 @@ import 'table_detail_screen.dart';
 enum _DraftExitAction { stay, saveAndLeave, discard }
 
 class CreateOrderScreen extends StatefulWidget {
-  const CreateOrderScreen({required this.tableCode, super.key});
+  const CreateOrderScreen({
+    required this.tableCode,
+    this.initialTable,
+    this.orderRepository,
+    super.key,
+  });
 
-  const CreateOrderScreen.takeaway({super.key}) : tableCode = null;
+  const CreateOrderScreen.takeaway({super.key})
+    : tableCode = null,
+      initialTable = null,
+      orderRepository = null;
 
   final String? tableCode;
+  final TableModel? initialTable;
+  final OrderRepository? orderRepository;
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -34,7 +48,7 @@ class CreateOrderScreen extends StatefulWidget {
 
 class _CreateOrderScreenState extends State<CreateOrderScreen> {
   late final CreateOrderController _controller;
-  late final MockOrderRepository _orders;
+  late final OrderRepository _orders;
   final _takeawayOrders = DemoTakeawayOrderRepository.instance;
   final _drafts = OrderDraftRepository.instance;
   final _searchController = TextEditingController();
@@ -49,20 +63,24 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   TableModel? get _table => widget.tableCode == null
       ? null
-      : DemoTableRepository.instance.findByCode(widget.tableCode!);
+      : widget.initialTable ??
+            AppDependencies.tables.findByCode(widget.tableCode!);
 
   @override
   void initState() {
     super.initState();
-    _orders = MockOrderRepository();
+    _orders = widget.orderRepository ?? AppDependencies.orders;
     final table = _table;
     final draft = _drafts.findByTable(_draftKey);
     _guestCount =
         draft?.guestCount ??
         (table?.status == TableStatus.vacant ? 1 : table?.guestCount ?? 1);
-    _controller = CreateOrderController();
+    _controller = CreateOrderController(
+      products: AppDependencies.productCatalog,
+    );
     if (draft != null) _controller.restoreCart(draft.items);
     _controller.addListener(_refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCatalog());
     if (draft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _showMessage('Đã khôi phục ${draft.items.length} món từ đơn nháp.');
@@ -81,6 +99,20 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   void _refresh() {
     _persistDraft();
     setState(() {});
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      await _controller.loadCatalog();
+    } on SessionExpiredException {
+      _expireSession();
+    }
+  }
+
+  void _expireSession() {
+    DemoSessionRepository.instance.clear();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
   }
 
   void _persistDraft() {
@@ -244,7 +276,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       return;
     }
     _isSubmitting = true;
-    final requestId = '${widget.tableCode}-${_requestSequence++}';
+    final requestId = AppConfig.apiMode
+        ? RequestIdGenerator.next()
+        : '${widget.tableCode}-${_requestSequence++}';
     final items = List<CartItem>.of(_controller.cart);
     final guestCount = _guestCount;
     Navigator.pop(sheetContext);
@@ -259,12 +293,20 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       barrierDismissible: false,
       builder: (dialogContext) => OrderSubmissionDialog(
         submit: () async {
-          final result = await _orders.submit(
-            tableCode: widget.tableCode!,
-            guestCount: guestCount,
-            items: items,
-            requestId: requestId,
-          );
+          late final OrderSubmissionResult result;
+          try {
+            result = await _orders.submit(
+              tableCode: widget.tableCode!,
+              guestCount: guestCount,
+              items: items,
+              requestId: requestId,
+            );
+          } on SessionExpiredException {
+            _expireSession();
+            throw const OrderSubmissionException(
+              'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+            );
+          }
           if (mounted) _controller.clearCart();
           _drafts.delete(_draftKey);
           return result;
@@ -272,12 +314,19 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         onViewDetails: (result) {
           _isSubmitting = false;
           Navigator.pop(dialogContext);
-          Navigator.pushReplacement<void, void>(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TableDetailScreen(tableCode: result.tableCode),
-            ),
-          );
+          if (AppConfig.apiMode) {
+            Navigator.popUntil(
+              context,
+              (route) => route.settings.name == '/tables' || route.isFirst,
+            );
+          } else {
+            Navigator.pushReplacement<void, void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TableDetailScreen(tableCode: result.tableCode),
+              ),
+            );
+          }
         },
         onBackToTables: (_) {
           _isSubmitting = false;
@@ -388,6 +437,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                 controller: _controller,
                 searchController: _searchController,
                 onProductSelected: _openCustomization,
+                onRetry: _loadCatalog,
               ),
             ),
           ],
