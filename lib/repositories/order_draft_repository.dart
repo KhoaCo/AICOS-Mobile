@@ -14,6 +14,9 @@ class OrderDraftRepository {
     required String tableCode,
     required int guestCount,
     required List<CartItem> items,
+    String? requestId,
+    String? requestSignature,
+    String? customerName,
   }) {
     if (items.isEmpty) {
       delete(tableCode);
@@ -24,6 +27,9 @@ class OrderDraftRepository {
       guestCount: guestCount,
       items: List.unmodifiable(items),
       updatedAt: DateTime.now(),
+      requestId: requestId,
+      requestSignature: requestSignature,
+      customerName: customerName,
     );
   }
 

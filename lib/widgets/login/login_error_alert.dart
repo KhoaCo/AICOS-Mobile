@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
 class LoginErrorAlert extends StatelessWidget {
-  const LoginErrorAlert({required this.onDismiss, super.key});
+  const LoginErrorAlert({required this.onDismiss, this.message, super.key});
 
   final VoidCallback onDismiss;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -25,11 +26,11 @@ class LoginErrorAlert extends StatelessWidget {
             child: Icon(Icons.error, size: 20, color: AppColors.error),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Đăng nhập không thành công',
                   style: TextStyle(
                     color: AppColors.onErrorContainer,
@@ -38,10 +39,11 @@ class LoginErrorAlert extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại hoặc liên hệ quản lý ca!',
-                  style: TextStyle(
+                  message ??
+                      'Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại hoặc liên hệ quản lý ca!',
+                  style: const TextStyle(
                     color: AppColors.onErrorContainer,
                     fontSize: 12,
                     height: 16 / 12,

@@ -19,6 +19,7 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onBack,
     required this.onSelected,
     this.showActions = true,
+    this.branchLabel = 'AICOS Coffee · Chi nhánh Q.1',
     super.key,
   });
 
@@ -27,6 +28,7 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onBack;
   final ValueChanged<TableDetailMenuAction> onSelected;
   final bool showActions;
+  final String branchLabel;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -49,9 +51,11 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             'Chi tiết bàn ${table.code}',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
-          const Text(
-            'AICOS Coffee · Chi nhánh Q.1',
-            style: TextStyle(
+          Text(
+            branchLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
               color: AppColors.onSurfaceVariant,
               fontSize: 10,
               fontWeight: FontWeight.w400,

@@ -61,7 +61,7 @@ class CreateOrderHeader extends StatelessWidget {
                         Text(
                           isTakeaway
                               ? 'Nhận tại quầy · Không giao hàng'
-                              : '${table!.area.label} · ${table!.seatCount} ghế · ${table!.status.label}',
+                              : '${table!.areaName ?? table!.area.label} · ${table!.seatCount} ghế · ${table!.status.label}',
                           style: const TextStyle(
                             color: AppColors.onSurfaceVariant,
                             fontSize: 10,

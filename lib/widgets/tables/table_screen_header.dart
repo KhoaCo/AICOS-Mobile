@@ -7,12 +7,14 @@ class TableScreenHeader extends StatelessWidget {
     required this.tableCount,
     required this.takeawayCount,
     this.showTakeaway = true,
+    this.branchName = 'AICOS Coffee Q.1',
     super.key,
   });
 
   final int tableCount;
   final int takeawayCount;
   final bool showTakeaway;
+  final String branchName;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +49,9 @@ class TableScreenHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'AICOS Coffee Q.1 · $tableCount bàn${showTakeaway ? ' · $takeawayCount đơn mang về' : ''}',
+                  '$branchName · $tableCount bàn${showTakeaway ? ' · $takeawayCount đơn mang về' : ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 11,

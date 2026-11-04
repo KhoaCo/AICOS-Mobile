@@ -58,9 +58,23 @@ class ProductCatalog extends StatelessWidget {
         child: ListView.separated(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           scrollDirection: Axis.horizontal,
-          itemCount: ProductCategory.values.length,
+          itemCount: controller.usesBackendCategories
+              ? controller.backendCategories.length + 1
+              : ProductCategory.values.length,
           separatorBuilder: (_, _) => const SizedBox(width: 6),
           itemBuilder: (context, index) {
+            if (controller.usesBackendCategories) {
+              final entries = controller.backendCategories.entries.toList();
+              final id = index == 0 ? null : entries[index - 1].key;
+              return ChoiceChip(
+                selected: controller.backendCategoryId == id,
+                onSelected: (_) => controller.setBackendCategory(id),
+                label: Text(
+                  index == 0 ? 'Tất cả' : entries[index - 1].value,
+                  style: const TextStyle(fontSize: 10),
+                ),
+              );
+            }
             final category = ProductCategory.values[index];
             return ChoiceChip(
               selected: controller.category == category,

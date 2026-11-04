@@ -1,6 +1,29 @@
 # aicos_mobile
 
-A new Flutter project.
+Ứng dụng AICOS Staff mặc định kết nối Backend main qua Gateway local
+`http://127.0.0.1:8081`. Đã có adapter cho Identity, bàn, menu, order và Kitchen.
+
+Bật Backend, kết nối thiết bị Android hoặc máy ảo, rồi chạy:
+
+```powershell
+adb reverse tcp:8081 tcp:8081
+flutter run
+```
+
+Đăng nhập bằng tài khoản Backend main. Chạy lại `adb reverse` khi kết nối lại thiết bị.
+Nếu có nhiều thiết bị, dùng `adb -s <DEVICE_ID> reverse tcp:8081 tcp:8081`
+và `flutter run -d <DEVICE_ID>`.
+
+Demo không cần Backend: `flutter run --dart-define=AICOS_MAIN_API=false`;
+thu ngân demo: `NV1024 / 123456`.
+Đổi Gateway bằng `--dart-define=AICOS_MAIN_BASE_URL=https://<gateway>`.
+Các cờ `AICOS_API_*` cũ không còn hiệu lực.
+
+Cách bật API mới, đối chiếu UI và tiến độ từng phần:
+[Tích hợp Backend main](docs/MAIN_BACKEND_INTEGRATION.md).
+Các màn hình nghiệp vụ dùng API main khi chạy mặc định. Tiến độ và giới hạn
+kiểm thử thực tế: [Đồng bộ Backend main](docs/MAIN_BACKEND_SYNC_STATUS.md).
+Chế độ API cần tài khoản Backend main và runtime tương thích; thanh toán ghi/in bill chưa mở.
 
 ## Getting Started
 

@@ -5,12 +5,11 @@ import '../models/takeaway_order.dart';
 import '../repositories/demo_notification_repository.dart';
 import '../repositories/demo_staff_operations_repository.dart';
 import '../repositories/demo_takeaway_order_repository.dart';
-import '../repositories/api_table_detail_repository.dart';
 import '../repositories/staff_operations_repository.dart';
 import '../repositories/table_repository.dart';
 import '../repositories/demo_session_repository.dart';
 import '../services/app_dependencies.dart';
-import '../services/authenticated_api_client.dart';
+import '../models/authentication_models.dart';
 import 'create_order_screen.dart';
 import 'table_detail_screen.dart';
 import '../widgets/app_bottom_navigation.dart';
@@ -186,15 +185,7 @@ class _TableScreenState extends State<TableScreen> {
     Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => TableDetailScreen(
-          tableCode: table.code,
-          repository: _supportsOrderWorkflows
-              ? null
-              : ApiTableDetailRepository(
-                  initialTable: table,
-                  client: AppDependencies.apiClient,
-                ),
-        ),
+        builder: (_) => TableDetailScreen(tableCode: table.code),
       ),
     );
   }
@@ -260,8 +251,8 @@ class _TableScreenState extends State<TableScreen> {
       );
     } on SessionExpiredException {
       _handleExpiredSession();
-    } on ApiRequestException catch (error) {
-      if (mounted) _showMessage(error.message);
+    } on Object {
+      if (mounted) _showMessage('Không thể cập nhật bàn. Vui lòng thử lại.');
     }
   }
 

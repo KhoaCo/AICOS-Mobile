@@ -1,11 +1,11 @@
-import '../config/app_config.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/main_backend_config.dart';
+import '../controllers/main_staff_controller.dart';
+import '../repositories/main_operations_repository.dart';
 import '../models/demo_table_repository.dart';
-import '../repositories/api_authentication_repository.dart';
-import '../repositories/api_order_repository.dart';
-import '../repositories/api_product_catalog_repository.dart';
-import '../repositories/api_staff_operations_repository.dart';
-import '../repositories/api_table_repository.dart';
 import '../repositories/authentication_repository.dart';
+import '../repositories/main_identity_repository.dart';
 import '../repositories/demo_authentication_repository.dart';
 import '../repositories/demo_staff_operations_repository.dart';
 import '../repositories/mock_product_repository.dart';
@@ -14,37 +14,29 @@ import '../repositories/order_repository.dart';
 import '../repositories/product_catalog_repository.dart';
 import '../repositories/staff_operations_repository.dart';
 import '../repositories/table_repository.dart';
-import 'authenticated_api_client.dart';
-import 'token_store.dart';
+import 'main_backend_client.dart';
 
+/// Demo workflows and the main Identity adapter stay separate.
 abstract final class AppDependencies {
-  static final TokenStore tokenStore = SecureTokenStore();
-
-  static final AuthenticatedApiClient apiClient = AuthenticatedApiClient(
-    baseUrl: AppConfig.apiBaseUrl,
-    tokenStore: tokenStore,
+  static final mainOperations = MainOperationsRepository(mainIdentity);
+  static final mainStaff = MainStaffController(mainOperations);
+  static final mainIdentity = MainIdentityRepository(
+    MainBackendClient(
+      baseUrl: MainBackendConfig.endpoint,
+      client: http.Client(),
+    ),
   );
 
-  static final AuthenticationRepository authentication = AppConfig.apiMode
-      ? ApiAuthenticationRepository(
-          baseUrl: AppConfig.apiBaseUrl,
-          tokenStore: tokenStore,
-        )
-      : const DemoAuthenticationRepository();
+  static const AuthenticationRepository authentication =
+      DemoAuthenticationRepository();
 
-  static final TableMapRepository tables = AppConfig.apiMode
-      ? ApiTableRepository(client: apiClient)
-      : DemoTableRepository.instance;
+  static final TableMapRepository tables = DemoTableRepository.instance;
 
-  static final ProductCatalogRepository productCatalog = AppConfig.apiMode
-      ? ApiProductCatalogRepository(client: apiClient)
-      : const MockProductRepository();
+  static const ProductCatalogRepository productCatalog =
+      MockProductRepository();
 
-  static final OrderRepository orders = AppConfig.apiMode
-      ? ApiOrderRepository(client: apiClient, tables: tables)
-      : MockOrderRepository();
+  static final OrderRepository orders = MockOrderRepository();
 
-  static final StaffOperationsRepository staffOperations = AppConfig.apiMode
-      ? ApiStaffOperationsRepository(client: apiClient, tables: tables)
-      : DemoStaffOperationsRepository.instance;
+  static final StaffOperationsRepository staffOperations =
+      DemoStaffOperationsRepository.instance;
 }

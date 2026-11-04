@@ -1,5 +1,290 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-04 — Khôi phục kết nối điện thoại tới Gateway
+
+- Gateway `/health/live` và Identity `/health/ready` từ Windows trả 200.
+- Điện thoại CPH2333 (`506e58f8`) kết nối USB nhưng `adb reverse --list` rỗng;
+  cấu hình app dùng `127.0.0.1:8081` nên chưa có đường tới Gateway máy tính.
+- Thiết lập `adb -s 506e58f8 reverse tcp:8081 tcp:8081` bằng adb trong Android SDK
+  (adb chưa có trong PATH của phiên PowerShell).
+- Xác minh từ chính điện thoại bằng GET `http://127.0.0.1:8081/health/live`:
+  HTTP 200, `Healthy`. Chưa thao tác đăng nhập thay người dùng trong lượt này.
+- Không sửa code, schema, credentials hoặc restart Backend. Không chạy lại unit
+  test/analyzer vì chỉ cấu hình USB port reverse và ghi nhận tài liệu.
+- Reverse cần thiết lập lại nếu mất sau khi rút cáp hoặc khởi động lại thiết bị.
+
+## 2026-11-04 — Bật Backend main mặc định
+
+- `lib/config/main_backend_config.dart`: `AICOS_MAIN_API` mặc định `true`;
+  Gateway mặc định `http://127.0.0.1:8081`. Vẫn cho override URL bằng
+  `AICOS_MAIN_BASE_URL` và bật Demo Mode bằng `AICOS_MAIN_API=false`.
+- `lib/services/app_dependencies.dart`: cập nhật mô tả cho chế độ API mặc định.
+- Cập nhật README và hướng dẫn chạy trong `MAIN_BACKEND_INTEGRATION.md`,
+  `MAIN_BACKEND_SYNC_STATUS.md`: dùng `adb reverse tcp:8081 tcp:8081` rồi
+  `flutter run`; tài khoản demo chỉ dùng khi tắt API main.
+- Không thay UI, Gradle, Backend hoặc database trong thay đổi này.
+- Kiểm tra: formatter PASS; `flutter analyze --no-pub` PASS (0 issues).
+  Full suite với `--dart-define=AICOS_MAIN_API=false`: 95 PASS, 0 FAIL.
+  `test/main_identity_widget_test.dart` với API main mặc định: 1 PASS, 0 FAIL;
+  dùng HTTP MockClient, không phải E2E Backend/device. `git diff --check` PASS.
+  Analyzer trong sandbox bị treo; đã dừng và chạy lại ngoài sandbox thành công.
+
+## 2026-11-03 — Rà soát API theo chức năng và sửa sai lệch main
+
+- Báo cáo đầy đủ: [MAIN_API_FUNCTION_REVIEW.md](MAIN_API_FUNCTION_REVIEW.md).
+  Đối chiếu catalog/source DTO/handler/role với Mobile theo Tables → Menu → Orders
+  → Barista/Serving → Cashier/Payment; phân biệt API giữ nguyên, mở rộng và đề xuất mới.
+- Tables: tái sử dụng GET dining-tables/{id}, kiểm tra id/branch và trạng thái mới nhất
+  khi refresh Chi tiết bàn/trước gọi thêm món; khóa action khi lỗi, loading hoặc ngừng phục vụ.
+- Orders: Backend OrderSummary thêm DeliveredAtUtc; QrBillOrder thêm optional
+  CashierId/CustomerId/ReadyAtUtc/DeliveredAtUtc. Mobile không coi Ready đã giao là
+  chưa phục vụ; món NoShow/Unfulfillable hiển thị hủy; số tiền còn nợ vẫn từ server.
+- Menu: giữ API hiện có vì branch price, category và option/dependency đã đủ.
+- Bar: tách MainKitchenTicketCard khỏi MainOrdersView; hiển thị note chứa options
+  do Ordering/Kitchen đã cung cấp và thời điểm nhận phiếu; giữ nguyên quyền Barista/Cashier.
+- Payment: sửa OrderChecks của BE để cash/online không nhận đơn NoShow/Unfulfillable.
+  PaymentResponse thêm optional CreatedByUserId/CashierUserId từ cột sẵn có; Mobile
+  hiện thời gian, ID thu ngân, hoàn tiền và nhận muộn. Cash/QR mutation vẫn chưa mở.
+- Bổ sung GET /api/v1/payments/orders/{orderId}/settlement (Staff): snapshot chỉ đọc
+  đối chiếu Payments với Ordering HTTP contract, phân biệt chờ tiền/chờ đồng bộ/
+  pending/cần đối soát/khớp số liệu. AdvisoryOnly=true, không phải permit đóng bàn.
+  Mobile nối API, fallback khi Backend cũ 404; lỗi đối soát không làm mất chi tiết
+  đơn và không hủy phiên khi gặp 403. Không expire payment hoặc gọi provider trên GET.
+- Files Mobile: models/main_operations.dart; repositories/main_operations_repository.dart,
+  main_table_detail_repository.dart; screens/main_table_detail_screen.dart,
+  table_detail_screen.dart; widgets/serving/main_orders_view.dart,
+  main_kitchen_ticket_card.dart; widgets/billing/main_payment_history.dart;
+  models/main_settlement.dart; screens/main_order_detail_screen.dart;
+  widgets/serving/main_order_detail_view.dart;
+  test/main_sync_contract_test.dart, main_staff_flow_widget_test.dart và docs liên quan.
+- Files Backend (repository AICOS-BE): OrderContracts.cs, QrOrderEndpoints.cs,
+  PaymentSupport.cs, Infrastructure/OrderDirectory.cs; MobileCounterTests.cs,
+  PaymentOrderTests.cs, PaymentSettlementTests.cs; Features/Payments/OrderSettlementEndpoints.cs,
+  Payments/Program.cs; docs/API_MOBILE_FUNCTION_REVIEW.md, STAFF_MOBILE_SYNC.md
+  và BACKEND_API_CATALOG.md. Không có code server trong Mobile.
+- Kiểm tra Mobile cuối: formatter PASS; full Flutter suite sau khi bổ sung settlement
+  và Kitchen card: 95 PASS, 0 FAIL, 0 SKIP. Các lần trước trong lượt này có full 92 PASS
+  và 7 test tập trung PASS. Đã sửa các lint curly_braces phát hiện sau phần settlement;
+  analyzer cuối PASS, 0 issues.
+- Backend: 17 test tập trung PASS; full 438 PASS trước endpoint mới; 4 settlement
+  test ban đầu PASS. Kết quả cuối sau bổ sung refund/voided cases: toàn bộ
+  AICOS.Services.IntegrationTests 446 PASS, 0 FAIL, 0 SKIP (gồm 8 settlement cases).
+  Build trong dotnet test thành công; 2 warning cũ
+  CS0628 WorkforceReviewTests và CS8620 OrderTests vẫn còn.
+- Tests dùng HTTP MockClient/widget (Mobile), WebApplicationFactory + EF InMemory,
+  fake services/event bus và JWT tự ký test (Backend). Chưa chạy PostgreSQL/Redis
+  E2E, race/advisory-lock/provider thật; không lấy mock làm kết quả database thật.
+- Không gọi API ghi dữ liệu thật, tạo account/JWT thật, đổi schema/migration/ACL,
+  restart container, sửa Gradle, commit hoặc push. Các field mới cần deploy BE
+  theo quy trình riêng; chưa thay runtime trong lượt này.
+
+## 2026-11-03 — Mở Mobile chế độ main API trên điện thoại thật
+
+- Theo yêu cầu bật để thử, kiểm tra Docker Engine 29.7.2: stack aicos-main đã
+  chạy sẵn; giữ nguyên container, không build/restart/recreate Backend.
+- Gateway `/health/live` và `/api/v1/identity/_info` trả 200 khi kiểm tra trực tiếp
+  không qua proxy. Identity/Menu/Table/Ordering/Payment/Kitchen readiness đều 200.
+  Swagger Ordering đã có `/api/v1/orders/staff/capabilities` trong runtime.
+  PowerShell Invoke-WebRequest tới Gateway ban đầu không kết nối, kiểm tra curl
+  `--noproxy '*'` thành công; không sửa proxy/firewall/Docker config.
+- Điện thoại CPH2333, Android 13, ID 506e58f8 được Flutter phát hiện. adb không
+  ở PATH nên dùng Android SDK platform-tools/adb.exe hiện có.
+- Bật adb reverse tcp:8081 → tcp:8081; chạy `flutter run -d 506e58f8`
+  với `AICOS_MAIN_API=true`, `AICOS_MAIN_BASE_URL=http://127.0.0.1:8081`.
+  Build debug APK, cài đặt và khởi chạy thành công. Không sửa Gradle/cấu hình SDK.
+- Kiểm tra ảnh màn hình thực tế: đang ở login API, account trống, không có dòng
+  credentials demo hoặc branch demo, không có màn hình đỏ/layout assertion.
+  Ảnh kiểm tra chỉ ở thư mục temp, không đưa vào repository.
+- Truy vấn Identity PostgreSQL bằng transaction READ ONLY: `identity.users` có
+  **0 bản ghi**. Chưa có tài khoản main để đăng nhập; không tự tạo account,
+  tenant/branch, seed, JWT hoặc dữ liệu nghiệp vụ. NV1024 là tài khoản demo, không
+  được coi là tài khoản main. Chưa kiểm thử đăng nhập/E2E trên thiết bị.
+- Detach Flutter runner để giữ app trên điện thoại. Không đổi schema/data,
+  credentials/ACL, migration hoặc commit/push. Chỉ cập nhật Markdown của Mobile;
+  không thay đổi source trong lượt bật app này.
+
+## 2026-11-03 — Đồng bộ main: bàn, menu, order, Kitchen và tách code
+
+- Audit các màn hình/actions Mobile với API/DTO/role và handler main; ghi bảng
+  đã/chưa đồng bộ trong `docs/MAIN_BACKEND_SYNC_STATUS.md`. Không khôi phục BE cũ.
+- Giữ theme/font/màu/card/bottom navigation; dùng lại `TableDetailScreen`,
+  `TableInformationCard`, `TableOrdersSection`, `TableTotalCard`, `CreateOrderScreen`,
+  catalog/customization/cart/confirmation/submission widgets. Giữ Demo Mode mặc định.
+- Tách DTO main trong `lib/models/main_operations.dart`, controller state
+  `main_staff_controller.dart`, option rules `main_option_selection.dart`, request
+  identity `order_request_identity.dart`; HTTP body/path/permissions trong các
+  `main_*_repository.dart`. Server code chỉ sửa tại repository AICOS-BE.
+- Sơ đồ bàn dùng khu vực ID/name động và trạng thái thật; không coi OutOfService
+  là Chờ dọn. Session mở phản ánh Có khách cả khi Table projection chưa cập nhật.
+  Card Mang về tiếp tục hiện như khu vực trong sơ đồ bàn.
+- Menu staff dùng giá theo branch, món tạm hết, categories động và option groups
+  Single/Multiple/required/default/max/dependency. Không thêm đường/đá/topping giả.
+  Giá/options hiển thị đúng trong giỏ và xác nhận, Backend quyết định giá khi lưu.
+- Order adapter: tạo DineIn/Takeaway, list/detail với paging, table/type filters,
+  ID người tạo và thời gian; POS + QR cùng session sau khi Table được BE xác minh.
+  Dialog chỉ xác nhận Backend đã lưu đơn, không giả định Kitchen đã nhận event.
+- Request key ổn định theo payload, giữ cùng nháp RAM theo user/branch/table;
+  không đổi key vì đóng/mở dialog/form với payload không đổi. App restart vẫn cần
+  kiểm tra order trước khi tạo lại vì chưa có secure persistence.
+- Bar: xem queue; Barista/Manager update Brewing/ReadyForPickup sau xác nhận;
+  Cashier không được thao tác pha chế. Serving xác nhận giao cả order qua Backend.
+- Payment chỉ GET transaction list. Cash/QR/in bill/đóng phiên chưa bật trên Mobile;
+  không gọi GET receipt/stickers/payment detail làm smoke vì có side effects.
+- Tách thêm UI vào `widgets/serving/main_order_detail_view.dart`,
+  `main_order_information_card.dart`, `widgets/billing/main_payment_history.dart`,
+  `widgets/notifications/main_notifications_view.dart`; notification dùng lại
+  StaffNotificationCard. MainOrderDetailScreen còn 115 dòng điều phối/state.
+- Cập nhật `order_draft.dart`/`order_draft_repository.dart` giữ request metadata và
+  tên nhận hàng trong RAM. Controller catalog không notify sau dispose khi HTTP về muộn.
+- Backend Ordering có helper request replay, advisory transaction/table lock,
+  Table HTTP validation, summary fields/filter và GET staff/capabilities. Manual
+  close/idle worker chặn unpaid round; close chỉ Counter roles. Không sửa schema/migration.
+- Tests mới/liên quan: `main_operations_repository_test.dart`,
+  `main_staff_flow_widget_test.dart`, `order_request_identity_test.dart`, Identity tests;
+  giữ toàn bộ regression Demo. Backend thêm MobileCounterTests và sửa QrOrderTests.
+- Kiểm tra cuối: formatter PASS, **flutter analyze --no-pub: 0 issues**,
+  **flutter test --no-pub: 88/88 PASS**, không skip. Responsive 360/393/430px PASS.
+  Backend build Ordering PASS (0 errors/0 warnings); nhóm HTTP tests liên quan
+  **170 PASS / 0 FAIL / 0 SKIP**, có 2 warning test project từ trước.
+- Phân loại: Mobile dùng HTTP MockClient; BE WebApplicationFactory dùng EF InMemory,
+  fake clients/Redis và JWT test tự ký. **Chưa PostgreSQL/Redis integration hoặc E2E thiết bị thật.**
+- Runtime read-only: Gateway 8081 UNREACHABLE; Docker Linux Engine thiếu named pipe,
+  xác minh ngoài sandbox cũng thất bại. Không tự khởi động/recreate container, tạo
+  account/JWT/fixtures, chạy migration/seed, ghi PostgreSQL, đổi credentials/ACL,
+  sửa Gradle, commit hoặc push. Chưa triển khai source BE mới vào runtime.
+- Tài liệu: `MAIN_BACKEND_SYNC_STATUS.md`, README/index/log Mobile;
+  `AICOS-BE/docs/STAFF_MOBILE_SYNC.md` và mapping Backend có link tiến độ mới.
+  Các blocker: runtime, tài khoản/fixture test được duyệt, real PostgreSQL race,
+  event recovery, QR evidence/provider thật, settlement concurrency và các contract
+  chuyển/ghép/tách/điều chỉnh/claim theo món còn thiếu.
+
+## 2026-11-03 — Đối chiếu UI và bắt đầu tích hợp Backend main: Identity
+
+- Đã đọc source Identity/Table của AICOS-BE main và các báo cáo kiến trúc,
+  catalog API, mapping Mobile. Lập bảng UI/API và thứ tự nối từng module trong
+  `docs/MAIN_BACKEND_INTEGRATION.md`; không khôi phục các adapter Backend cũ.
+- Thêm config `lib/config/main_backend_config.dart`, DTO `lib/models/main_identity.dart`,
+  HTTP client `lib/services/main_backend_client.dart`, repository
+  `lib/repositories/main_identity_repository.dart`. Nối login/me/refresh/logout
+  đúng contract main, role và tenant/branch thật; token chỉ giữ trong RAM.
+- Cập nhật `lib/services/app_dependencies.dart`, `lib/navigation/app_router.dart`,
+  `lib/screens/login_screen.dart`, `lib/widgets/login/login_form_card.dart`,
+  `lib/widgets/login/login_error_alert.dart`. Mặc định vẫn demo; bật main bằng
+  `AICOS_MAIN_API` + `AICOS_MAIN_BASE_URL`, không dùng cờ API cũ.
+- Thêm `lib/screens/main_backend_account_screen.dart`: xác minh GET me và logout
+  sau login thật; bảo vệ các route chưa tích hợp khỏi dữ liệu/demo mutations.
+  Không gán ca hiện tại, tên chi nhánh hoặc quyền StaffSession demo vào tài khoản thật.
+- Thêm dependency http, cập nhật `pubspec.yaml`/`pubspec.lock`, README và docs/README.
+- Tests mới: `test/main_identity_repository_test.dart`,
+  `test/main_identity_widget_test.dart`; HTTP MockClient, không phải PostgreSQL/E2E.
+  Bao phủ contract, lỗi/401, refresh đồng thời, refresh bị thu hồi, refresh muộn
+  sau logout, role không phù hợp và responsive 360/393/430px.
+- Kiểm tra: pub get offline và formatter thành công; analyze không có lỗi.
+  Full suite 75/75 PASS trước bổ sung ca refresh bị thu hồi; sau thay đổi cuối,
+  chạy lại analyze PASS và toàn bộ Identity unit/widget tests 10/10 PASS.
+  Không test bị skip. `git diff --check` PASS.
+- Không gọi login thật hoặc tạo tài khoản/JWT/fixture; không sửa BE/database,
+  Gradle, Docker, credentials hoặc commit/push. Chưa xác nhận E2E trên stack thật.
+  Cần tài khoản main hợp lệ; bước tiếp theo là sơ đồ bàn đọc rồi danh mục món.
+
+## 2026-11-02 — Kiểm tra trước khi dừng container Backend cũ
+
+- Chủ dự án cho tiếp tục bước dừng container BE cũ để nhường chỗ main; chỉ
+  stop, giữ container/volume/database làm dự phòng.
+- `docker version --format '{{.Server.Version}}'` thất bại: không tìm thấy
+  named pipe `dockerDesktopLinuxEngine`. Chưa kết nối được Docker Engine,
+  nên chưa liệt kê, xác minh hoặc dừng container nào.
+- Dừng tại kiểm tra Engine; cần chủ dự án bật Docker Desktop/Linux Engine rồi
+  kiểm tra lại danh sách container. Không suy diễn container/volume đã bị xóa.
+- Không chạy `down`, `down -v`, prune, restart hoặc migration; không thay đổi
+  database Windows, cấu hình, credentials, code hoặc commit/push.
+
+## 2026-11-02 — Chốt dùng mô hình database của Backend main mới
+
+- Chủ dự án chọn dùng database theo Backend main, không tiếp tục lấy
+  `aicos_db.public` cũ làm hợp đồng database cho Backend mới.
+- Kiểm tra lại commit `d7ab6b7`: khác báo cáo trên commit main cũ, Compose/init
+  hiện dùng database-per-service trong một PostgreSQL Docker pgvector/pg16:
+  `aicos_identity`, `aicos_menu`, `aicos_table_reservation`, `aicos_ordering`,
+  `aicos_payment`, `aicos_kitchen`, `aicos_workforce`, `aicos_reporting`,
+  `aicos_customer`, `aicos_ai` (prefix mặc định POSTGRES_DB=aicos). Mỗi database
+  giữ schema riêng của service. Database bootstrap `aicos` là phần hạ tầng,
+  không thay thế các database service trong connection string.
+- Không diễn giải cấu hình này là một database `aicos` chứa mọi schema. Không
+  chuyển connection string về `aicos_db.public` hoặc áp nguyên SQL dump cũ.
+- Chưa tạo/chạy database mới, chưa migration hoặc seed. Base Compose có tên
+  container/port trùng stack cũ (`aicos-*`, 5432/6379/8080); cần kiểm tra và cô lập
+  deployment mới trước khi chạy. Init SQL chạy lần đầu trên volume rỗng; không
+  dùng lại/reset volume cũ để chuyển kiến trúc.
+- Không sửa code hoặc cấu hình BE trong lượt xác nhận này; giữ nguyên PostgreSQL
+  Windows, stack cũ và Mobile demo. Kết nối Mobile main vẫn chưa được triển khai.
+
+## 2026-11-02 — Chọn Backend main mới làm nguồn tích hợp
+
+- Theo repository chủ dự án chỉ định, clone nhánh `main` từ
+  `https://github.com/KushinoAkira/AICOS-BE.git` vào
+  `D:\ki9\sep490\Sep490\AICOS-BE` mới. Commit kiểm tra sau clone:
+  `d7ab6b7cb25634a2fb4635c10ebeb9232db27534`.
+- Giữ nguyên `AICOS-BE-backup`, hai stash và các branch dự phòng. Sau khi chủ
+  dự án đổi tên thư mục cũ, đã sửa liên kết Git worktree merge thử trỏ tên cũ;
+  worktree đó vẫn là bản thử có xung đột, không dùng làm Backend mới.
+- Xác minh clone đúng remote/nhánh main và working tree mới sạch. Không mang
+  `.env`, credentials, schema hoặc code chưa commit của BE cũ sang bản clone.
+- Chưa chạy Backend, Docker, migration/seed hoặc thay đổi database. Chưa audit
+  lại schema ở commit main mới này; báo cáo so sánh trước đó dùng commit khác.
+- Mobile tiếp tục chạy demo độc lập, chưa kết nối Backend main. Không thay đổi
+  code Mobile trong bước clone; không chạy lại Flutter test vì chỉ ghi tài liệu.
+  Không commit/push.
+
+## 2026-11-02 — Gỡ kết nối Backend cũ, giữ UI chạy độc lập
+
+- Theo xác nhận của chủ dự án: chỉ gỡ kết nối BE cũ trong Mobile; không dọn
+  container/database hoặc sửa repo Backend.
+- `lib/services/app_dependencies.dart` dùng các repository demo/mock qua
+  interface hiện có; `lib/main.dart` bỏ khôi phục phiên API, vẫn bắt đầu ở login
+  và giữ route guard của ứng dụng.
+- Xóa config Base URL/cờ API cũ, sáu repository `api_*`, HTTP client,
+  token store và widget bootstrap API. Bỏ dependency `http`/
+  `flutter_secure_storage`, cập nhật lockfile và plugin registrant tự sinh.
+- Điều chỉnh Login, Home, Bàn, Chi tiết bàn, Tạo đơn và controller menu để không
+  import transport cũ; giữ `SessionExpiredException` trong model xác thực chung.
+  Bộ sinh request ID độc lập tiếp tục dùng cho đơn demo để tránh trùng ID khi
+  mở lại màn tạo đơn với repository dùng chung.
+- Giữ nguyên các màn hình, thiết kế và luồng demo tại bàn/mang về, order,
+  bill/thanh toán, thông báo và profile. Giữ bản sửa login chiều cao không âm
+  cùng test responsive có từ trước task.
+- Loại bỏ bảy file test HTTP adapter và một test bootstrap theo contract cũ;
+  không tính chúng là PASS hoặc SKIP. Thêm `test/offline_repositories_test.dart`
+  chặn tạo HTTP client và kiểm tra repository đăng nhập đúng/sai, catalog, bàn
+  và staff operations hoạt động không cần Backend.
+- Tài liệu: `docs/BACKEND_DETACHMENT.md`, mục lục `docs/README.md` và README gốc.
+  Tài liệu API cũ được giữ làm lịch sử. App chưa kết nối BE main và không
+  đọc/xóa/refresh token cũ còn lưu trên thiết bị.
+- Kiểm tra cuối: formatter 11 file PASS; `flutter pub get --offline` PASS;
+  `flutter analyze --no-pub` không có issue; toàn bộ **66/66 test PASS** với
+  `flutter test --no-pub --dart-define=AICOS_API_MODE=true
+  --dart-define=AICOS_API_BASE_URL=http://127.0.0.1:1 --reporter compact`.
+  Cờ API cũ không kích hoạt kết nối; test responsive bao phủ 0/30px chiều cao
+  và màn hình 360/393/430px. Kiểm tra tham chiếu transport cũ và Git whitespace PASS.
+- Không chạy app trên thiết bị/máy ảo trong task này. Không thay đổi Gradle,
+  PostgreSQL, Docker, secrets hoặc Backend; không commit/push.
+
+## 2026-10-28 — Chạy demo trên máy ảo không cần Backend
+
+- Mở Pixel 4a và chạy `flutter run -d emulator-5554 --dart-define=AICOS_API_MODE=false`.
+- Demo dùng tài khoản thu ngân `NV1024 / 123456`, các repository demo có sẵn.
+- Phát hiện màn đăng nhập tạo `minHeight = -40` khi viewport khởi tạo bằng 0.
+  Sửa `lib/screens/login_screen.dart`: chiều cao tối thiểu sau khi trừ padding
+  không nhỏ hơn 0; viewport không bị chặn chiều cao dùng minHeight 0.
+- Thêm `test/login_layout_test.dart` kiểm tra viewport cao 0/30px, phục hồi
+  về màn hình 360/393/430px mà không phát sinh exception.
+- Kiểm tra: formatter PASS; `flutter analyze --no-pub` không có issue;
+  `flutter test --no-pub test/login_layout_test.dart test/widget_test.dart`
+  PASS 32/32. Không thay đổi Backend, database hoặc cấu hình Gradle.
+- Bản sửa build/cài thành công trên Pixel 4a; xác minh activity AICOS ở
+  foreground và ảnh chụp màn đăng nhập demo hiển thị bình thường, không có
+  exception BoxConstraints trong lần chạy lại.
+
 File này ghi lại các thay đổi đã thực hiện trong project. Khi có thay đổi mới,
 hãy thêm một mục mới theo ngày và không xóa lịch sử cũ.
 

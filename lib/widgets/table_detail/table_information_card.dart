@@ -56,7 +56,7 @@ class TableInformationCard extends StatelessWidget {
                             ),
                           ),
                           TextSpan(
-                            text: ' · ${table.area.label}',
+                            text: ' · ${table.areaName ?? table.area.label}',
                             style: const TextStyle(
                               color: AppColors.onSurfaceVariant,
                               fontSize: 12,
@@ -67,7 +67,7 @@ class TableInformationCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Khu vực ${table.area.label.toLowerCase()}',
+                      'Khu vực ${(table.areaName ?? table.area.label).toLowerCase()}',
                       style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 11,

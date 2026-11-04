@@ -6,6 +6,7 @@ import 'customization_footer.dart';
 import 'customization_header.dart';
 import 'customization_options.dart';
 import 'topping_selector.dart';
+import 'main_product_options_sheet.dart';
 
 class ProductCustomizationSheet extends StatefulWidget {
   const ProductCustomizationSheet({
@@ -146,6 +147,13 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.product.backendOptions) {
+      return MainProductOptionsSheet(
+        product: widget.product,
+        initial: widget.initialItem,
+        onSave: widget.onSave,
+      );
+    }
     final recommended = _filteredToppings
         .where(
           (topping) => widget.product.suggestedToppingIds.contains(topping.id),

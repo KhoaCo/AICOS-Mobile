@@ -7,7 +7,7 @@ import '../models/table_model.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/demo_staff_operations_repository.dart';
 import '../repositories/staff_operations_repository.dart';
-import '../services/authenticated_api_client.dart';
+import '../models/authentication_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/home/bar_orders_section.dart';

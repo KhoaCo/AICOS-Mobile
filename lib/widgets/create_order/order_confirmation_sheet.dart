@@ -303,7 +303,7 @@ class _TableCard extends StatelessWidget {
               Text(
                 isTakeaway
                     ? 'Đơn mang về · Nhận tại quầy'
-                    : 'Bàn ${table!.code} · ${table!.area.label}',
+                    : 'Bàn ${table!.code} · ${table!.areaName ?? table!.area.label}',
                 style: const TextStyle(
                   color: AppColors.primary,
                   fontSize: 12,
@@ -356,11 +356,7 @@ class _ConfirmItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final options = [
-      'Size ${item.size.name}',
-      if (item.sugar != null) '${item.sugar} đường',
-      if (item.ice != null) item.ice!,
-    ].join(' · ');
+    final options = [...item.optionLabels].join(' · ');
     final toppings = item.toppings
         .map(
           (entry) =>

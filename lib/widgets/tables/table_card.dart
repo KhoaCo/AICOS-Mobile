@@ -8,12 +8,18 @@ class TableCard extends StatelessWidget {
     required this.table,
     required this.onAction,
     this.operationalStatus,
+    this.statusLabel,
+    this.actionLabel,
+    this.actionEnabled = true,
     super.key,
   });
 
   final TableModel table;
   final VoidCallback onAction;
   final TableOperationalStatus? operationalStatus;
+  final String? statusLabel;
+  final String? actionLabel;
+  final bool actionEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +28,9 @@ class TableCard extends StatelessWidget {
       color: style.background,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: table.status == TableStatus.occupied ? onAction : null,
+        onTap: actionEnabled && table.status == TableStatus.occupied
+            ? onAction
+            : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.all(10),
@@ -38,6 +46,8 @@ class TableCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       table.code,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: style.foreground,
                         fontFamily: 'SpaceGrotesk',
@@ -56,7 +66,7 @@ class TableCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      table.status.label.toUpperCase(),
+                      (statusLabel ?? table.status.label).toUpperCase(),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 8,
@@ -119,7 +129,7 @@ class TableCard extends StatelessWidget {
                 width: double.infinity,
                 height: 32,
                 child: FilledButton.icon(
-                  onPressed: onAction,
+                  onPressed: actionEnabled ? onAction : null,
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     backgroundColor: table.status == TableStatus.cleaning
@@ -137,7 +147,7 @@ class TableCard extends StatelessWidget {
                   ),
                   icon: Icon(_actionIcon, size: 14),
                   label: Text(
-                    _actionLabel,
+                    actionLabel ?? _actionLabel,
                     maxLines: 1,
                     style: const TextStyle(
                       fontSize: 10,

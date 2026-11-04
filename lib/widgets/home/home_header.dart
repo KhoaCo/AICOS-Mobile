@@ -7,12 +7,18 @@ class HomeHeader extends StatelessWidget {
     required this.onNotifications,
     required this.onProfile,
     required this.roleLabel,
+    this.branchLabel = 'AICOS Coffee · Chi nhánh Q.1',
+    this.notificationCount = 3,
+    this.showDemoShift = true,
     super.key,
   });
 
   final VoidCallback onNotifications;
   final VoidCallback onProfile;
   final String roleLabel;
+  final String branchLabel;
+  final int notificationCount;
+  final bool showDemoShift;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +61,8 @@ class HomeHeader extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Text(
-                        'AICOS Coffee · Chi nhánh Q.1',
+                      Text(
+                        branchLabel,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.onSurfaceVariant,
@@ -73,18 +79,19 @@ class HomeHeader extends StatelessWidget {
                       onPressed: onNotifications,
                       icon: const Icon(Icons.notifications_outlined),
                     ),
-                    const Positioned(
-                      right: 7,
-                      top: 5,
-                      child: CircleAvatar(
-                        radius: 8,
-                        backgroundColor: AppColors.error,
-                        child: Text(
-                          '3',
-                          style: TextStyle(color: Colors.white, fontSize: 9),
+                    if (notificationCount > 0)
+                      Positioned(
+                        right: 7,
+                        top: 5,
+                        child: CircleAvatar(
+                          radius: 8,
+                          backgroundColor: AppColors.error,
+                          child: Text(
+                            '$notificationCount',
+                            style: TextStyle(color: Colors.white, fontSize: 9),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 IconButton(
@@ -103,31 +110,32 @@ class HomeHeader extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.primary.withValues(alpha: .05),
-            child: const Row(
-              children: [
-                CircleAvatar(radius: 4, backgroundColor: AppColors.tertiary),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Ca Chiều: ',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        TextSpan(text: '14:00 – 22:00'),
-                      ],
+          if (showDemoShift)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: AppColors.primary.withValues(alpha: .05),
+              child: const Row(
+                children: [
+                  CircleAvatar(radius: 4, backgroundColor: AppColors.tertiary),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Ca Chiều: ',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: '14:00 – 22:00'),
+                        ],
+                      ),
+                      style: TextStyle(color: AppColors.primary, fontSize: 12),
                     ),
-                    style: TextStyle(color: AppColors.primary, fontSize: 12),
                   ),
-                ),
-                _ShiftTime(),
-              ],
+                  _ShiftTime(),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

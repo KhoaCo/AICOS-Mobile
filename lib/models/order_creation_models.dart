@@ -28,6 +28,7 @@ class ProductOptionGroup {
     required this.maxSelect,
     required this.options,
     this.kind = ProductOptionGroupKind.other,
+    this.singleChoice = false,
   });
 
   final String id;
@@ -36,6 +37,7 @@ class ProductOptionGroup {
   final int maxSelect;
   final List<Topping> options;
   final ProductOptionGroupKind kind;
+  final bool singleChoice;
 }
 
 class Topping {
@@ -44,11 +46,15 @@ class Topping {
     required this.name,
     required this.price,
     this.maxQuantity = 5,
+    this.isDefault = false,
+    this.requiresOptionId,
   });
   final String id;
   final String name;
   final int price;
   final int maxQuantity;
+  final bool isDefault;
+  final String? requiresOptionId;
 }
 
 class Product {
@@ -68,6 +74,8 @@ class Product {
     this.categoryName,
     this.imageUrl,
     this.optionGroups = const [],
+    this.categoryId,
+    this.backendOptions = false,
   });
 
   final String id;
@@ -85,6 +93,8 @@ class Product {
   final String? categoryName;
   final String? imageUrl;
   final List<ProductOptionGroup> optionGroups;
+  final String? categoryId;
+  final bool backendOptions;
 
   List<Topping> get sugarOptions => optionGroups
       .where((group) => group.kind == ProductOptionGroupKind.sugar)
@@ -127,6 +137,7 @@ class CartItem {
     this.sugar,
     this.ice,
     this.note = '',
+    this.backendOptionIds = const [],
   });
 
   final String id;
@@ -137,9 +148,23 @@ class CartItem {
   final List<CartTopping> toppings;
   final String note;
   final int quantity;
+  final List<String> backendOptionIds;
+
+  List<String> get optionLabels => product.backendOptions
+      ? [
+          for (final option in product.optionGroups.expand((g) => g.options))
+            if (backendOptionIds.contains(option.id)) option.name,
+        ]
+      : ['Size ${size.name}', if (sugar != null) '$sugar đường', ?ice];
 
   int get unitPrice =>
       product.price +
+      (product.backendOptions
+          ? product.optionGroups
+                .expand((g) => g.options)
+                .where((o) => backendOptionIds.contains(o.id))
+                .fold<int>(0, (sum, o) => sum + o.price)
+          : 0) +
       size.extraPrice +
       (product.optionByName(sugar)?.price ?? 0) +
       (product.optionByName(ice)?.price ?? 0) +
@@ -147,6 +172,7 @@ class CartItem {
   int get totalPrice => unitPrice * quantity;
 
   List<String> get selectedOptionIds => {
+    ...backendOptionIds,
     if (product.optionByName(sugar) case final option?) option.id,
     if (product.optionByName(ice) case final option?) option.id,
     for (final topping in toppings) topping.topping.id,
@@ -162,6 +188,7 @@ class CartItem {
       ice ?? '',
       for (final item in toppingKey) '${item.topping.id}:${item.quantity}',
       note.trim(),
+      ...([...backendOptionIds]..sort()),
     ].join('|');
   }
 
@@ -174,6 +201,7 @@ class CartItem {
     List<CartTopping>? toppings,
     String? note,
     int? quantity,
+    List<String>? backendOptionIds,
   }) {
     return CartItem(
       id: id ?? this.id,
@@ -184,6 +212,7 @@ class CartItem {
       toppings: toppings ?? this.toppings,
       note: note ?? this.note,
       quantity: quantity ?? this.quantity,
+      backendOptionIds: backendOptionIds ?? this.backendOptionIds,
     );
   }
 }
@@ -192,7 +221,13 @@ class OrderSubmissionResult {
   const OrderSubmissionResult({
     required this.orderCode,
     required this.tableCode,
+    this.orderId,
+    this.message,
+    this.orderStatus,
+    this.paymentStatus,
   });
   final String orderCode;
   final String tableCode;
+  final String? orderId;
+  final String? message, orderStatus, paymentStatus;
 }

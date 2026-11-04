@@ -8,12 +8,17 @@ class TableTotalCard extends StatelessWidget {
     required this.table,
     required this.canManagePayments,
     this.backendReadOnly = false,
+    this.totalOverride,
+    this.dueOverride,
+    this.note,
     super.key,
   });
 
   final TableModel table;
   final bool canManagePayments;
   final bool backendReadOnly;
+  final int? totalOverride, dueOverride;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +39,13 @@ class TableTotalCard extends StatelessWidget {
             label: backendReadOnly
                 ? 'Tổng Ordering (${table.orders.length} lượt · $itemCount món)'
                 : 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
-            value: _formatCurrency(table.totalAmount),
+            value: _formatCurrency(totalOverride ?? table.totalAmount),
           ),
-          if (!backendReadOnly) ...[
+          if (!backendReadOnly || dueOverride != null) ...[
             const SizedBox(height: 8),
             _TotalRow(
               label: 'Còn chưa thanh toán',
-              value: _formatCurrency(table.unpaidAmount),
+              value: _formatCurrency(dueOverride ?? table.unpaidAmount),
               emphasized: true,
             ),
           ],
@@ -56,11 +61,12 @@ class TableTotalCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  backendReadOnly
-                      ? 'Đang hiển thị tổng tiền từ Ordering. Trạng thái bill và thanh toán sẽ được bổ sung từ Billing API.'
-                      : canManagePayments
-                      ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
-                      : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.',
+                  note ??
+                      (backendReadOnly
+                          ? 'Đang hiển thị tổng tiền từ Ordering. Trạng thái bill và thanh toán sẽ được bổ sung từ Billing API.'
+                          : canManagePayments
+                          ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
+                          : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.'),
                   style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 9,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/main_backend_config.dart';
+import '../screens/main_staff_screen.dart';
 import '../repositories/demo_session_repository.dart';
 import '../services/app_dependencies.dart';
 import '../screens/home_screen.dart';
@@ -32,6 +34,11 @@ abstract final class AppRouter {
   }
 
   static String _guardedRoute(String route) {
+    if (MainBackendConfig.enabled && AppRoutes.protected.contains(route)) {
+      return AppDependencies.mainIdentity.user == null
+          ? AppRoutes.login
+          : route;
+    }
     if (AppRoutes.protected.contains(route) &&
         !DemoSessionRepository.instance.hasActiveSession) {
       return AppRoutes.login;
@@ -39,18 +46,29 @@ abstract final class AppRouter {
     return route;
   }
 
-  static Widget _screenFor(String route, String requestedRoute) =>
-      switch (route) {
-        AppRoutes.login => const LoginScreen(),
-        AppRoutes.home => HomeScreen(
-          operations: AppDependencies.staffOperations,
-        ),
-        AppRoutes.tables => const TableScreen(),
-        AppRoutes.orders => const OrdersScreen(),
-        AppRoutes.notifications => const NotificationsScreen(),
-        AppRoutes.profile => const ProfileScreen(),
-        _ => _UnknownRouteScreen(routeName: requestedRoute),
-      };
+  static Widget _screenFor(String route, String requestedRoute) {
+    if (MainBackendConfig.enabled && AppRoutes.protected.contains(route)) {
+      return MainStaffScreen(
+        controller: AppDependencies.mainStaff,
+        initialIndex: switch (route) {
+          AppRoutes.tables => 1,
+          AppRoutes.orders => 2,
+          AppRoutes.notifications => 3,
+          AppRoutes.profile => 4,
+          _ => 0,
+        },
+      );
+    }
+    return switch (route) {
+      AppRoutes.login => const LoginScreen(),
+      AppRoutes.home => HomeScreen(operations: AppDependencies.staffOperations),
+      AppRoutes.tables => const TableScreen(),
+      AppRoutes.orders => const OrdersScreen(),
+      AppRoutes.notifications => const NotificationsScreen(),
+      AppRoutes.profile => const ProfileScreen(),
+      _ => _UnknownRouteScreen(routeName: requestedRoute),
+    };
+  }
 }
 
 class _UnknownRouteScreen extends StatelessWidget {

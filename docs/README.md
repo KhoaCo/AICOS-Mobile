@@ -2,6 +2,10 @@
 
 Tài liệu được chia theo từng màn hình để dễ theo dõi:
 
+- [Tích hợp Backend main: đối chiếu UI và tiến độ](MAIN_BACKEND_INTEGRATION.md)
+- [Trạng thái đồng bộ Backend main, các luồng đã/chưa nối và kiểm thử](MAIN_BACKEND_SYNC_STATUS.md)
+- [Rà soát API theo Tables → Menu → Orders → Bar → Payment](MAIN_API_FUNCTION_REVIEW.md)
+
 - [Audit hệ thống Mobile – Backend – Database](SYSTEM_AUDIT.md)
 - [Phân tích Database.sql](DATABASE_ANALYSIS.md)
 - [Audit migration Backend với PostgreSQL](BACKEND_MIGRATION_AUDIT.md)
@@ -36,5 +40,9 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và
 kết quả kiểm tra gần nhất của hạng mục.
 
-Mobile hỗ trợ Demo Mode mặc định và API Mode bật bằng `--dart-define`; chi tiết
-Base URL máy thật và Identity login nằm trong tài liệu màn hình đăng nhập.
+Mặc định Mobile chạy UI với dữ liệu demo cục bộ. Chế độ Backend main mới đã có
+adapter Identity/bàn/menu/order/Kitchen, xem [trạng thái hiện tại](MAIN_BACKEND_SYNC_STATUS.md)
+và [cách chạy](MAIN_BACKEND_INTEGRATION.md).
+Phần kết nối Backend cũ đã được gỡ; xem
+[Gỡ kết nối Backend cũ](BACKEND_DETACHMENT.md). Các tài liệu tích hợp API trước
+2026-11-02 được giữ làm lịch sử, không phải hướng dẫn chạy hiện tại.

@@ -1,18 +1,21 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/authentication_models.dart';
 import '../models/order_creation_models.dart';
 import '../repositories/mock_product_repository.dart';
 import '../repositories/product_catalog_repository.dart';
-import '../services/authenticated_api_client.dart';
 
 class CreateOrderController extends ChangeNotifier {
   CreateOrderController({
     ProductCatalogRepository products = const MockProductRepository(),
-  }) : _repository = products,
+    bool useDynamicCategories = false,
+  }) : _useDynamicCategories = useDynamicCategories,
+       _repository = products,
        _products = List.of(products.initialData?.products ?? const <Product>[]),
        _toppings = List.of(products.initialData?.toppings ?? const <Topping>[]);
 
   final ProductCatalogRepository _repository;
+  final bool _useDynamicCategories;
   final List<Product> _products;
   final List<Topping> _toppings;
   final List<CartItem> _cart = [];
@@ -20,7 +23,21 @@ class CreateOrderController extends ChangeNotifier {
   var _query = '';
   var _nextCartId = 1;
   var _isLoading = false;
+  bool _disposed = false;
   String? _loadError;
+  String? _backendCategoryId;
+  String? get backendCategoryId => _backendCategoryId;
+  bool get usesBackendCategories =>
+      _useDynamicCategories || _products.any((p) => p.backendOptions);
+  Map<String, String> get backendCategories => {
+    for (final product in _products)
+      if (product.categoryId != null)
+        product.categoryId!: product.categoryName ?? '',
+  };
+  void setBackendCategory(String? id) {
+    _backendCategoryId = id;
+    notifyListeners();
+  }
 
   ProductCategory get category => _category;
   String get query => _query;
@@ -35,8 +52,10 @@ class CreateOrderController extends ChangeNotifier {
   List<Product> get filteredProducts {
     final normalizedQuery = _normalize(_query);
     return _products.where((product) {
-      final inCategory =
-          _category == ProductCategory.all || product.category == _category;
+      final inCategory = usesBackendCategories
+          ? (_backendCategoryId == null ||
+                product.categoryId == _backendCategoryId)
+          : _category == ProductCategory.all || product.category == _category;
       final searchable = _normalize('${product.name} ${product.description}');
       return inCategory &&
           (normalizedQuery.isEmpty || searchable.contains(normalizedQuery));
@@ -48,11 +67,13 @@ class CreateOrderController extends ChangeNotifier {
       .toList();
 
   Future<void> loadCatalog() async {
+    if (_disposed) return;
     _isLoading = true;
     _loadError = null;
     notifyListeners();
     try {
       final catalog = await _repository.load();
+      if (_disposed) return;
       _products
         ..clear()
         ..addAll(catalog.products);
@@ -61,14 +82,20 @@ class CreateOrderController extends ChangeNotifier {
         ..addAll(catalog.toppings);
     } on SessionExpiredException {
       rethrow;
-    } on ApiRequestException catch (error) {
-      _loadError = error.message;
     } on Object {
       _loadError = 'Không thể tải menu. Vui lòng thử lại.';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   void setCategory(ProductCategory category) {

@@ -154,31 +154,34 @@ class _SuccessState extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 5),
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Đơn hàng '),
-              TextSpan(
-                text: result.orderCode,
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontFamily: 'SpaceGrotesk',
-                  fontWeight: FontWeight.w700,
+        if (result.message != null)
+          Text(result.message!, textAlign: TextAlign.center)
+        else
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Đơn hàng '),
+                TextSpan(
+                  text: result.orderCode,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontFamily: 'SpaceGrotesk',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              TextSpan(
-                text:
-                    ' cho bàn ${result.tableCode} đã được chuyển đến Quầy Bar.',
-              ),
-            ],
+                TextSpan(
+                  text:
+                      ' cho bàn ${result.tableCode} đã được chuyển đến Quầy Bar.',
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontSize: 10,
+              height: 1.45,
+            ),
           ),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.onSurfaceVariant,
-            fontSize: 10,
-            height: 1.45,
-          ),
-        ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(10),
@@ -187,17 +190,21 @@ class _SuccessState extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.surfaceContainerHighest),
           ),
-          child: const Column(
+          child: Column(
             children: [
               _StatusLine(
-                label: 'Trạng thái Bar:',
-                value: 'Chờ Bar',
+                label: result.orderStatus == null
+                    ? 'Trạng thái Bar:'
+                    : 'Trạng thái đơn:',
+                value: result.orderStatus ?? 'Chờ Bar',
                 valueColor: AppColors.secondary,
               ),
-              SizedBox(height: 5),
+              const SizedBox(height: 5),
               _StatusLine(
-                label: 'Trạng thái bill:',
-                value: 'Chưa phát hành',
+                label: result.paymentStatus == null
+                    ? 'Trạng thái bill:'
+                    : 'Thanh toán:',
+                value: result.paymentStatus ?? 'Chưa phát hành',
                 valueColor: AppColors.outline,
               ),
             ],

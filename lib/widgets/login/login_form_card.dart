@@ -22,6 +22,8 @@ class LoginFormCard extends StatelessWidget {
     required this.onDismissError,
     required this.onForgotPassword,
     required this.onSubmit,
+    this.online = false,
+    this.errorMessage,
     super.key,
   });
 
@@ -40,6 +42,8 @@ class LoginFormCard extends StatelessWidget {
   final VoidCallback onDismissError;
   final VoidCallback onForgotPassword;
   final VoidCallback onSubmit;
+  final bool online;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,10 @@ class LoginFormCard extends StatelessWidget {
                 ? Padding(
                     key: const ValueKey('error'),
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: LoginErrorAlert(onDismiss: onDismissError),
+                    child: LoginErrorAlert(
+                      onDismiss: onDismissError,
+                      message: errorMessage,
+                    ),
                   )
                 : const SizedBox.shrink(key: ValueKey('no-error')),
           ),
@@ -73,32 +80,38 @@ class LoginFormCard extends StatelessWidget {
             key: formKey,
             child: Column(
               children: [
-                LoginInputField(
-                  label: 'Chi nhánh làm việc',
-                  trailingLabel: 'Ca Sáng',
-                  trailingColor: AppColors.secondary,
-                  controller: branchController,
-                  hint: 'Chọn hoặc nhập chi nhánh (vd: Hồ Con Rùa)',
-                  icon: Icons.storefront_outlined,
-                  iconColor: AppColors.secondary,
-                  action: TextInputAction.next,
-                  suffix: _BranchMenu(
-                    branches: branches,
-                    onSelected: (value) => branchController.text = value,
+                if (!online) ...[
+                  LoginInputField(
+                    label: 'Chi nhánh làm việc',
+                    trailingLabel: 'Ca Sáng',
+                    trailingColor: AppColors.secondary,
+                    controller: branchController,
+                    hint: 'Chọn hoặc nhập chi nhánh (vd: Hồ Con Rùa)',
+                    icon: Icons.storefront_outlined,
+                    iconColor: AppColors.secondary,
+                    action: TextInputAction.next,
+                    suffix: _BranchMenu(
+                      branches: branches,
+                      onSelected: (value) => branchController.text = value,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 LoginInputField(
-                  label: 'Email hoặc Mã nhân viên',
-                  trailingLabel: 'Ví dụ: NV1024',
+                  label: online
+                      ? 'Email hoặc tên đăng nhập'
+                      : 'Email hoặc Mã nhân viên',
+                  trailingLabel: online ? null : 'Ví dụ: NV1024',
                   controller: accountController,
-                  hint: 'nv.linh@aicos.coffee hoặc NV1024',
+                  hint: online
+                      ? 'Nhập tài khoản Backend'
+                      : 'nv.linh@aicos.coffee hoặc NV1024',
                   icon: Icons.badge_outlined,
                   action: TextInputAction.next,
                 ),
                 const SizedBox(height: 12),
                 LoginInputField(
-                  label: 'Mật khẩu ca trực',
+                  label: online ? 'Mật khẩu' : 'Mật khẩu ca trực',
                   controller: passwordController,
                   hint: '••••••••',
                   icon: Icons.lock_outline,
@@ -118,11 +131,12 @@ class LoginFormCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _LoginOptions(
-                  rememberShift: rememberShift,
-                  onRememberChanged: onRememberChanged,
-                  onForgotPassword: onForgotPassword,
-                ),
+                if (!online)
+                  _LoginOptions(
+                    rememberShift: rememberShift,
+                    onRememberChanged: onRememberChanged,
+                    onForgotPassword: onForgotPassword,
+                  ),
                 const SizedBox(height: 10),
                 _SubmitButton(isLoading: isLoading, onPressed: onSubmit),
                 if (showDemoCredentials) ...[

@@ -10,6 +10,7 @@ class TakeawayAreaCard extends StatelessWidget {
     required this.onPressed,
     this.orderCount = 0,
     this.readyCount = 0,
+    this.countsKnown = true,
     super.key,
   });
 
@@ -17,6 +18,7 @@ class TakeawayAreaCard extends StatelessWidget {
   final VoidCallback onPressed;
   final int orderCount;
   final int readyCount;
+  final bool countsKnown;
 
   bool get _isCreate => type == TakeawayAreaCardType.create;
 
@@ -91,13 +93,17 @@ class TakeawayAreaCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      _isCreate ? 'Đơn mới' : '$orderCount đơn',
+                      _isCreate
+                          ? 'Đơn mới'
+                          : countsKnown
+                          ? '$orderCount đơn'
+                          : 'Xem danh sách',
                       style: TextStyle(color: foreground, fontSize: 11),
                     ),
                   ),
                   if (!_isCreate)
                     Text(
-                      '$readyCount sẵn sàng',
+                      countsKnown ? '$readyCount sẵn sàng' : 'Tại quầy',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

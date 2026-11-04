@@ -284,11 +284,7 @@ class _CartItemCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      [
-                        'Size ${item.size.name}',
-                        if (item.sugar != null) '${item.sugar} đường',
-                        if (item.ice != null) item.ice!,
-                      ].join(' · '),
+                      item.optionLabels.join(' · '),
                       style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 9,

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_config.dart';
+import '../config/main_backend_config.dart';
 import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/demo_session_repository.dart';
+import '../repositories/main_identity_repository.dart';
 import '../services/app_dependencies.dart';
 import '../theme/app_theme.dart';
 import '../widgets/login/login_brand_header.dart';
@@ -12,9 +13,10 @@ import '../widgets/login/login_footer.dart';
 import '../widgets/login/login_form_card.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({this.authentication, super.key});
+  const LoginScreen({this.authentication, this.mainIdentity, super.key});
 
   final AuthenticationRepository? authentication;
+  final MainIdentityRepository? mainIdentity;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -26,7 +28,6 @@ class _LoginScreenState extends State<LoginScreen> {
     'Nguyễn Huệ (Q.1)',
     'Phan Xích Long (Phú Nhuận)',
   ];
-  static const _apiBranches = ['Tự động theo tài khoản'];
 
   final _formKey = GlobalKey<FormState>();
   late final AuthenticationRepository _authentication;
@@ -38,9 +39,13 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _rememberShift = true;
   bool _isLoading = false;
   bool _showError = false;
+  String? _errorMessage;
 
-  List<String> get _branches =>
-      AppConfig.apiMode ? _apiBranches : _demoBranches;
+  bool get _online => widget.mainIdentity != null || MainBackendConfig.enabled;
+  MainIdentityRepository get _identity =>
+      widget.mainIdentity ?? AppDependencies.mainIdentity;
+
+  List<String> get _branches => _demoBranches;
 
   @override
   void initState() {
@@ -48,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _authentication = widget.authentication ?? AppDependencies.authentication;
     _branchController = TextEditingController(text: _branches.first);
     _accountController = TextEditingController(
-      text: AppConfig.apiMode ? '' : DemoCredentials.account,
+      text: _online ? '' : DemoCredentials.account,
     );
   }
 
@@ -69,6 +74,17 @@ class _LoginScreenState extends State<LoginScreen> {
       _showError = false;
     });
     try {
+      if (_online) {
+        await _identity.login(
+          _accountController.text,
+          _passwordController.text,
+        );
+        _passwordController.clear();
+        if (!mounted) return;
+        DemoSessionRepository.instance.clear();
+        Navigator.pushReplacementNamed(context, '/home');
+        return;
+      }
       var result = await _authentication.login(
         account: _accountController.text,
         password: _passwordController.text,
@@ -90,25 +106,26 @@ class _LoginScreenState extends State<LoginScreen> {
         throw const AuthenticationException('Máy chủ chưa hoàn tất đăng nhập.');
       }
       if (!mounted) return;
-      final session = AppConfig.apiMode
-          ? result.session
-          : result.session.copyWith(
-              branchName: 'AICOS Coffee · ${_branchController.text}',
-            );
+      final session = result.session.copyWith(
+        branchName: 'AICOS Coffee · ${_branchController.text}',
+      );
       DemoSessionRepository.instance.start(session);
       Navigator.pushReplacementNamed(context, '/home');
-    } on AuthenticationException {
-      _showLoginError();
+    } on AuthenticationException catch (error) {
+      _showLoginError(error.message);
+    } on FormatException {
+      _showLoginError('Cần cấu hình URL gốc của API Gateway.');
     } catch (_) {
       _showLoginError();
     }
   }
 
-  void _showLoginError() {
+  void _showLoginError([String? message]) {
     if (!mounted) return;
     setState(() {
       _isLoading = false;
       _showError = true;
+      _errorMessage = message;
     });
   }
 
@@ -185,7 +202,9 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 40,
+                minHeight: constraints.hasBoundedHeight
+                    ? (constraints.maxHeight - 40).clamp(0.0, double.maxFinite)
+                    : 0,
               ),
               child: Column(
                 children: [
@@ -200,7 +219,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     rememberShift: _rememberShift,
                     isLoading: _isLoading,
                     showError: _showError,
-                    showDemoCredentials: !AppConfig.apiMode,
+                    showDemoCredentials: !_online,
+                    online: _online,
+                    errorMessage: _errorMessage,
                     onTogglePassword: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     onRememberChanged: (value) =>

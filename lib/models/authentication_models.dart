@@ -32,3 +32,10 @@ class AuthenticationException implements Exception {
   @override
   String toString() => message;
 }
+
+class SessionExpiredException implements Exception {
+  const SessionExpiredException();
+
+  @override
+  String toString() => 'Phiên đăng nhập đã hết hạn.';
+}

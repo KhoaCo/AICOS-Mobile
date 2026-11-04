@@ -11,6 +11,7 @@ class ProductCustomizationFooter extends StatelessWidget {
     required this.onDecrease,
     required this.onIncrease,
     required this.onSave,
+    this.enabled = true,
     super.key,
   });
   final int quantity;
@@ -19,6 +20,7 @@ class ProductCustomizationFooter extends StatelessWidget {
   final VoidCallback? onDecrease;
   final VoidCallback onIncrease;
   final VoidCallback onSave;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -46,7 +48,7 @@ class ProductCustomizationFooter extends StatelessWidget {
           child: SizedBox(
             height: 48,
             child: FilledButton(
-              onPressed: onSave,
+              onPressed: enabled ? onSave : null,
               child: Row(
                 children: [
                   Expanded(

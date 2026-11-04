@@ -1,0 +1,241 @@
+import '../models/authentication_models.dart';
+import '../models/main_operations.dart';
+import '../models/main_settlement.dart';
+import '../models/order_creation_models.dart';
+import 'main_identity_repository.dart';
+import '../services/main_backend_client.dart';
+
+/// Only this adapter knows main paths/DTOs. No demo repositories or direct DB.
+class MainOperationsRepository {
+  MainOperationsRepository(this.identity);
+  final MainIdentityRepository identity;
+
+  Future<MainOrder> submitCart({
+    required String branchId,
+    required String requestId,
+    required List<CartItem> items,
+    required int guestCount,
+    required String customerName,
+    MainDiningTable? table,
+  }) => createOrder(
+    branchId: branchId,
+    requestId: requestId,
+    table: table,
+    note: table == null && customerName.isNotEmpty
+        ? 'Tên nhận hàng: $customerName'
+        : 'Số khách thông báo: $guestCount',
+    items: [
+      for (final item in items)
+        {
+          'productId': item.product.id,
+          'quantity': item.quantity,
+          'note': item.note.trim(),
+          'optionIds': item.selectedOptionIds,
+        },
+    ],
+  );
+
+  Future<Object?> _get(String path, {Map<String, String> query = const {}}) =>
+      identity.request(
+        'GET',
+        Uri(
+          path: path,
+          queryParameters: query.isEmpty ? null : query,
+        ).toString(),
+      );
+
+  Future<void> requireCounterContract() async {
+    try {
+      final capabilities = jsonObject(
+        await _get('/api/v1/orders/staff/capabilities'),
+      );
+      if (capabilities['counterIdempotency'] != true ||
+          capabilities['counterTableSessions'] != true ||
+          capabilities['tableOrderFilter'] != true) {
+        throw const AuthenticationException(
+          'Backend Ordering cần cập nhật contract Mobile mới.',
+        );
+      }
+    } on MainBackendException catch (error) {
+      if (error.statusCode != 404) rethrow;
+      throw const AuthenticationException(
+        'Backend Ordering đang chạy bản cũ. Cần triển khai bản mới trước khi tạo đơn.',
+      );
+    }
+  }
+
+  Future<List<JsonObject>> branches() async =>
+      jsonObjects(await _get('/api/v1/identity/branches/active'));
+  Future<JsonObject> branch(String id) async =>
+      jsonObject(await _get('/api/v1/identity/branches/$id'));
+  Future<List<MainTableArea>> floorPlan(String branchId) async {
+    final json = jsonObject(
+      await _get('/api/v1/tables/floor-plan', query: {'branchId': branchId}),
+    );
+    if (json['branchId'] != branchId) {
+      throw const FormatException('Chi nhánh không khớp.');
+    }
+    return jsonObjects(json['areas']).map(MainTableArea.fromJson).toList();
+  }
+
+  Future<MainDiningTable> table(String id, String branchId) async {
+    final result = MainDiningTable.fromJson(
+      jsonObject(await _get('/api/v1/tables/dining-tables/$id')),
+    );
+    if (result.id != id || result.branchId != branchId) {
+      throw const FormatException('Bàn hoặc chi nhánh không khớp.');
+    }
+    return result;
+  }
+
+  Future<List<MainTableSession>> sessions(String branchId) async => jsonObjects(
+    await _get('/api/v1/orders/qr/sessions', query: {'branchId': branchId}),
+  ).map(MainTableSession.fromJson).toList();
+  Future<JsonObject> bill(String sessionId) async =>
+      jsonObject(await _get('/api/v1/orders/qr/sessions/$sessionId/bill'));
+  Future<List<MainOrder>> orders(
+    String branchId, {
+    int offset = 0,
+    String? tableId,
+    String? type,
+  }) async {
+    if (tableId != null || type != null) await requireCounterContract();
+    return jsonObjects(
+      await _get(
+        '/api/v1/orders/',
+        query: {
+          'branchId': branchId,
+          'limit': '30',
+          'offset': '$offset',
+          'includePaid': 'true',
+          'tableId': ?tableId,
+          'type': ?type,
+        },
+      ),
+    ).map(MainOrder.fromJson).toList();
+  }
+
+  Future<MainOrder> order(String id) async =>
+      MainOrder.fromJson(jsonObject(await _get('/api/v1/orders/$id')));
+  Future<List<MainKitchenTicket>> kitchen(String branchId) async => jsonObjects(
+    await _get('/api/v1/kitchen/queue', query: {'branchId': branchId}),
+  ).map(MainKitchenTicket.fromJson).toList();
+  Future<List<JsonObject>> payments(String orderId, String branchId) async =>
+      jsonObjects(
+        await _get(
+          '/api/v1/payments/transactions/',
+          query: {'orderId': orderId, 'branchId': branchId, 'limit': '50'},
+        ),
+      );
+  Future<JsonObject> notifications({int page = 1}) async => jsonObject(
+    await _get(
+      '/api/v1/customers/staff/notifications',
+      query: {'page': '$page', 'pageSize': '30'},
+    ),
+  );
+
+  Future<MainSettlement?> settlement(String orderId, String branchId) async {
+    try {
+      final result = MainSettlement.fromJson(
+        jsonObject(await _get('/api/v1/payments/orders/$orderId/settlement')),
+      );
+      if (result.orderId != orderId || result.branchId != branchId) {
+        throw const FormatException('Đơn hoặc chi nhánh không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if (error.statusCode == 404) {
+        return null; // Older Backend: no settlement contract yet.
+      }
+      rethrow;
+    }
+  }
+
+  Future<MainOrder> createOrder({
+    required String branchId,
+    required String requestId,
+    required List<JsonObject> items,
+    MainDiningTable? table,
+    String? note,
+  }) async {
+    _requireCounter();
+    if (items.isEmpty ||
+        items.length > 50 ||
+        items.any(
+          (item) =>
+              item['quantity'] is! int ||
+              (item['quantity'] as int) < 1 ||
+              (item['quantity'] as int) > 99,
+        )) {
+      throw const AuthenticationException(
+        'Mỗi đơn gồm 1–50 dòng; số lượng mỗi dòng từ 1–99.',
+      );
+    }
+    await requireCounterContract();
+    if (identity.user!.mustChangePassword) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi tạo đơn.',
+      );
+    }
+    if (table != null && (!table.canOrder || table.branchId != branchId)) {
+      throw const AuthenticationException(
+        'Bàn không thể nhận đơn tại chi nhánh này.',
+      );
+    }
+    return MainOrder.fromJson(
+      jsonObject(
+        await identity.request(
+          'POST',
+          '/api/v1/orders/',
+          headers: {'Idempotency-Key': requestId},
+          body: {
+            'branchId': branchId,
+            'type': table == null ? 'Takeaway' : 'DineIn',
+            'tableId': table?.id,
+            'tableNumber': table?.code,
+            'tableQrToken': table?.qrToken,
+            'note': note,
+            'items': items,
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> deliver(String orderId) async {
+    _requireCounter();
+    await identity.request('POST', '/api/v1/orders/$orderId/deliver');
+  }
+
+  Future<void> updateKitchen(String ticketId, String status) async {
+    if (!{
+      'Barista',
+      'BranchManager',
+      'BrandAdmin',
+    }.contains(identity.user?.role)) {
+      throw const AuthenticationException(
+        'Chỉ Barista hoặc quản lý được cập nhật pha chế.',
+      );
+    }
+    if (!{'Brewing', 'ReadyForPickup'}.contains(status)) {
+      throw const AuthenticationException('Trạng thái pha chế không phù hợp.');
+    }
+    await identity.request(
+      'PUT',
+      '/api/v1/kitchen/tickets/$ticketId/status',
+      body: {'status': status},
+    );
+  }
+
+  void _requireCounter() {
+    if (!{
+      'Cashier',
+      'BranchManager',
+      'BrandAdmin',
+    }.contains(identity.user?.role)) {
+      throw const AuthenticationException(
+        'Vai trò hiện tại không được thao tác tại quầy.',
+      );
+    }
+  }
+}

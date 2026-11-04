@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/create_order_controller.dart';
-import '../config/app_config.dart';
+import '../controllers/order_request_identity.dart';
+import '../models/authentication_models.dart';
 import '../models/order_creation_models.dart';
 import '../models/table_model.dart';
 import '../repositories/order_repository.dart';
+import '../repositories/main_operations_repository.dart';
+import '../repositories/main_product_catalog_repository.dart';
+import '../repositories/product_catalog_repository.dart';
+import '../models/main_operations.dart';
 import '../repositories/demo_takeaway_order_repository.dart';
 import '../repositories/order_draft_repository.dart';
 import '../repositories/demo_session_repository.dart';
 import '../services/app_dependencies.dart';
-import '../services/authenticated_api_client.dart';
 import '../services/request_id_generator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/create_order/cart_bottom_sheet.dart';
@@ -22,6 +26,7 @@ import '../widgets/create_order/product_customization_sheet.dart';
 import '../widgets/create_order/takeaway_customer_sheet.dart';
 import '../widgets/create_order/takeaway_submission_dialog.dart';
 import 'table_detail_screen.dart';
+import 'main_order_detail_screen.dart';
 
 enum _DraftExitAction { stay, saveAndLeave, discard }
 
@@ -30,17 +35,42 @@ class CreateOrderScreen extends StatefulWidget {
     required this.tableCode,
     this.initialTable,
     this.orderRepository,
+    this.mainOperations,
+    this.mainTable,
+    this.branchId,
+    this.catalog,
     super.key,
   });
 
   const CreateOrderScreen.takeaway({super.key})
     : tableCode = null,
       initialTable = null,
-      orderRepository = null;
+      orderRepository = null,
+      mainOperations = null,
+      mainTable = null,
+      branchId = null,
+      catalog = null;
+
+  factory CreateOrderScreen.main({
+    required MainOperationsRepository repository,
+    required String branchId,
+    MainDiningTable? table,
+  }) => CreateOrderScreen(
+    tableCode: table?.code,
+    initialTable: table?.presentation(),
+    mainOperations: repository,
+    mainTable: table,
+    branchId: branchId,
+    catalog: MainProductCatalogRepository(repository.identity, branchId),
+  );
 
   final String? tableCode;
   final TableModel? initialTable;
   final OrderRepository? orderRepository;
+  final MainOperationsRepository? mainOperations;
+  final MainDiningTable? mainTable;
+  final String? branchId;
+  final ProductCatalogRepository? catalog;
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -54,12 +84,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   final _searchController = TextEditingController();
   late int _guestCount;
   var _isSubmitting = false;
-  var _requestSequence = 0;
   var _allowPop = false;
   var _customerName = '';
+  late final OrderRequestIdentity _requestIdentity;
 
   bool get _isTakeaway => widget.tableCode == null;
-  String get _draftKey => widget.tableCode ?? 'TAKEAWAY';
+  bool get _online => widget.mainOperations != null;
+  String get _draftKey => _online
+      ? 'main:${widget.mainOperations!.identity.user?.id}:${widget.branchId}:${widget.mainTable?.id ?? 'TAKEAWAY'}'
+      : widget.tableCode ?? 'TAKEAWAY';
 
   TableModel? get _table => widget.tableCode == null
       ? null
@@ -72,11 +105,17 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     _orders = widget.orderRepository ?? AppDependencies.orders;
     final table = _table;
     final draft = _drafts.findByTable(_draftKey);
+    _requestIdentity = OrderRequestIdentity(
+      id: draft?.requestId,
+      signature: draft?.requestSignature,
+    );
+    _customerName = draft?.customerName ?? '';
     _guestCount =
         draft?.guestCount ??
         (table?.status == TableStatus.vacant ? 1 : table?.guestCount ?? 1);
     _controller = CreateOrderController(
-      products: AppDependencies.productCatalog,
+      useDynamicCategories: _online,
+      products: widget.catalog ?? AppDependencies.productCatalog,
     );
     if (draft != null) _controller.restoreCart(draft.items);
     _controller.addListener(_refresh);
@@ -120,6 +159,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       tableCode: _draftKey,
       guestCount: _guestCount,
       items: _controller.cart,
+      requestId: _requestIdentity.id,
+      requestSignature: _requestIdentity.signature,
+      customerName: _customerName,
     );
   }
 
@@ -276,14 +318,16 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       return;
     }
     _isSubmitting = true;
-    final requestId = AppConfig.apiMode
-        ? RequestIdGenerator.next()
-        : '${widget.tableCode}-${_requestSequence++}';
     final items = List<CartItem>.of(_controller.cart);
+    final requestId = _requestIdFor(items);
     final guestCount = _guestCount;
     Navigator.pop(sheetContext);
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
+    if (_online) {
+      await _submitMain(items, requestId);
+      return;
+    }
     if (_isTakeaway) {
       await _submitTakeaway(items);
       return;
@@ -314,19 +358,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         onViewDetails: (result) {
           _isSubmitting = false;
           Navigator.pop(dialogContext);
-          if (AppConfig.apiMode) {
-            Navigator.popUntil(
-              context,
-              (route) => route.settings.name == '/tables' || route.isFirst,
-            );
-          } else {
-            Navigator.pushReplacement<void, void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => TableDetailScreen(tableCode: result.tableCode),
-              ),
-            );
-          }
+          Navigator.pushReplacement<void, void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => TableDetailScreen(tableCode: result.tableCode),
+            ),
+          );
         },
         onBackToTables: (_) {
           _isSubmitting = false;
@@ -373,6 +410,70 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       ),
     );
     _isSubmitting = false;
+  }
+
+  Future<void> _submitMain(List<CartItem> items, String requestId) async {
+    final repository = widget.mainOperations!;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => OrderSubmissionDialog(
+        submit: () async {
+          final order = await repository.submitCart(
+            branchId: widget.branchId!,
+            requestId: requestId,
+            table: widget.mainTable,
+            guestCount: _guestCount,
+            customerName: _customerName,
+            items: items,
+          );
+          if (mounted) _controller.clearCart();
+          _requestIdentity.clear();
+          _drafts.delete(_draftKey);
+          return OrderSubmissionResult(
+            orderCode: order.code,
+            orderId: order.id,
+            tableCode: widget.tableCode ?? 'Mang về',
+            message:
+                'Backend đã lưu đơn ${order.code}. Theo dõi trạng thái pha chế '
+                'và thanh toán trong chi tiết đơn.',
+            orderStatus: order.statusLabel,
+            paymentStatus: order.paymentLabel,
+          );
+        },
+        onViewDetails: (result) {
+          Navigator.pop(dialogContext);
+          Navigator.pushReplacement<void, void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MainOrderDetailScreen(
+                orderId: result.orderId!,
+                branchId: widget.branchId!,
+                repository: repository,
+              ),
+            ),
+          );
+        },
+        onBackToTables: (_) {
+          Navigator.pop(dialogContext);
+          Navigator.pop(context);
+        },
+        onCloseFailure: () => Navigator.pop(dialogContext),
+      ),
+    );
+    _isSubmitting = false;
+  }
+
+  String _requestIdFor(List<CartItem> items) {
+    if (!_online) return RequestIdGenerator.next();
+    final id = _requestIdentity.forCart(
+      scope: _draftKey,
+      guests: _guestCount,
+      customerName: _customerName,
+      items: items,
+    );
+    _persistDraft();
+    return id;
   }
 
   void _showMessage(String message) {

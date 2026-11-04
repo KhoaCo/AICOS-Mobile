@@ -9,7 +9,7 @@ import '../repositories/demo_table_operations_repository.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/table_detail_repository.dart';
 import '../services/app_dependencies.dart';
-import '../services/authenticated_api_client.dart';
+import '../models/authentication_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/table_detail/bar_status_notices.dart';
 import '../widgets/table_detail/bill_payment_sheet.dart';
@@ -34,11 +34,21 @@ class TableDetailScreen extends StatefulWidget {
   const TableDetailScreen({
     required this.tableCode,
     this.repository,
+    this.onAddItems,
+    this.onViewOrder,
+    this.totalsBuilder,
+    this.allowAddItems = true,
+    this.branchLabel,
     super.key,
   });
 
   final String tableCode;
   final TableDetailRepository? repository;
+  final Future<void> Function()? onAddItems;
+  final Future<void> Function(TableOrderRound)? onViewOrder;
+  final Widget Function(TableModel)? totalsBuilder;
+  final bool allowAddItems;
+  final String? branchLabel;
 
   @override
   State<TableDetailScreen> createState() => _TableDetailScreenState();
@@ -92,6 +102,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     }
     return Scaffold(
       appBar: TableDetailAppBar(
+        branchLabel: widget.branchLabel ?? 'AICOS Coffee · Chi nhánh Q.1',
         table: table,
         canManageOperations: _controller.canManageTableOperations,
         showActions: _controller.supportsMutations,
@@ -132,15 +143,24 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            TableTotalCard(
-              table: table,
-              canManagePayments: _canManagePayments,
-              backendReadOnly: !_controller.supportsMutations,
-            ),
+            if (widget.totalsBuilder != null)
+              widget.totalsBuilder!(table)
+            else
+              TableTotalCard(
+                table: table,
+                canManagePayments: _canManagePayments,
+                backendReadOnly: !_controller.supportsMutations,
+              ),
           ],
         ),
       ),
-      bottomNavigationBar: table.status == TableStatus.occupied
+      bottomNavigationBar:
+          widget.allowAddItems &&
+              table.status != TableStatus.cleaning &&
+              !_controller.isLoading &&
+              _controller.loadError == null &&
+              (table.status == TableStatus.occupied ||
+                  widget.onAddItems != null)
           ? TableDetailActionBar(
               billActionLabel: _canManagePayments
                   ? 'Bill & thanh toán'
@@ -148,6 +168,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
               onViewBill: () => _showBillPaymentSheet(table),
               showBillAction: _controller.supportsMutations,
               onAddItems: () async {
+                if (widget.onAddItems != null) {
+                  await widget.onAddItems!();
+                  if (mounted) await _loadDetails();
+                  return;
+                }
                 await Navigator.push<void>(
                   context,
                   MaterialPageRoute(
@@ -534,6 +559,10 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
   }
 
   Future<void> _showOrderDetail(int index, TableOrderRound order) async {
+    if (widget.onViewOrder != null) {
+      await widget.onViewOrder!(order);
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
