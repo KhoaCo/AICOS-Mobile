@@ -15,12 +15,36 @@ class ProductSizeSelector extends StatelessWidget {
   final ValueChanged<ProductSize> onSelected;
 
   @override
+  Widget build(BuildContext context) => CustomizationSizeSelector(
+    sizes: product.sizes,
+    selected: selected,
+    onSelected: onSelected,
+  );
+}
+
+class CustomizationSizeSelector extends StatelessWidget {
+  const CustomizationSizeSelector({
+    required this.sizes,
+    required this.selected,
+    required this.onSelected,
+    this.isRequired = true,
+    this.enabledFor,
+    super.key,
+  });
+
+  final List<ProductSize> sizes;
+  final ProductSize? selected;
+  final ValueChanged<ProductSize> onSelected;
+  final bool isRequired;
+  final bool Function(ProductSize)? enabledFor;
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Row(
+      Row(
         children: [
-          Expanded(
+          const Expanded(
             child: Text(
               'Chọn Kích Cỡ (Size)',
               style: TextStyle(
@@ -31,25 +55,42 @@ class ProductSizeSelector extends StatelessWidget {
             ),
           ),
           Text(
-            '*Bắt buộc chọn 1',
-            style: TextStyle(color: AppColors.secondary, fontSize: 9),
+            isRequired ? '*Bắt buộc chọn 1' : 'Tùy chọn tối đa 1',
+            style: const TextStyle(color: AppColors.secondary, fontSize: 9),
           ),
         ],
       ),
       const SizedBox(height: 8),
-      Row(
-        children: [
-          for (var index = 0; index < product.sizes.length; index++) ...[
-            if (index > 0) const SizedBox(width: 8),
-            Expanded(
-              child: _SizeOption(
-                size: product.sizes[index],
-                selected: selected.name == product.sizes[index].name,
-                onTap: () => onSelected(product.sizes[index]),
-              ),
-            ),
-          ],
-        ],
+      LayoutBuilder(
+        builder: (context, constraints) {
+          if (sizes.isEmpty || constraints.maxWidth <= 0) {
+            return const SizedBox.shrink();
+          }
+          final columns = ((constraints.maxWidth + 8) / 100).floor().clamp(
+            1,
+            sizes.length,
+          );
+          final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final size in sizes)
+                SizedBox(
+                  width: width,
+                  child: _SizeOption(
+                    size: size,
+                    selected: selected?.id != null
+                        ? selected!.id == size.id
+                        : selected?.name == size.name,
+                    onTap: enabledFor?.call(size) == false
+                        ? null
+                        : () => onSelected(size),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     ],
   );
@@ -165,7 +206,7 @@ class CustomizationSelectionRow extends StatelessWidget {
   });
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -219,41 +260,46 @@ class _SizeOption extends StatelessWidget {
   });
   final ProductSize size;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.primary.withValues(alpha: .08) : Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.surfaceContainerHighest,
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? .5 : 1,
+    child: Material(
+      color: selected ? AppColors.primary.withValues(alpha: .08) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected
+              ? AppColors.primary
+              : AppColors.surfaceContainerHighest,
+        ),
       ),
-    ),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        child: Column(
-          children: [
-            Text(
-              'Size ${size.name}',
-              style: TextStyle(
-                color: selected ? AppColors.primary : AppColors.onSurface,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Column(
+            children: [
+              Text(
+                'Size ${size.name}',
+                style: TextStyle(
+                  color: selected ? AppColors.primary : AppColors.onSurface,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            Text(
-              '+${formatOrderMoney(size.extraPrice)}',
-              style: const TextStyle(
-                color: AppColors.secondary,
-                fontFamily: 'SpaceGrotesk',
-                fontSize: 9,
+              Text(
+                '+${formatOrderMoney(size.extraPrice)}',
+                style: const TextStyle(
+                  color: AppColors.secondary,
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 9,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

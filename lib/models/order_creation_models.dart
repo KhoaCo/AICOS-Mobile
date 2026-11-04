@@ -18,7 +18,7 @@ class ProductSize {
   final int extraPrice;
 }
 
-enum ProductOptionGroupKind { sugar, ice, topping, other }
+enum ProductOptionGroupKind { sugar, ice, topping, other, size }
 
 class ProductOptionGroup {
   const ProductOptionGroup({

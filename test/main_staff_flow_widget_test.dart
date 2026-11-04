@@ -175,11 +175,13 @@ void main() {
       expect(find.text('Cà phê thử nghiệm'), findsOneWidget);
       await tester.tap(find.byTooltip('Chọn Cà phê thử nghiệm'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Cỡ ly'), findsOneWidget);
+      expect(find.text('Chọn Kích Cỡ (Size)'), findsOneWidget);
       expect(find.text('100% (Tiêu chuẩn)'), findsNothing);
-      await tester.tap(find.textContaining('Lớn ('));
+      await tester.tap(find.text('Size Lớn'));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Thêm kem ('));
+      await tester.tap(find.text('Thêm món'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm kem (+3.000đ)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Thêm vào giỏ'));
       await tester.pumpAndSettle();

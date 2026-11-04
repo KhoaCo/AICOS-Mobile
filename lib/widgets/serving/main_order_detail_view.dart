@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/main_operations.dart';
 import '../../models/main_settlement.dart';
+import '../../models/main_cash_payment.dart';
 import '../billing/main_payment_history.dart';
 import '../create_order/customization_options.dart';
 import 'main_order_information_card.dart';
@@ -14,6 +15,9 @@ class MainOrderDetailView extends StatelessWidget {
     required this.onDeliver,
     this.settlement,
     this.settlementError,
+    this.onCash,
+    this.cashPending = false,
+    this.cashReceipt,
     super.key,
   });
   final MainOrder? order;
@@ -23,6 +27,9 @@ class MainOrderDetailView extends StatelessWidget {
   final bool busy;
   final String? error;
   final VoidCallback? onDeliver;
+  final VoidCallback? onCash;
+  final bool cashPending;
+  final MainCashReceipt? cashReceipt;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
@@ -66,6 +73,9 @@ class MainOrderDetailView extends StatelessWidget {
           payments: payments,
           settlement: settlement,
           settlementError: settlementError,
+          onCash: busy ? null : onCash,
+          cashPending: cashPending,
+          cashReceipt: cashReceipt,
         ),
       ],
     ],

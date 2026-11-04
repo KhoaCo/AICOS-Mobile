@@ -14,6 +14,7 @@ class ProductToppingSelector extends StatelessWidget {
     required this.onSearch,
     required this.onClearSearch,
     required this.onChanged,
+    this.enabledFor,
     super.key,
   });
   final TextEditingController searchController;
@@ -24,6 +25,7 @@ class ProductToppingSelector extends StatelessWidget {
   final ValueChanged<String> onSearch;
   final VoidCallback onClearSearch;
   final void Function(Topping topping, int quantity) onChanged;
+  final bool Function(Topping)? enabledFor;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -57,7 +59,9 @@ class ProductToppingSelector extends StatelessWidget {
           const SizedBox(height: 6),
           for (final topping in recommended) ...[
             _ToppingRow(
+              key: ValueKey('topping:${topping.id}'),
               topping: topping,
+              enabled: enabledFor?.call(topping) ?? true,
               recommended: true,
               quantity: quantities[topping.id] ?? 0,
               onChanged: (quantity) => onChanged(topping, quantity),
@@ -75,7 +79,9 @@ class ProductToppingSelector extends StatelessWidget {
           const SizedBox(height: 6),
           for (final topping in others) ...[
             _ToppingRow(
+              key: ValueKey('topping:${topping.id}'),
               topping: topping,
+              enabled: enabledFor?.call(topping) ?? true,
               recommended: false,
               quantity: quantities[topping.id] ?? 0,
               onChanged: (quantity) => onChanged(topping, quantity),
@@ -94,11 +100,14 @@ class _ToppingRow extends StatelessWidget {
     required this.recommended,
     required this.quantity,
     required this.onChanged,
+    required this.enabled,
+    super.key,
   });
   final Topping topping;
   final bool recommended;
   final int quantity;
   final ValueChanged<int> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -120,7 +129,9 @@ class _ToppingRow extends StatelessWidget {
           width: 28,
           child: Checkbox(
             value: quantity > 0,
-            onChanged: (selected) => onChanged(selected == true ? 1 : 0),
+            onChanged: enabled
+                ? (selected) => onChanged(selected == true ? 1 : 0)
+                : null,
             visualDensity: VisualDensity.compact,
           ),
         ),
@@ -158,7 +169,7 @@ class _ToppingRow extends StatelessWidget {
         ),
         if (quantity == 0)
           OutlinedButton(
-            onPressed: () => onChanged(1),
+            onPressed: enabled ? () => onChanged(1) : null,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 9),
               minimumSize: const Size(0, 32),

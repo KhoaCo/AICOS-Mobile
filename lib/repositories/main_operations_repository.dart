@@ -17,23 +17,28 @@ class MainOperationsRepository {
     required int guestCount,
     required String customerName,
     MainDiningTable? table,
-  }) => createOrder(
-    branchId: branchId,
-    requestId: requestId,
-    table: table,
-    note: table == null && customerName.isNotEmpty
-        ? 'Tên nhận hàng: $customerName'
-        : 'Số khách thông báo: $guestCount',
-    items: [
-      for (final item in items)
-        {
-          'productId': item.product.id,
-          'quantity': item.quantity,
-          'note': item.note.trim(),
-          'optionIds': item.selectedOptionIds,
-        },
-    ],
-  );
+  }) {
+    if (guestCount < 1) {
+      throw const AuthenticationException('Số khách phải lớn hơn 0.');
+    }
+    return createOrder(
+      branchId: branchId,
+      requestId: requestId,
+      table: table,
+      note: table == null && customerName.isNotEmpty
+          ? 'Tên nhận hàng: $customerName'
+          : 'Số khách thông báo: $guestCount',
+      items: [
+        for (final item in items)
+          {
+            'productId': item.product.id,
+            'quantity': item.quantity,
+            'note': item.note.trim(),
+            'optionIds': item.selectedOptionIds,
+          },
+      ],
+    );
+  }
 
   Future<Object?> _get(String path, {Map<String, String> query = const {}}) =>
       identity.request(
@@ -205,6 +210,33 @@ class MainOperationsRepository {
   Future<void> deliver(String orderId) async {
     _requireCounter();
     await identity.request('POST', '/api/v1/orders/$orderId/deliver');
+  }
+
+  Future<void> closeTableSession(String sessionId, String branchId) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    await requireCounterContract();
+    final open = await sessions(branchId);
+    if (!open.any((session) => session.id == sessionId)) {
+      throw const AuthenticationException(
+        'Phiên bàn đã thay đổi. Vui lòng tải lại.',
+      );
+    }
+    final currentBill = await bill(sessionId);
+    if (money(currentBill['due']) != 0) {
+      throw const AuthenticationException(
+        'Không thể kết thúc phiên khi còn tiền chưa thanh toán.',
+      );
+    }
+    // The server rechecks unsettled orders; a client snapshot is never permission to close.
+    await identity.request(
+      'POST',
+      '/api/v1/orders/qr/sessions/$sessionId/close',
+    );
   }
 
   Future<void> updateKitchen(String ticketId, String status) async {

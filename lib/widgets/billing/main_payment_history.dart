@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/main_operations.dart';
 import '../../models/main_settlement.dart';
+import '../../models/main_cash_payment.dart';
+import 'main_cash_receipt_card.dart';
 import '../create_order/customization_options.dart';
 import '../../utils/display_formatters.dart';
 
@@ -9,15 +11,28 @@ class MainPaymentHistory extends StatelessWidget {
     required this.payments,
     this.settlement,
     this.settlementError,
+    this.onCash,
+    this.cashPending = false,
+    this.cashReceipt,
     super.key,
   });
   final List<JsonObject> payments;
   final MainSettlement? settlement;
   final String? settlementError;
+  final VoidCallback? onCash;
+  final bool cashPending;
+  final MainCashReceipt? cashReceipt;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (cashReceipt case final receipt?)
+        MainCashReceiptCard(receipt: receipt),
+      if (cashPending)
+        const Text(
+          'Chưa xác minh được xác nhận tiền mặt trước. '
+          'Không thu lại tiền. Tải lại hoặc kiểm tra cùng xác nhận cũ.',
+        ),
       if (settlement case final snapshot?) ...[
         Text('Đối chiếu: ${snapshot.label}'),
         Text('Tiền nhận sau hoàn: ${formatOrderMoney(snapshot.netReceived)}'),
@@ -43,6 +58,10 @@ class MainPaymentHistory extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(payment['transactionRef'] as String),
+              if (payment['amountTendered'] case final num amount)
+                Text('Khách đưa: ${formatOrderMoney(money(amount))}'),
+              if (payment['change'] case final num amount)
+                Text('Tiền thừa: ${formatOrderMoney(money(amount))}'),
               if (payment['createdAtUtc'] case final String value)
                 Text('Tạo lúc: ${mainTime(DateTime.parse(value).toLocal())}'),
               if (payment['paidAtUtc'] case final String value)
@@ -68,16 +87,21 @@ class MainPaymentHistory extends StatelessWidget {
         'Trạng thái máy in: chưa kết nối. Không phát hành bill tự động.',
       ),
       const SizedBox(height: 8),
-      const Wrap(
+      Wrap(
         spacing: 8,
         children: [
-          OutlinedButton(onPressed: null, child: Text('Tiền mặt')),
-          OutlinedButton(onPressed: null, child: Text('Thanh toán QR')),
+          OutlinedButton(
+            onPressed: onCash,
+            child: Text(
+              cashPending ? 'Kiểm tra xác nhận tiền mặt' : 'Tiền mặt',
+            ),
+          ),
+          const OutlinedButton(onPressed: null, child: Text('Thanh toán QR')),
         ],
       ),
       const Text(
-        'Thanh toán đang chờ hoàn thiện kiểm thử chống thu trùng và '
-        'xác nhận nhận tiền. Hiện chỉ xem trạng thái từ Backend.',
+        'Thu ngân hoặc quản lý xác nhận tiền mặt sau khi nhận đủ tiền. '
+        'Thanh toán QR chưa được mở.',
       ),
     ],
   );

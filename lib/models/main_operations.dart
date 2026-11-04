@@ -81,6 +81,7 @@ class MainOrder {
   MainOrder.fromJson(JsonObject json)
     : id = json['id'] as String,
       code = json['orderCode'] as String,
+      branchId = json['branchId'] as String?,
       status = json['status'] as String,
       paymentStatus = json['paymentStatus'] as String,
       type = json['type'] as String,
@@ -96,6 +97,7 @@ class MainOrder {
           : DateTime.parse(json['deliveredAtUtc'] as String).toLocal(),
       items = jsonObjects(json['items'] ?? []);
   final String id, code, status, paymentStatus, type;
+  final String? branchId;
   final String? tableId, tableCode, cashierId, customerId, note;
   final int amount;
   final DateTime createdAt;
@@ -111,6 +113,10 @@ class MainOrder {
     _ => 'Loại phục vụ chưa hỗ trợ',
   };
   bool get isVoid => {'Cancelled', 'NoShow', 'Unfulfillable'}.contains(status);
+  bool get canCollectCash =>
+      {'Pending', 'Confirmed', 'Preparing', 'Ready'}.contains(status) &&
+      paymentStatus == 'Unpaid' &&
+      amount > 0;
   String get statusLabel => switch (status) {
     'Pending' => 'Chờ xác nhận',
     'Confirmed' => 'Chờ Bar',

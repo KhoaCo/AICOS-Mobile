@@ -16,6 +16,7 @@ class MainTableDetailRepository extends ChangeNotifier
   TableModel _table;
   final Map<String, String> orderIds = {};
   int? total, due;
+  String? sessionId;
   bool _disposed = false;
   @override
   TableModel get table => _table;
@@ -47,6 +48,7 @@ class MainTableDetailRepository extends ChangeNotifier
           : jsonObjects(bill['orders']);
       if (_disposed) return;
       diningTable = currentTable;
+      sessionId = session?.id;
       orderIds.clear();
       final orders = rounds.map((round) {
         final code = round['orderCode'] as String;

@@ -31,7 +31,7 @@ class MainProductCatalogRepository implements ProductCatalogRepository {
             price: money(product['price']),
             description: product['description'] as String? ?? '',
             imageUrl: product['imageUrl'] as String?,
-            icon: '☕',
+            icon: _productIcon(product['tags']),
             available: product['isAvailable'] as bool,
             sizes: const [ProductSize(name: 'Theo thực đơn', extraPrice: 0)],
             allowedToppingIds: const [],
@@ -55,6 +55,13 @@ class MainProductCatalogRepository implements ProductCatalogRepository {
               return ProductOptionGroup(
                 id: group['id'] as String,
                 name: group['name'] as String,
+                kind: switch (group['kind']) {
+                  'Size' => ProductOptionGroupKind.size,
+                  'Sugar' => ProductOptionGroupKind.sugar,
+                  'Ice' => ProductOptionGroupKind.ice,
+                  'Topping' => ProductOptionGroupKind.topping,
+                  _ => ProductOptionGroupKind.other,
+                },
                 minSelect: group['isRequired'] == true ? 1 : 0,
                 maxSelect: single
                     ? 1
@@ -68,5 +75,12 @@ class MainProductCatalogRepository implements ProductCatalogRepository {
       }
     }
     return ProductCatalogData(products: products, toppings: const []);
+  }
+
+  static String _productIcon(Object? tags) {
+    if (tags is! List) return '☕';
+    if (tags.contains('combo')) return '🍱';
+    if (tags.contains('food')) return '🥪';
+    return '☕';
   }
 }

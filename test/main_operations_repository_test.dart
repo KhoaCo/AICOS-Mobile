@@ -150,7 +150,9 @@ void main() {
       choice.toggle(product.optionGroups.first, 'm');
       expect(choice.selected, {'m'}); // dependent topping was removed
       choice.toggle(product.optionGroups.first, 'm');
-      expect(choice.error, isNotNull); // required size cannot be omitted
+      expect(choice.selected, {'m'}); // required choice cannot be unchecked
+      expect(choice.error, isNull);
+      expect(MainOptionSelection(product, const []).error, isNotNull);
     },
   );
 

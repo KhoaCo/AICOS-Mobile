@@ -1,7 +1,15 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Thu tiền mặt Cash v1, chống trùng và phục hồi xác nhận](CASH_PAYMENT_MAIN_INTEGRATION.md)
+
+- [Topping thật đầy đủ hơn và kết thúc phiên qua API](MENU_TOPPINGS_AND_SESSION_CLOSE.md)
+
+- [Barista local và luồng Cashier → Bar bằng API thật](BARISTA_LIVE_FLOW.md)
+
 Tài liệu được chia theo từng màn hình để dễ theo dõi:
 
+- [Khôi phục UI tùy chỉnh món Backend về thiết kế Mobile ban đầu](MAIN_PRODUCT_UI_PARITY.md)
+- [Menu thật 28 món, thức ăn/combo và nhập số khách](MENU_AND_GUEST_COUNT.md)
 - [Tài khoản Cashier local và tên thu ngân đăng nhập](CASHIER_TEST_ACCOUNTS.md)
 - [Card bàn gọn, 10 bàn/khu và khu vực riêng theo chi nhánh](COMPACT_TABLES_AND_AREA_DATA.md)
 - [Chọn chi nhánh đăng nhập và dữ liệu Sơ đồ bàn thật](MAIN_BRANCH_AND_FLOOR_PLAN.md)

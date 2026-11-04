@@ -1,5 +1,10 @@
 # Đồng bộ Staff Mobile với Backend main
 
+**Cập nhật 2026-11-04:** Cash v1 đã nối và triển khai; xem
+[CASH_PAYMENT_MAIN_INTEGRATION.md](CASH_PAYMENT_MAIN_INTEGRATION.md): 139 Flutter tests,
+448 Backend tests và 11 PostgreSQL tests PASS riêng. Chưa chứng nhận E2E đa service.
+Các mốc audit/deployment bên dưới giữ lịch sử; bảng chức năng được cập nhật cho Cash/close.
+
 Ngày: 2026-11-03. Trạng thái: **đã có code tích hợp một phần; chưa PASS E2E**.
 Mobile và Backend nằm ở hai repository riêng. Backend mới nằm trong `AICOS-BE`;
 `Main*Repository` trong Mobile chỉ là HTTP adapter, không chứa server/EF/SQL.
@@ -52,9 +57,10 @@ bằng một bản thiết kế khác. Mặc định vẫn chạy Demo Mode.
 | Bar | GET kitchen/queue; PUT ticket status | Cashier xem; Barista/Manager bắt đầu pha và đánh dấu pha xong, có xác nhận và reload Backend |
 | Serving | POST orders/{id}/deliver | Counter xác nhận đã giao **cả order**, không tự đánh dấu đã thanh toán. Chưa có claim/release theo từng món giống demo |
 | Bill/payment | GET payments/transactions?orderId=... | Chỉ đọc danh sách giao dịch. Không gọi GET transaction detail có side effect expire để smoke |
-| Cash/QR mutations | Main hiện có cash/provider API | **Chưa mở trên Mobile**: cash cần PostgreSQL race test, QR provider đang mô phỏng, chưa có manual evidence confirmation tương đương yêu cầu |
+| Cash mutations | GET staff/capabilities; POST transactions/cash + Idempotency-Key | Đã nối: preflight, nhập tiền/tiền thừa/xác nhận thực nhận; BE chống cash trùng; retry giữ key. 11 test PostgreSQL thật PASS; runtime mới đã deploy, chưa thu tiền trên đơn vận hành |
+| QR mutations | Main hiện có provider API mô phỏng | Chưa mở; chưa có provider/evidence confirmation thực tế tương đương yêu cầu |
 | In bill | Receipt GET ghi print counters | Chưa nối. Không gọi tự động, không báo In thành công khi chưa có máy in |
-| Kết thúc phiên | Ordering close + idle worker | Backend đã thêm chặn còn nợ và giới hạn Counter; nút Mobile chưa bật, chưa chứng nhận concurrency/cross-service settlement |
+| Kết thúc phiên | Ordering close + idle worker | Mobile đã bật explicit close khi due=0 cho Counter, có xác nhận và fresh session/bill; server kiểm tra cuối. Chưa chứng nhận race đóng phiên/gọi thêm món hoặc distributed settlement |
 | Chuyển/ghép bàn, tách/điều chỉnh bill | Thiếu contract tương đương trọn luồng | Chưa nối vào main. Demo giữ nguyên; không thay thao tác này bằng Table CRUD/refund khác nghĩa |
 | Sửa/hủy món, duyệt yêu cầu | Khác Order cancel/refund hiện có | Chưa nối. Không dùng một nút hủy trực tiếp cho mọi trạng thái Bar |
 | Thông báo | GET staff notifications | Đọc tối đa 30 thông báo mới nhất; chưa mark read/read-all, paging tiếp hoặc badge tổng unread |

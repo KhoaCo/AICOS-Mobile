@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import 'guest_count_selector.dart';
 
 class CreateOrderHeader extends StatelessWidget {
   const CreateOrderHeader({
@@ -61,7 +62,9 @@ class CreateOrderHeader extends StatelessWidget {
                         Text(
                           isTakeaway
                               ? 'Nhận tại quầy · Không giao hàng'
-                              : '${table!.areaName ?? table!.area.label} · ${table!.seatCount} ghế · ${table!.status.label}',
+                              : '${table!.areaName ?? table!.area.label} · ${table!.seatCount} ghế tham khảo · ${table!.status.label}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.onSurfaceVariant,
                             fontSize: 10,
@@ -126,7 +129,7 @@ class CreateOrderHeader extends StatelessWidget {
                             isTakeaway
                                 ? 'Khách nhận món trực tiếp tại quầy'
                                 : isNewOrder
-                                ? '$guestCount / ${table!.seatCount} khách'
+                                ? '$guestCount khách'
                                 : '${table!.guestCount} khách hiện tại',
                             style: const TextStyle(
                               fontSize: 12,
@@ -156,10 +159,8 @@ class CreateOrderHeader extends StatelessWidget {
                         ),
                       )
                     else if (isNewOrder)
-                      _Counter(
+                      GuestCountSelector(
                         value: guestCount,
-                        canDecrease: guestCount > 1,
-                        canIncrease: guestCount < table!.seatCount,
                         onChanged: onGuestChanged,
                       )
                     else
@@ -188,52 +189,6 @@ class CreateOrderHeader extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Counter extends StatelessWidget {
-  const _Counter({
-    required this.value,
-    required this.canDecrease,
-    required this.canIncrease,
-    required this.onChanged,
-  });
-  final int value;
-  final bool canDecrease;
-  final bool canIncrease;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton.filledTonal(
-          tooltip: 'Giảm số khách',
-          onPressed: canDecrease ? () => onChanged(value - 1) : null,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
-          icon: const Icon(Icons.remove, size: 16),
-        ),
-        SizedBox(
-          width: 34,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'SpaceGrotesk',
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        IconButton.filled(
-          tooltip: 'Tăng số khách',
-          onPressed: canIncrease ? () => onChanged(value + 1) : null,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
-          icon: const Icon(Icons.add, size: 16),
-        ),
-      ],
     );
   }
 }

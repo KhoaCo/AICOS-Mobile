@@ -5,6 +5,10 @@ import '../models/main_operations.dart';
 import '../models/main_settlement.dart';
 import '../repositories/main_operations_repository.dart';
 import '../widgets/serving/main_order_detail_view.dart';
+import '../models/main_cash_payment.dart';
+import '../repositories/main_cash_payment_repository.dart';
+import '../services/main_backend_client.dart';
+import '../widgets/billing/main_cash_payment_dialog.dart';
 
 class MainOrderDetailScreen extends StatefulWidget {
   const MainOrderDetailScreen({
@@ -26,6 +30,9 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   String? _settlementError;
   String? _error;
   bool _busy = false;
+  late final _cash = MainCashPaymentRepository(widget.repository);
+  MainCashAttempt? _cashAttempt;
+  MainCashReceipt? _cashReceipt;
   @override
   void initState() {
     super.initState();
@@ -90,6 +97,68 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   }
 
   Future<void> _load() => _run(_read);
+  Future<void> _collectCash() async {
+    if (_busy) return;
+    if (_cashAttempt == null) {
+      MainOrder? fresh;
+      await _run(() async {
+        fresh = await _cash.prepare(widget.orderId, widget.branchId);
+      });
+      if (!mounted || fresh == null) return;
+      final tendered = await showDialog<int>(
+        context: context,
+        builder: (_) => MainCashPaymentDialog(order: fresh!),
+      );
+      if (!mounted || tendered == null) return;
+      final cashier = widget.repository.identity.user;
+      if (cashier == null) return;
+      _cashAttempt = MainCashAttempt(
+        orderId: fresh!.id,
+        branchId: widget.branchId,
+        cashierId: cashier.id,
+        amount: fresh!.amount,
+        tendered: tendered,
+      );
+    } else {
+      if (!await confirmCashRetry(context, _cashAttempt!) || !mounted) return;
+    }
+    await _run(() async {
+      try {
+        final receipt = await _cash.record(_cashAttempt!);
+        if (!mounted) return;
+        setState(() {
+          _cashReceipt = receipt;
+          _cashAttempt = null;
+        });
+      } on MainBackendException catch (error) {
+        if ({400, 403, 404, 409, 422}.contains(error.statusCode)) {
+          _cashAttempt = null;
+        }
+        // Read status after a rejection; never create another confirmation automatically.
+        try {
+          await _read();
+        } on SessionExpiredException {
+          rethrow;
+        } catch (_) {
+          /* Keep current order and confirmation. */
+        }
+        rethrow;
+      }
+      try {
+        await _read();
+      } on SessionExpiredException {
+        rethrow;
+      } catch (_) {
+        if (mounted) {
+          setState(
+            () => _error =
+                'Đã ghi nhận tiền mặt. Chưa tải lại được trạng thái đơn, vui lòng làm mới.',
+          );
+        }
+      }
+    });
+  }
+
   Future<void> _deliver() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -135,6 +204,17 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
       settlementError: _settlementError,
       busy: _busy,
       error: _error,
+      cashPending: _cashAttempt != null,
+      cashReceipt: _cashReceipt,
+      onCash:
+          widget.repository.identity.user?.canOperateCounter == true &&
+              _cashReceipt == null &&
+              (_cashAttempt != null ||
+                  (_order?.canCollectCash == true &&
+                      _settlement?.state == 'AwaitingPayment' &&
+                      _settlement?.netReceived == 0))
+          ? _collectCash
+          : null,
       onDeliver:
           _order?.canDeliver == true &&
               widget.repository.identity.user?.canOperateCounter == true

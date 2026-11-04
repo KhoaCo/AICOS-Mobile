@@ -37,11 +37,8 @@ class MockOrderRepository implements OrderRepository {
         'Giỏ hàng có món không hợp lệ hoặc đã tạm hết.',
       );
     }
-    if (table.status == TableStatus.vacant &&
-        (guestCount < 1 || guestCount > table.seatCount)) {
-      throw const OrderSubmissionException(
-        'Số khách không phù hợp sức chứa của bàn.',
-      );
+    if (guestCount < 1) {
+      throw const OrderSubmissionException('Số khách phải lớn hơn 0.');
     }
 
     final orderCode = '#BK-${_nextOrderNumber++}';

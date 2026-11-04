@@ -1,5 +1,104 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-04 — Hoàn thiện xác nhận tiền mặt Cash v1
+
+- Báo cáo: [CASH_PAYMENT_MAIN_INTEGRATION.md](CASH_PAYMENT_MAIN_INTEGRATION.md).
+- BE: khóa chung theo đơn/request, idempotent cash, retry đúng transaction, chặn
+  online pending/known receipt; expiry/failure/cancel không ghi đè success. Giữ
+  metadata tendered/change trong Description, optional fields trên response/history.
+- Mobile: model/repository/dialog/receipt card riêng; cash trong chi tiết đơn,
+  preflight mới nhất, nhập tiền, tính tiền thừa và xác nhận thực nhận. Không tự
+  retry; lỗi chưa rõ giữ key/body, không thu thêm hoặc tự gán Paid/Closed.
+- Trở về Chi tiết bàn sẽ refresh; giữ UI/theme/Demo, QR vẫn khóa. MainOrder thêm
+  branchId optional và điều kiện cash; MainBackendClient dịch lỗi nghiệp vụ.
+- Files: main_cash_payment.dart, main_cash_payment_repository.dart,
+  main_cash_payment_dialog.dart, main_cash_receipt_card.dart, main_payment_history.dart,
+  main_order_detail_view.dart, main_order_detail_screen.dart, main_table_detail_screen.dart,
+  main_operations.dart, main_backend_client.dart và main_cash_payment_test.dart.
+- Formatter/analyze PASS (0 issues); full Flutter 139 PASS. Full BE 448 PASS/11 SKIP,
+  sau đó chạy riêng cả 11 PG tests thật: 11 PASS/0 SKIP. DB thật, service/event/JWT
+  doubles được phân biệt rõ. Chưa test E2E đa service hay trên thiết bị.
+- Build và cập nhật riêng Payment, không đổi credentials/JWT, migration/simulation=false;
+  health/Gateway contract GET PASS. Main Payment DB 0 rows/92 cột trước-sau;
+  không tạo payment thật. PostgreSQL scratch test mới đã dọn, không dùng DB cũ.
+- Không migration/schema/ACL vận hành, Gradle, commit/push. Outbox/QR thật và
+  cross-service atomicity chưa được tuyên bố hoàn thành.
+
+## 2026-11-04 — Mở rộng topping thật, giữ UI và nối kết thúc phiên
+
+- Báo cáo: [MENU_TOPPINGS_AND_SESSION_CLOSE.md](MENU_TOPPINGS_AND_SESSION_CLOSE.md).
+- Sửa dữ liệu BE local: topping trà 8/cà phê 5/trái cây 3, bỏ cap 2 loại;
+  thêm đường/đá còn thiếu, giữ giá/ID cũ. 28 món, 69 nhóm, 290 options;
+  3 branch đọc đúng. Preview chạy lại 0 thay đổi. Không migration/schema mới.
+- FE giữ UI accordion/thẻ size/topping list và Demo. Badge/mô tả theo dữ liệu BE;
+  chặn ID/dependency/max sai ở controller, giữ single bắt buộc. Mỗi loại vẫn 1 phần.
+- Nối kết thúc phiên từ Chi tiết bàn khi due=0: xác nhận, quyền Counter, fresh
+  session/bill, POST close và xử lý lỗi; không giả lập thu tiền/dọn bàn.
+- Files: main_option_selection.dart, main_option_group_section.dart,
+  main_operations_repository.dart, main_table_detail_repository.dart,
+  main_table_detail_screen.dart, main_session_close_button.dart và tests/docs.
+- Formatter/analyze PASS (0 issues); full Flutter 129 PASS. Backend Menu 42 PASS,
+  0 skipped (InMemory); API PostgreSQL thật nhận 4 topping, tính đúng 67.000đ,
+  đã hủy đơn test, không payment. Chưa cài lên thiết bị (adb devices rỗng).
+- Cash/QR mutations chưa bật: Backend cần chống thu trùng xuyên các luồng và test
+  PostgreSQL concurrency cô lập; QR cần xác nhận nhận tiền thật.
+- Không đổi schema/ACL/Gradle, commit/push. Các thay đổi có sẵn được giữ nguyên.
+
+## 2026-11-04 — Barista local và kiểm tra Cashier → Bar bằng API thật
+
+- Báo cáo: [BARISTA_LIVE_FLOW.md](BARISTA_LIVE_FLOW.md).
+- Tạo 3 Barista bằng Identity API, mỗi chi nhánh một tài khoản; xác minh tên,
+  role, branch, đăng nhập và đọc queue. Mật khẩu không ghi vào docs/Git.
+- Phát hiện/sửa lỗi Npgsql retry + transaction gây POST orders 500 trong BE;
+  không đổi schema/endpoint; build và triển khai lại riêng Ordering.
+- API thật: tạo đơn tại S10 → pha chế → sẵn sàng → giao món; kiểm tra giá/options,
+  gửi lại request không trùng, Cashier không pha, Barista khác branch bị chặn.
+- Hủy duy nhất đơn test và đóng phiên bằng API sau khi due=0; giữ lịch sử,
+  không ghi thanh toán. 104 test HTTP Backend liên quan PASS, 0 skipped
+  (EF InMemory/fake clients); phân biệt với kiểm tra PostgreSQL/Redis thật.
+- Mobile chỉ thêm báo cáo/log/index, không sửa UI hoặc code ứng dụng, không
+  chạy lại Flutter/analyzer. Chưa kiểm thử UI trên thiết bị hoặc Payment.
+- Không migration, SQL deletion, thay quyền, commit/push.
+
+## 2026-11-04 — Khôi phục UI tùy chỉnh món API về thiết kế Mobile ban đầu
+
+- Báo cáo: [MAIN_PRODUCT_UI_PARITY.md](MAIN_PRODUCT_UI_PARITY.md).
+- Nguyên nhân: nhánh backendOptions dùng sheet FilterChip chung; adapter chưa
+  ánh xạ kind nên không giữ cách trình bày Size/Đường/Đá/Topping như Demo.
+- Giữ metadata kind, thêm size kind; tách MainOptionGroupSection và dùng lại thẻ
+  Size/accordion/selection row/topping selector/header/footer cũ; ghi chú theo UI cũ.
+- Giữ đúng ID/giá/maxSelect/dependency từ BE, khóa option không hợp lệ; giá size
+  tính một lần, sửa giỏ giữ nguyên options. Món không có option thì không tạo giả.
+- Files: models/order_creation_models.dart; repositories/main_product_catalog_repository.dart;
+  widgets/create_order/main_product_options_sheet.dart, main_option_group_section.dart,
+  customization_options.dart, topping_selector.dart; test/main_product_options_ui_test.dart,
+  main_staff_flow_widget_test.dart và docs.
+- Formatter/analyzer PASS (0 issues), full suite Demo Mode 122 PASS; 7 test UI API
+  mặc định PASS. Responsive 360/393/430px, dependency/giá/sửa món và food/combo.
+  Tests dùng HTTP mock; chưa chạy bản UI mới trên thiết bị trong lượt này.
+- Không sửa BE/DB, migration, tạo dữ liệu nghiệp vụ, restart Backend, commit/push.
+
+## 2026-11-04 — Menu 28 món thật và nhập số khách vượt sức chứa gợi ý
+
+- Chi tiết: [MENU_AND_GUEST_COUNT.md](MENU_AND_GUEST_COUNT.md).
+- DB thật qua API: 6 danh mục, 28 món (16 đồ uống/8 đồ ăn bánh/4 combo), publish
+  3 chi nhánh. SQL READ ONLY: 28 products, 84 branch-products, 58 groups/156 options.
+  Cashier cả 3 nơi đọc đủ menu; chạy lại provisioning changed=0, không tạo trùng.
+- Combo là product bán theo bộ giá riêng; chưa có cấu trúc tách/trừ nguyên liệu
+  product con. Không migration/schema mới, không giả lập nghiệp vụ chưa có.
+- GuestCountSelector tách riêng, bấm số để nhập, kiểm tra số nguyên dương; +/-
+  vượt seatCount. Ghế chỉ tham khảo; Mock repository bỏ cap theo ghế, API repository
+  kiểm tra số dương và giữ gửi số khách qua order note, chưa có field session riêng.
+- Adapter catalog lấy icon food/combo từ tags; giữ danh mục/giá/options từ Backend.
+- Files: guest_count_selector.dart, create_order_header.dart,
+  mock_order_repository.dart, main_operations_repository.dart,
+  main_product_catalog_repository.dart; guest_count_input_test.dart,
+  menu_food_combo_test.dart, widget_test.dart. Backend thêm fixture/script/docs riêng.
+- Formatter/analyzer PASS (0 issues), full suite Demo Mode 118 PASS, 0 FAIL.
+  Test widget/API dùng mock; test đọc menu qua Gateway/SQL là thật và đã logout.
+  Chưa chạy UI mới trên thiết bị hoặc tạo order/payment thật trong lượt này.
+- Không nới quyền, sửa Gradle, migration, xóa dữ liệu, commit/push.
+
 ## 2026-11-04 — Thêm Cashier email và hiển thị họ tên thu ngân
 
 - Báo cáo: [CASHIER_TEST_ACCOUNTS.md](CASHIER_TEST_ACCOUNTS.md).
@@ -42,6 +141,10 @@
 
 ## 2026-11-04 — Nối lại USB sau khi mất port reverse
 
+- Sau bước menu: thiết bị kết nối lại thành transport 5, reverse list rỗng.
+  Gateway/Identity trên Windows vẫn 200; điện thoại connection refused.
+  Đã nối lại USB reverse 8081 và xác minh health/API chi nhánh từ điện thoại 200.
+  Không restart Backend hoặc thay DB/code trong lần xử lý này.
 - Lần tái diễn sau tạo Cashier: thiết bị đổi sang transport 3, reverse list rỗng;
   từ điện thoại connection refused trong khi các GET từ Windows vẫn 200.
   Đã nối lại reverse; health và API chi nhánh từ điện thoại đều 200. Không restart

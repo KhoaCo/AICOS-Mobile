@@ -784,7 +784,7 @@ void main() {
     );
 
     expect(find.text('Tạo đơn mới'), findsOneWidget);
-    expect(find.text('1 / 2 khách'), findsOneWidget);
+    expect(find.text('1 khách'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(find.byType(TextField).first, 'tra sen');
     await tester.pump();

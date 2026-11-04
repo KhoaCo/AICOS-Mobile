@@ -14,7 +14,18 @@ class MainOptionSelection {
   final Set<String> selected;
 
   void toggle(ProductOptionGroup group, String optionId) {
+    final option = group.options.where((o) => o.id == optionId).firstOrNull;
+    if (option == null) return;
+    if (!selected.contains(optionId) &&
+        ((option.requiresOptionId != null &&
+                !selected.contains(option.requiresOptionId)) ||
+            (!group.singleChoice &&
+                group.options.where((o) => selected.contains(o.id)).length >=
+                    group.maxSelect))) {
+      return;
+    }
     if (selected.contains(optionId)) {
+      if (group.singleChoice && group.minSelect > 0) return;
       selected.remove(optionId);
     } else {
       if (group.singleChoice) {

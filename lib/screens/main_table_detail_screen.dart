@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/main_operations.dart';
+import '../models/authentication_models.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/main_table_detail_repository.dart';
 import '../widgets/table_detail/table_total_card.dart';
+import '../widgets/billing/main_session_close_button.dart';
 import 'create_order_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
@@ -67,17 +69,40 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
           ),
         ),
       );
+      if (!mounted) return;
+      try {
+        await _details.refresh();
+      } on SessionExpiredException {
+        if (context.mounted) {
+          Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+        }
+      }
     },
-    totalsBuilder: (table) => TableTotalCard(
-      table: table,
-      canManagePayments: false,
-      backendReadOnly: true,
-      totalOverride: _details.total,
-      dueOverride: _details.due,
-      note: _details.total == null
-          ? 'Chưa có phiên bàn. Không cộng đơn cũ thành bill mới.'
-          : 'Tổng và số tiền còn lại từ bill phiên Ordering. In bill, thanh toán '
-                'và kết thúc phiên chưa được mở trên Mobile.',
+    totalsBuilder: (table) => Column(
+      children: [
+        TableTotalCard(
+          table: table,
+          canManagePayments: false,
+          backendReadOnly: true,
+          totalOverride: _details.total,
+          dueOverride: _details.due,
+          note: _details.total == null
+              ? 'Chưa có phiên bàn. Không cộng đơn cũ thành bill mới.'
+              : 'Tổng và số tiền còn lại của phiên bàn. Mở chi tiết từng lượt để nhận tiền mặt. In bill và QR chưa được kết nối.',
+        ),
+        if (_details.sessionId != null &&
+            widget.repository.identity.user?.canOperateCounter == true)
+          MainSessionCloseButton(
+            due: _details.loadError == null ? _details.due : null,
+            onClose: () async {
+              await widget.repository.closeTableSession(
+                _details.sessionId!,
+                widget.table.branchId,
+              );
+              await _details.refresh();
+            },
+          ),
+      ],
     ),
   );
 }

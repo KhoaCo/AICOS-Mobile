@@ -83,12 +83,25 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'payment.reconciliation_required' =>
+      'Có thông tin đã nhận tiền cần đối soát. Không thu thêm tiền từ khách.',
+    'payment.order_closed' =>
+      'Đơn đã đóng nhưng số liệu chưa khớp. Vui lòng liên hệ quản lý để đối soát.',
     'account.locked' => 'Tài khoản đã bị khóa. Vui lòng liên hệ quản lý.',
     'account.temporarily_locked' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
     'auth.email_not_verified' => 'Tài khoản chưa xác minh email.',
     'tenant.pending_approval' => 'Thương hiệu đang chờ phê duyệt.',
     'tenant.suspended' ||
     'branch.suspended' => 'Thương hiệu hoặc chi nhánh đang tạm ngưng.',
+    'payment.already_paid' =>
+      'Đơn đã được ghi nhận thanh toán. Không thu thêm tiền, vui lòng tải lại.',
+    'payment.online_pending' =>
+      'Còn giao dịch online chờ xử lý. Vui lòng đối soát trước khi nhận tiền mặt.',
+    'payment.request_key_conflict' =>
+      'Xác nhận trước có thông tin khác. Không thu lại tiền, vui lòng đối soát.',
+    'payment.amount_mismatch' =>
+      'Số tiền đơn đã thay đổi. Vui lòng tải lại trước khi thu tiền.',
+    'payment.order_cancelled' => 'Đơn đã hủy hoặc không còn được thanh toán.',
     _ => switch (status) {
       401 => 'Sai tài khoản, mật khẩu hoặc phiên đăng nhập đã hết hạn.',
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',
