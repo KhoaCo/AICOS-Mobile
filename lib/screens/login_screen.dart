@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/main_backend_config.dart';
 import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
+import '../models/main_branch.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/main_identity_repository.dart';
@@ -11,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/login/login_brand_header.dart';
 import '../widgets/login/login_footer.dart';
 import '../widgets/login/login_form_card.dart';
+import '../widgets/login/login_branch_selector.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({this.authentication, this.mainIdentity, super.key});
@@ -40,6 +42,10 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _showError = false;
   String? _errorMessage;
+  List<MainBranch> _onlineBranches = [];
+  String? _selectedBranchId;
+  String? _branchError;
+  bool _branchesLoading = false;
 
   bool get _online => widget.mainIdentity != null || MainBackendConfig.enabled;
   MainIdentityRepository get _identity =>
@@ -55,6 +61,35 @@ class _LoginScreenState extends State<LoginScreen> {
     _accountController = TextEditingController(
       text: _online ? '' : DemoCredentials.account,
     );
+    if (_online) _loadBranches();
+  }
+
+  Future<void> _loadBranches() async {
+    setState(() {
+      _branchesLoading = true;
+      _branchError = null;
+    });
+    try {
+      final branches = await _identity.branches(MainBackendConfig.tenantCode);
+      if (!mounted) return;
+      setState(() {
+        _onlineBranches = branches;
+        if (!branches.any((branch) => branch.id == _selectedBranchId)) {
+          _selectedBranchId = null;
+        }
+        if (branches.isEmpty) {
+          _branchError = 'Chưa có chi nhánh đang hoạt động.';
+        }
+      });
+    } on AuthenticationException catch (error) {
+      if (mounted) setState(() => _branchError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _branchError = 'Không tải được danh sách chi nhánh.');
+      }
+    } finally {
+      if (mounted) setState(() => _branchesLoading = false);
+    }
   }
 
   @override
@@ -68,6 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate() || _isLoading) return;
+    if (_online && (_branchesLoading || _branchError != null)) return;
 
     setState(() {
       _isLoading = true;
@@ -78,6 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await _identity.login(
           _accountController.text,
           _passwordController.text,
+          branchId: _selectedBranchId,
         );
         _passwordController.clear();
         if (!mounted) return;
@@ -221,6 +258,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     showError: _showError,
                     showDemoCredentials: !_online,
                     online: _online,
+                    branchSelector: _online
+                        ? LoginBranchSelector(
+                            branches: _onlineBranches,
+                            selectedId: _selectedBranchId,
+                            loading: _branchesLoading,
+                            enabled: !_isLoading,
+                            error: _branchError,
+                            onChanged: (id) =>
+                                setState(() => _selectedBranchId = id),
+                            onRetry: _loadBranches,
+                          )
+                        : null,
                     errorMessage: _errorMessage,
                     onTogglePassword: () =>
                         setState(() => _obscurePassword = !_obscurePassword),

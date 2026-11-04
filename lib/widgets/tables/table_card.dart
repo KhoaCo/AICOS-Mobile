@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import 'compact_table_card.dart';
 
 class TableCard extends StatelessWidget {
   const TableCard({
@@ -11,6 +12,7 @@ class TableCard extends StatelessWidget {
     this.statusLabel,
     this.actionLabel,
     this.actionEnabled = true,
+    this.compact = false,
     super.key,
   });
 
@@ -20,10 +22,31 @@ class TableCard extends StatelessWidget {
   final String? statusLabel;
   final String? actionLabel;
   final bool actionEnabled;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final style = _TableCardStyle.forStatus(table.status);
+    if (compact) {
+      return Semantics(
+        label: 'Bàn ${table.code}, ${table.areaName ?? table.area.label}',
+        child: CompactTableCard(
+          code: table.code,
+          status: statusLabel ?? table.status.label,
+          details: table.status == TableStatus.occupied
+              ? '${table.guestCount > 0 ? '${table.guestCount} khách' : 'Phục vụ'} · ${_durationLabel(table.servingDuration())}'
+              : '${table.seatCount} ghế',
+          action: actionLabel ?? _actionLabel,
+          background: style.background,
+          foreground: style.foreground,
+          border: style.border,
+          onAction: actionEnabled ? onAction : null,
+          badge: operationalStatus == null
+              ? null
+              : _OperationalStatusBadge(status: operationalStatus!),
+        ),
+      );
+    }
     return Material(
       color: style.background,
       borderRadius: BorderRadius.circular(12),

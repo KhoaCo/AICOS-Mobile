@@ -1,5 +1,82 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-04 — Thêm Cashier email và hiển thị họ tên thu ngân
+
+- Báo cáo: [CASHIER_TEST_ACCOUNTS.md](CASHIER_TEST_ACCOUNTS.md).
+- Tạo 3 Cashier thật bằng API Identity: Nguyễn Thùy Linh (Hồ Con Rùa),
+  Trần Minh Anh (Nguyễn Huệ), Lê Hoàng Nam (Phan Xích Long). Người dùng đã chọn
+  mật khẩu test đáp ứng policy hiện có; không ghi mật khẩu vào source/docs.
+- Đã kiểm tra email login + GET me và 30 bàn/người qua Gateway, đúng tên/role/
+  tenant/branch; đổi mật khẩu tạm qua API có sẵn, MustChangePassword=false,
+  logout session kiểm tra. Giữ nguyên tài khoản Cashier cũ.
+- HomeHeader thêm staffName tùy chọn; MainStaffScreen truyền fullName từ người
+  dùng Backend, hiển thị lời chào/tên dài có ellipsis và tooltip; Cá nhân vẫn hiện
+  tên/email thật. Không hardcode tên, không bổ sung đăng nhập bằng SĐT trong bước này.
+- Files: widgets/home/home_header.dart, screens/main_staff_screen.dart,
+  test/main_staff_flow_widget_test.dart và Markdown liên quan.
+- Formatter/analyzer PASS (0 issues); full suite với Demo Mode: 113 PASS, 0 FAIL.
+  Widget test xác minh tên từ GET me trên Home/Cá nhân ở 360/393/430px bằng mock HTTP;
+  kết quả này tách biệt với kiểm tra đăng nhập/floor-plan API thật của 3 tài khoản.
+- Không sửa Backend code/schema/ACL, nới policy mật khẩu, tạo order/payment,
+  commit/push. Chưa chạy UI mới trên thiết bị trong lượt này.
+
+## 2026-11-04 — Mỗi khu 10 bàn, khu vực riêng theo chi nhánh, card bàn gọn
+
+- Chi tiết: [COMPACT_TABLES_AND_AREA_DATA.md](COMPACT_TABLES_AND_AREA_DATA.md).
+- Dữ liệu thật: thêm 54 bàn thành 90 bàn, 10 bàn/khu; giữ ID/QR bàn cũ.
+  Nguyễn Huệ đổi Ngoài sân → Ban công; Phan Xích Long đổi Lầu 1 → Phòng máy lạnh,
+  Ngoài sân → Sân vườn. Khu vực khác nhau lấy từ DB/API, không hardcode ở Mobile.
+- UI tách CompactTableCard/Grid; API card 128px (trước 180px), 3 cột ở 360–430px,
+  font lớn tự giảm cột/tăng chiều cao; giữ nút 44px, trạng thái và phân quyền thao tác.
+  Áp dụng chung grid gọn cho Demo; giữ tìm kiếm/lọc/chi tiết/Mang về.
+- Files: widgets/tables/compact_table_card.dart, compact_table_grid.dart,
+  table_card.dart, main_table_map_view.dart, table_area_section.dart;
+  test/compact_table_grid_test.dart và tài liệu liên quan.
+- Formatter/analyzer PASS (0 issues); full suite Demo Mode 112 PASS, 0 FAIL.
+  Test responsive gồm 320/360/393/430px, text scale 1/1.6/2, badge, disabled action,
+  width=0 và tìm/mở bàn thứ 10. Test đầu có finder trùng với nội dung ô search;
+  đã giới hạn finder trong card và chạy lại thành công.
+- API thật đọc lại đủ 90 bàn; SQL READ ONLY sau restart xác minh 9 khu, 90 bàn,
+  0 khu sai số lượng, 0 orphan. Chưa chạy UI mới trên thiết bị trong lượt này.
+- Không migration, sửa schema/ACL, xóa dữ liệu, tạo order/payment, commit/push.
+
+## 2026-11-04 — Nối lại USB sau khi mất port reverse
+
+- Lần tái diễn sau tạo Cashier: thiết bị đổi sang transport 3, reverse list rỗng;
+  từ điện thoại connection refused trong khi các GET từ Windows vẫn 200.
+  Đã nối lại reverse; health và API chi nhánh từ điện thoại đều 200. Không restart
+  Backend, thay tài khoản/DB hoặc sửa code để xử lý sự cố kết nối này.
+- Toàn bộ container main đang chạy; health Gateway/Identity và API branch từ
+  Windows đều 200. Thiết bị CPH2333 kết nối lại (transport mới), reverse list rỗng;
+  curl từ thiết bị tới `127.0.0.1:8081` trả connection refused.
+- Đã nối lại `adb -s 506e58f8 reverse tcp:8081 tcp:8081`; GET từ chính điện thoại
+  tới Gateway health và danh sách 3 chi nhánh đều HTTP 200.
+- Người dùng cần bấm tải lại chi nhánh/đăng nhập; không cần restart Backend.
+  Không sửa code/DB/credentials; không chạy lại test vì chỉ khôi phục cổng USB.
+
+## 2026-11-04 — Chi nhánh đăng nhập và dữ liệu khu vực/bàn thật
+
+- Báo cáo: [MAIN_BRANCH_AND_FLOOR_PLAN.md](MAIN_BRANCH_AND_FLOOR_PLAN.md).
+- Dropdown lấy branch thật từ API; DTO/repository riêng, loading/rỗng/lỗi/tải lại,
+  bắt buộc chọn và kiểm tra quyền/branch active sau login. Revoke session nếu sai.
+- Cấu hình tenantCode override được; BrandAdmin mở đúng branch đã chọn khi login.
+  Cashier giữ quyền chi nhánh được phân công; không chỉnh JWT/schema/ACL.
+- Đã nạp vào PostgreSQL qua API hiện có: 3 chi nhánh, 9 khu vực, 36 bàn.
+  Giữ ID chi nhánh Cashier, đổi tên thành Hồ Con Rùa; thêm Nguyễn Huệ và
+  Phan Xích Long. Không dùng danh sách bàn/chi nhánh hardcode trong API Mode.
+- Files: config/main_backend_config.dart; models/main_branch.dart;
+  repositories/main_identity_repository.dart; controllers/main_staff_controller.dart;
+  screens/login_screen.dart; widgets/login/login_form_card.dart,
+  login_branch_selector.dart; test/main_branch_login_test.dart,
+  main_identity_widget_test.dart, main_login_branch_widget_test.dart; docs và README.
+- Formatter/analyzer PASS (0 issues); full suite Demo Mode 108 PASS; login widget
+  API mặc định 5 PASS. Flutter tests dùng mock HTTP. SQL read-only xác minh
+  3 branch/9 area/36 table, 0 orphan; Cashier GET thật đúng branch trả 12 bàn,
+  cross-branch trả 403, đã logout. Chưa chạy app mới trên thiết bị trong lượt này.
+- Kiểm tra cuối: bổ sung giữ lựa chọn BrandAdmin khi refresh sau đổi branch;
+  analyzer 0 issues, 18 test repository/controller/staff flow PASS sau chỉnh này.
+- Không migration, xóa dữ liệu, sửa credentials, commit hoặc push.
+
 ## 2026-11-04 — Khôi phục kết nối điện thoại tới Gateway
 
 - Gateway `/health/live` và Identity `/health/ready` từ Windows trả 200.

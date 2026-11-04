@@ -1,5 +1,9 @@
 /// Main API is the default; AICOS_MAIN_API=false enables Demo Mode.
 abstract final class MainBackendConfig {
+  static const tenantCode = String.fromEnvironment(
+    'AICOS_MAIN_TENANT_CODE',
+    defaultValue: 'aicos-cashier-local',
+  );
   static const enabled = bool.fromEnvironment(
     'AICOS_MAIN_API',
     defaultValue: true,

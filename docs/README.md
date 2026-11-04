@@ -2,6 +2,9 @@
 
 Tài liệu được chia theo từng màn hình để dễ theo dõi:
 
+- [Tài khoản Cashier local và tên thu ngân đăng nhập](CASHIER_TEST_ACCOUNTS.md)
+- [Card bàn gọn, 10 bàn/khu và khu vực riêng theo chi nhánh](COMPACT_TABLES_AND_AREA_DATA.md)
+- [Chọn chi nhánh đăng nhập và dữ liệu Sơ đồ bàn thật](MAIN_BRANCH_AND_FLOOR_PLAN.md)
 - [Tích hợp Backend main: đối chiếu UI và tiến độ](MAIN_BACKEND_INTEGRATION.md)
 - [Trạng thái đồng bộ Backend main, các luồng đã/chưa nối và kiểm thử](MAIN_BACKEND_SYNC_STATUS.md)
 - [Rà soát API theo Tables → Menu → Orders → Bar → Payment](MAIN_API_FUNCTION_REVIEW.md)

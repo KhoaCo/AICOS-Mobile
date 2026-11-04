@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import 'compact_table_grid.dart';
 import 'table_card.dart';
 
 class TableAreaSection extends StatelessWidget {
@@ -53,19 +54,13 @@ class TableAreaSection extends StatelessWidget {
               ],
             ),
           ),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          CompactTableGrid(
+            hasOperationalBadges: true,
             itemCount: tables.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              mainAxisExtent: 164,
-            ),
             itemBuilder: (context, index) {
               final table = tables[index];
               return TableCard(
+                compact: true,
                 table: table,
                 operationalStatus: operationalStatusFor(table),
                 onAction: () => onTableAction(table),

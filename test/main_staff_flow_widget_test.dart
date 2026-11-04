@@ -17,6 +17,67 @@ import 'main_identity_repository_test.dart' show authResponse, userJson;
 
 void main() {
   testWidgets(
+    'home shows the signed-in cashier name returned by me at Android widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final identity = MainIdentityRepository(
+        MainBackendClient(
+          baseUrl: Uri.parse('https://gateway.example.test'),
+          client: MockClient((request) async {
+            final path = request.url.path;
+            if (path.endsWith('/login')) return authResponse();
+            if (path.endsWith('/me')) {
+              return jsonResponse({
+                ...userJson(),
+                'fullName': 'Nguyễn Thùy Linh',
+              });
+            }
+            if (path.endsWith('/branches/branch-id')) {
+              return jsonResponse({
+                'id': 'branch-id',
+                'name': 'Hồ Con Rùa (Q.3)',
+              });
+            }
+            if (path.endsWith('/floor-plan')) return jsonResponse(floorPlan());
+            if (path.endsWith('/sessions')) return jsonResponse([]);
+            throw StateError('Unexpected endpoint $path');
+          }),
+        ),
+      );
+      await identity.login('linh.cashier@example.test', 'test-only-password');
+      final controller = MainStaffController(
+        MainOperationsRepository(identity),
+      );
+      addTearDown(controller.dispose);
+      for (final width in [360.0, 393.0, 430.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: MainStaffScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Xin chào, Nguyễn Thùy Linh'), findsOneWidget);
+        expect(find.text('AICOS Staff · Thu ngân'), findsOneWidget);
+        expect(find.text('Hồ Con Rùa (Q.3)'), findsOneWidget);
+        expect(find.textContaining('Thu ngân thử nghiệm'), findsNothing);
+        expect(tester.takeException(), isNull, reason: '$width');
+      }
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == 'Cá nhân',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nguyễn Thùy Linh'), findsOneWidget);
+      expect(find.text('Thu ngân'), findsWidgets);
+    },
+  );
+
+  testWidgets(
     'main table map keeps cards, dynamic areas and takeaway at Android widths',
     (tester) async {
       tester.view.devicePixelRatio = 1;

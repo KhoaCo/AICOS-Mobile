@@ -23,6 +23,7 @@ class LoginFormCard extends StatelessWidget {
     required this.onForgotPassword,
     required this.onSubmit,
     this.online = false,
+    this.branchSelector,
     this.errorMessage,
     super.key,
   });
@@ -43,6 +44,7 @@ class LoginFormCard extends StatelessWidget {
   final VoidCallback onForgotPassword;
   final VoidCallback onSubmit;
   final bool online;
+  final Widget? branchSelector;
   final String? errorMessage;
 
   @override
@@ -80,6 +82,10 @@ class LoginFormCard extends StatelessWidget {
             key: formKey,
             child: Column(
               children: [
+                if (online && branchSelector != null) ...[
+                  branchSelector!,
+                  const SizedBox(height: 12),
+                ],
                 if (!online) ...[
                   LoginInputField(
                     label: 'Chi nhánh làm việc',

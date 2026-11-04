@@ -40,13 +40,17 @@ class MainStaffController extends ChangeNotifier {
           ? await repository.branches()
           : [await repository.branch(me.branchId!)];
       if (version != _version) return;
-      if (user?.id != me.id) _clearData();
+      if (user?.id != me.id) {
+        _clearData();
+        branchId = null;
+      }
       user = me;
       branches = choices;
       branchId =
           me.branchId ??
-          (choices.any((b) => b['id'] == branchId)
-              ? branchId
+          (choices.any((b) => b['id'] == branchId) ? branchId : null) ??
+          (choices.any((b) => b['id'] == repository.identity.selectedBranchId)
+              ? repository.identity.selectedBranchId
               : choices.firstOrNull?['id'] as String?);
     } catch (failure) {
       if (version == _version) _failure(failure);

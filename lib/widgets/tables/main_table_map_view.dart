@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
+import 'compact_table_grid.dart';
 import 'table_card.dart';
 import 'table_screen_header.dart';
 import 'takeaway_area_card.dart';
@@ -168,31 +169,22 @@ class _MainTableMapState extends State<MainTableMapView> {
             ),
           ),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: constraints.maxWidth < 300 ? 1 : 2,
-              mainAxisExtent: 180,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-            ),
-            itemCount: tables.length,
-            itemBuilder: (_, index) {
-              final table = tables[index];
-              final session = widget.sessions
-                  .where((s) => s.tableId == table.id)
-                  .firstOrNull;
-              return TableCard(
-                table: table.presentation(session: session),
-                statusLabel: !table.canOrder ? table.statusLabel : null,
-                actionLabel: table.canOrder ? 'Chi tiết' : 'Không nhận đơn',
-                actionEnabled: table.canOrder,
-                onAction: () => widget.onTable(table),
-              );
-            },
-          ),
+        CompactTableGrid(
+          itemCount: tables.length,
+          itemBuilder: (_, index) {
+            final table = tables[index];
+            final session = widget.sessions
+                .where((s) => s.tableId == table.id)
+                .firstOrNull;
+            return TableCard(
+              compact: true,
+              table: table.presentation(session: session),
+              statusLabel: !table.canOrder ? table.statusLabel : null,
+              actionLabel: table.canOrder ? 'Chi tiết' : 'Không nhận đơn',
+              actionEnabled: table.canOrder,
+              onAction: () => widget.onTable(table),
+            );
+          },
         ),
       ],
     );

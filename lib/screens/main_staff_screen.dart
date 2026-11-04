@@ -169,6 +169,7 @@ class _MainStaffState extends State<MainStaffScreen> {
                 onNotifications: () => _select(3),
                 onProfile: () => _select(4),
                 roleLabel: _state.user?.roleLabel ?? 'Nhân viên',
+                staffName: _state.user?.fullName,
                 branchLabel: _state.branchName,
                 notificationCount: 0,
                 showDemoShift: false,

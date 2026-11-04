@@ -17,6 +17,13 @@ và `flutter run -d <DEVICE_ID>`.
 Demo không cần Backend: `flutter run --dart-define=AICOS_MAIN_API=false`;
 thu ngân demo: `NV1024 / 123456`.
 Đổi Gateway bằng `--dart-define=AICOS_MAIN_BASE_URL=https://<gateway>`.
+Chọn chi nhánh làm việc ở màn đăng nhập; danh sách lấy từ Backend.
+Mã thương hiệu mặc định là `aicos-cashier-local`, đổi bằng
+`--dart-define=AICOS_MAIN_TENANT_CODE=<ma-thuong-hieu>` nếu cần.
+Chi tiết dữ liệu hiện tại 3 chi nhánh/9 khu vực/90 bàn và card bàn gọn:
+[Cập nhật 10 bàn mỗi khu](docs/COMPACT_TABLES_AND_AREA_DATA.md).
+Luồng chọn chi nhánh và dữ liệu khởi tạo:
+[Chi nhánh và Sơ đồ bàn thật](docs/MAIN_BRANCH_AND_FLOOR_PLAN.md).
 Các cờ `AICOS_API_*` cũ không còn hiệu lực.
 
 Cách bật API mới, đối chiếu UI và tiến độ từng phần:

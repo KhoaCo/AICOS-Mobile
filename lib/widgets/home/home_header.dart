@@ -10,6 +10,7 @@ class HomeHeader extends StatelessWidget {
     this.branchLabel = 'AICOS Coffee · Chi nhánh Q.1',
     this.notificationCount = 3,
     this.showDemoShift = true,
+    this.staffName,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class HomeHeader extends StatelessWidget {
   final String branchLabel;
   final int notificationCount;
   final bool showDemoShift;
+  final String? staffName;
 
   @override
   Widget build(BuildContext context) {
@@ -55,14 +57,31 @@ class HomeHeader extends StatelessWidget {
                     children: [
                       Text(
                         'AICOS Staff · $roleLabel',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.primary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (staffName?.trim().isNotEmpty == true)
+                        Tooltip(
+                          message: staffName!,
+                          child: Text(
+                            'Xin chào, $staffName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       Text(
                         branchLabel,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.onSurfaceVariant,

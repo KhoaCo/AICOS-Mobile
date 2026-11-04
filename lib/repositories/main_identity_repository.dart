@@ -1,4 +1,5 @@
 import '../models/authentication_models.dart';
+import '../models/main_branch.dart';
 import '../models/main_identity.dart';
 import '../services/main_backend_client.dart';
 
@@ -11,12 +12,41 @@ class MainIdentityRepository {
   MainAuthTokens? _tokens;
   Future<void>? _refreshing;
   int _generation = 0;
+  String? _selectedBranchId;
 
   MainIdentity? get user => _tokens?.user;
+  String? get selectedBranchId =>
+      user == null ? null : user!.branchId ?? _selectedBranchId;
 
-  Future<void> login(String account, String password) async {
+  Future<List<MainBranch>> branches(String tenantCode) async {
+    if (tenantCode.trim().isEmpty) {
+      throw const AuthenticationException('Chưa cấu hình mã thương hiệu.');
+    }
+    final path = Uri(
+      path: '/api/v1/identity/branches/active',
+      queryParameters: {'tenantCode': tenantCode.trim()},
+    );
+    final result = await _client.requestJson('GET', path.toString());
+    if (result is! List) {
+      throw const FormatException('Danh sách chi nhánh không hợp lệ.');
+    }
+    final branches = result
+        .map((item) => MainBranch.fromJson(item as Map<String, dynamic>))
+        .toList();
+    if (branches.map((branch) => branch.id).toSet().length != branches.length) {
+      throw const FormatException('Danh sách chi nhánh bị trùng.');
+    }
+    return branches;
+  }
+
+  Future<void> login(
+    String account,
+    String password, {
+    String? branchId,
+  }) async {
     final generation = ++_generation;
     _tokens = null;
+    _selectedBranchId = null;
     final tokens = _parse(
       await _client.request(
         'POST',
@@ -34,6 +64,35 @@ class MainIdentityRepository {
         'Tài khoản không có vai trò nhân viên hoặc chi nhánh phù hợp.',
       );
     }
+    if (branchId != null) {
+      try {
+        if (tokens.user.branchId != null && tokens.user.branchId != branchId) {
+          throw const AuthenticationException(
+            'Tài khoản không được phân công tại chi nhánh đã chọn.',
+          );
+        }
+        final branch = MainBranch.fromJson(
+          await _client.request(
+            'GET',
+            '/api/v1/identity/branches/${Uri.encodeComponent(branchId)}',
+            accessToken: tokens.accessToken,
+          ),
+        );
+        if (branch.id != branchId) {
+          throw const FormatException('Chi nhánh không khớp.');
+        }
+        if (generation != _generation) throw const SessionExpiredException();
+      } on FormatException {
+        await _revoke(tokens);
+        throw const AuthenticationException(
+          'Chi nhánh không còn hoạt động hoặc thông tin đã thay đổi. Vui lòng tải lại.',
+        );
+      } catch (_) {
+        await _revoke(tokens);
+        rethrow;
+      }
+    }
+    _selectedBranchId = branchId;
     _tokens = tokens;
   }
 
@@ -127,6 +186,7 @@ class MainIdentityRepository {
     ++_generation;
     final tokens = _tokens;
     _tokens = null;
+    _selectedBranchId = null;
     return tokens == null || await _revoke(tokens);
   }
 
