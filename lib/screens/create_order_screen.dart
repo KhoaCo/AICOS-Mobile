@@ -39,6 +39,7 @@ class CreateOrderScreen extends StatefulWidget {
     this.mainTable,
     this.branchId,
     this.catalog,
+    this.expectedSessionId,
     super.key,
   });
 
@@ -49,17 +50,20 @@ class CreateOrderScreen extends StatefulWidget {
       mainOperations = null,
       mainTable = null,
       branchId = null,
+      expectedSessionId = null,
       catalog = null;
 
   factory CreateOrderScreen.main({
     required MainOperationsRepository repository,
     required String branchId,
     MainDiningTable? table,
+    String? expectedSessionId,
   }) => CreateOrderScreen(
     tableCode: table?.code,
     initialTable: table?.presentation(),
     mainOperations: repository,
     mainTable: table,
+    expectedSessionId: expectedSessionId,
     branchId: branchId,
     catalog: MainProductCatalogRepository(repository.identity, branchId),
   );
@@ -71,6 +75,7 @@ class CreateOrderScreen extends StatefulWidget {
   final MainDiningTable? mainTable;
   final String? branchId;
   final ProductCatalogRepository? catalog;
+  final String? expectedSessionId;
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -91,7 +96,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   bool get _isTakeaway => widget.tableCode == null;
   bool get _online => widget.mainOperations != null;
   String get _draftKey => _online
-      ? 'main:${widget.mainOperations!.identity.user?.id}:${widget.branchId}:${widget.mainTable?.id ?? 'TAKEAWAY'}'
+      ? 'main:${widget.mainOperations!.identity.user?.id}:${widget.branchId}:${widget.mainTable?.id ?? 'TAKEAWAY'}:${widget.expectedSessionId ?? 'NEW'}'
       : widget.tableCode ?? 'TAKEAWAY';
 
   TableModel? get _table => widget.tableCode == null
@@ -423,6 +428,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             branchId: widget.branchId!,
             requestId: requestId,
             table: widget.mainTable,
+            expectedSessionId: widget.expectedSessionId,
             guestCount: _guestCount,
             customerName: _customerName,
             items: items,

@@ -83,6 +83,17 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'ticket.stale' =>
+      'Phiếu pha chế đã thay đổi. Vui lòng tải lại trước khi thao tác.',
+    'table.target_occupied' =>
+      'Bàn đích đã có khách. Vui lòng chọn bàn trống khác.',
+    'table.transfer_stale' =>
+      'Phiên bàn đã thay đổi. Vui lòng tải lại sơ đồ bàn.',
+    'table.transfer_paid' =>
+      'Phiên có lượt đã thanh toán; cần xử lý điều chỉnh riêng trước khi chuyển.',
+    'table.unavailable' => 'Bàn đích đang ngừng phục vụ.',
+    'qr.session_changed' || 'qr.session_closed' =>
+      'Phiên bàn đã thay đổi hoặc kết thúc. Vui lòng tải lại trước khi gọi món.',
     'payment.reconciliation_required' =>
       'Có thông tin đã nhận tiền cần đối soát. Không thu thêm tiền từ khách.',
     'payment.order_closed' =>

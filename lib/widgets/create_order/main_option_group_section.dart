@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/order_creation_models.dart';
 import 'customization_options.dart';
 import 'topping_selector.dart';
+import 'option_choice_tiles.dart';
 
 /// Original option visuals, driven by server kinds/IDs and cardinality.
 class MainOptionGroupSection extends StatefulWidget {
@@ -143,6 +144,17 @@ class _MainOptionGroupSectionState extends State<MainOptionGroupSection>
                   _toggle(option);
                 }
               },
+            )
+          : _group.singleChoice &&
+                {
+                  ProductOptionGroupKind.sugar,
+                  ProductOptionGroupKind.ice,
+                }.contains(_group.kind)
+          ? OptionChoiceTiles(
+              options: _group.options,
+              selectedIds: widget.selectedIds,
+              enabledFor: _enabled,
+              onSelected: _toggle,
             )
           : Column(
               children: [

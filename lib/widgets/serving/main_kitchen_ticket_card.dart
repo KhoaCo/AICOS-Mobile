@@ -31,6 +31,11 @@ class MainKitchenTicketCard extends StatelessWidget {
             '${ticket.tableCode == null ? (ticket.orderType == 'Takeaway' ? 'Mang về' : 'Loại phục vụ khác') : 'Bàn ${ticket.tableCode}'} · ${ticket.cups} món',
           ),
           Text(ticket.statusLabel),
+          Text(
+            'Người gọi món: ${ticket.cashierName ?? 'Chưa xác minh được tên'}',
+          ),
+          if (ticket.orderedAt case final orderedAt?)
+            Text('Gọi lúc: ${mainTime(orderedAt)}'),
           if (ticket.createdAt != null)
             Text('Nhận phiếu: ${mainTime(ticket.createdAt!)}'),
           for (final item in ticket.items) ...[

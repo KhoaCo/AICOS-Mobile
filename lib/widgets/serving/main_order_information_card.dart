@@ -19,11 +19,12 @@ class MainOrderInformationCard extends StatelessWidget {
           Text(order.serviceLabel),
           Text('Tạo lúc: ${mainTime(order.createdAt)}'),
           SelectableText(
-            'Nhân viên (ID): ${order.cashierId ?? 'Chưa có dữ liệu'}',
+            order.cashierName == null
+                ? 'Nhân viên (ID): ${order.cashierId ?? 'Chưa có dữ liệu'}'
+                : 'Người gọi món: ${order.cashierName}',
           ),
           if (order.customerId != null)
             SelectableText('Khách hàng (ID): ${order.customerId}'),
-          const Text('Tên nhân viên chưa được Backend cung cấp.'),
           Text('Đơn: ${order.statusLabel}'),
           Text('Thanh toán: ${order.paymentLabel}'),
           if (order.deliveredAt != null)

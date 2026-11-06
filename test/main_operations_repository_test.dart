@@ -86,6 +86,113 @@ void main() {
   );
 
   test(
+    'conditional Kitchen update checks capability and sends the observed cycle',
+    () async {
+      var writes = 0;
+      final identity = MainIdentityRepository(
+        MainBackendClient(
+          baseUrl: Uri.parse('https://gateway.example.test'),
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/login')) {
+              return authResponse(role: 'Barista');
+            }
+            if (request.url.path.endsWith('/staff/capabilities')) {
+              return jsonResponse({'conditionalTicketUpdatesVersion': 1});
+            }
+            if (request.method == 'PUT') {
+              writes++;
+              expect(jsonDecode(request.body), {
+                'status': 'Brewing',
+                'expectedStatus': 'Pending',
+                'expectedRemakeCount': 2,
+              });
+              return jsonResponse({'id': 'ticket-1'});
+            }
+            return jsonResponse({}, 404);
+          }),
+        ),
+      );
+      await identity.login('barista', 'secret');
+      await MainOperationsRepository(identity).updateKitchen(
+        'ticket-1',
+        'Brewing',
+        expectedStatus: 'Pending',
+        expectedRemakeCount: 2,
+      );
+      expect(writes, 1);
+    },
+  );
+
+  test(
+    'old Kitchen backend fails closed before conditional mutation',
+    () async {
+      var writes = 0;
+      final identity = MainIdentityRepository(
+        MainBackendClient(
+          baseUrl: Uri.parse('https://gateway.example.test'),
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/login')) {
+              return authResponse(role: 'Barista');
+            }
+            if (request.method == 'PUT') writes++;
+            return jsonResponse({}, 404);
+          }),
+        ),
+      );
+      await identity.login('barista', 'secret');
+      await expectLater(
+        MainOperationsRepository(identity).updateKitchen(
+          'ticket-1',
+          'Brewing',
+          expectedStatus: 'Pending',
+          expectedRemakeCount: 0,
+        ),
+        throwsA(isA<AuthenticationException>()),
+      );
+      expect(writes, 0);
+    },
+  );
+
+  test(
+    'stale Kitchen response is shown without retrying the mutation',
+    () async {
+      var writes = 0;
+      final identity = MainIdentityRepository(
+        MainBackendClient(
+          baseUrl: Uri.parse('https://gateway.example.test'),
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/login')) {
+              return authResponse(role: 'Barista');
+            }
+            if (request.url.path.endsWith('/staff/capabilities')) {
+              return jsonResponse({'conditionalTicketUpdatesVersion': 1});
+            }
+            writes++;
+            return jsonResponse({'errorCode': 'ticket.stale'}, 409);
+          }),
+        ),
+      );
+      await identity.login('barista', 'secret');
+      await expectLater(
+        MainOperationsRepository(identity).updateKitchen(
+          'ticket-1',
+          'Brewing',
+          expectedStatus: 'Pending',
+          expectedRemakeCount: 0,
+        ),
+        throwsA(
+          isA<MainBackendException>().having(
+            (error) => error.message,
+            'message',
+            contains('Phiếu pha chế đã thay đổi'),
+          ),
+        ),
+      );
+      expect(writes, 1);
+    },
+  );
+
+  test(
     'real floor plan contract preserves arbitrary area and out-of-service state',
     () async {
       final identity = MainIdentityRepository(

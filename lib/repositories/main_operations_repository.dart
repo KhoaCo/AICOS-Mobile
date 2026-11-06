@@ -4,11 +4,13 @@ import '../models/main_settlement.dart';
 import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
 import '../services/main_backend_client.dart';
+import 'main_order_actor_repository.dart';
 
 /// Only this adapter knows main paths/DTOs. No demo repositories or direct DB.
 class MainOperationsRepository {
   MainOperationsRepository(this.identity);
   final MainIdentityRepository identity;
+  late final actors = MainOrderActorRepository(identity);
 
   Future<MainOrder> submitCart({
     required String branchId,
@@ -17,6 +19,7 @@ class MainOperationsRepository {
     required int guestCount,
     required String customerName,
     MainDiningTable? table,
+    String? expectedSessionId,
   }) {
     if (guestCount < 1) {
       throw const AuthenticationException('Số khách phải lớn hơn 0.');
@@ -25,6 +28,7 @@ class MainOperationsRepository {
       branchId: branchId,
       requestId: requestId,
       table: table,
+      expectedSessionId: expectedSessionId,
       note: table == null && customerName.isNotEmpty
           ? 'Tên nhận hàng: $customerName'
           : 'Số khách thông báo: $guestCount',
@@ -120,11 +124,33 @@ class MainOperationsRepository {
     ).map(MainOrder.fromJson).toList();
   }
 
-  Future<MainOrder> order(String id) async =>
-      MainOrder.fromJson(jsonObject(await _get('/api/v1/orders/$id')));
-  Future<List<MainKitchenTicket>> kitchen(String branchId) async => jsonObjects(
-    await _get('/api/v1/kitchen/queue', query: {'branchId': branchId}),
-  ).map(MainKitchenTicket.fromJson).toList();
+  Future<MainOrder> order(String id) async {
+    final json = jsonObject(await _get('/api/v1/orders/$id'));
+    if (json['cashierId'] case final String cashier) {
+      json['cashierName'] = (await actors.names([cashier]))[cashier];
+    }
+    return MainOrder.fromJson(json);
+  }
+
+  Future<List<MainKitchenTicket>> kitchen(String branchId) async {
+    final rows = jsonObjects(
+      await _get('/api/v1/kitchen/queue', query: {'branchId': branchId}),
+    );
+    final creators = await actors.forOrders(
+      rows.map((r) => r['orderId'] as String),
+      branchId,
+    );
+    return rows.map((row) {
+      final actor = creators[row['orderId']];
+      return MainKitchenTicket.fromJson({
+        ...row,
+        'cashierName': actor?['cashierName'],
+        'orderedAtUtc': actor?['createdAtUtc'],
+        if (actor != null) 'tableNumber': actor['tableNumber'],
+      });
+    }).toList();
+  }
+
   Future<List<JsonObject>> payments(String orderId, String branchId) async =>
       jsonObjects(
         await _get(
@@ -162,6 +188,7 @@ class MainOperationsRepository {
     required List<JsonObject> items,
     MainDiningTable? table,
     String? note,
+    String? expectedSessionId,
   }) async {
     _requireCounter();
     if (items.isEmpty ||
@@ -177,6 +204,16 @@ class MainOperationsRepository {
       );
     }
     await requireCounterContract();
+    if (expectedSessionId != null) {
+      final contract = jsonObject(
+        await _get('/api/v1/orders/staff/capabilities'),
+      );
+      if (contract['expectedTableSession'] != true) {
+        throw const AuthenticationException(
+          'Backend cần cập nhật bảo vệ phiên trước khi gọi thêm món.',
+        );
+      }
+    }
     if (identity.user!.mustChangePassword) {
       throw const AuthenticationException(
         'Vui lòng đổi mật khẩu trước khi tạo đơn.',
@@ -199,6 +236,7 @@ class MainOperationsRepository {
             'tableId': table?.id,
             'tableNumber': table?.code,
             'tableQrToken': table?.qrToken,
+            'expectedSessionId': ?expectedSessionId,
             'note': note,
             'items': items,
           },
@@ -239,7 +277,50 @@ class MainOperationsRepository {
     );
   }
 
-  Future<void> updateKitchen(String ticketId, String status) async {
+  Future<void> transferTableSession(
+    String sessionId,
+    MainDiningTable source,
+    MainDiningTable target,
+  ) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false ||
+        source.branchId != target.branchId ||
+        source.id == target.id ||
+        !target.canOrder) {
+      throw const AuthenticationException(
+        'Bàn đích hoặc quyền thao tác không phù hợp.',
+      );
+    }
+    final contract = jsonObject(
+      await _get('/api/v1/orders/staff/capabilities'),
+    );
+    if (contract['counterTableTransfer'] != true) {
+      throw const AuthenticationException(
+        'Chức năng chuyển bàn cần được cập nhật trước khi sử dụng.',
+      );
+    }
+    final result = jsonObject(
+      await identity.request(
+        'POST',
+        '/api/v1/orders/qr/sessions/$sessionId/transfer',
+        body: {'expectedTableId': source.id, 'targetQrToken': target.qrToken},
+      ),
+    );
+    if (result['sessionId'] != sessionId ||
+        result['tableId'] != target.id ||
+        result['tableCode'] != target.code) {
+      throw const AuthenticationException(
+        'Chưa xác minh được kết quả chuyển bàn. Vui lòng tải lại sơ đồ bàn.',
+      );
+    }
+  }
+
+  Future<void> updateKitchen(
+    String ticketId,
+    String status, {
+    String? expectedStatus,
+    int? expectedRemakeCount,
+  }) async {
     if (!{
       'Barista',
       'BranchManager',
@@ -252,10 +333,38 @@ class MainOperationsRepository {
     if (!{'Brewing', 'ReadyForPickup'}.contains(status)) {
       throw const AuthenticationException('Trạng thái pha chế không phù hợp.');
     }
+    final conditional = expectedStatus != null || expectedRemakeCount != null;
+    if (conditional) {
+      if (expectedStatus == null ||
+          expectedRemakeCount == null ||
+          expectedRemakeCount < 0) {
+        throw const AuthenticationException('Trạng thái phiếu không hợp lệ.');
+      }
+      late final JsonObject capabilities;
+      try {
+        capabilities = jsonObject(
+          await identity.request('GET', '/api/v1/kitchen/staff/capabilities'),
+        );
+      } on MainBackendException catch (error) {
+        if (error.statusCode != 404) rethrow;
+        throw const AuthenticationException(
+          'Backend chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật Backend.',
+        );
+      }
+      if (capabilities['conditionalTicketUpdatesVersion'] != 1) {
+        throw const AuthenticationException(
+          'Backend chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật Backend.',
+        );
+      }
+    }
     await identity.request(
       'PUT',
       '/api/v1/kitchen/tickets/$ticketId/status',
-      body: {'status': status},
+      body: {
+        'status': status,
+        if (conditional) 'expectedStatus': expectedStatus,
+        if (conditional) 'expectedRemakeCount': expectedRemakeCount,
+      },
     );
   }
 

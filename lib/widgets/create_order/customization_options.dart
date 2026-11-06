@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/order_creation_models.dart';
 import '../../theme/app_theme.dart';
+import 'customization_option_header.dart';
 
 class ProductSizeSelector extends StatelessWidget {
   const ProductSizeSelector({
@@ -127,52 +128,14 @@ class CustomizationOptionAccordion extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
-        InkWell(
+        CustomizationOptionHeader(
+          icon: icon,
+          title: title,
+          description: description,
+          value: badge,
+          active: badgeActive,
+          expanded: expanded,
           onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: AppColors.secondary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        description,
-                        style: const TextStyle(
-                          color: AppColors.onSurfaceVariant,
-                          fontSize: 9,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: _SelectionBadge(text: badge, active: badgeActive),
-                ),
-                const SizedBox(width: 4),
-                AnimatedRotation(
-                  turns: expanded ? .5 : 0,
-                  duration: const Duration(milliseconds: 180),
-                  child: const Icon(
-                    Icons.expand_more,
-                    size: 20,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
         AnimatedCrossFade(
           firstChild: const SizedBox(width: double.infinity),
@@ -301,38 +264,6 @@ class _SizeOption extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    ),
-  );
-}
-
-class _SelectionBadge extends StatelessWidget {
-  const _SelectionBadge({required this.text, required this.active});
-  final String text;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: active
-          ? AppColors.secondaryContainer
-          : AppColors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: active
-            ? AppColors.secondary.withValues(alpha: .3)
-            : AppColors.surfaceContainerHighest,
-      ),
-    ),
-    child: Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: active ? AppColors.secondary : AppColors.primary,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
       ),
     ),
   );

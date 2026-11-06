@@ -1,5 +1,17 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Menu thật 50 món: danh sách, giá và dữ liệu 3 chi nhánh](MENU_50_PRODUCTS.md)
+
+- [Tiến độ Staff Order phi thanh toán, Phase A–F và các BLOCKED](STAFF_ORDER_OPERATIONS_PROGRESS.md)
+- [Kiểm thử PostgreSQL/Redis thật: PASS, FAIL, NOT RUN và BLOCKED](STAFF_OPERATIONS_INTEGRATION_TEST_RESULTS.md)
+- [Thiết kế P0 phục hồi Kitchen ticket: outbox, ACK, inbox và reconciliation](KITCHEN_ORDER_ADMISSION_RECOVERY_P0_DESIGN.md)
+- [Thiết kế MVP Serving/Claim/Order change/Merge/Event recovery](SERVING_MULTI_STAFF_AND_RECOVERY_DESIGN.md)
+
+- [Thiết kế state machine P0: phiên bàn, phục vụ, bill và thanh toán](STAFF_ORDER_P0_STATE_MACHINES.md)
+- [Task sửa P0: source, API, ảnh hưởng Web, migration và test](STAFF_ORDER_P0_IMPLEMENTATION_PLAN.md)
+
+- [GAP và kế hoạch hoàn thiện Staff Order → Barista → Serving → Bill → Payment](STAFF_ORDER_FLOW_GAP_AND_COMPLETION_PLAN.md)
+
 - [Thu tiền mặt Cash v1, chống trùng và phục hồi xác nhận](CASH_PAYMENT_MAIN_INTEGRATION.md)
 
 - [Topping thật đầy đủ hơn và kết thúc phiên qua API](MENU_TOPPINGS_AND_SESSION_CLOSE.md)

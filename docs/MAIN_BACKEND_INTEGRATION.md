@@ -1,5 +1,13 @@
 # Tích hợp Backend main theo từng bước
 
+## 2026-11-05 — Chỉ tiếp tục luồng vận hành, tạm dừng Payment
+
+Xem [tiến độ Phase A–F](STAFF_ORDER_OPERATIONS_PROGRESS.md): thêm sự kiện giao món
+độc lập thanh toán/Kitchen consumer, expectedSessionId khi gọi thêm và GET polling
+foreground. Giữ API/Demo/theme, không sửa Payment/Bill/close; serving từng món,
+approval/merge và durable recovery còn BLOCKED do thiếu persistence/policy.
+Chưa deploy; runtime cũ chưa tự có contract mới. Mobile add-more có capability guard.
+
 > Cập nhật: đã tiếp tục tích hợp bàn/menu/order/Kitchen và sửa contract Ordering.
 > Trạng thái hiện tại, UI được tái sử dụng, giới hạn Payment và kết quả runtime:
 > [MAIN_BACKEND_SYNC_STATUS.md](MAIN_BACKEND_SYNC_STATUS.md).

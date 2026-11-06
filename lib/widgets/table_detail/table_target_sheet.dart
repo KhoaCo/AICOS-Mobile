@@ -10,12 +10,14 @@ class TableTargetSheet extends StatelessWidget {
     required this.source,
     required this.targets,
     required this.mode,
+    this.description,
     super.key,
   });
 
   final TableModel source;
   final List<TableModel> targets;
   final TableTargetMode mode;
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +46,10 @@ class TableTargetSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              mode == TableTargetMode.move
-                  ? 'Chỉ hiển thị bàn trống đủ ${source.guestCount} chỗ.'
-                  : 'Toàn bộ order của ${source.code} sẽ được ghép vào bàn đích.',
+              description ??
+                  (mode == TableTargetMode.move
+                      ? 'Chỉ hiển thị bàn trống đủ ${source.guestCount} chỗ.'
+                      : 'Toàn bộ order của ${source.code} sẽ được ghép vào bàn đích.'),
               style: const TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 11,

@@ -8,7 +8,12 @@
         {
             "name": "AICOS-Mobile",
             "request": "launch",
-            "type": "dart"
+            "type": "dart",
+            "preLaunchTask": "Prepare AICOS local API",
+            "toolArgs": [
+                "--dart-define=AICOS_MAIN_API=true",
+                "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"
+            ]
         },
         {
             "name": "AICOS-Mobile (profile mode)",

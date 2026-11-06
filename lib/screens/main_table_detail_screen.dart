@@ -6,6 +6,8 @@ import '../repositories/main_operations_repository.dart';
 import '../repositories/main_table_detail_repository.dart';
 import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/billing/main_session_close_button.dart';
+import '../widgets/table_detail/table_detail_app_bar.dart';
+import '../widgets/table_detail/main_table_action_handler.dart';
 import 'create_order_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
@@ -28,11 +30,20 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
     widget.repository,
     widget.table,
   );
+  late final _actions = MainTableActionHandler(widget.repository, _details);
   @override
   Widget build(BuildContext context) => TableDetailScreen(
     tableCode: widget.table.code,
     branchLabel: 'AICOS · ${widget.table.areaName}',
     repository: _details,
+    availableTableActions: {
+      TableDetailMenuAction.moveTable,
+      if (_details.due == 0 && _details.loadError == null)
+        TableDetailMenuAction.endSession,
+    },
+    onTableAction: (_, action) => _actions.run(context, action, () {
+      if (mounted) Navigator.pop(context);
+    }),
     allowAddItems: widget.repository.identity.user?.canOperateCounter == true,
     onAddItems: () async {
       await _details.refresh();
@@ -52,6 +63,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
             repository: widget.repository,
             branchId: widget.table.branchId,
             table: _details.diningTable,
+            expectedSessionId: _details.sessionId,
           ),
         ),
       );

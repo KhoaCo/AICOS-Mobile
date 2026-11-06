@@ -121,34 +121,44 @@ class OrderRoundCard extends StatelessWidget {
                       label: 'Xem chi tiết',
                     ),
                   ),
-                  if (!readOnly) ...[
-                    PopupMenuItem(
-                      value: OrderRoundAction.editItems,
-                      enabled: order.itemChangeMode != OrderChangeMode.locked,
-                      child: _MenuLabel(
-                        icon: Icons.edit_note_outlined,
-                        label: _editLabel(order.itemChangeMode),
-                      ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.editItems,
+                    enabled:
+                        !readOnly &&
+                        order.itemChangeMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.edit_note_outlined,
+                      label: readOnly
+                          ? 'Yêu cầu sửa món · Chưa kết nối'
+                          : _editLabel(order.itemChangeMode),
                     ),
-                    PopupMenuItem(
-                      value: OrderRoundAction.cancelItems,
-                      enabled: order.itemChangeMode != OrderChangeMode.locked,
-                      child: _MenuLabel(
-                        icon: Icons.remove_circle_outline,
-                        label: _cancelItemLabel(order.itemChangeMode),
-                        destructive: true,
-                      ),
+                  ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.cancelItems,
+                    enabled:
+                        !readOnly &&
+                        order.itemChangeMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.remove_circle_outline,
+                      label: readOnly
+                          ? 'Yêu cầu hủy món · Chưa kết nối'
+                          : _cancelItemLabel(order.itemChangeMode),
+                      destructive: true,
                     ),
-                    PopupMenuItem(
-                      value: OrderRoundAction.cancelOrder,
-                      enabled: order.cancelOrderMode != OrderChangeMode.locked,
-                      child: _MenuLabel(
-                        icon: Icons.cancel_outlined,
-                        label: _cancelOrderLabel(order),
-                        destructive: true,
-                      ),
+                  ),
+                  PopupMenuItem(
+                    value: OrderRoundAction.cancelOrder,
+                    enabled:
+                        !readOnly &&
+                        order.cancelOrderMode != OrderChangeMode.locked,
+                    child: _MenuLabel(
+                      icon: Icons.cancel_outlined,
+                      label: readOnly
+                          ? 'Hủy order · Chưa kết nối'
+                          : _cancelOrderLabel(order),
+                      destructive: true,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ],

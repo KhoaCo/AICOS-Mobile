@@ -1,5 +1,7 @@
 # Menu thật: đồ uống, thức ăn, combo và nhập số khách
 
+> Cập nhật 2026-11-06: menu đã nâng lên **50 món**. Danh sách và kết quả API thật: [MENU_50_PRODUCTS.md](MENU_50_PRODUCTS.md). Phần 28 món bên dưới là mốc triển khai ban đầu.
+
 Cập nhật 2026-11-04 (Asia/Saigon).
 
 ## Dữ liệu đã lưu vào Backend main

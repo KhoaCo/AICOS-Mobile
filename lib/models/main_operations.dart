@@ -89,6 +89,7 @@ class MainOrder {
       tableId = json['tableId'] as String?,
       tableCode = json['tableNumber'] as String?,
       cashierId = json['cashierId'] as String?,
+      cashierName = json['cashierName'] as String?,
       customerId = json['customerId'] as String?,
       note = json['note'] as String?,
       createdAt = DateTime.parse(json['createdAtUtc'] as String).toLocal(),
@@ -98,6 +99,7 @@ class MainOrder {
       items = jsonObjects(json['items'] ?? []);
   final String id, code, status, paymentStatus, type;
   final String? branchId;
+  final String? cashierName;
   final String? tableId, tableCode, cashierId, customerId, note;
   final int amount;
   final DateTime createdAt;
@@ -140,10 +142,15 @@ class MainOrder {
 class MainKitchenTicket {
   MainKitchenTicket.fromJson(JsonObject json)
     : id = json['id'] as String,
+      cashierName = json['cashierName'] as String?,
+      orderedAt = json['orderedAtUtc'] == null
+          ? null
+          : DateTime.parse(json['orderedAtUtc'] as String).toLocal(),
       orderType = json['orderType'] as String? ?? 'Unknown',
       orderId = json['orderId'] as String,
       code = json['orderCode'] as String,
       status = json['status'] as String,
+      remakeCount = json['remakeCount'] as int? ?? 0,
       tableCode = json['tableNumber'] as String?,
       cups = json['totalCups'] as int,
       createdAt = json['createdAtUtc'] == null
@@ -154,7 +161,10 @@ class MainKitchenTicket {
   final String orderType;
   final String? tableCode;
   final int cups;
+  final int remakeCount;
   final DateTime? createdAt;
+  final String? cashierName;
+  final DateTime? orderedAt;
   final List<JsonObject> items;
   String get statusLabel => switch (status) {
     'Pending' => 'Chờ pha chế',

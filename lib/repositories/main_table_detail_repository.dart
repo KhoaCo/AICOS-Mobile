@@ -46,6 +46,9 @@ class MainTableDetailRepository extends ChangeNotifier
       final rounds = bill == null
           ? <JsonObject>[]
           : jsonObjects(bill['orders']);
+      final names = await source.actors.names(
+        rounds.map((r) => r['cashierId']).whereType<String>(),
+      );
       if (_disposed) return;
       diningTable = currentTable;
       sessionId = session?.id;
@@ -78,7 +81,8 @@ class MainTableDetailRepository extends ChangeNotifier
           ),
           orderedBy: round['cashierId'] == null
               ? null
-              : 'Nhân viên (ID): ${round['cashierId']}',
+              : names[round['cashierId']] ??
+                    'Nhân viên (ID): ${round['cashierId']}',
           barCompletedAt: round['readyAtUtc'] == null
               ? null
               : mainTime(

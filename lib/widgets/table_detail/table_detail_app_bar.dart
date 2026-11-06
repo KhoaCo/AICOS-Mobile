@@ -19,6 +19,7 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onBack,
     required this.onSelected,
     this.showActions = true,
+    this.availableActions,
     this.branchLabel = 'AICOS Coffee · Chi nhánh Q.1',
     super.key,
   });
@@ -29,6 +30,13 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final ValueChanged<TableDetailMenuAction> onSelected;
   final bool showActions;
   final String branchLabel;
+  final Set<TableDetailMenuAction>? availableActions;
+  bool _enabled(TableDetailMenuAction action) =>
+      canManageOperations && (availableActions?.contains(action) ?? true);
+  String _label(TableDetailMenuAction action, String text) =>
+      availableActions != null && !availableActions!.contains(action)
+      ? '$text · Chưa kết nối'
+      : text;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -77,39 +85,47 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: TableDetailMenuAction.moveTable,
-                enabled: canManageOperations,
-                child: const _MenuLabel(
+                enabled: _enabled(TableDetailMenuAction.moveTable),
+                child: _MenuLabel(
                   icon: Icons.swap_horiz,
-                  label: 'Chuyển bàn',
+                  label: _label(TableDetailMenuAction.moveTable, 'Chuyển bàn'),
                 ),
               ),
               PopupMenuItem(
                 value: TableDetailMenuAction.mergeTable,
-                enabled: canManageOperations,
-                child: const _MenuLabel(
+                enabled: _enabled(TableDetailMenuAction.mergeTable),
+                child: _MenuLabel(
                   icon: Icons.call_merge,
-                  label: 'Ghép bàn',
+                  label: _label(TableDetailMenuAction.mergeTable, 'Ghép bàn'),
                 ),
               ),
               PopupMenuItem(
                 value: TableDetailMenuAction.splitBill,
-                enabled: canManageOperations,
-                child: const _MenuLabel(
+                enabled: _enabled(TableDetailMenuAction.splitBill),
+                child: _MenuLabel(
                   icon: Icons.call_split,
-                  label: 'Tách bill',
+                  label: _label(TableDetailMenuAction.splitBill, 'Tách bill'),
                 ),
               ),
               PopupMenuItem(
                 value: TableDetailMenuAction.adjustBill,
-                enabled: canManageOperations,
-                child: const _MenuLabel(
+                enabled: _enabled(TableDetailMenuAction.adjustBill),
+                child: _MenuLabel(
                   icon: Icons.edit_document,
-                  label: 'Điều chỉnh bill',
+                  label: _label(
+                    TableDetailMenuAction.adjustBill,
+                    'Điều chỉnh bill',
+                  ),
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: TableDetailMenuAction.operationHistory,
-                child: _MenuLabel(
+                enabled:
+                    availableActions?.contains(
+                      TableDetailMenuAction.operationHistory,
+                    ) ??
+                    true,
+                child: const _MenuLabel(
                   icon: Icons.history,
                   label: 'Lịch sử thao tác',
                 ),
@@ -117,10 +133,16 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
               const PopupMenuDivider(),
               PopupMenuItem(
                 value: TableDetailMenuAction.endSession,
-                enabled: canManageOperations && table.unpaidAmount == 0,
+                enabled:
+                    _enabled(TableDetailMenuAction.endSession) &&
+                    (availableActions != null || table.unpaidAmount == 0),
                 child: _MenuLabel(
                   icon: Icons.stop_circle_outlined,
-                  label: table.unpaidAmount == 0
+                  label:
+                      (availableActions?.contains(
+                            TableDetailMenuAction.endSession,
+                          ) ??
+                          (table.unpaidAmount == 0))
                       ? 'Kết thúc phiên phục vụ'
                       : 'Kết thúc phiên (còn bill chưa thanh toán)',
                   destructive: true,

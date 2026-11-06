@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../controllers/main_staff_controller.dart';
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
+import '../services/main_backend_client.dart';
 import '../widgets/app_bottom_navigation.dart';
 import '../widgets/home/home_header.dart';
 import '../widgets/home/main_home_view.dart';
 import '../widgets/notifications/main_notifications_view.dart';
 import '../widgets/serving/main_orders_view.dart';
+import '../widgets/serving/operational_refresh_scope.dart';
 import '../widgets/tables/main_table_map_view.dart';
 import 'create_order_screen.dart';
 import 'main_backend_account_screen.dart';
@@ -29,6 +31,7 @@ class MainStaffScreen extends StatefulWidget {
 
 class _MainStaffState extends State<MainStaffScreen> {
   late int _index = widget.initialIndex;
+  final Set<String> _pendingKitchenTickets = {};
   MainStaffController get _state => widget.controller;
   @override
   void initState() {
@@ -105,6 +108,15 @@ class _MainStaffState extends State<MainStaffScreen> {
   }
 
   Future<void> _kitchen(MainKitchenTicket ticket, String status) async {
+    if (!_pendingKitchenTickets.add(ticket.id)) return;
+    try {
+      await _confirmKitchen(ticket, status);
+    } finally {
+      _pendingKitchenTickets.remove(ticket.id);
+    }
+  }
+
+  Future<void> _confirmKitchen(MainKitchenTicket ticket, String status) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -126,13 +138,21 @@ class _MainStaffState extends State<MainStaffScreen> {
     );
     if (confirm != true || !mounted) return;
     try {
-      await _state.repository.updateKitchen(ticket.id, status);
+      await _state.repository.updateKitchen(
+        ticket.id,
+        status,
+        expectedStatus: ticket.status,
+        expectedRemakeCount: ticket.remakeCount,
+      );
       await _state.load(2);
     } on SessionExpiredException {
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
       }
     } catch (failure) {
+      if (failure is MainBackendException && failure.statusCode == 409) {
+        await _state.load(2);
+      }
       _message(
         failure is AuthenticationException
             ? failure.message
@@ -160,72 +180,83 @@ class _MainStaffState extends State<MainStaffScreen> {
       );
     }
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            if (_index == 0)
-              HomeHeader(
-                onNotifications: () => _select(3),
-                onProfile: () => _select(4),
-                roleLabel: _state.user?.roleLabel ?? 'Nhân viên',
-                staffName: _state.user?.fullName,
-                branchLabel: _state.branchName,
-                notificationCount: 0,
-                showDemoShift: false,
-              ),
-            if (_state.user?.role == 'BrandAdmin')
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: DropdownButtonFormField<String>(
-                  initialValue: _state.branchId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Chi nhánh làm việc',
+      body: OperationalRefreshScope(
+        enabled: () =>
+            !_state.busy &&
+            !_state.expired &&
+            _state.user != null &&
+            _index < 3 &&
+            !(_index == 2 && _state.orders.length > 30),
+        onRefresh: () => _state.load(_index),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (_index == 0)
+                HomeHeader(
+                  onNotifications: () => _select(3),
+                  onProfile: () => _select(4),
+                  roleLabel: _state.user?.roleLabel ?? 'Nhân viên',
+                  staffName: _state.user?.fullName,
+                  branchLabel: _state.branchName,
+                  notificationCount: 0,
+                  showDemoShift: false,
+                ),
+              if (_state.user?.role == 'BrandAdmin')
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _state.branchId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Chi nhánh làm việc',
+                    ),
+                    items: [
+                      for (final branch in _state.branches)
+                        DropdownMenuItem(
+                          value: branch['id'] as String,
+                          child: Text(branch['name'] as String),
+                        ),
+                    ],
+                    onChanged: _state.busy
+                        ? null
+                        : (id) {
+                            if (id != null) _state.selectBranch(id, _index);
+                          },
                   ),
-                  items: [
-                    for (final branch in _state.branches)
-                      DropdownMenuItem(
-                        value: branch['id'] as String,
-                        child: Text(branch['name'] as String),
-                      ),
-                  ],
-                  onChanged: _state.busy
-                      ? null
-                      : (id) {
-                          if (id != null) _state.selectBranch(id, _index);
-                        },
                 ),
+              Row(
+                children: [
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Làm mới dữ liệu',
+                    onPressed: _state.busy
+                        ? null
+                        : () => _state.initialize(_index),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
               ),
-            Row(
-              children: [
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Làm mới dữ liệu',
-                  onPressed: _state.busy
-                      ? null
-                      : () => _state.initialize(_index),
-                  icon: const Icon(Icons.refresh),
+              if (_state.busy) const LinearProgressIndicator(),
+              if (_state.error != null)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    _state.error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            if (_state.busy) const LinearProgressIndicator(),
-            if (_state.error != null)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  _state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+              Expanded(
+                child: _state.error != null
+                    ? const SizedBox.shrink()
+                    : _state.branchId == null
+                    ? const Center(child: Text('Chưa có chi nhánh phù hợp.'))
+                    : _content(),
               ),
-            Expanded(
-              child: _state.error != null
-                  ? const SizedBox.shrink()
-                  : _state.branchId == null
-                  ? const Center(child: Text('Chưa có chi nhánh phù hợp.'))
-                  : _content(),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: nav,

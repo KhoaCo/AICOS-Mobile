@@ -39,6 +39,8 @@ class TableDetailScreen extends StatefulWidget {
     this.totalsBuilder,
     this.allowAddItems = true,
     this.branchLabel,
+    this.onTableAction,
+    this.availableTableActions,
     super.key,
   });
 
@@ -49,6 +51,8 @@ class TableDetailScreen extends StatefulWidget {
   final Widget Function(TableModel)? totalsBuilder;
   final bool allowAddItems;
   final String? branchLabel;
+  final Future<void> Function(TableModel, TableDetailMenuAction)? onTableAction;
+  final Set<TableDetailMenuAction>? availableTableActions;
 
   @override
   State<TableDetailScreen> createState() => _TableDetailScreenState();
@@ -104,8 +108,12 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       appBar: TableDetailAppBar(
         branchLabel: widget.branchLabel ?? 'AICOS Coffee · Chi nhánh Q.1',
         table: table,
-        canManageOperations: _controller.canManageTableOperations,
-        showActions: _controller.supportsMutations,
+        canManageOperations: widget.onTableAction != null
+            ? widget.allowAddItems
+            : _controller.canManageTableOperations,
+        showActions:
+            _controller.supportsMutations || widget.onTableAction != null,
+        availableActions: widget.availableTableActions,
         onBack: () => Navigator.pop(context),
         onSelected: (action) => _handleTableAction(table, action),
       ),
@@ -194,6 +202,10 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
     TableModel table,
     TableDetailMenuAction action,
   ) async {
+    if (widget.onTableAction != null) {
+      await widget.onTableAction!(table, action);
+      return;
+    }
     if (action == TableDetailMenuAction.moveTable) {
       await _showTargetTable(table, TableTargetMode.move);
       return;

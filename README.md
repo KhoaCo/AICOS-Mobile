@@ -6,7 +6,18 @@
 Bật Backend, kết nối thiết bị Android hoặc máy ảo, rồi chạy:
 
 ```powershell
-adb reverse tcp:8081 tcp:8081
+.\scripts\run-local.ps1
+```
+
+Script tự tìm `adb`, kiểm tra Gateway/Identity, nối cổng USB 8081 rồi chạy Flutter
+với cấu hình API local. Khi có nhiều thiết bị, thêm `-DeviceId <DEVICE_ID>`.
+Trong VS Code, F5 với cấu hình **AICOS-Mobile** cũng tự chuẩn bị chuyển cổng.
+Chi tiết chẩn đoán: [Kết nối Backend local](docs/LOCAL_BACKEND_CONNECTIVITY.md).
+
+Nếu cần thiết lập chuyển cổng thủ công:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\sdk\platform-tools\adb.exe" reverse tcp:8081 tcp:8081
 flutter run
 ```
 
