@@ -11,6 +11,9 @@ class TableAreaSection extends StatelessWidget {
     required this.tables,
     required this.onTableAction,
     required this.operationalStatusFor,
+    this.showRange = true,
+    this.cardBuilder,
+    this.hasOperationalBadges = true,
     super.key,
   });
 
@@ -18,6 +21,9 @@ class TableAreaSection extends StatelessWidget {
   final List<TableModel> tables;
   final ValueChanged<TableModel> onTableAction;
   final TableOperationalStatus? Function(TableModel table) operationalStatusFor;
+  final bool showRange;
+  final Widget Function(TableModel)? cardBuilder;
+  final bool hasOperationalBadges;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +42,7 @@ class TableAreaSection extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    '${(tables.first.areaName ?? area.label).toUpperCase()} (${area.range})',
+                    '${(tables.first.areaName ?? area.label).toUpperCase()}${showRange ? ' (${area.range})' : ''}',
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontSize: 12,
@@ -55,10 +61,11 @@ class TableAreaSection extends StatelessWidget {
             ),
           ),
           CompactTableGrid(
-            hasOperationalBadges: true,
+            hasOperationalBadges: hasOperationalBadges,
             itemCount: tables.length,
             itemBuilder: (context, index) {
               final table = tables[index];
+              if (cardBuilder != null) return cardBuilder!(table);
               return TableCard(
                 compact: true,
                 table: table,

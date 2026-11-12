@@ -162,7 +162,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('PHÒNG MÁY LẠNH · 10 bàn'), findsOneWidget);
+      expect(find.text('PHÒNG MÁY LẠNH'), findsOneWidget);
+      expect(find.text('10 bàn'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'L10');
       await tester.pumpAndSettle();
       expect(find.text('L01'), findsNothing);

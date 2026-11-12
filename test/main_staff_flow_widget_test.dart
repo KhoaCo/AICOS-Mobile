@@ -104,7 +104,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('Sân vườn phía Đông'), findsWidgets);
-        expect(find.text('MANG VỀ'), findsOneWidget);
+        expect(find.text('MANG VỀ (NHẬN TẠI QUẦY)'), findsOneWidget);
         expect(find.text('NGỪNG PHỤC VỤ'), findsOneWidget);
         expect(find.text('Dọn xong'), findsNothing);
         expect(tester.takeException(), isNull, reason: '$width');

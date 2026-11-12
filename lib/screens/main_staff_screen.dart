@@ -277,6 +277,8 @@ class _MainStaffState extends State<MainStaffScreen> {
       onTable: _table,
     ),
     1 => MainTableMapView(
+      takeawaySummary: _state.takeawaySummary,
+      branchId: _state.branchId,
       areas: _state.areas,
       sessions: _state.sessions,
       branchName: _state.branchName,

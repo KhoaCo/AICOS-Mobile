@@ -1,5 +1,6 @@
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
+import '../models/main_takeaway_summary.dart';
 import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
 import '../models/order_creation_models.dart';
@@ -76,6 +77,26 @@ class MainOperationsRepository {
 
   Future<List<JsonObject>> branches() async =>
       jsonObjects(await _get('/api/v1/identity/branches/active'));
+  Future<MainTakeawaySummary?> takeawaySummary(String branchId) async {
+    try {
+      final result = MainTakeawaySummary.fromJson(
+        jsonObject(
+          await _get(
+            '/api/v1/orders/staff/takeaway-summary',
+            query: {'branchId': branchId},
+          ),
+        ),
+      );
+      if (result.branchId != branchId) {
+        throw const FormatException('Chi nhánh không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<JsonObject> branch(String id) async =>
       jsonObject(await _get('/api/v1/identity/branches/$id'));
   Future<List<MainTableArea>> floorPlan(String branchId) async {

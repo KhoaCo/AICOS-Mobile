@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/authentication_models.dart';
 import '../models/main_identity.dart';
 import '../models/main_operations.dart';
+import '../models/main_takeaway_summary.dart';
 import '../repositories/main_operations_repository.dart';
 
 class MainStaffController extends ChangeNotifier {
@@ -13,6 +14,7 @@ class MainStaffController extends ChangeNotifier {
   String? branchId;
   List<MainTableArea> areas = [];
   List<MainTableSession> sessions = [];
+  MainTakeawaySummary? takeawaySummary;
   List<MainOrder> orders = [];
   List<MainKitchenTicket> kitchen = [];
   List<JsonObject> notifications = [];
@@ -83,6 +85,9 @@ class MainStaffController extends ChangeNotifier {
     notifyListeners();
     try {
       if (tab == 0 || tab == 1) {
+        final takeawayRead = tab == 1
+            ? _capture(repository.takeawaySummary(branch))
+            : null;
         final result = await Future.wait<Object>([
           repository.floorPlan(branch),
           repository.sessions(branch),
@@ -90,6 +95,14 @@ class MainStaffController extends ChangeNotifier {
         if (version != _version) return;
         areas = result[0] as List<MainTableArea>;
         sessions = result[1] as List<MainTableSession>;
+        if (takeawayRead != null) {
+          final summary = await takeawayRead;
+          if (version != _version) return;
+          if (summary.failure is SessionExpiredException) {
+            throw summary.failure!;
+          }
+          takeawaySummary = summary.value;
+        }
       } else if (tab == 2) {
         final offset = append ? orders.length : 0;
         final orderRead = _capture(
@@ -164,6 +177,7 @@ class MainStaffController extends ChangeNotifier {
   void _clearData() {
     areas = [];
     sessions = [];
+    takeawaySummary = null;
     orders = [];
     kitchen = [];
     notifications = [];

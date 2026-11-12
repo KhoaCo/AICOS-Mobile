@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
-
 import '../../models/main_operations.dart';
-import '../../theme/app_theme.dart';
-import 'compact_table_grid.dart';
+import '../../models/main_takeaway_summary.dart';
+import '../../models/table_model.dart';
+import 'main_table_filters.dart';
+import 'table_area_section.dart';
 import 'table_card.dart';
+import 'table_empty_state.dart';
 import 'table_screen_header.dart';
-import 'takeaway_area_card.dart';
+import 'table_summary.dart';
+import 'takeaway_sections.dart';
 
+/// Demo presentation widgets with branch-scoped API data, never Demo mutations.
 class MainTableMapView extends StatefulWidget {
   const MainTableMapView({
     required this.areas,
@@ -15,11 +19,15 @@ class MainTableMapView extends StatefulWidget {
     required this.onTable,
     required this.onTakeaway,
     required this.onCreateTakeaway,
+    this.branchId,
+    this.takeawaySummary,
     super.key,
   });
   final List<MainTableArea> areas;
   final List<MainTableSession> sessions;
   final String branchName;
+  final String? branchId;
+  final MainTakeawaySummary? takeawaySummary;
   final ValueChanged<MainDiningTable> onTable;
   final VoidCallback onTakeaway, onCreateTakeaway;
   @override
@@ -27,119 +35,106 @@ class MainTableMapView extends StatefulWidget {
 }
 
 class _MainTableMapState extends State<MainTableMapView> {
+  final _search = TextEditingController();
   String _query = '';
   String? _areaId, _status;
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant MainTableMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.branchId != widget.branchId ||
+        oldWidget.branchName != widget.branchName) {
+      _query = '';
+      _search.clear();
+      _areaId = null;
+      _status = null;
+    } else if (_areaId != null && !widget.areas.any((a) => a.id == _areaId)) {
+      _areaId = null;
+    }
+  }
+
   String _effectiveStatus(MainDiningTable table) =>
       table.status == 'Available' &&
-          widget.sessions.any((session) => session.tableId == table.id)
+          widget.sessions.any((s) => s.tableId == table.id)
       ? 'Occupied'
       : table.status;
+
   @override
   Widget build(BuildContext context) {
     final all = widget.areas.expand((a) => a.tables).toList();
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    final counts = <String, int>{};
+    for (final table in all) {
+      final status = _effectiveStatus(table);
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
+    final filteredAreas = widget.areas.where(
+      (a) => _areaId == null || a.id == _areaId,
+    );
+    final visible = {
+      for (final area in filteredAreas)
+        area: area.tables
+            .where(
+              (t) =>
+                  t.code.toLowerCase().contains(_query) &&
+                  (_status == null || _effectiveStatus(t) == _status),
+            )
+            .toList(),
+    };
+    final hasResults = visible.values.any((tables) => tables.isNotEmpty);
+    return Column(
       children: [
         TableScreenHeader(
           tableCount: all.length,
-          takeawayCount: 0,
+          takeawayCount: widget.takeawaySummary?.activeOrders ?? 0,
           branchName: widget.branchName,
-          showTakeaway: false,
+          showTakeaway: widget.takeawaySummary != null,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        MainTableFilters(
+          searchController: _search,
+          areas: widget.areas,
+          areaId: _areaId,
+          status: _status,
+          counts: counts,
+          onSearch: (value) =>
+              setState(() => _query = value.trim().toLowerCase()),
+          onArea: (id) => setState(() => _areaId = id),
+          onStatus: (status) => setState(() => _status = status),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
             children: [
-              TextField(
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
-                decoration: const InputDecoration(
-                  hintText: 'Tìm mã bàn',
-                  prefixIcon: Icon(Icons.search),
+              TableSummaryLine(
+                occupied: counts['Occupied'] ?? 0,
+                available: counts['Available'] ?? 0,
+                other: counts['OutOfService'] ?? 0,
+                otherLabel: 'Ngừng phục vụ',
+              ),
+              const SizedBox(height: 10),
+              if (_areaId == null && _status == null && _query.isEmpty)
+                TakeawayAreaSection(
+                  orders: const [],
+                  countsKnown: widget.takeawaySummary?.readyOrdersKnown == true,
+                  orderCount: widget.takeawaySummary?.activeOrders,
+                  readyCount: widget.takeawaySummary?.readyOrders,
+                  onView: widget.onTakeaway,
+                  onCreate: widget.onCreateTakeaway,
                 ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Tất cả khu vực'),
-                      selected: _areaId == null,
-                      onSelected: (_) => setState(() => _areaId = null),
-                    ),
-                    for (final area in widget.areas)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: ChoiceChip(
-                          label: Text(area.name),
-                          selected: _areaId == area.id,
-                          onSelected: (_) => setState(() => _areaId = area.id),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final status in const <String?, String>{
-                    null: 'Tất cả',
-                    'Available': 'Trống',
-                    'Occupied': 'Có khách',
-                    'OutOfService': 'Ngừng phục vụ',
-                  }.entries)
-                    ChoiceChip(
-                      label: Text(status.value),
-                      selected: _status == status.key,
-                      onSelected: (_) => setState(() => _status = status.key),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'MANG VỀ',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 150,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TakeawayAreaCard(
-                        type: TakeawayAreaCardType.orders,
-                        countsKnown: false,
-                        onPressed: widget.onTakeaway,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TakeawayAreaCard(
-                        type: TakeawayAreaCardType.create,
-                        onPressed: widget.onCreateTakeaway,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               if (all.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Chi nhánh chưa có bàn. Không sử dụng dữ liệu bàn demo.',
-                  ),
-                ),
-              for (final area in widget.areas.where(
-                (a) => _areaId == null || a.id == _areaId,
-              ))
-                _area(area),
+                  child: Text('Chi nhánh chưa có bàn.'),
+                )
+              else if (!hasResults)
+                const TableEmptyState(),
+              for (final entry in visible.entries)
+                if (entry.value.isNotEmpty) _area(entry.value),
             ],
           ),
         ),
@@ -147,46 +142,35 @@ class _MainTableMapState extends State<MainTableMapView> {
     );
   }
 
-  Widget _area(MainTableArea area) {
-    final tables = area.tables
-        .where(
-          (t) =>
-              t.code.toLowerCase().contains(_query) &&
-              (_status == null || _effectiveStatus(t) == _status),
+  Widget _area(List<MainDiningTable> tables) {
+    final byId = {for (final table in tables) table.id: table};
+    final presentations = tables
+        .map(
+          (t) => t.presentation(
+            session: widget.sessions
+                .where((s) => s.tableId == t.id)
+                .firstOrNull,
+          ),
         )
         .toList();
-    if (tables.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            '${area.name.toUpperCase()} · ${tables.length} bàn',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
-            ),
-          ),
-        ),
-        CompactTableGrid(
-          itemCount: tables.length,
-          itemBuilder: (_, index) {
-            final table = tables[index];
-            final session = widget.sessions
-                .where((s) => s.tableId == table.id)
-                .firstOrNull;
-            return TableCard(
-              compact: true,
-              table: table.presentation(session: session),
-              statusLabel: !table.canOrder ? table.statusLabel : null,
-              actionLabel: table.canOrder ? 'Chi tiết' : 'Không nhận đơn',
-              actionEnabled: table.canOrder,
-              onAction: () => widget.onTable(table),
-            );
-          },
-        ),
-      ],
+    return TableAreaSection(
+      area: TableArea.groundFloor,
+      tables: presentations,
+      showRange: false,
+      hasOperationalBadges: false,
+      operationalStatusFor: (_) => null,
+      onTableAction: (table) => widget.onTable(byId[table.id]!),
+      cardBuilder: (presentation) {
+        final table = byId[presentation.id]!;
+        return TableCard(
+          compact: true,
+          table: presentation,
+          statusLabel: !table.canOrder ? table.statusLabel : null,
+          actionLabel: table.canOrder ? 'Chi tiết' : 'Không nhận đơn',
+          actionEnabled: table.canOrder,
+          onAction: () => widget.onTable(table),
+        );
+      },
     );
   }
 }

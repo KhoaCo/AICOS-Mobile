@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import 'table_filter_controls.dart';
 
 class TableFilters extends StatelessWidget {
   const TableFilters({
@@ -92,23 +93,23 @@ class TableFilters extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _HorizontalFilters(
+          TableFilterRow(
             children: [
-              _FilterChip(
+              TableFilterChip(
                 label: 'Tất cả ($total)',
                 selected: selectedArea == null && !takeawaySelected,
                 strong: true,
                 onTap: () => onAreaChanged(null),
               ),
               for (final area in TableArea.values)
-                _FilterChip(
+                TableFilterChip(
                   label: '${area.label} (${areaCounts[area] ?? 0})',
                   selected: !takeawaySelected && selectedArea == area,
                   strong: true,
                   onTap: () => onAreaChanged(area),
                 ),
               if (showTakeaway)
-                _FilterChip(
+                TableFilterChip(
                   label: 'Mang về ($takeawayCount)',
                   selected: takeawaySelected,
                   strong: true,
@@ -118,7 +119,7 @@ class TableFilters extends StatelessWidget {
           ),
           if (!takeawaySelected) ...[
             const SizedBox(height: 7),
-            _HorizontalFilters(
+            TableFilterRow(
               leading: const Padding(
                 padding: EdgeInsets.only(right: 2),
                 child: Text(
@@ -127,13 +128,13 @@ class TableFilters extends StatelessWidget {
                 ),
               ),
               children: [
-                _FilterChip(
+                TableFilterChip(
                   label: 'Tất cả',
                   selected: selectedStatus == null,
                   onTap: () => onStatusChanged(null),
                 ),
                 for (final status in TableStatus.values)
-                  _FilterChip(
+                  TableFilterChip(
                     label: '${status.label} (${statusCounts[status] ?? 0})',
                     selected: selectedStatus == status,
                     dotColor: _statusColor(status),
@@ -142,7 +143,7 @@ class TableFilters extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 7),
-            _HorizontalFilters(
+            TableFilterRow(
               leading: const Padding(
                 padding: EdgeInsets.only(right: 2),
                 child: Text(
@@ -151,13 +152,13 @@ class TableFilters extends StatelessWidget {
                 ),
               ),
               children: [
-                _FilterChip(
+                TableFilterChip(
                   label: 'Tất cả',
                   selected: selectedOperationalStatus == null,
                   onTap: () => onOperationalStatusChanged(null),
                 ),
                 for (final status in TableOperationalStatus.values)
-                  _FilterChip(
+                  TableFilterChip(
                     label:
                         '${status.label} (${operationalStatusCounts[status] ?? 0})',
                     selected: selectedOperationalStatus == status,
@@ -187,99 +188,4 @@ class TableFilters extends StatelessWidget {
         TableOperationalStatus.paid => const Color(0xFF15803D),
         TableOperationalStatus.changeRequest => const Color(0xFFB91C1C),
       };
-}
-
-class _HorizontalFilters extends StatelessWidget {
-  const _HorizontalFilters({required this.children, this.leading});
-
-  final List<Widget> children;
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            ?leading,
-            for (var index = 0; index < children.length; index++) ...[
-              if (index > 0) const SizedBox(width: 6),
-              children[index],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.strong = false,
-    this.dotColor,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool strong;
-  final Color? dotColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final selectedBackground = strong
-        ? AppColors.primary
-        : AppColors.primaryFixed;
-    final selectedForeground = strong ? Colors.white : AppColors.primary;
-    return Material(
-      color: selected
-          ? selectedBackground
-          : strong
-          ? AppColors.surfaceContainer
-          : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(strong ? 8 : 999),
-        side: strong
-            ? BorderSide.none
-            : BorderSide(
-                color: selected
-                    ? const Color(0xFFEABDA0)
-                    : AppColors.surfaceContainerHighest,
-              ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(strong ? 8 : 999),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: strong ? 12 : 10,
-            vertical: strong ? 7 : 5,
-          ),
-          child: Row(
-            children: [
-              if (dotColor != null) ...[
-                CircleAvatar(radius: 3.5, backgroundColor: dotColor),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected
-                      ? selectedForeground
-                      : AppColors.onSurfaceVariant,
-                  fontSize: strong ? 12 : 11,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

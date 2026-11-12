@@ -11,11 +11,16 @@ class TakeawayAreaSection extends StatelessWidget {
     required this.orders,
     required this.onView,
     required this.onCreate,
+    this.countsKnown = true,
+    this.orderCount,
+    this.readyCount,
     super.key,
   });
 
   final List<TakeawayOrder> orders;
   final VoidCallback onView;
+  final bool countsKnown;
+  final int? orderCount, readyCount;
   final VoidCallback onCreate;
 
   @override
@@ -47,7 +52,9 @@ class TakeawayAreaSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${orders.length} đơn',
+                  countsKnown
+                      ? '${orderCount ?? orders.length} đơn'
+                      : 'Chưa có số liệu',
                   style: const TextStyle(
                     color: AppColors.outline,
                     fontSize: 10,
@@ -59,15 +66,23 @@ class TakeawayAreaSection extends StatelessWidget {
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
+            crossAxisCount:
+                MediaQuery.textScalerOf(context).scale(14) > 14 * 1.2 ? 1 : 2,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            mainAxisExtent: 146,
+            mainAxisExtent:
+                146 +
+                (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(
+                      0,
+                      3,
+                    ) *
+                    64,
             children: [
               TakeawayAreaCard(
                 type: TakeawayAreaCardType.orders,
-                orderCount: orders.length,
-                readyCount: readyCount,
+                orderCount: orderCount ?? orders.length,
+                countsKnown: countsKnown,
+                readyCount: this.readyCount ?? readyCount,
                 onPressed: onView,
               ),
               TakeawayAreaCard(

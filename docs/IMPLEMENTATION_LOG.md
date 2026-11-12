@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-13 — Sơ đồ bàn API dùng UI Demo
+
+- Dùng chung header, filter controls, summary, khu vực/card bàn, Mang về và empty state; giữ Demo Mode. Khu vực lấy ID/tên thực từ API; đổi chi nhánh reset filter. Giữ các callback mở bàn/tạo đơn hiện có.
+- Tách `main_table_filters.dart`, `table_filter_controls.dart`, `main_takeaway_summary.dart`; cập nhật map, shared section/summary/takeaway, repository/controller và staff screen. Xem [TABLE_MAP_UI_PARITY.md](TABLE_MAP_UI_PARITY.md).
+- Backend Ordering bổ sung GET `orders/staff/takeaway-summary`: tenant/branch-scoped, đếm toàn chi nhánh, không lấy từ trang đầu. Chưa deploy; runtime cũ 404 hiển thị chưa có số liệu. Bộ lọc vận hành chưa có dữ liệu theo bàn được khóa, không suy diễn Payment/Serving.
+- Đã sửa lỗi nested horizontal row gây constraints không hữu hạn và summary/card Mang về tràn khi tăng chữ. Kiểm tra 360/393/430px, chữ 1.4x, filter/search/reset chi nhánh, response sai chi nhánh và fallback 404.
+- Formatter đã chạy; Flutter **202 PASS / 0 FAIL**, analyzer **0 issues**. Backend safe regression **488 PASS**, gồm 4 test summary TestServer/InMemory; không tính các lớp opt-in PostgreSQL/Redis bị loại khỏi lượt chạy là PASS. Chưa device/runtime E2E.
+- Không chạy migration, thay đổi database, deploy hoặc sửa nghiệp vụ Payment/Bill. Source runtime đầy đủ còn phụ thuộc schema Cup chưa rollout; không thay image hotfix hiện tại trong task này. Sau khi hoàn tất, người dùng yêu cầu commit/push cả Mobile và Backend; Mobile giữ nhánh main, Backend giữ nhánh be/mobile-staff-operations-20261112. Kết quả remote được xác minh và báo riêng sau push.
+
 ## 2026-11-12 — UI parity Chi tiết bàn và chuẩn bị commit/push theo yêu cầu
 
 - Dùng tiếp TableDetailScreen/widget Demo chung; sửa branch label đúng tên thực, không dùng khu vực thay chi nhánh. Hiển thị trạng thái Ngừng phục vụ đúng nguồn, dữ liệu nhân viên thiếu ghi Chưa có dữ liệu.
