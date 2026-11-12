@@ -49,6 +49,29 @@ class MainTableDetailRepository extends ChangeNotifier
       final names = await source.actors.names(
         rounds.map((r) => r['cashierId']).whereType<String>(),
       );
+      final metadata = <String, MainOrder>{};
+      // Optional notes are absent in older session-bill DTOs. Bound concurrent reads.
+      for (var i = 0; i < rounds.length; i += 5) {
+        await Future.wait(
+          rounds.skip(i).take(5).map((round) async {
+            try {
+              final order = await source.order(
+                round['orderId'] as String,
+                resolveActor: false,
+              );
+              if (order.tableId == diningTable.id &&
+                  (order.branchId == null ||
+                      order.branchId == diningTable.branchId)) {
+                metadata[order.id] = order;
+              }
+            } on SessionExpiredException {
+              rethrow;
+            } catch (_) {
+              /* Optional metadata must not hide the actual table/session. */
+            }
+          }),
+        );
+      }
       if (_disposed) return;
       diningTable = currentTable;
       sessionId = session?.id;
@@ -119,7 +142,7 @@ class MainTableDetailRepository extends ChangeNotifier
       }).toList();
       _table = diningTable
           .presentation(session: session)
-          .copyWith(orders: orders);
+          .copyWith(orders: orders, guestCount: _guestCount(rounds, metadata));
       total = bill == null ? null : money(bill['total']);
       due = bill == null ? null : money(bill['due']);
     } on SessionExpiredException {
@@ -136,6 +159,29 @@ class MainTableDetailRepository extends ChangeNotifier
         notifyListeners();
       }
     }
+  }
+
+  static int _guestCount(
+    List<JsonObject> rounds,
+    Map<String, MainOrder> metadata,
+  ) {
+    final newest = [...rounds]
+      ..sort(
+        (a, b) => DateTime.parse(
+          b['createdAtUtc'] as String,
+        ).compareTo(DateTime.parse(a['createdAtUtc'] as String)),
+      );
+    for (final round in newest) {
+      if ({'Cancelled', 'NoShow', 'Unfulfillable'}.contains(round['status'])) {
+        continue;
+      }
+      final note = metadata[round['orderId']]?.note;
+      final match = RegExp(
+        r'^Số khách thông báo: ([1-9][0-9]*)$',
+      ).firstMatch(note?.trim() ?? '');
+      if (match != null) return int.tryParse(match.group(1)!) ?? 0;
+    }
+    return 0; // Capacity is never substituted for the actual number of guests.
   }
 
   @override

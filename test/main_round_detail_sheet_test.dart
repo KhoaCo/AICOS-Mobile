@@ -105,11 +105,14 @@ void main() {
       expect(find.byType(OrderDetailSheet), findsOneWidget);
       expect(find.text('Chi tiết BK-001'), findsOneWidget);
       expect(find.byType(MainOrderDetailScreen), findsNothing);
-      expect(orderReads, 0);
+      expect(
+        orderReads,
+        1,
+      ); // Optional persisted guest note for the table header.
       await tester.tap(find.text('Mở xử lý đơn hàng'));
       await tester.pumpAndSettle();
       expect(find.byType(MainOrderDetailScreen), findsOneWidget);
-      expect(orderReads, 1);
+      expect(orderReads, 2);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

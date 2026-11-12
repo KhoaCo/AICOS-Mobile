@@ -14,6 +14,8 @@ class MainTableFilters extends StatelessWidget {
     required this.onSearch,
     required this.onArea,
     required this.onStatus,
+    this.takeawaySelected = false,
+    this.onTakeaway,
     super.key,
   });
   final TextEditingController searchController;
@@ -22,6 +24,8 @@ class MainTableFilters extends StatelessWidget {
   final Map<String, int> counts;
   final ValueChanged<String> onSearch;
   final ValueChanged<String?> onArea, onStatus;
+  final bool takeawaySelected;
+  final VoidCallback? onTakeaway;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -40,7 +44,9 @@ class MainTableFilters extends StatelessWidget {
             textCapitalization: TextCapitalization.characters,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Tìm số bàn: S01, L02, B03...',
+              hintText: takeawaySelected
+                  ? 'Tìm MV hoặc mã đơn mang về...'
+                  : 'Tìm số bàn: S01, L02, B03...',
               hintStyle: const TextStyle(
                 color: AppColors.outline,
                 fontSize: 12,
@@ -76,7 +82,7 @@ class MainTableFilters extends StatelessWidget {
             TableFilterChip(
               label:
                   'Tất cả (${areas.fold<int>(0, (n, a) => n + a.tables.length)})',
-              selected: areaId == null,
+              selected: areaId == null && !takeawaySelected,
               strong: true,
               onTap: () => onArea(null),
             ),
@@ -87,61 +93,69 @@ class MainTableFilters extends StatelessWidget {
                 strong: true,
                 onTap: () => onArea(area.id),
               ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        TableFilterRow(
-          leading: const Padding(
-            padding: EdgeInsets.only(right: 2),
-            child: Text(
-              'Lọc:',
-              style: TextStyle(color: AppColors.outline, fontSize: 11),
-            ),
-          ),
-          children: [
             TableFilterChip(
-              label: 'Tất cả',
-              selected: status == null,
-              onTap: () => onStatus(null),
+              label: 'Mang về',
+              selected: takeawaySelected,
+              strong: true,
+              onTap: onTakeaway,
             ),
-            for (final entry in const {
-              'Available': 'Trống',
-              'Occupied': 'Có khách',
-              'OutOfService': 'Ngừng phục vụ',
-            }.entries)
+          ],
+        ),
+        if (!takeawaySelected) ...[
+          const SizedBox(height: 7),
+          TableFilterRow(
+            leading: const Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: Text(
+                'Lọc:',
+                style: TextStyle(color: AppColors.outline, fontSize: 11),
+              ),
+            ),
+            children: [
               TableFilterChip(
-                label: '${entry.value} (${counts[entry.key] ?? 0})',
-                selected: status == entry.key,
-                dotColor: entry.key == 'Available'
-                    ? AppColors.tertiary
-                    : entry.key == 'Occupied'
-                    ? AppColors.secondary
-                    : AppColors.outline,
-                onTap: () => onStatus(entry.key),
+                label: 'Tất cả',
+                selected: status == null,
+                onTap: () => onStatus(null),
               ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        TableFilterRow(
-          leading: const Padding(
-            padding: EdgeInsets.only(right: 2),
-            child: Text(
-              'Vận hành:',
-              style: TextStyle(color: AppColors.outline, fontSize: 11),
-            ),
-          ),
-          children: [
-            for (final state in TableOperationalStatus.values)
-              Tooltip(
-                message: 'Chưa có dữ liệu trạng thái vận hành theo bàn.',
-                child: TableFilterChip(
-                  label: state.label,
-                  selected: false,
-                  onTap: null,
+              for (final entry in const {
+                'Available': 'Trống',
+                'Occupied': 'Có khách',
+                'OutOfService': 'Ngừng phục vụ',
+              }.entries)
+                TableFilterChip(
+                  label: '${entry.value} (${counts[entry.key] ?? 0})',
+                  selected: status == entry.key,
+                  dotColor: entry.key == 'Available'
+                      ? AppColors.tertiary
+                      : entry.key == 'Occupied'
+                      ? AppColors.secondary
+                      : AppColors.outline,
+                  onTap: () => onStatus(entry.key),
                 ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          TableFilterRow(
+            leading: const Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: Text(
+                'Vận hành:',
+                style: TextStyle(color: AppColors.outline, fontSize: 11),
               ),
-          ],
-        ),
+            ),
+            children: [
+              for (final state in TableOperationalStatus.values)
+                Tooltip(
+                  message: 'Chưa có dữ liệu trạng thái vận hành theo bàn.',
+                  child: TableFilterChip(
+                    label: state.label,
+                    selected: false,
+                    onTap: null,
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     ),
   );

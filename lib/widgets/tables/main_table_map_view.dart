@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/main_operations.dart';
 import '../../models/main_takeaway_summary.dart';
+import '../../models/takeaway_map_entry.dart';
 import '../../models/table_model.dart';
 import 'main_table_filters.dart';
 import 'table_area_section.dart';
@@ -8,7 +9,7 @@ import 'table_card.dart';
 import 'table_empty_state.dart';
 import 'table_screen_header.dart';
 import 'table_summary.dart';
-import 'takeaway_sections.dart';
+import 'takeaway_map_section.dart';
 
 /// Demo presentation widgets with branch-scoped API data, never Demo mutations.
 class MainTableMapView extends StatefulWidget {
@@ -21,6 +22,13 @@ class MainTableMapView extends StatefulWidget {
     required this.onCreateTakeaway,
     this.branchId,
     this.takeawaySummary,
+    this.takeawayOrders = const [],
+    this.takeawayError,
+    this.takeawayLoading = false,
+    this.onTakeawayOrder,
+    this.onRetryTakeaway,
+    this.onMoreTakeaway,
+    this.onCreateTakeawayOrder,
     super.key,
   });
   final List<MainTableArea> areas;
@@ -28,6 +36,12 @@ class MainTableMapView extends StatefulWidget {
   final String branchName;
   final String? branchId;
   final MainTakeawaySummary? takeawaySummary;
+  final List<MainOrder> takeawayOrders;
+  final String? takeawayError;
+  final bool takeawayLoading;
+  final ValueChanged<MainOrder>? onTakeawayOrder;
+  final VoidCallback? onRetryTakeaway, onMoreTakeaway;
+  final Future<String?> Function()? onCreateTakeawayOrder;
   final ValueChanged<MainDiningTable> onTable;
   final VoidCallback onTakeaway, onCreateTakeaway;
   @override
@@ -38,6 +52,7 @@ class _MainTableMapState extends State<MainTableMapView> {
   final _search = TextEditingController();
   String _query = '';
   String? _areaId, _status;
+  bool _takeawaySelected = false;
 
   @override
   void dispose() {
@@ -54,6 +69,7 @@ class _MainTableMapState extends State<MainTableMapView> {
       _search.clear();
       _areaId = null;
       _status = null;
+      _takeawaySelected = false;
     } else if (_areaId != null && !widget.areas.any((a) => a.id == _areaId)) {
       _areaId = null;
     }
@@ -87,6 +103,15 @@ class _MainTableMapState extends State<MainTableMapView> {
             .toList(),
     };
     final hasResults = visible.values.any((tables) => tables.isNotEmpty);
+    final activeTakeaway = widget.takeawayOrders
+        .where(
+          (o) =>
+              o.type == 'Takeaway' &&
+              !o.isVoid &&
+              o.deliveredAt == null &&
+              {'Pending', 'Confirmed', 'Preparing', 'Ready'}.contains(o.status),
+        )
+        .toList();
     return Column(
       children: [
         TableScreenHeader(
@@ -101,40 +126,67 @@ class _MainTableMapState extends State<MainTableMapView> {
           areaId: _areaId,
           status: _status,
           counts: counts,
+          takeawaySelected: _takeawaySelected,
+          onTakeaway: () => setState(() {
+            _takeawaySelected = true;
+            _areaId = null;
+            _status = null;
+            _query = '';
+            _search.clear();
+          }),
           onSearch: (value) =>
               setState(() => _query = value.trim().toLowerCase()),
-          onArea: (id) => setState(() => _areaId = id),
+          onArea: (id) => setState(() {
+            _areaId = id;
+            _takeawaySelected = false;
+          }),
           onStatus: (status) => setState(() => _status = status),
         ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
             children: [
-              TableSummaryLine(
-                occupied: counts['Occupied'] ?? 0,
-                available: counts['Available'] ?? 0,
-                other: counts['OutOfService'] ?? 0,
-                otherLabel: 'Ngừng phục vụ',
-              ),
-              const SizedBox(height: 10),
-              if (_areaId == null && _status == null && _query.isEmpty)
-                TakeawayAreaSection(
-                  orders: const [],
-                  countsKnown: widget.takeawaySummary?.readyOrdersKnown == true,
-                  orderCount: widget.takeawaySummary?.activeOrders,
-                  readyCount: widget.takeawaySummary?.readyOrders,
-                  onView: widget.onTakeaway,
-                  onCreate: widget.onCreateTakeaway,
+              if (!_takeawaySelected)
+                TableSummaryLine(
+                  occupied: counts['Occupied'] ?? 0,
+                  available: counts['Available'] ?? 0,
+                  other: counts['OutOfService'] ?? 0,
+                  otherLabel: 'Ngừng phục vụ',
                 ),
-              if (all.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text('Chi nhánh chưa có bàn.'),
-                )
-              else if (!hasResults)
-                const TableEmptyState(),
-              for (final entry in visible.entries)
-                if (entry.value.isNotEmpty) _area(entry.value),
+              const SizedBox(height: 10),
+              if (_takeawaySelected)
+                TakeawayMapSection(
+                  key: ValueKey(
+                    'takeaway-${widget.branchId ?? widget.branchName}',
+                  ),
+                  orders: activeTakeaway.map(TakeawayMapEntry.main).toList(),
+                  query: _takeawaySelected ? _query : '',
+                  error: widget.takeawayError,
+                  loading: widget.takeawayLoading,
+                  onRetry: widget.onRetryTakeaway,
+                  onMore: widget.onMoreTakeaway,
+                  onOrder: (id) {
+                    final order = activeTakeaway.firstWhere((o) => o.id == id);
+                    if (widget.onTakeawayOrder != null) {
+                      widget.onTakeawayOrder!(order);
+                    } else {
+                      widget.onTakeaway();
+                    }
+                  },
+                  onCreate: widget.onCreateTakeaway,
+                  onCreateOrder: widget.onCreateTakeawayOrder,
+                ),
+              if (!_takeawaySelected) ...[
+                if (all.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text('Chi nhánh chưa có bàn.'),
+                  )
+                else if (!hasResults)
+                  const TableEmptyState(),
+                for (final entry in visible.entries)
+                  if (entry.value.isNotEmpty) _area(entry.value),
+              ],
             ],
           ),
         ),
@@ -166,7 +218,11 @@ class _MainTableMapState extends State<MainTableMapView> {
           compact: true,
           table: presentation,
           statusLabel: !table.canOrder ? table.statusLabel : null,
-          actionLabel: table.canOrder ? 'Chi tiết' : 'Không nhận đơn',
+          actionLabel: !table.canOrder
+              ? 'Không nhận đơn'
+              : _effectiveStatus(table) == 'Available'
+              ? '+ Tạo đơn'
+              : 'Chi tiết',
           actionEnabled: table.canOrder,
           onAction: () => widget.onTable(table),
         );

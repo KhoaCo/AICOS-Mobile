@@ -63,13 +63,14 @@ class _MainStaffState extends State<MainStaffScreen> {
     if (index != 4) _state.load(index);
   }
 
-  Future<void> _create([MainDiningTable? table]) async {
+  Future<String?> _create([MainDiningTable? table]) async {
     if (_state.user?.canOperateCounter != true) {
       _message('Vai trò hiện tại chỉ được theo dõi và xử lý pha chế.');
-      return;
+      return null;
     }
     final branch = _state.branchId;
-    if (branch == null) return;
+    if (branch == null) return null;
+    String? createdId;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -77,13 +78,22 @@ class _MainStaffState extends State<MainStaffScreen> {
           repository: _state.repository,
           branchId: branch,
           table: table,
+          onOrderCreated: (order) => createdId = order.id,
         ),
       ),
     );
     if (mounted) await _state.load(_index);
+    return createdId;
   }
 
   Future<void> _table(MainDiningTable table) async {
+    final hasSession = _state.sessions.any(
+      (session) => session.tableId == table.id,
+    );
+    if (table.status == 'Available' && !hasSession) {
+      await _create(table);
+      return;
+    }
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -277,6 +287,13 @@ class _MainStaffState extends State<MainStaffScreen> {
       onTable: _table,
     ),
     1 => MainTableMapView(
+      onCreateTakeawayOrder: () => _create(),
+      takeawayOrders: _state.takeawayOrders,
+      takeawayError: _state.takeawayError,
+      takeawayLoading: _state.busy || _state.takeawayLoading,
+      onTakeawayOrder: _order,
+      onRetryTakeaway: () => _state.load(1),
+      onMoreTakeaway: _state.takeawayHasMore ? _state.loadMoreTakeaway : null,
       takeawaySummary: _state.takeawaySummary,
       branchId: _state.branchId,
       areas: _state.areas,

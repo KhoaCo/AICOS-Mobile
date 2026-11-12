@@ -40,6 +40,7 @@ class CreateOrderScreen extends StatefulWidget {
     this.branchId,
     this.catalog,
     this.expectedSessionId,
+    this.onMainOrderCreated,
     super.key,
   });
 
@@ -51,6 +52,7 @@ class CreateOrderScreen extends StatefulWidget {
       mainTable = null,
       branchId = null,
       expectedSessionId = null,
+      onMainOrderCreated = null,
       catalog = null;
 
   factory CreateOrderScreen.main({
@@ -58,12 +60,14 @@ class CreateOrderScreen extends StatefulWidget {
     required String branchId,
     MainDiningTable? table,
     String? expectedSessionId,
+    ValueChanged<MainOrder>? onOrderCreated,
   }) => CreateOrderScreen(
     tableCode: table?.code,
     initialTable: table?.presentation(),
     mainOperations: repository,
     mainTable: table,
     expectedSessionId: expectedSessionId,
+    onMainOrderCreated: onOrderCreated,
     branchId: branchId,
     catalog: MainProductCatalogRepository(repository.identity, branchId),
   );
@@ -76,6 +80,7 @@ class CreateOrderScreen extends StatefulWidget {
   final String? branchId;
   final ProductCatalogRepository? catalog;
   final String? expectedSessionId;
+  final ValueChanged<MainOrder>? onMainOrderCreated;
 
   @override
   State<CreateOrderScreen> createState() => _CreateOrderScreenState();
@@ -442,6 +447,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             customerName: _customerName,
             items: items,
           );
+          widget.onMainOrderCreated?.call(order);
           if (mounted) _controller.clearCart();
           _requestIdentity.clear();
           _drafts.delete(_draftKey);

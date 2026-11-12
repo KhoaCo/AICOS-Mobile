@@ -1,5 +1,7 @@
 # Sơ đồ bàn — đồng bộ Demo/API, 2026-11-13
 
+> Cập nhật tiếp theo theo yêu cầu mới: thay hai card Mang về tổng hợp bằng lưới mỗi đơn một ô MVxx; bàn Available chưa có session mở thẳng tạo đơn. Xem [TAKEAWAY_ORDER_GRID.md](TAKEAWAY_ORDER_GRID.md). Nội dung bên dưới lưu lại mốc parity trước thay đổi này.
+
 ## Đã làm
 
 - API map dùng chung header, summary, section khu vực, card bàn, Mang về và empty state với Demo. Tách filter controls dùng lại; giữ màu/font hiện tại.

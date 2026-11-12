@@ -112,16 +112,6 @@ class _TableScreenState extends State<TableScreen> {
     }).toList();
   }
 
-  List<TakeawayOrder> get _filteredTakeawayOrders {
-    final query = _query.trim().toLowerCase();
-    return _takeawayRepository.orders.where((order) {
-      return query.isEmpty ||
-          order.code.toLowerCase().contains(query) ||
-          order.customerName.toLowerCase().contains(query) ||
-          order.pickupCode.toLowerCase().contains(query);
-    }).toList();
-  }
-
   Map<TableArea, int> get _areaCounts => {
     for (final area in TableArea.values)
       area: _repository.tables.where((table) => table.area == area).length,
@@ -202,22 +192,16 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  void _createTakeawayOrder() {
-    Navigator.push<void>(
+  Future<String?> _createTakeawayOrder() async {
+    final before = _takeawayRepository.orders.map((o) => o.code).toSet();
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => const CreateOrderScreen.takeaway()),
     );
-  }
-
-  void _openTakeawayArea() {
-    _searchController.clear();
-    setState(() {
-      _takeawaySelected = true;
-      _selectedArea = null;
-      _selectedStatus = null;
-      _selectedOperationalStatus = null;
-      _query = '';
-    });
+    return _takeawayRepository.orders
+        .where((o) => !before.contains(o.code))
+        .firstOrNull
+        ?.code;
   }
 
   Future<void> _confirmCleaning(TableModel table) async {
@@ -271,7 +255,6 @@ class _TableScreenState extends State<TableScreen> {
   @override
   Widget build(BuildContext context) {
     final filteredTables = _filteredTables;
-    final filteredTakeawayOrders = _filteredTakeawayOrders;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -327,9 +310,7 @@ class _TableScreenState extends State<TableScreen> {
                       message: _repository.loadError!,
                       onRetry: _loadTables,
                     )
-                  : (_takeawaySelected
-                        ? filteredTakeawayOrders.isEmpty
-                        : filteredTables.isEmpty)
+                  : (!_takeawaySelected && filteredTables.isEmpty)
                   ? TableEmptyState(takeaway: _takeawaySelected)
                   : SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
@@ -342,23 +323,15 @@ class _TableScreenState extends State<TableScreen> {
                         children: [
                           if (_takeawaySelected)
                             TakeawayOrderSection(
-                              orders: filteredTakeawayOrders,
+                              onCreateOrder: _createTakeawayOrder,
+                              orders: _takeawayRepository.orders,
+                              query: _query,
                               onView: _showTakeawayDetails,
                               onCreate: _createTakeawayOrder,
                             )
                           else ...[
                             TableSummary(repository: _repository),
                             const SizedBox(height: 10),
-                            if (_supportsOrderWorkflows &&
-                                _selectedArea == null &&
-                                _selectedStatus == null &&
-                                _selectedOperationalStatus == null &&
-                                _query.trim().isEmpty)
-                              TakeawayAreaSection(
-                                orders: _takeawayRepository.orders,
-                                onView: _openTakeawayArea,
-                                onCreate: _createTakeawayOrder,
-                              ),
                             for (final area in TableArea.values)
                               if (filteredTables.any(
                                 (table) => table.area == area,

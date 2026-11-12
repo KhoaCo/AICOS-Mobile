@@ -175,8 +175,8 @@ void main() {
       final size = tester.getSize(find.byType(TableCard));
       expect(size.height, 128);
       expect(size.width, lessThan(110));
-      await tester.ensureVisible(find.text('Chi tiết'));
-      await tester.tap(find.text('Chi tiết'));
+      await tester.ensureVisible(find.text('+ Tạo đơn'));
+      await tester.tap(find.text('+ Tạo đơn'));
       await tester.pumpAndSettle();
       expect(opened?.id, 'table-10');
       expect(tester.takeException(), isNull);

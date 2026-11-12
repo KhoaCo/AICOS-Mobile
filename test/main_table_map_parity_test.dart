@@ -5,7 +5,7 @@ import 'package:aicos_mobile/theme/app_theme.dart';
 import 'package:aicos_mobile/widgets/tables/main_table_map_view.dart';
 import 'package:aicos_mobile/widgets/tables/table_area_section.dart';
 import 'package:aicos_mobile/widgets/tables/table_empty_state.dart';
-import 'package:aicos_mobile/widgets/tables/takeaway_sections.dart';
+import 'package:aicos_mobile/widgets/tables/takeaway_map_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -61,7 +61,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(preview(textScale: 1.4));
     await tester.pumpAndSettle();
-    expect(find.byType(TakeawayAreaSection), findsOneWidget);
+    expect(find.byType(TakeawayMapSection), findsNothing);
     expect(tester.takeException(), isNull);
   });
   test(
@@ -144,14 +144,14 @@ void main() {
         });
         await tester.pumpWidget(preview(sessions: [session]));
         await tester.pumpAndSettle();
-        expect(find.byType(TakeawayAreaSection), findsOneWidget);
+        expect(find.byType(TakeawayMapSection), findsNothing);
         expect(find.byType(TableAreaSection), findsWidgets);
         expect(find.text('Có khách (1)'), findsOneWidget);
         await tester.ensureVisible(find.text('Có khách (1)'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Có khách (1)'));
         await tester.pumpAndSettle();
-        expect(find.byType(TakeawayAreaSection), findsNothing);
+        expect(find.byType(TakeawayMapSection), findsNothing);
         expect(find.text('S01'), findsOneWidget);
         expect(find.text('L01'), findsNothing);
         await tester.enterText(find.byType(TextField), 'L01');

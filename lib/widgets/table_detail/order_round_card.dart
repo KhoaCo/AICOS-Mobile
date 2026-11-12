@@ -164,6 +164,16 @@ class OrderRoundCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          if (order.orderedBy != null) ...[
+            Text(
+              'Người gọi: ${order.orderedBy}',
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           _StatusGroups(order: order, showBillingStatus: !readOnly),
           const Divider(height: 17, color: AppColors.outlineVariant),
           if (order.items.isEmpty)

@@ -146,12 +146,13 @@ class MainOperationsRepository {
     ).map(MainOrder.fromJson).toList();
   }
 
-  Future<MainOrder> order(String id) async {
+  Future<MainOrder> order(String id, {bool resolveActor = true}) async {
     final json = jsonObject(await _get('/api/v1/orders/$id'));
     if (json['id'] != id) {
       throw const FormatException('Đơn hàng trả về không khớp yêu cầu.');
     }
-    if (json['cashierId'] case final String cashier) {
+    if (resolveActor && json['cashierId'] is String) {
+      final cashier = json['cashierId'] as String;
       json['cashierName'] = (await actors.names([cashier]))[cashier];
     }
     return MainOrder.fromJson(json);

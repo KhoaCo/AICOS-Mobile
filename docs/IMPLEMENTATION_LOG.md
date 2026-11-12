@@ -1,5 +1,37 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-13 — Chốt 10 ô MV cố định và chuẩn bị commit/push theo yêu cầu
+
+- Người dùng thay lựa chọn mỗi đơn một ô bằng 10 ô cố định MV01–MV10. Tách TakeawaySlots và TakeawayEmptySlot; giữ card/lưới chung. Có đơn mở đúng ID, ô trống tạo đơn, hủy/lỗi không giả occupancy. Callback optional CreateOrderScreen chỉ trả ID sau submit thành công, giữ đúng ô đã chọn khi quay lại.
+- Đơn vượt 10 ô vẫn nằm trong mục Đơn mang về khác; không mất nút/chức năng xem. Vị trí là state giao diện, chưa đồng bộ giữa thiết bị hoặc lưu database, không phải 10 bàn Dine-in. Không tự release Kitchen Claim/custody.
+- Nhóm liên quan **44 PASS**, full regression **220 PASS / 0 FAIL**, analyzer **0 issues**, formatter/diff check sạch. 6 test slot mới đã nằm trong tổng 220. Chi tiết file/phạm vi: [TAKEAWAY_FIXED_SLOTS.md](TAKEAWAY_FIXED_SLOTS.md).
+- Người dùng yêu cầu commit/push cả phần đã hoàn tất. Phạm vi Mobile gồm các thay đổi khu Mang về, điều hướng bàn trống, Chi tiết bàn số khách/tên người gọi và tài liệu/test đang chờ; BE chỉ script thêm bàn và báo cáo readback thực tế. Không stage secrets/APK/evidence tạm, không deploy/migration hoặc force push.
+
+## 2026-11-13 — Bỏ Mang về khỏi Tất cả, bổ sung metadata Chi tiết bàn và thêm bàn thật
+
+- Theo yêu cầu tiếp theo: chỉ hiển thị ô MV khi chọn khu Mang về; bỏ block trùng khỏi Tất cả ở Demo/API, rút tiêu đề còn MANG VỀ. Dọn wrapper/helper không còn dùng.
+- Giữ TableDetailScreen và các card/sheet Demo chung. MainTableDetailRepository đọc optional Order.Note qua GET (batch tối đa 5 đồng thời) vì session-bill DTO runtime thiếu ghi chú. Parse chính xác Số khách thông báo: N của lượt hợp lệ mới nhất; không cộng qua các lượt, không thay bằng capacity. Hiển thị người gọi từ cashierId/Identity ngay trên card lượt, không giả người gọi là người được phân công phục vụ.
+- Backend không đổi API/schema. Theo xác nhận của người dùng “Mỗi chi nhánh thêm 10 bàn”, script mới AICOS-BE/scripts/Expand-LocalFloorPlan.ps1 đã preflight/apply/readback thật: 3 chi nhánh đều 30 → 40, tổng 120. Giữ IDs/QR/status/khu của bàn cũ; chạy lại preview missing=0. Chỉ tạo 30 bàn mới qua API và login/logout phiên quản trị, không sửa order/payment hoặc migration.
+- 5 test guest metadata mới; full Flutter **214 PASS / 0 FAIL**, analyzer **0 issues**. Đã formatter/diff check; test responsive Demo được mount mới mỗi width để không nhầm state chọn khu được giữ với lỗi sản phẩm. Không dùng test mock làm bằng chứng DB: kết quả 120 bàn là API readback riêng.
+- Tài liệu: [TABLE_DETAIL_GUEST_AND_TAKEAWAY_FOLLOWUP.md](TABLE_DETAIL_GUEST_AND_TAKEAWAY_FOLLOWUP.md); Backend docs/LOCAL_FLOOR_PLAN_40_TABLES.md. Đơn cũ chưa lưu note vẫn ghi chưa có dữ liệu. Chưa tự commit/push/deploy.
+- Cập nhật điện thoại: phiên attach cũ mất kết nối; thiết bị vẫn authorized và reverse 8081 giữ nguyên. Chạy lại run-local.ps1, assembleDebug PASS 33.5 giây, cài APK 12.1 giây, app mới khởi động trên CPH2333. Chưa tự đăng nhập/tạo đơn để nghiệm thu E2E; không coi startup debug là xác nhận đầy đủ UI sau đăng nhập.
+
+## 2026-11-13 — Chạy bản Sơ đồ bàn mới trên điện thoại thật
+
+- Theo yêu cầu chạy thử: phát hiện CPH2333 (506e58f8), Android 13; Gateway `/health/live` HTTP 200. Script `run-local.ps1` xác minh Gateway/Identity và ADB reverse 8081, chạy API Mode vào Backend hiện có.
+- Gradle assembleDebug PASS (68.3 giây), cài APK PASS, Flutter khởi động và kết nối VM Service. Log startup chưa thấy exception layout/crash; có skipped-frame warning lúc debug startup, chưa đánh giá hiệu năng release.
+- Giữ Flutter run để theo dõi, chưa tự đăng nhập hoặc tạo đơn/dữ liệu kiểm thử trên database đang dùng. Chưa xác nhận thủ công màn Bàn sau đăng nhập; không coi startup PASS là E2E luồng tạo đơn/Mang về PASS. Không restart Backend, migration, sửa Gradle, commit hoặc push.
+
+## 2026-11-13 — Mỗi đơn Mang về một ô, bàn trống mở tạo đơn
+
+- Theo lựa chọn người dùng: khu Mang về có các ô MV01/MV02…, mỗi ô đại diện một đơn thật đang xử lý. Bấm ô mở đúng đơn, nút cộng tạo đơn mới; có chip chọn khu và tìm nhãn MV/mã đơn. Demo/API dùng chung grid/card, giữ màu/font và khung bàn nhỏ. Mã MV là nhãn hiển thị, không tạo bàn hoặc mã nhận giả trong DB.
+- API map tải GET orders type=Takeaway phân trang 30 bản ghi, giữ state riêng với tab Đơn hàng. Có retry/load more, dedup/update ID, offset theo raw page, chặn phản hồi cũ sau logout/đổi branch. Không suy diễn readiness Cup từ Order.Status; trạng thái thiếu hiển thị đúng giới hạn.
+- Bàn Available chưa có session mở thẳng CreateOrderScreen.main, nút “+ Tạo đơn”; bàn có khách/session vẫn Chi tiết. Giữ RBAC, session/idempotency guard lúc gửi đơn. Mở màn hình không POST hoặc tạo session tự động.
+- File chính: `takeaway_map_entry.dart`, `takeaway_map_section.dart`, `takeaway_map_tile.dart`; controller MainStaff, router, map/filter, Demo TableScreen/takeaway_sections; xóa card tổng hợp `takeaway_area_card.dart` không còn dùng. Chi tiết: [TAKEAWAY_ORDER_GRID.md](TAKEAWAY_ORDER_GRID.md).
+- Regression toàn bộ Flutter **209 PASS / 0 FAIL**, 7 test mới đã nằm trong tổng 209; chạy riêng 7 PASS. Nhóm liên quan 51 PASS trước khi thêm guard async cuối. Kiểm tra 360/393/430px và text scale 1.4. Formatter/diff check sạch; sửa một lint braces trong test sau full run, analyzer cuối **0 issues**.
+- Lỗi trong quá trình: fixture bàn cũ cần đổi thành Occupied để tiếp tục kiểm tra Chi tiết; test bàn trống đặt đúng viewport điện thoại để tránh bấm dưới navigation; vị trí import mới được sửa trước khi full suite load test đó. Các assertion nghiệp vụ được giữ và chạy lại, không bỏ qua lỗi layout.
+- Test là widget/HTTP mock; chưa kiểm tra device/PostgreSQL E2E. Dùng API có sẵn, không sửa Backend/database/migration/Payment, không deploy hoặc commit/push.
+
 ## 2026-11-13 — Sơ đồ bàn API dùng UI Demo
 
 - Dùng chung header, filter controls, summary, khu vực/card bàn, Mang về và empty state; giữ Demo Mode. Khu vực lấy ID/tên thực từ API; đổi chi nhánh reset filter. Giữ các callback mở bàn/tạo đơn hiện có.

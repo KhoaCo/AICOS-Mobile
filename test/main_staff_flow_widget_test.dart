@@ -104,7 +104,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('Sân vườn phía Đông'), findsWidgets);
-        expect(find.text('MANG VỀ (NHẬN TẠI QUẦY)'), findsOneWidget);
+        expect(find.text('Mang về'), findsOneWidget);
+        expect(find.text('MANG VỀ'), findsNothing);
         expect(find.text('NGỪNG PHỤC VỤ'), findsOneWidget);
         expect(find.text('Dọn xong'), findsNothing);
         expect(tester.takeException(), isNull, reason: '$width');
@@ -133,9 +134,20 @@ void main() {
                 'name': 'Chi nhánh thử nghiệm',
               });
             }
-            if (path.endsWith('/floor-plan')) return jsonResponse(floorPlan());
+            if (path.endsWith('/floor-plan')) {
+              return jsonResponse({
+                ...floorPlan(),
+                'areas': [
+                  {
+                    'id': 'area-1',
+                    'name': 'Sân vườn phía Đông',
+                    'tables': [diningTable(status: 'Occupied')],
+                  },
+                ],
+              });
+            }
             if (path.endsWith('/dining-tables/table-1')) {
-              return jsonResponse(diningTable());
+              return jsonResponse(diningTable(status: 'Occupied'));
             }
             if (path.endsWith('/sessions')) return jsonResponse([]);
             if (path.endsWith('/menu')) return jsonResponse(menu());

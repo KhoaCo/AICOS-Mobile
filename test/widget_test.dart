@@ -402,14 +402,14 @@ void main() {
     await tester.tap(takeawayFilter);
     await tester.pumpAndSettle();
 
-    expect(find.text('ĐƠN MANG VỀ'), findsOneWidget);
+    expect(find.text('MANG VỀ'), findsOneWidget);
     expect(find.text('MV-901'), findsOneWidget);
     expect(find.text('MV-902'), findsOneWidget);
     expect(find.text('MV-903'), findsOneWidget);
-    expect(find.text('SẴN SÀNG'), findsOneWidget);
+    expect(find.text('Bar đã xong'), findsOneWidget);
     expect(find.textContaining('ghế'), findsNothing);
 
-    await tester.tap(find.text('Xem chi tiết đơn').first);
+    await tester.tap(find.byKey(const ValueKey('takeaway-order-MV-901')));
     await tester.pumpAndSettle();
     expect(find.text('Đơn mang về MV-901'), findsOneWidget);
     expect(find.textContaining('Mã nhận A12'), findsWidgets);
@@ -425,32 +425,36 @@ void main() {
 
     for (final width in [360.0, 393.0, 430.0]) {
       tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(const SizedBox.shrink());
       await _pumpAuthenticatedApp(tester, '/tables');
       await tester.pump();
-
-      expect(find.text('MANG VỀ (NHẬN TẠI QUẦY)'), findsOneWidget);
-      expect(find.byKey(const ValueKey('takeaway-area-view')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('takeaway-area-create')),
-        findsOneWidget,
-      );
+      expect(find.text('MANG VỀ'), findsNothing);
+      expect(find.text('MV01'), findsNothing);
+      await tester.ensureVisible(find.text('Mang về (3)'));
+      await tester.tap(find.text('Mang về (3)'));
+      await tester.pumpAndSettle();
+      expect(find.text('MANG VỀ'), findsOneWidget);
+      expect(find.text('MV01'), findsOneWidget);
+      expect(find.text('MV02'), findsOneWidget);
+      expect(find.text('MV03'), findsOneWidget);
+      expect(find.byTooltip('Tạo đơn mang về'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
 
-  testWidgets('opens takeaway list from the table-map area card', (
+  testWidgets('opens the selected takeaway order from its map tile', (
     tester,
   ) async {
     await _usePhoneViewport(tester);
     await _pumpAuthenticatedApp(tester, '/tables');
-
-    await tester.tap(find.byKey(const ValueKey('takeaway-area-view')));
+    await tester.ensureVisible(find.text('Mang về (3)'));
+    await tester.tap(find.text('Mang về (3)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('takeaway-order-MV-902')));
     await tester.pumpAndSettle();
 
-    expect(find.text('ĐƠN MANG VỀ'), findsOneWidget);
-    expect(find.text('MV-901'), findsOneWidget);
-    expect(find.text('MV-902'), findsOneWidget);
-    expect(find.text('MV-903'), findsOneWidget);
+    expect(find.text('Đơn mang về MV-902'), findsOneWidget);
+    expect(find.textContaining('Mã nhận A13'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -459,8 +463,10 @@ void main() {
   ) async {
     await _usePhoneViewport(tester);
     await _pumpAuthenticatedApp(tester, '/tables');
-
-    await tester.tap(find.byKey(const ValueKey('takeaway-area-create')));
+    await tester.ensureVisible(find.text('Mang về (3)'));
+    await tester.tap(find.text('Mang về (3)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tạo đơn mang về'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tạo đơn mang về'), findsOneWidget);
@@ -477,8 +483,8 @@ void main() {
     await tester.ensureVisible(find.text('Mang về (3)'));
     await tester.tap(find.text('Mang về (3)'));
     await tester.pumpAndSettle();
-    expect(find.text('Tạo đơn mang về · Nhận tại quầy'), findsOneWidget);
-    await tester.tap(find.text('Tạo đơn mang về · Nhận tại quầy'));
+    expect(find.byTooltip('Tạo đơn mang về'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tạo đơn mang về'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tạo đơn mang về'), findsOneWidget);

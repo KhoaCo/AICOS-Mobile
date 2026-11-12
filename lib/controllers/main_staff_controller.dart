@@ -15,6 +15,10 @@ class MainStaffController extends ChangeNotifier {
   List<MainTableArea> areas = [];
   List<MainTableSession> sessions = [];
   MainTakeawaySummary? takeawaySummary;
+  List<MainOrder> takeawayOrders = [];
+  String? takeawayError;
+  bool takeawayHasMore = false, takeawayLoading = false;
+  int _takeawayOffset = 0;
   List<MainOrder> orders = [];
   List<MainKitchenTicket> kitchen = [];
   List<JsonObject> notifications = [];
@@ -82,11 +86,15 @@ class MainStaffController extends ChangeNotifier {
     final version = ++_version;
     busy = true;
     error = null;
+    takeawayLoading = false;
     notifyListeners();
     try {
       if (tab == 0 || tab == 1) {
         final takeawayRead = tab == 1
             ? _capture(repository.takeawaySummary(branch))
+            : null;
+        final takeawayPage = tab == 1
+            ? _capture(repository.orders(branch, type: 'Takeaway'))
             : null;
         final result = await Future.wait<Object>([
           repository.floorPlan(branch),
@@ -102,6 +110,19 @@ class MainStaffController extends ChangeNotifier {
             throw summary.failure!;
           }
           takeawaySummary = summary.value;
+        }
+        if (takeawayPage != null) {
+          final result = await takeawayPage;
+          if (version != _version) return;
+          if (result.failure is SessionExpiredException) throw result.failure!;
+          takeawayError = result.failure == null
+              ? null
+              : 'Chưa tải được đơn mang về.';
+          if (result.value case final page?) {
+            takeawayOrders = page;
+            _takeawayOffset = page.length;
+            takeawayHasMore = page.length == 30;
+          }
         }
       } else if (tab == 2) {
         final offset = append ? orders.length : 0;
@@ -156,6 +177,36 @@ class MainStaffController extends ChangeNotifier {
     await load(2);
   }
 
+  Future<void> loadMoreTakeaway() async {
+    final branch = branchId;
+    if (branch == null || busy || takeawayLoading || !takeawayHasMore) return;
+    final version = _version;
+    takeawayLoading = true;
+    notifyListeners();
+    final result = await _capture(
+      repository.orders(branch, type: 'Takeaway', offset: _takeawayOffset),
+    );
+    if (version != _version) return;
+    takeawayLoading = false;
+    if (result.failure is SessionExpiredException) {
+      _failure(result.failure!);
+    } else {
+      takeawayError = result.failure == null
+          ? null
+          : 'Chưa tải được đơn mang về.';
+      if (result.value case final page?) {
+        _takeawayOffset += page.length;
+        takeawayHasMore = page.length == 30;
+        final byId = {for (final order in takeawayOrders) order.id: order};
+        for (final order in page) {
+          byId[order.id] = order;
+        }
+        takeawayOrders = byId.values.toList();
+      }
+    }
+    notifyListeners();
+  }
+
   Future<({T? value, Object? failure})> _capture<T>(Future<T> request) async {
     try {
       return (value: await request, failure: null);
@@ -178,6 +229,11 @@ class MainStaffController extends ChangeNotifier {
     areas = [];
     sessions = [];
     takeawaySummary = null;
+    takeawayOrders = [];
+    takeawayError = null;
+    takeawayHasMore = false;
+    takeawayLoading = false;
+    _takeawayOffset = 0;
     orders = [];
     kitchen = [];
     notifications = [];
