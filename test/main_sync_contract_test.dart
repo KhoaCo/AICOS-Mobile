@@ -87,6 +87,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('BK-001'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Chưa tải được kết quả đối soát'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.textContaining('Chưa tải được kết quả đối soát'),
         findsOneWidget,

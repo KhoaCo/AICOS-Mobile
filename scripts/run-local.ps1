@@ -52,8 +52,30 @@ $flutterSdk = Get-LocalSdk 'flutter.sdk'
 $flutter = if ($flutterSdk) { Join-Path $flutterSdk 'bin/flutter.bat' } else { (Get-Command flutter -ErrorAction Stop).Source }
 if (-not (Test-Path -LiteralPath $flutter)) { throw 'Flutter SDK was not found. Configure android/local.properties first.' }
 Push-Location $repository
+$portWatcher = $null
 try {
+    # Own this job only for the lifetime of this Flutter run. Never restart adb
+    # or change other ports; reconnecting USB can remove reverse mappings.
+    $portWatcher = Start-Job -ArgumentList $adb, $devices[0] -ScriptBlock {
+        param($adbPath, $serial)
+        while ($true) {
+            $deviceState = & $adbPath -s $serial get-state 2>$null
+            if ($LASTEXITCODE -eq 0 -and $deviceState -eq 'device') {
+                $mapping = & $adbPath -s $serial reverse --list 2>$null
+                if ($LASTEXITCODE -eq 0 -and -not ($mapping -match '\btcp:8081\s+tcp:8081\b')) {
+                    & $adbPath -s $serial reverse tcp:8081 tcp:8081 2>$null | Out-Null
+                }
+            }
+            Start-Sleep -Seconds 5
+        }
+    }
     & $flutter run -d $devices[0] '--dart-define=AICOS_MAIN_API=true' '--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081'
     $flutterExit = $LASTEXITCODE
-} finally { Pop-Location }
+} finally {
+    if ($null -ne $portWatcher) {
+        Stop-Job -Job $portWatcher -ErrorAction SilentlyContinue
+        Remove-Job -Job $portWatcher -Force -ErrorAction SilentlyContinue
+    }
+    Pop-Location
+}
 exit $flutterExit

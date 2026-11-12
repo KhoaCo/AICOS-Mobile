@@ -1,5 +1,6 @@
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
+import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
 import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
@@ -126,6 +127,9 @@ class MainOperationsRepository {
 
   Future<MainOrder> order(String id) async {
     final json = jsonObject(await _get('/api/v1/orders/$id'));
+    if (json['id'] != id) {
+      throw const FormatException('Đơn hàng trả về không khớp yêu cầu.');
+    }
     if (json['cashierId'] case final String cashier) {
       json['cashierName'] = (await actors.names([cashier]))[cashier];
     }
@@ -149,6 +153,37 @@ class MainOperationsRepository {
         if (actor != null) 'tableNumber': actor['tableNumber'],
       });
     }).toList();
+  }
+
+  Future<MainKitchenStickers> stickerPreview(String ticketId) async {
+    if (identity.user?.canPrepare != true) {
+      throw const AuthenticationException(
+        'Chỉ pha chế hoặc quản lý được xem tem.',
+      );
+    }
+    try {
+      final result = MainKitchenStickers.fromJson(
+        jsonObject(
+          await _get('/api/v1/kitchen/tickets/$ticketId/sticker-preview'),
+        ),
+      );
+      if (result.ticketId != ticketId) {
+        throw const FormatException('Phiếu tem không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if (error.statusCode == 404) {
+        throw const AuthenticationException(
+          'Chưa tìm thấy phiếu hoặc Backend chưa hỗ trợ xem tem chỉ đọc.',
+        );
+      }
+      if (error.statusCode == 409) {
+        throw const AuthenticationException(
+          'Phiếu cần kiểm tra phục hồi hoặc dữ liệu tem chưa đầy đủ. Vui lòng liên hệ quản lý.',
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<List<JsonObject>> payments(String orderId, String branchId) async =>

@@ -9,12 +9,14 @@ class MainKitchenTicketCard extends StatelessWidget {
     required this.ticket,
     required this.canPrepare,
     required this.onStatus,
+    this.onStickers,
     super.key,
   });
 
   final MainKitchenTicket ticket;
   final bool canPrepare;
   final ValueChanged<String> onStatus;
+  final VoidCallback? onStickers;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -31,6 +33,12 @@ class MainKitchenTicketCard extends StatelessWidget {
             '${ticket.tableCode == null ? (ticket.orderType == 'Takeaway' ? 'Mang về' : 'Loại phục vụ khác') : 'Bàn ${ticket.tableCode}'} · ${ticket.cups} món',
           ),
           Text(ticket.statusLabel),
+          if (canPrepare && onStickers != null)
+            TextButton.icon(
+              onPressed: onStickers,
+              icon: const Icon(Icons.label_outline),
+              label: const Text('Xem tem từng ly'),
+            ),
           Text(
             'Người gọi món: ${ticket.cashierName ?? 'Chưa xác minh được tên'}',
           ),

@@ -39,6 +39,8 @@ class MainOrderCard extends StatelessWidget {
               ],
             ),
             Text(order.serviceLabel),
+            if (order.fulfillmentMode == 'CupV1')
+              const Text('Phục vụ từng ly · Mở chi tiết để nhận / giao ly'),
             Text(mainTime(order.createdAt)),
             Text('${order.statusLabel} · ${order.paymentLabel}'),
             const SizedBox(height: 6),

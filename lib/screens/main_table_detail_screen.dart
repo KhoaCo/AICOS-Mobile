@@ -8,6 +8,8 @@ import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/billing/main_session_close_button.dart';
 import '../widgets/table_detail/table_detail_app_bar.dart';
 import '../widgets/table_detail/main_table_action_handler.dart';
+import '../widgets/table_detail/order_detail_sheet.dart';
+import '../theme/app_theme.dart';
 import 'create_order_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
@@ -17,10 +19,12 @@ class MainTableDetailScreen extends StatefulWidget {
   const MainTableDetailScreen({
     required this.table,
     required this.repository,
+    this.branchName,
     super.key,
   });
   final MainDiningTable table;
   final MainOperationsRepository repository;
+  final String? branchName;
   @override
   State<MainTableDetailScreen> createState() => _MainTableDetailState();
 }
@@ -34,7 +38,15 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
   @override
   Widget build(BuildContext context) => TableDetailScreen(
     tableCode: widget.table.code,
-    branchLabel: 'AICOS · ${widget.table.areaName}',
+    branchLabel: widget.branchName == null
+        ? 'AICOS Coffee'
+        : 'AICOS Coffee · ${widget.branchName}',
+    statusLabel: !_details.diningTable.canOrder
+        ? _details.diningTable.statusLabel
+        : null,
+    billActionLabel: widget.repository.identity.user?.canOperateCounter == true
+        ? 'Bill & thanh toán'
+        : 'Yêu cầu thanh toán',
     repository: _details,
     availableTableActions: {
       TableDetailMenuAction.moveTable,
@@ -71,16 +83,42 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
     onViewOrder: (order) async {
       final id = _details.orderIds[order.code];
       if (id == null) return;
-      await Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => MainOrderDetailScreen(
-            orderId: id,
-            branchId: widget.table.branchId,
-            repository: widget.repository,
-          ),
+      final index = _details.table.orders.indexWhere(
+        (round) => round.code == order.code,
+      );
+      if (index < 0) return;
+      var openOrder = false;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (sheetContext) => OrderDetailSheet(
+          roundNumber: index + 1,
+          order: order,
+          history: const [],
+          backendReadOnly: true,
+          onOpenOrder: () {
+            openOrder = true;
+            Navigator.pop(sheetContext);
+          },
         ),
       );
+      if (!context.mounted) return;
+      if (openOrder) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MainOrderDetailScreen(
+              orderId: id,
+              branchId: widget.table.branchId,
+              repository: widget.repository,
+            ),
+          ),
+        );
+      }
       if (!mounted) return;
       try {
         await _details.refresh();
@@ -100,7 +138,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
           dueOverride: _details.due,
           note: _details.total == null
               ? 'Chưa có phiên bàn. Không cộng đơn cũ thành bill mới.'
-              : 'Tổng và số tiền còn lại của phiên bàn. Mở chi tiết từng lượt để nhận tiền mặt. In bill và QR chưa được kết nối.',
+              : 'Xem chi tiết từng lượt để xử lý đơn hàng. In bill và thanh toán QR chưa được mở.',
         ),
         if (_details.sessionId != null &&
             widget.repository.identity.user?.canOperateCounter == true)

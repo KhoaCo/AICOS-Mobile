@@ -1,5 +1,11 @@
 # Staff Order phi thanh toán — tiến độ Phase A–F
 
+**Conditional approval increment 2026-11-07:** nguyên tắc Item-level/Claim được duyệt có điều kiện; đã code core/store/guards, chuẩn bị migration additive 4+2, chưa apply. [Báo cáo và gates](../../AICOS-BE/docs/CUP_SERVING_CONDITIONAL_APPROVAL_REVIEW.md). Public cup API version 0, chưa có real Serving UI/worker/v2 admission, Dine-in policy còn BLOCKED. Không lấy test InMemory làm PostgreSQL concurrency/E2E.
+
+**Serving/Claim follow-up — DESIGN ONLY:** [đề xuất CupV1 từng ly](ITEM_LEVEL_SERVING_AND_MULTI_STAFF_PROPOSAL.md) đã phân tích từ source mới nhất, có schema/API/UI/state/race/timeout/rollback/test matrix để duyệt. Chưa code, EF migrations chưa tạo/chạy, các phần này vẫn BLOCKED; không lấy số PASS lịch sử làm nghiệm thu cho thiết kế mới.
+
+**Cập nhật hiện tại 2026-11-07:** các mục lịch sử phía dưới giữ nguyên theo thời điểm thực hiện. Admission recovery đã được implement và kiểm thử cô lập (18 PASS), chưa rollout, flags OFF. Xem `STAFF_ORDER_REMAINING_OPERATIONS_AUDIT.md` cho trạng thái mới nhất; không dùng mục 9 lịch sử để kết luận recovery chưa code.
+
 Ngày: 2026-11-05. Tiếp tục mapping/GAP đã có, không audit lại Phase 1.
 **Payment, Cash, QR payment, Refund, Bill Settlement và financial reconciliation
 đang tạm dừng theo yêu cầu mới.** Giữ code hiện tại, không xóa hoặc thay hành vi
@@ -231,3 +237,11 @@ Phê duyệt schema test tạm không phải phê duyệt migration hoặc deplo
 - Tài liệu thiết kế: `KITCHEN_ORDER_ADMISSION_RECOVERY_P0_DESIGN.md`; SQL review-only trong `AICOS-BE/docs/proposals/kitchen-recovery/`.
 - Trạng thái recovery hiện tại vẫn FAIL; implementation/SQL/acceptance mới NOT RUN. Các con số test ở mục 8 là bằng chứng lượt trước, không phải đã triển khai recovery.
 - Kiểm tra tài liệu/SQL: diff whitespace và quét tĩnh không có DML/destructive/GRANT PASS; SQL PostgreSQL syntax/apply/rollback và acceptance recovery mới NOT RUN. Mobile formatter 195 file không đổi, analyzer 0 issues, 10 repository mock tests PASS theo AGENTS.md; không chứng minh giải pháp recovery đã chạy.
+
+## 10. Remaining operations — tem ly và transfer concurrency
+
+- Thêm preview tem API thật ở Quầy Bar, tách model/widget khỏi screen. Barista/Manager xem từng ly và tùy chỉnh/ghi chú, hỗ trợ loading/error/retry và 404/409; không gọi GET stickers legacy hoặc Demo fallback. Chưa hiển thị nút in thành công khi không có hardware ACK.
+- Backend thêm GET preview chỉ đọc; serialized GET legacy để chống sinh tem trùng; durable admission không phát legacy auto-print event; Kitchen transfer dùng shared transaction lock. Không đổi request/response Web legacy, schema, Payment/Bill hoặc runtime flags.
+- Serving từng món, Claim, submitted edit/cancel, occupied merge vẫn BLOCKED theo schema/policy. Đã cập nhật thiết kế/priorities và hạn chế transfer/history/general recovery; không tự bật các thao tác.
+- Test thực: Flutter full 155 PASS trước 2 test cuối; sticker suite cuối 7 PASS; analyzer 0 issues; Kitchen 20 PASS; operations PG/Redis 9 PASS; recovery PG/Redis 18 PASS; BuildingBlocks 15 PASS. Backend broad rerun 461 PASS/0 SKIP; ghi nhận lần đầu 1 PaymentConfig FAIL và 11 CashPostgres SKIP trong báo cáo, không che kết quả.
+- File/API và đề xuất cần duyệt chi tiết: `STAFF_ORDER_REMAINING_OPERATIONS_AUDIT.md` và Backend `docs/STAFF_ORDER_REMAINING_OPERATIONS_RESULT.md`. Không thay DB vận hành, migration, Mobile Demo, deploy, commit/push.

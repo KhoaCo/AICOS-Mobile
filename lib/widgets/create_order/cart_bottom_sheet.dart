@@ -120,6 +120,9 @@ class CartBottomSheet extends StatelessWidget {
                           final item = controller.cart[index];
                           return _CartItemCard(
                             item: item,
+                            canIncrease:
+                                !controller.usesBackendCategories ||
+                                item.quantity < 99,
                             onEdit: () => onEdit(item),
                             onRemove: () => controller.removeItem(item.id),
                             onQuantityChanged: (delta) =>
@@ -142,6 +145,11 @@ class CartBottomSheet extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
+                    if (controller.cartError case final error?)
+                      Text(
+                        error,
+                        style: const TextStyle(color: AppColors.error),
+                      ),
                     Row(
                       children: [
                         const Expanded(
@@ -211,7 +219,9 @@ class CartBottomSheet extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton.icon(
-                            onPressed: controller.cart.isEmpty
+                            onPressed:
+                                controller.cart.isEmpty ||
+                                    controller.cartValidationError != null
                                 ? null
                                 : onConfirm,
                             icon: const Icon(Icons.arrow_forward, size: 15),
@@ -243,11 +253,13 @@ class _CartItemCard extends StatelessWidget {
     required this.onEdit,
     required this.onRemove,
     required this.onQuantityChanged,
+    required this.canIncrease,
   });
   final CartItem item;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
   final ValueChanged<int> onQuantityChanged;
+  final bool canIncrease;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +385,7 @@ class _CartItemCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Tăng số lượng trong giỏ',
-                onPressed: () => onQuantityChanged(1),
+                onPressed: canIncrease ? () => onQuantityChanged(1) : null,
                 constraints: const BoxConstraints.tightFor(
                   width: 30,
                   height: 30,

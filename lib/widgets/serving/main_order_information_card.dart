@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/main_operations.dart';
 import '../../utils/display_formatters.dart';
+import '../../theme/app_theme.dart';
 
 class MainOrderInformationCard extends StatelessWidget {
   const MainOrderInformationCard({required this.order, super.key});
@@ -14,9 +15,32 @@ class MainOrderInformationCard extends StatelessWidget {
         children: [
           Text(
             order.code,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+              fontFamily: 'SpaceGrotesk',
+            ),
           ),
           Text(order.serviceLabel),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _StatusLabel(
+                text: 'Đơn: ${order.statusLabel}',
+                color: order.isVoid ? AppColors.error : AppColors.primary,
+              ),
+              _StatusLabel(
+                text: 'Thanh toán: ${order.paymentLabel}',
+                color: order.paymentStatus == 'Paid'
+                    ? AppColors.tertiary
+                    : AppColors.secondary,
+              ),
+            ],
+          ),
+          const Divider(height: 26),
           Text('Tạo lúc: ${mainTime(order.createdAt)}'),
           SelectableText(
             order.cashierName == null
@@ -25,13 +49,29 @@ class MainOrderInformationCard extends StatelessWidget {
           ),
           if (order.customerId != null)
             SelectableText('Khách hàng (ID): ${order.customerId}'),
-          Text('Đơn: ${order.statusLabel}'),
-          Text('Thanh toán: ${order.paymentLabel}'),
           if (order.deliveredAt != null)
             Text('Đã giao lúc ${mainTime(order.deliveredAt!)}'),
           if (order.note?.isNotEmpty == true) Text('Ghi chú: ${order.note}'),
         ],
       ),
+    ),
+  );
+}
+
+class _StatusLabel extends StatelessWidget {
+  const _StatusLabel({required this.text, required this.color});
+  final String text;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 }

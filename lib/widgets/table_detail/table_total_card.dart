@@ -36,9 +36,7 @@ class TableTotalCard extends StatelessWidget {
       child: Column(
         children: [
           _TotalRow(
-            label: backendReadOnly
-                ? 'Tổng Ordering (${table.orders.length} lượt · $itemCount món)'
-                : 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
+            label: 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
             value: _formatCurrency(totalOverride ?? table.totalAmount),
           ),
           if (!backendReadOnly || dueOverride != null) ...[

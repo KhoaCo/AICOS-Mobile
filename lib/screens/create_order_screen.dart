@@ -227,10 +227,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         allowedToppings: _controller.allowedToppings(product),
         initialItem: initial,
         onSave: (item) {
-          if (initial == null) {
-            _controller.addItem(item);
-          } else {
-            _controller.updateItem(initial.id, item);
+          final accepted = initial == null
+              ? _controller.addItem(item)
+              : _controller.updateItem(initial.id, item);
+          if (!accepted) {
+            _showMessage(
+              _controller.cartError ?? 'Không cập nhật được món.',
+              error: true,
+            );
+            return;
           }
           Navigator.pop(sheetContext);
           _showMessage(
@@ -316,6 +321,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   Future<void> _submitOrder(BuildContext sheetContext) async {
     if (_isSubmitting) return;
+    if (_controller.cartValidationError case final error?) {
+      _showMessage(error, error: true);
+      return;
+    }
     final table = _table;
     if ((!_isTakeaway && table == null) ||
         _controller.cart.isEmpty ||
@@ -482,7 +491,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     return id;
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -490,7 +499,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check, color: AppColors.tertiaryFixed, size: 18),
+              Icon(
+                error ? Icons.error_outline : Icons.check,
+                color: error ? Colors.white : AppColors.tertiaryFixed,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Expanded(child: Text(message)),
             ],

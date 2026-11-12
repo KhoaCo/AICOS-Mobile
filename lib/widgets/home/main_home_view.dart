@@ -39,7 +39,7 @@ class MainHomeView extends StatelessWidget {
             title: Text(
               '${areas.fold<int>(0, (sum, a) => sum + a.tables.length)} bàn · ${sessions.length} phiên đang mở',
             ),
-            subtitle: const Text('Dữ liệu từ Table và Ordering'),
+            subtitle: const Text('Sơ đồ bàn và các phiên phục vụ'),
             onTap: onTables,
           ),
         ),

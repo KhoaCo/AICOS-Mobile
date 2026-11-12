@@ -9,6 +9,7 @@ import '../widgets/home/home_header.dart';
 import '../widgets/home/main_home_view.dart';
 import '../widgets/notifications/main_notifications_view.dart';
 import '../widgets/serving/main_orders_view.dart';
+import '../widgets/serving/main_kitchen_sticker_preview.dart';
 import '../widgets/serving/operational_refresh_scope.dart';
 import '../widgets/tables/main_table_map_view.dart';
 import 'create_order_screen.dart';
@@ -86,8 +87,11 @@ class _MainStaffState extends State<MainStaffScreen> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            MainTableDetailScreen(table: table, repository: _state.repository),
+        builder: (_) => MainTableDetailScreen(
+          table: table,
+          repository: _state.repository,
+          branchName: _state.branchName,
+        ),
       ),
     );
     if (mounted) await _state.load(_index);
@@ -289,6 +293,10 @@ class _MainStaffState extends State<MainStaffScreen> {
           : MainOrdersView(
               orders: _state.orders,
               kitchen: _state.kitchen,
+              ordersError: _state.ordersError,
+              kitchenError: _state.kitchenError,
+              busy: _state.busy,
+              onRetry: () => _state.load(2),
               user: _state.user!,
               type: _state.orderType,
               canLoadMore: _state.canLoadMore && !_state.busy,
@@ -296,6 +304,13 @@ class _MainStaffState extends State<MainStaffScreen> {
               onMore: () => _state.load(2, append: true),
               onView: _order,
               onKitchenStatus: _kitchen,
+              onStickers: (ticket) => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MainKitchenStickerPreview(
+                    load: () => _state.repository.stickerPreview(ticket.id),
+                  ),
+                ),
+              ),
             ),
     3 => MainNotificationsView(notifications: _state.notifications),
     _ => const SizedBox.shrink(),

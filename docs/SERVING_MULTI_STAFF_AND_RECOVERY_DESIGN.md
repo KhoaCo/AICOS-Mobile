@@ -1,5 +1,9 @@
 # Nonfinancial operations: serving, staff coordination, and recovery
 
+**Đề xuất mới 2026-11-07 — chờ duyệt:** yêu cầu phục vụ từng ly cần CupV1, khác MVP PerLineV1 dưới đây. [Item-level Serving & Multi-Staff proposal](ITEM_LEVEL_SERVING_AND_MULTI_STAFF_PROPOSAL.md) dẫn tới thiết kế Backend mới: Kitchen sở hữu prep/claim/serve từng cup, Ordering giữ projection; timeout quarantine, không auto-release. Các mục Serving/Claim cũ được giữ làm lịch sử/phương án so sánh, chưa triển khai và không phải thiết kế per-cup đã chốt.
+
+**2026-11-07 status:** admission recovery đã implement/test riêng trong Backend (`KITCHEN_ADMISSION_RECOVERY_IMPLEMENTATION.md`), flags OFF, chưa rollout. Các phần recovery chung bên dưới là thiết kế dài hạn cho Started/Ready/Delivered/Transferred, không thay thế kết quả admission hiện có. Serving line/Claim/change/merge vẫn chờ schema/policy. Tiến độ tiếp: `STAFF_ORDER_REMAINING_OPERATIONS_AUDIT.md`; printer job/audit và controlled reprint đề xuất ở Backend `STAFF_ORDER_REMAINING_OPERATIONS_RESULT.md`, chưa tạo schema/API mutation.
+
 Reviewed against Backend `main` on 2026-11-05. This is a design proposal; no migration or production data change was performed. Latest isolated PostgreSQL/Redis test evidence is in `STAFF_OPERATIONS_INTEGRATION_TEST_RESULTS.md`; the design proposals below remain unimplemented.
 
 Thiết kế P0 admission cụ thể mới nhất: [KITCHEN_ORDER_ADMISSION_RECOVERY_P0_DESIGN.md](KITCHEN_ORDER_ADMISSION_RECOVERY_P0_DESIGN.md). MVP đề xuất outbox PostgreSQL → internal HTTP ACK → Kitchen receipt và reconciliation; không cần chuyển Redis Pub/Sub sang Streams trong bước này. Các phần recovery tổng quát bên dưới là phương án dài hạn, chưa triển khai.

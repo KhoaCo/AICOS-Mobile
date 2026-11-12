@@ -84,6 +84,7 @@ class MainOrder {
       branchId = json['branchId'] as String?,
       status = json['status'] as String,
       paymentStatus = json['paymentStatus'] as String,
+      fulfillmentMode = json['fulfillmentMode'] as String? ?? 'WholeOrder',
       type = json['type'] as String,
       amount = money(json['finalAmount']),
       tableId = json['tableId'] as String?,
@@ -98,6 +99,7 @@ class MainOrder {
           : DateTime.parse(json['deliveredAtUtc'] as String).toLocal(),
       items = jsonObjects(json['items'] ?? []);
   final String id, code, status, paymentStatus, type;
+  final String fulfillmentMode;
   final String? branchId;
   final String? cashierName;
   final String? tableId, tableCode, cashierId, customerId, note;
@@ -106,6 +108,7 @@ class MainOrder {
   final DateTime? deliveredAt;
   final List<JsonObject> items;
   bool get canDeliver =>
+      fulfillmentMode == 'WholeOrder' &&
       status == 'Ready' &&
       deliveredAt == null &&
       {'DineIn', 'Takeaway'}.contains(type);

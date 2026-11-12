@@ -1,5 +1,15 @@
 # Kết nối Flutter với Backend local qua Android
 
+## Bổ sung 2026-11-12: giữ mapping trong phiên Flutter
+
+Sau các lần chạy lại, mapping reverse 8081 tiếp tục được quan sát là trống trong khi Gateway/Identity vẫn HTTP 200. Chưa xác định thao tác nào xóa mapping; không kết luận Flutter tự xóa cổng.
+
+Runner `scripts/run-local.ps1` giờ tạo một PowerShell job trong thời gian chạy Flutter: mỗi 5 giây kiểm tra đúng device đã chọn, chỉ khôi phục reverse 8081 nếu thiết bị authorized và mapping thiếu. Không restart adb, không chạm port khác, container, Firewall hoặc database. Job dừng/dọn trong finally khi Flutter kết thúc. PrepareOnly chỉ nối một lần, không để lại watcher; F5 preLaunchTask hiện vẫn là PrepareOnly.
+
+Dùng `./scripts/run-local.ps1 -DeviceId 506e58f8` thay cho `flutter run` nếu cần tự phục hồi mapping trong phiên terminal. Gõ `flutter run` trực tiếp không kích hoạt runner/watch job. Với app đang mở, PrepareOnly phục hồi ngay mà không cài lại app.
+
+Parser và PrepareOnly kiểm tra thực tế PASS; watcher smoke chạy với mapping đang tồn tại rồi dọn job. Chưa cố ý xóa mapping trong phiên app của người dùng để thử recovery, chưa tạo thêm phiên Flutter hoặc chứng nhận gửi đơn thành công.
+
 Cập nhật 2026-11-07. App mặc định dùng `http://127.0.0.1:8081`; Docker Gateway chỉ publish trên loopback của máy tính. Với điện thoại, địa chỉ này cần ADB reverse để chuyển cổng sang máy tính. Cùng Wi-Fi không thay thế chuyển cổng trong cấu hình hiện tại.
 
 ## Chẩn đoán thực tế

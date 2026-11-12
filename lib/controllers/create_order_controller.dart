@@ -26,6 +26,9 @@ class CreateOrderController extends ChangeNotifier {
   bool _disposed = false;
   String? _loadError;
   String? _backendCategoryId;
+  String? _cartError;
+  String? get cartError => _cartError;
+  String? get cartValidationError => _validateCart(_cart);
   String? get backendCategoryId => _backendCategoryId;
   bool get usesBackendCategories =>
       _useDynamicCategories || _products.any((p) => p.backendOptions);
@@ -67,7 +70,7 @@ class CreateOrderController extends ChangeNotifier {
       .toList();
 
   Future<void> loadCatalog() async {
-    if (_disposed) return;
+    if (_disposed || _isLoading) return;
     _isLoading = true;
     _loadError = null;
     notifyListeners();
@@ -80,6 +83,10 @@ class CreateOrderController extends ChangeNotifier {
       _toppings
         ..clear()
         ..addAll(catalog.toppings);
+      if (_backendCategoryId != null &&
+          !backendCategories.containsKey(_backendCategoryId)) {
+        _backendCategoryId = null;
+      }
     } on SessionExpiredException {
       rethrow;
     } on Object {
@@ -108,26 +115,56 @@ class CreateOrderController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addItem(CartItem item) {
-    final matchingIndex = _cart.indexWhere(
+  String? _validateCart(List<CartItem> items) {
+    if (!usesBackendCategories) return null;
+    if (items.length > 50) return 'Mỗi đơn tối đa 50 dòng món.';
+    if (items.any((item) => item.quantity < 1 || item.quantity > 99)) {
+      return 'Mỗi dòng món cần số lượng từ 1 đến 99. Giỏ hàng chưa được thay đổi.';
+    }
+    return null;
+  }
+
+  bool _saveCart(List<CartItem> next) {
+    _cartError = _validateCart(next);
+    if (_cartError != null) {
+      notifyListeners();
+      return false;
+    }
+    _cart
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+    return true;
+  }
+
+  List<CartItem> _merge(List<CartItem> next, CartItem item) {
+    final matchingIndex = next.indexWhere(
       (existing) => existing.configurationKey == item.configurationKey,
     );
     if (matchingIndex >= 0) {
-      final existing = _cart[matchingIndex];
-      _cart[matchingIndex] = existing.copyWith(
+      final existing = next[matchingIndex];
+      next[matchingIndex] = existing.copyWith(
         quantity: existing.quantity + item.quantity,
       );
     } else {
-      _cart.add(item.copyWith(id: 'cart_${_nextCartId++}'));
+      next.add(item);
     }
-    notifyListeners();
+    return next;
   }
 
-  void updateItem(String id, CartItem updated) {
+  bool addItem(CartItem item) {
+    final accepted = _saveCart(
+      _merge(List.of(_cart), item.copyWith(id: 'cart_$_nextCartId')),
+    );
+    if (accepted) _nextCartId++;
+    return accepted;
+  }
+
+  bool updateItem(String id, CartItem updated) {
     final index = _cart.indexWhere((item) => item.id == id);
-    if (index < 0) return;
-    _cart.removeAt(index);
-    addItem(updated.copyWith(id: id));
+    if (index < 0) return false;
+    final next = List<CartItem>.of(_cart)..removeAt(index);
+    return _saveCart(_merge(next, updated.copyWith(id: id)));
   }
 
   void changeQuantity(String id, int delta) {
@@ -137,18 +174,24 @@ class CreateOrderController extends ChangeNotifier {
     if (next <= 0) {
       _cart.removeAt(index);
     } else {
-      _cart[index] = _cart[index].copyWith(quantity: next);
+      final items = List<CartItem>.of(_cart);
+      items[index] = items[index].copyWith(quantity: next);
+      _saveCart(items);
+      return;
     }
+    _cartError = cartValidationError;
     notifyListeners();
   }
 
   void removeItem(String id) {
     _cart.removeWhere((item) => item.id == id);
+    _cartError = cartValidationError;
     notifyListeners();
   }
 
   void clearCart() {
     _cart.clear();
+    _cartError = null;
     notifyListeners();
   }
 
@@ -156,6 +199,7 @@ class CreateOrderController extends ChangeNotifier {
     _cart
       ..clear()
       ..addAll(items);
+    _cartError = cartValidationError;
     final restoredIds = items
         .map((item) => int.tryParse(item.id.replaceFirst('cart_', '')) ?? 0)
         .toList();

@@ -9,12 +9,16 @@ class OrderDetailSheet extends StatelessWidget {
     required this.roundNumber,
     required this.order,
     required this.history,
+    this.backendReadOnly = false,
+    this.onOpenOrder,
     super.key,
   });
 
   final int roundNumber;
   final TableOrderRound order;
   final List<OrderChangeRequest> history;
+  final bool backendReadOnly;
+  final VoidCallback? onOpenOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +57,7 @@ class OrderDetailSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _Metadata(order: order),
+            _Metadata(order: order, backendReadOnly: backendReadOnly),
             const SizedBox(height: 12),
             const Text(
               'DANH SÁCH MÓN',
@@ -66,7 +70,11 @@ class OrderDetailSheet extends StatelessWidget {
                 children: [
                   for (var index = 0; index < order.items.length; index++) ...[
                     if (index > 0) const SizedBox(height: 7),
-                    _ItemTile(index: index, item: order.items[index]),
+                    _ItemTile(
+                      index: index,
+                      item: order.items[index],
+                      backendReadOnly: backendReadOnly,
+                    ),
                   ],
                   const SizedBox(height: 14),
                   const Text(
@@ -75,9 +83,11 @@ class OrderDetailSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   if (history.isEmpty)
-                    const Text(
-                      'Chưa có thao tác sửa hoặc hủy.',
-                      style: TextStyle(
+                    Text(
+                      backendReadOnly
+                          ? 'Chưa có dữ liệu lịch sử sửa hoặc hủy cho lượt này.'
+                          : 'Chưa có thao tác sửa hoặc hủy.',
+                      style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 10,
                       ),
@@ -87,6 +97,14 @@ class OrderDetailSheet extends StatelessWidget {
                 ],
               ),
             ),
+            if (onOpenOrder != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: onOpenOrder,
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Mở xử lý đơn hàng'),
+              ),
+            ],
           ],
         ),
       ),
@@ -95,9 +113,10 @@ class OrderDetailSheet extends StatelessWidget {
 }
 
 class _Metadata extends StatelessWidget {
-  const _Metadata({required this.order});
+  const _Metadata({required this.order, required this.backendReadOnly});
 
   final TableOrderRound order;
+  final bool backendReadOnly;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -110,8 +129,16 @@ class _Metadata extends StatelessWidget {
       children: [
         _row('Người tạo', order.orderedBy ?? 'Chưa có dữ liệu'),
         _row('Giờ gọi món', order.orderedAt),
-        _row('Gửi Bar', order.sentToBarAt ?? 'Chưa gửi'),
-        _row('Bar hoàn tất', order.barCompletedAt ?? 'Chưa hoàn tất'),
+        _row(
+          'Gửi Bar',
+          order.sentToBarAt ??
+              (backendReadOnly ? 'Chưa có dữ liệu thời điểm' : 'Chưa gửi'),
+        ),
+        _row(
+          'Bar hoàn tất',
+          order.barCompletedAt ??
+              (backendReadOnly ? 'Chưa có dữ liệu thời điểm' : 'Chưa hoàn tất'),
+        ),
         _row('Tổng tiền', _money(order.amount)),
       ],
     ),
@@ -130,9 +157,12 @@ class _Metadata extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     ),
@@ -140,10 +170,15 @@ class _Metadata extends StatelessWidget {
 }
 
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.index, required this.item});
+  const _ItemTile({
+    required this.index,
+    required this.item,
+    required this.backendReadOnly,
+  });
 
   final int index;
   final OrderItem item;
+  final bool backendReadOnly;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -178,14 +213,17 @@ class _ItemTile extends StatelessWidget {
             ],
           ),
         ),
-        Text(
-          item.status.label,
-          style: TextStyle(
-            color: item.status == OrderItemStatus.cancelled
-                ? AppColors.error
-                : AppColors.secondary,
-            fontSize: 8,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            backendReadOnly ? 'Theo trạng thái đơn' : item.status.label,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: item.status == OrderItemStatus.cancelled
+                  ? AppColors.error
+                  : AppColors.secondary,
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],

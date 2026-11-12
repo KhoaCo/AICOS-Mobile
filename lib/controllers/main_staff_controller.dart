@@ -18,6 +18,7 @@ class MainStaffController extends ChangeNotifier {
   List<JsonObject> notifications = [];
   String? orderType;
   String? error;
+  String? ordersError, kitchenError;
   bool busy = false, expired = false, canLoadMore = false;
   int _version = 0;
 
@@ -91,20 +92,35 @@ class MainStaffController extends ChangeNotifier {
         sessions = result[1] as List<MainTableSession>;
       } else if (tab == 2) {
         final offset = append ? orders.length : 0;
-        final result = await Future.wait<Object>([
+        final orderRead = _capture(
           repository.orders(branch, offset: offset, type: orderType),
-          repository.kitchen(branch),
-        ]);
+        );
+        final kitchenRead = _capture(repository.kitchen(branch));
+        final pageResult = await orderRead;
+        final ticketResult = await kitchenRead;
         if (version != _version) return;
-        final page = result[0] as List<MainOrder>;
-        orders = append
-            ? [
-                ...orders,
-                ...page.where((o) => !orders.any((p) => p.id == o.id)),
-              ]
-            : page;
-        canLoadMore = page.length == 30;
-        kitchen = result[1] as List<MainKitchenTicket>;
+        for (final failure in [pageResult.failure, ticketResult.failure]) {
+          if (failure is SessionExpiredException) {
+            _failure(failure);
+            return;
+          }
+        }
+        ordersError = pageResult.failure == null
+            ? null
+            : 'Chưa tải được danh sách đơn. Vui lòng thử lại.';
+        kitchenError = ticketResult.failure == null
+            ? null
+            : 'Chưa tải được Quầy Bar. Dữ liệu cũ chỉ để xem; vui lòng thử lại.';
+        if (pageResult.value case final page?) {
+          orders = append
+              ? [
+                  ...orders,
+                  ...page.where((o) => !orders.any((p) => p.id == o.id)),
+                ]
+              : page;
+          canLoadMore = page.length == 30;
+        }
+        if (ticketResult.value case final tickets?) kitchen = tickets;
       } else if (tab == 3) {
         final result = await repository.notifications();
         if (version != _version) return;
@@ -127,6 +143,14 @@ class MainStaffController extends ChangeNotifier {
     await load(2);
   }
 
+  Future<({T? value, Object? failure})> _capture<T>(Future<T> request) async {
+    try {
+      return (value: await request, failure: null);
+    } catch (failure) {
+      return (value: null, failure: failure);
+    }
+  }
+
   void _failure(Object failure) {
     if (failure is SessionExpiredException) {
       expired = true;
@@ -145,6 +169,8 @@ class MainStaffController extends ChangeNotifier {
     notifications = [];
     orderType = null;
     canLoadMore = false;
+    ordersError = null;
+    kitchenError = null;
   }
 
   void clear() {

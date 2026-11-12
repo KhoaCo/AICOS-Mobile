@@ -16,6 +16,11 @@ class MainOrdersView extends StatelessWidget {
     required this.onKitchenStatus,
     required this.canLoadMore,
     this.type,
+    this.onStickers,
+    this.ordersError,
+    this.kitchenError,
+    this.onRetry,
+    this.busy = false,
     super.key,
   });
   final List<MainOrder> orders;
@@ -27,6 +32,10 @@ class MainOrdersView extends StatelessWidget {
   final ValueChanged<String?> onFilter;
   final VoidCallback onMore;
   final void Function(MainKitchenTicket, String) onKitchenStatus;
+  final ValueChanged<MainKitchenTicket>? onStickers;
+  final String? ordersError, kitchenError;
+  final VoidCallback? onRetry;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
@@ -60,7 +69,19 @@ class MainOrdersView extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (orders.isEmpty)
+                  if (ordersError case final message?) ...[
+                    Text(
+                      message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: busy ? null : onRetry,
+                      child: const Text('Thử tải lại đơn'),
+                    ),
+                  ],
+                  if (orders.isEmpty && ordersError == null)
                     const Padding(
                       padding: EdgeInsets.all(20),
                       child: Text('Chưa có đơn hàng phù hợp.'),
@@ -69,7 +90,7 @@ class MainOrdersView extends StatelessWidget {
                     MainOrderCard(order: order, onView: () => onView(order)),
                   if (canLoadMore)
                     TextButton(
-                      onPressed: onMore,
+                      onPressed: busy || ordersError != null ? null : onMore,
                       child: const Text('Tải thêm đơn'),
                     ),
                 ],
@@ -77,13 +98,29 @@ class MainOrdersView extends StatelessWidget {
               ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (kitchen.isEmpty)
+                  if (kitchenError case final message?) ...[
+                    Text(
+                      message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: busy ? null : onRetry,
+                      child: const Text('Thử tải lại Quầy Bar'),
+                    ),
+                  ],
+                  if (kitchen.isEmpty && kitchenError == null)
                     const Text('Chưa có phiếu pha chế trong hàng đợi.'),
                   for (final ticket in kitchen)
                     MainKitchenTicketCard(
                       ticket: ticket,
-                      canPrepare: user.canPrepare,
+                      canPrepare:
+                          user.canPrepare && kitchenError == null && !busy,
                       onStatus: (status) => onKitchenStatus(ticket, status),
+                      onStickers: onStickers == null
+                          ? null
+                          : () => onStickers!(ticket),
                     ),
                 ],
               ),

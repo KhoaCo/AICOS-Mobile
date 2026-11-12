@@ -1,5 +1,11 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Serving/Claim: conditional approval, schema 4+2, phần đã code/test và blocker](../../AICOS-BE/docs/CUP_SERVING_CONDITIONAL_APPROVAL_REVIEW.md)
+
+- [Đề xuất Serving từng ly và Multi-Staff Claim — schema/business đang chờ duyệt](ITEM_LEVEL_SERVING_AND_MULTI_STAFF_PROPOSAL.md)
+
+- [GAP hiện tại và kết quả hoàn thiện Staff Operations: tem ly, transfer, tests và BLOCKED](STAFF_ORDER_REMAINING_OPERATIONS_AUDIT.md)
+
 - [Menu thật 50 món: danh sách, giá và dữ liệu 3 chi nhánh](MENU_50_PRODUCTS.md)
 
 - [Tiến độ Staff Order phi thanh toán, Phase A–F và các BLOCKED](STAFF_ORDER_OPERATIONS_PROGRESS.md)

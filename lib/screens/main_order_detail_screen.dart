@@ -5,6 +5,8 @@ import '../models/main_operations.dart';
 import '../models/main_settlement.dart';
 import '../repositories/main_operations_repository.dart';
 import '../widgets/serving/main_order_detail_view.dart';
+import '../widgets/serving/main_cup_serving_panel.dart';
+import '../repositories/main_cup_serving_repository.dart';
 import '../models/main_cash_payment.dart';
 import '../repositories/main_cash_payment_repository.dart';
 import '../services/main_backend_client.dart';
@@ -28,6 +30,7 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   List<JsonObject> _payments = [];
   MainSettlement? _settlement;
   String? _settlementError;
+  String? _paymentHistoryError;
   String? _error;
   bool _busy = false;
   late final _cash = MainCashPaymentRepository(widget.repository);
@@ -66,17 +69,36 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
 
   Future<void> _read() async {
     final order = await widget.repository.order(widget.orderId);
-    final payments = await widget.repository.payments(
-      widget.orderId,
-      widget.branchId,
-    );
+    if (order.branchId != widget.branchId) {
+      throw const AuthenticationException(
+        'Đơn không thuộc chi nhánh đang xem.',
+      );
+    }
     if (mounted) {
       setState(() {
         _order = order;
-        _payments = payments;
+        _payments = [];
         _settlement = null;
         _settlementError = null;
+        _paymentHistoryError = null;
       });
+    }
+    try {
+      final payments = await widget.repository.payments(
+        widget.orderId,
+        widget.branchId,
+      );
+      if (mounted) setState(() => _payments = payments);
+    } on SessionExpiredException {
+      rethrow;
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _paymentHistoryError =
+              'Đã tải chi tiết món. Chưa tải được lịch sử thanh toán; vui lòng làm mới.',
+        );
+      }
+      return;
     }
     try {
       final snapshot = await widget.repository.settlement(
@@ -192,16 +214,25 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
       title: const Text('Chi tiết đơn hàng'),
       actions: [
         IconButton(
+          tooltip: 'Cập nhật đơn hàng',
           onPressed: _busy ? null : _load,
           icon: const Icon(Icons.refresh),
         ),
       ],
     ),
     body: MainOrderDetailView(
+      onRefresh: _load,
+      cupServing: _order?.fulfillmentMode == 'CupV1'
+          ? MainCupServingPanel(
+              orderId: widget.orderId,
+              repository: MainCupServingRepository(widget.repository.identity),
+            )
+          : null,
       order: _order,
       payments: _payments,
       settlement: _settlement,
       settlementError: _settlementError,
+      paymentHistoryError: _paymentHistoryError,
       busy: _busy,
       error: _error,
       cashPending: _cashAttempt != null,

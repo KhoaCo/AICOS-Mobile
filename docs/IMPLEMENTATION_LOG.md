@@ -1,5 +1,164 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-12 — UI parity Chi tiết bàn và chuẩn bị commit/push theo yêu cầu
+
+- Dùng tiếp TableDetailScreen/widget Demo chung; sửa branch label đúng tên thực, không dùng khu vực thay chi nhánh. Hiển thị trạng thái Ngừng phục vụ đúng nguồn, dữ liệu nhân viên thiếu ghi Chưa có dữ liệu.
+- TableTotalCard giữ nhãn Tổng tiền; thanh dưới giữ vị trí bill/gọi thêm như Demo, bill disabled khi API chưa hỗ trợ; không bật mutation giả. Home bỏ nhãn tên service khỏi subtitle, không thêm số liệu mẫu.
+- Đối chiếu các trang khác và ghi rõ những phần còn PARTIAL: [MOBILE_DEMO_UI_PARITY.md](MOBILE_DEMO_UI_PARITY.md). Chưa tuyên bố toàn bộ Mobile đạt parity; không sửa Backend/schema/Payment business logic.
+- Nhóm test liên quan 15 PASS; full/analyzer ghi sau khi hoàn thành. Formatter đã chạy. Người dùng yêu cầu commit/push Mobile; rà soát phạm vi gồm các thay đổi đang chờ từ các lượt trước, bỏ ảnh screenshot đen không hợp lệ, không đẩy APK/.env/fixture entry tạm.
+- Xác minh cuối: toàn bộ Flutter **195 PASS**, analyzer **0 issues**, git diff --check sạch. 15 test liên quan đã nằm trong tổng 195. Không chạy mutation test lên Backend thật. Commit/push chỉ sau khi rà staged files, theo yêu cầu trực tiếp của người dùng; kết quả remote báo ở phản hồi cuối.
+
+## 2026-11-12 — Giữ UI Demo cho Chi tiết lượt gọi món tại bàn
+
+- Theo lựa chọn người dùng: MainTableDetailScreen không đẩy thẳng screen xử lý riêng nữa; mở chính OrderDetailSheet đang dùng ở Demo với cùng background/radius/padding/badges/metadata/item/history. Không copy thêm màn hoặc dùng data Demo cho API.
+- Thêm optional backendReadOnly và nút Mở xử lý đơn hàng: thiếu giờ gửi/hoàn tất Bar, lịch sử thì ghi chưa có dữ liệu; status item tổng hợp ghi Theo trạng thái đơn để không giả Serving từng món. Demo mặc định giữ labels cũ. Giữ lối vào screen xử lý/Cup/Cash hiện có khi người dùng chủ động bấm.
+- File: `lib/screens/main_table_detail_screen.dart`, `lib/widgets/table_detail/order_detail_sheet.dart`, `test/main_round_detail_sheet_test.dart`. Flexible bảo vệ metadata/status dài, không đổi thiết kế gốc.
+- Parity/navigation **5 PASS** (360/393/430px, unknown fields, Demo defaults, API Table → sheet đúng → xử lý khi bấm). Regression Demo/bàn/sheet **37 PASS**, đã bao gồm 5 test parity; nhóm liên quan trước đó 11 PASS, không cộng dồn vì overlap. Mock/widget, chưa phải live Backend/device E2E.
+- Formatter đã chạy; ba lint chỉ trong test mới đã sửa; analyzer cuối **0 issues**. Chi tiết: [ORDER_ROUND_UI_PARITY.md](ORDER_ROUND_UI_PARITY.md). Không Backend/schema/data/migration, máy ảo, deploy, commit/push.
+
+## 2026-11-12 — Nối lại API sau khi chuyển từ máy ảo về điện thoại
+
+- Điện thoại 506e58f8 authorized nhưng reverse trống; Gateway và Identity branches HTTP 200. Chạy PrepareOnly phục hồi reverse 8081, không restart Backend/điện thoại hoặc sửa dữ liệu.
+- Bản preview chỉ build cho máy ảo qua target tạm; khi chạy trên điện thoại cần target lib/main.dart và API Mode thật. Không lấy screenshot đen từ AVD lỗi làm ảnh nghiệm thu. Lượt máy ảo đã dừng theo yêu cầu người dùng.
+
+## 2026-11-12 — Hoàn thiện UI Chi tiết đơn hàng theo theme Mobile
+
+- Giữ screen/API/Theme hiện tại; mã đơn nổi bật, badges Order/Payment độc lập, thông tin người gọi/thời gian/ghi chú. Tách widget `main_order_item_card.dart` cho từng dòng món, chip tùy chỉnh Wrap, đơn giá/thành tiền và ghi chú.
+- View phân section danh sách món/tổng tiền/thanh toán, tổng tiền lấy finalAmount thật, không suy từ tổng dòng. Giữ callback/guard giao món, Cash/QR/Cup; không bổ sung thao tác nghiệp vụ BLOCKED. Thêm kéo để refresh, tooltip cập nhật, loading/empty/error/retry rõ ràng.
+- File: `main_order_detail_view.dart`, `main_order_information_card.dart`, widget món mới, `main_order_detail_screen.dart`, test responsive mới và ba test resilience/cash/sync-contract chỉnh thao tác cuộn cho layout dài hơn.
+- Nhóm layout/read/cash cuối: **17 PASS**, 360/393/430px + text scale 1.3, nội dung dài, callback và lỗi/retry. Test widget/HTTP mock, chưa phải E2E hoặc visual review trên điện thoại thật.
+- Regression cuối toàn bộ Flutter: **190 PASS / 0 FAIL**, exit 0; analyzer **0 issues**, formatter sạch. Lượt full đầu 189 PASS/1 FAIL do test đối soát chưa cuộn tới card mới; đã giữ nguyên assertion, bổ sung scroll và chạy lại full PASS. Nhóm 17 đã nằm trong tổng 190, không cộng dồn.
+- Chi tiết: [ORDER_DETAIL_UI_COMPLETION.md](ORDER_DETAIL_UI_COMPLETION.md). Không đổi Backend/database, migration, deploy hoặc commit/push.
+
+## 2026-11-12 — Giữ ADB reverse trong phiên chạy local
+
+- Lỗi lặp lại: thiết bị authorized nhưng reverse trống; Gateway/Identity HTTP 200, các service Up. Đã chạy PrepareOnly phục hồi mapping 8081 thành công.
+- `scripts/run-local.ps1` bổ sung job kiểm tra 5 giây/lần trong nhánh launch Flutter: chỉ nối lại đúng cổng/thiết bị khi thiếu; dọn job khi Flutter thoát. PrepareOnly/F5 preLaunchTask vẫn chỉ nối một lần. Không restart ADB/Backend, không thay URL/Gradle/Dart/database.
+- Parser PASS, PrepareOnly/mapping PASS; watcher smoke giữ job Running với mapping hiện có rồi dọn. Không cố tình xóa mapping khi app đang dùng, chưa chạy thêm phiên Flutter hay xác minh submit thật. Chi tiết: [LOCAL_BACKEND_CONNECTIVITY.md](LOCAL_BACKEND_CONNECTIVITY.md).
+- Chỉ sửa runner và tài liệu; không commit/push.
+- Flutter analyze cuối lượt: **0 issues**; git diff --check PASS. Không chạy lại widget suite vì không sửa Dart/UI.
+
+## 2026-11-12 — Ordering local hotfix bảo vệ phiên, không migration
+
+- Theo phê duyệt hướng tương thích schema: export baseline Backend ff3a474 trong TEMP, backport guard expectedSessionId thực tế từ 5636b52 cùng optional DTO/capability; giữ source CupV1 đang làm nguyên vẹn. Không thêm bảng/cột hoặc bỏ guard Mobile.
+- Backend thêm script chuẩn bị và overlay image riêng; chỉ thay Ordering. 94 HTTP regression PASS (gồm 8 guard/MobileCounter), Docker build PASS; live/ready 200, Gateway protected capabilities không JWT 401. Test dùng InMemory/TestServer, không coi là Mobile/PG E2E.
+- Fingerprint 7 bảng Ordering, gồm lịch sử 8 migration, giữ nguyên; các container khác giữ ID/image/start time. MigrateOnStartup=false, Recovery/Cup OFF, không đổi credentials, tạo đơn thử, login hoặc SQL mutation.
+- Cuối lượt điện thoại không còn trong ADB; cần kết nối lại và dùng runner Mobile trước khi thử gửi đơn thật. Không tuyên bố UI submission PASS.
+- Kết quả/command/image/rollback: `AICOS-BE/docs/ORDERING_SESSION_HOTFIX_LOCAL_RESULT.md`. Chỉ sửa Markdown phía Mobile; không thay Dart nên không chạy lại Flutter suite. Không commit/push.
+
+## 2026-11-12 — Ordering update dừng ở preflight schema
+
+- Người dùng duyệt cập nhật riêng Ordering local, không migration. Catalog/history READ ONLY xác nhận database `aicos_ordering.ordering` mới có 8 migration cũ; thiếu fulfillment_mode và 4 bảng admission/fulfillment mà source hiện tại map.
+- Không build/deploy bản full không tương thích; giữ nguyên container/image/start time và MigrateOnStartup=false. Không DDL/DML, tạo đơn hoặc sửa credentials. Tắt feature flag không loại mapped column khỏi SELECT.
+- Báo cáo và hai hướng tiếp tục: [ORDERING_LOCAL_UPDATE_PREFLIGHT.md](ORDERING_LOCAL_UPDATE_PREFLIGHT.md). Cần backport tương thích schema được kiểm thử hoặc duyệt rollout schema riêng; không bỏ guard Mobile để vượt lỗi. Chỉ sửa Markdown, không chạy lại Flutter test/analyzer.
+
+## 2026-11-12 — Chẩn đoán lỗi gửi thêm món: Ordering runtime cũ
+
+- Người dùng báo thông báo yêu cầu cập nhật bảo vệ phiên trước khi gọi thêm. Log Gateway có GET capabilities 200 lặp, không có POST tạo Order tương ứng; reverse 8081 đang tồn tại. Đây là guard trước submit, không phải thất bại sau khi lưu Order.
+- Image Ordering đang chạy được build `2026-11-04T13:58:47Z`; kiểm tra bản sao assembly chỉ đọc từ container: có CounterIdempotency/CounterTableSessions/TableOrderFilter nhưng không có ExpectedTableSession. Source hiện tại đã có `ExpectedTableSession=true`; Mobile từ chối khi expectedSessionId có giá trị mà capability chưa đúng.
+- Không bỏ expectedSessionId hoặc nới guard để gửi vào phiên khác. Chỉ restart image cũ không bổ sung capability; cần build source phù hợp, kiểm tra schema/flags/startup migration và phê duyệt cập nhật runtime trước khi thay container. Chưa deploy/recreate, tạo đơn thử, chạy migration hoặc sửa dữ liệu.
+- Chỉ cập nhật tài liệu; không sửa code nên không chạy lại Flutter test/analyzer. Chưa tuyên bố gửi đơn thành công.
+
+## 2026-11-12 — Khôi phục kết nối điện thoại với Backend local
+
+- Kiểm tra lại sau khi người dùng chạy lại: mapping reverse lại rỗng, nhưng Gateway/Identity vẫn HTTP 200. Người dùng xác nhận gõ `flutter run` trực tiếp. Lệnh này bỏ qua bước chuẩn bị kết nối của runner; chưa có bằng chứng chính `flutter run` xóa mapping. Đã phục hồi reverse, hướng dẫn dùng runner thay cho launch trực tiếp hoặc PrepareOnly khi app đang chạy. Không khởi động lại Backend.
+
+- Docker Engine 29.7.2 hoạt động; Gateway/main services đang Up, PostgreSQL và Redis healthy. GET trên máy tính tới `127.0.0.1:8081/health/live` và Identity branches active của tenant local đều HTTP 200.
+- Điện thoại `506e58f8` authorized, nhưng danh sách ADB reverse rỗng. Mobile mặc định `127.0.0.1:8081`, Gateway chỉ publish loopback nên thiếu mapping ngăn app tiếp cận Gateway theo cấu hình hiện tại.
+- Chạy `scripts/run-local.ps1 -DeviceId 506e58f8 -PrepareOnly`: PASS; kiểm tra mapping `UsbFfs tcp:8081 tcp:8081` đã tồn tại. Không tự khởi động lại app/container hoặc đổi URL/Firewall/database.
+- Probe HTTP bằng shell Android không có output, chưa được coi là bằng chứng HTTP 200 từ thiết bị hoặc đăng nhập thành công. Người dùng thử lại thao tác trong app sau khi mapping phục hồi; nếu app được build URL override khác phải xác minh riêng.
+- Chỉ cập nhật tài liệu; không sửa Dart/Gradle/Backend, không migration, commit/push. Không chạy lại analyzer/tests vì không thay code.
+
+## 2026-11-11 — Chốt phần Menu, giỏ hàng và theo dõi Order đang dở
+
+- Xác minh log regression của lượt triển khai trước kết thúc **186 tests PASS** (`All tests passed!`), không dùng con số 174 cũ cho phần mới. Có 12 test mới cho cart limits, đọc chi tiết và feed vận hành; nhóm liên quan 32 PASS đã nằm trong tổng regression, không cộng dồn.
+- API Mode chặn vượt 50 dòng/99 món mỗi dòng trước khi gửi. Sửa/gộp giỏ validate trên bản dự kiến rồi mới lưu, lỗi giữ nguyên dòng cũ; nháp sai vẫn xem/sửa/xóa được nhưng không submit. Demo giữ quy tắc cũ.
+- Menu không tải trùng khi đang refresh; danh mục đã bị bỏ được reset về Tất cả. Adapter kiểm tra Order ID, screen kiểm tra branch trước khi hiển thị.
+- Chi tiết món được hiển thị dù API lịch sử thanh toán lỗi; phần lịch sử báo chưa tải được thay vì kết luận không có giao dịch. Không thay đổi nghiệp vụ thanh toán hoặc tự mở nút thu tiền.
+- Orders và Kitchen tải độc lập: một feed lỗi không làm mất kết quả thành công của feed kia. Có retry riêng; phiếu Bar cũ bị khóa thao tác khi tải lỗi/busy. SessionExpired vẫn xóa cả hai feed và trở về luồng đăng nhập.
+- Code liên quan: `create_order_controller.dart`, `main_staff_controller.dart`, `main_operations_repository.dart`, hai screen Create/Order Detail, `main_staff_screen.dart`, các widget Cart/Orders/Order Detail. Chi tiết và danh sách đầy đủ: [MOBILE_ORDER_FLOW_COMPLETION.md](MOBILE_ORDER_FLOW_COMPLETION.md).
+- Chỉ model/controller/widget/HTTP mock và repository double; chưa chạy Mobile–Backend/device E2E. Không đổi Backend, schema/dữ liệu thật, credentials, feature flags hoặc Payment/Bill business logic; không deploy/commit/push. Các blocker policy/schema vẫn giữ nguyên.
+
+## 2026-11-07 — Ưu tiên hoàn thiện chức năng Mobile phục vụ từng ly
+
+- Chỉ sửa Mobile; giữ API/Theme/Demo/WholeOrder và các guard CupV1 hiện có. Thêm hướng dẫn trên card Order CupV1; bộ lọc Tất cả/Sẵn sàng/Ly của tôi/Đang chờ-pha/Đã giao và tổng tiến độ toàn Order.
+- Panel tách lỗi thao tác với lỗi tải, giữ thông báo 409 sau refresh; dữ liệu cũ khi mất mạng chỉ được xem, khóa mutation đến khi tải lại thành công. Resume ứng dụng tự đọc lại, không tự retry POST. Ly Served không bị báo quá hạn bởi claim lịch sử. Không auto-release hoặc thêm Manager override/chuyển bàn giả.
+- File: `lib/models/main_cup_serving.dart`, `lib/widgets/serving/main_cup_filters.dart`, `main_cup_serving_panel.dart`, `main_order_card.dart`; test mới `test/main_cup_serving_flow_test.dart`.
+- Formatter 5 file đã chạy; `flutter analyze`: **0 issues**. Test Cup **15 PASS** (8 mới); regression toàn bộ `flutter test --no-pub --dart-define=AICOS_MAIN_API=false`: **174 PASS**, exit 0. Responsive 360/393/430px; Claim→Pickup→Serve/confirmation/version-fence, 409/reload chủ khác, offline khóa snapshot cũ và resume chỉ GET. Lỗi ban đầu trong mã mô phỏng lifecycle đã sửa và chạy lại; không tính lượt lỗi là PASS.
+- Đây là model/widget/MockClient, chưa phải Backend/device E2E. Pending request vẫn trong State, chưa bền vững qua đóng màn hình/app kill. Public Cup mode selection, transfer, TTL/Manager và Dine-in close còn cần duyệt; flags vận hành không đổi.
+- Chi tiết: [MOBILE_CUP_SERVING_USABILITY.md](MOBILE_CUP_SERVING_USABILITY.md). Không sửa Backend/Payment/Bill/database, không migration/deploy/commit/push.
+
+## 2026-11-07 — Rà soát blocker CupV1 và kiểm thử quyền SQL tối thiểu
+
+- Giữ nguyên Dart/UI và phần Backend CupV1 đã DONE. Backend bổ sung `CupServingAclFixture.cs`/`CupServingAclInfrastructureTests.cs`, mode runner `-CupAcl`, SQL prerequisites proposal và hardening preflight quyền. Chỉ role mới non-owner/credentials test riêng trên PostgreSQL tmpfs có guard; không đổi credentials/schema/data vận hành.
+- Fresh Backend regression **484 PASS**, ACL **1 composite PASS**, Cup concurrency/crash/Redis/recovery **1 composite PASS**, đều 0 FAIL/0 SKIP. Role test chạy SQL bằng `kitchen_svc`/`ordering_svc`, chứng minh pipeline 2 Staff/2 ly + replay, 10 operations/inbox, ledger UPDATE/DELETE denied, cross-database CONNECT denied; Manager không bypass claim owner; transfer legacy 409 giữ nguyên bàn/claim.
+- Formatter Cup: 5 files/0 changed; Flutter analyze **0 issues**; `main_cup_serving_test.dart` **7 PASS** (mock/widget). Không gọi đây là Mobile E2E; full 166-test suite là kết quả lượt trước, không chạy lại không cần thiết.
+- Thiết kế TTL/Manager, transfer location version + durable workflow và Dine-in close ở `AICOS-BE/docs/CUP_SERVING_BLOCKER_RESOLUTION_REVIEW.md`; chưa triển khai policy/schema mới. Legacy customer cancel/no-show/unfulfillable/exception là FAIL readiness audit cần duyệt vì liên quan refund/close; Payment/Bill giữ nguyên.
+- User xác nhận chưa clone Web FE: client runtime NOT RUN. Public Order vẫn WholeOrder nên Mobile Create Order→Cup E2E BLOCKED/NOT RUN, không ép mode fixture rồi báo PASS. Chờ duyệt source mode selection và các policy liên quan trước khi mở luồng.
+- Không deploy/commit/push, không bật production flags; container cũ giữ nguyên, chỉ cleanup tài nguyên test mới.
+
+## 2026-11-07 — CupV1 Admission V2, HTTP serving và đồng bộ phi thanh toán
+
+- Backend tiếp tục core 4+2 bảng, không viết lại hoặc thêm EF migration: Admission V2 tạo identity ly/order-item/sticker + receipt cùng transaction; legacy Redis có mode marker và bỏ qua CupV1. Capture/dispatch/checkpoint V2 tách consumer/flag.
+- Backend thêm GET cups và POST start/ready/claim/renew/release/pickup/serve, giữ owner/version/fence/idempotency/audit; Claim/Renew đòi cấu hình policy được duyệt, không có TTL mặc định hoặc auto-release. Snapshot transport dùng machine key riêng, lease/fencing/ACK validation, inbox/projection và replay định kỳ bằng durable due time.
+- Mobile thêm `main_cup_serving.dart`, `main_cup_serving_repository.dart`, `main_cup_card.dart`, `main_cup_serving_panel.dart`; tích hợp có điều kiện CupV1 vào Order Detail hiện tại. Có trạng thái từng ly/người nhận/hold/quá hạn, physical confirmation, refresh 15 giây foreground, loading/error và retry cùng key/payload. Pending intent gắn actor để không retry dưới tài khoản khác. Không đổi Demo hoặc luồng Payment/Bill.
+- `test/main_cup_serving_test.dart`: 7 tests model/actor binding/retry/tên người nhận/widget 360/393/430; toàn bộ Flutter **166 PASS**, analyzer **0 issues**, formatter đã chạy. Tên chủ claim tái sử dụng API staff display-names có scope, fallback ID nếu chưa lấy được tên. Đây là mock HTTP/widget, chưa là Mobile-to-Backend/device E2E.
+- Backend regression **484 PASS / 0 FAIL / 0 SKIP**, recovery PostgreSQL/Redis **18 PASS / 0 FAIL / 0 SKIP** và CupV1 **1 composite PASS / 0 FAIL / 0 SKIP** (nhiều assertion, không đếm thành nhiều test E2E). Hai EF model không pending changes, 7 checksum/2 migration giữ nguyên. Cuối lượt preflight/SQL test pass, container cũ giữ nguyên, chỉ cleanup tài nguyên tạm.
+- Backend migration test đã thực thi trên cluster tmpfs có guard/preflight/checksum, không DB vận hành. Kết quả cuối/backend files/API/SQL audit và blocker xem `AICOS-BE/docs/CUP_SERVING_V2_IMPLEMENTATION.md` và generated `CUP_SERVING_INFRASTRUCTURE_RUN.md`; giữ kết quả thực tế tách với tests NOT RUN.
+- Production creation/mode selection chưa mở, TTL/Manager và Dine-in close/transfer vẫn cần duyệt. Không deploy/commit/push, không bật flags trên môi trường vận hành.
+
+## 2026-11-07 — Tái hiện và sửa race Kitchen admission/payment
+
+- Sau khi người dùng bật Docker, tạo PostgreSQL 16/Redis 7 test tmpfs qua runner có guard, network/credentials/port riêng. Không chạm DB vận hành, không migration, không restart stack cũ.
+- Tái hiện lỗi: admission đã INSERT ticket nhưng chưa commit, Kitchen payment handler đọc không thấy rồi bỏ qua; sau commit ticket vẫn unpaid và bị ẩn. Test trước sửa **10 PASS / 1 FAIL**, lỗi đúng assertion IsPaid.
+- Sửa riêng Kitchen payment mirror handler dùng cùng khóa transaction tenant/Order với admission, xác minh branch, cập nhật rồi thông báo sau commit. Không đổi API/DTO, không sửa Payments/Bill hay UI.
+- Kết quả cuối: **11 PostgreSQL/Redis tests PASS / 0 FAIL / 0 SKIP**, gồm real Redis normal flow, controlled overlap và concurrent duplicate không trùng ticket/stickers; **483 Backend regression PASS / 0 FAIL / 0 SKIP**. Controlled overlap gọi handler thật trực tiếp với PostgreSQL thật; không phải full Gateway/cash API E2E. Formatter/diff check PASS.
+- Snapshot ID/image/start/status/restarts của container cũ giữ nguyên, chỉ cleanup tài nguyên test mới. Tài liệu `AICOS-BE/docs/CI_KITCHEN_QUEUE_DIAGNOSIS.md` và generated infrastructure run cập nhật bằng chứng.
+- Chưa chạy lại GitHub Actions/full Compose smoke. Không kết luận sửa mọi trường hợp mất Redis event: payment đến trước admission bắt đầu vẫn cần durable recovery riêng. Không deploy/commit/push; Flutter không chạy lại vì không đổi Dart.
+
+## 2026-11-07 — Chẩn đoán CI Kitchen queue sau thanh toán
+
+- Đối chiếu logs mới: Order/cash thành công, Kitchen đã subscribe trước đó, GET queue trả 200 nhưng không tìm thấy Order. Chưa đủ bằng chứng xác định trạng thái ticket; race thanh toán đến trước admission commit là rủi ro xác minh từ source, chưa kết luận nguyên nhân run CI.
+- Backend thêm diagnostic logs sau admission commit và tại các nhánh payment missing/already-paid/saved. Không ghi credentials/token/nội dung món; không thay đổi nghiệp vụ, Payment/Bill, schema hoặc UI.
+- Tài liệu: `AICOS-BE/docs/CI_KITCHEN_QUEUE_DIAGNOSIS.md`. Kitchen regression: **27 PASS / 0 FAIL / 0 SKIP**, HTTP/InMemory và metadata, không phải PostgreSQL/Redis E2E.
+- Docker Engine hiện không chạy nên tái hiện hạ tầng **BLOCKED / NOT RUN**. Chưa tuyên bố sửa xong lỗi CI. Không migration, deploy, commit/push. Flutter analyze/test không chạy lại vì không đổi Dart/UI.
+
+## 2026-11-07 — Sửa CI Compose smoke Backend (không sửa Mobile)
+
+- Đối chiếu log 99 FAIL: lỗi đầu POST Orders 500, ID rỗng gây cascade/grep usage. Source workflow tạo DB mới nhưng Order/Kitchen migration=false, chưa có bootstrap bảng; exception SQL cụ thể của run chưa được cung cấp.
+- Backend thêm `docker-compose.ci.yml` opt-in bắt buộc; workflow job CI dùng merged config và project theo run ID, path filters bao gồm scripts/override, validate config và chạy hermetic script tests trước startup. Không đổi Compose gốc/appsettings hoặc cấu hình vận hành.
+- Sửa smoke script fail-fast, required Order GUID, safe grep/status multiline, login retry stderr và helper subshell truyền lỗi; tránh in raw login body/token/password. Thêm 8 mock HTTP regression scenarios, không gọi API thật hoặc Docker stack.
+- Kiểm tra: Bash syntax PASS; 8 scenarios PASS; Compose config với env giả PASS (base Order/Kitchen false, CI true); thiếu CI opt-in bị reject đúng exit 1; diff whitespace PASS. Full GitHub Actions/Compose E2E NOT RUN, chưa kết luận CI đã xanh. Không chạy lại Flutter/.NET suites vì không sửa app code.
+- Báo cáo Backend `docs/CI_COMPOSE_SMOKE_FIX.md`. Không sửa UI/Dart, database, migrations, credentials; không start/restart/deploy container, xóa volume, commit/push. CI migration trên DB tạm chỉ xảy ra khi người dùng chạy workflow mới sau push.
+
+## 2026-11-07 — Cup Serving conditional approval: foundation và legacy guards
+
+- Rà soát schema/source: gộp audit/idempotency vào cup_operations append-only, giảm proposal từ 5 Kitchen + 2 Ordering xuống 4+2; reuse ticket/item/sticker/admission receipts và local OrderItem/outbox proof, không truy cập DB service khác. Backend review mới: `docs/CUP_SERVING_CONDITIONAL_APPROVAL_REVIEW.md`, kèm migration/test plan/gates.
+- Backend repo riêng: contracts stable CupId UUIDv5/golden vector/snapshot/hash/ACK; domain prep/claim/pickup/serve/release/renew/overdue giữ custody; transaction unit of work với version/cycle/fence/role/scope/key locks + audit/outbox; Ordering inbox/projection core không sửa financial/session state. Các core chưa DI register/map HTTP hoặc worker; source v2 proof phải có, không tự convert legacy.
+- Chuẩn bị EF migrations `20261106183333_KitchenCupServingFoundation`, `20261106183340_OrderingCupFulfillmentFoundation`, model snapshots và SQL bundle `docs/migrations/cup-serving/` trong Backend; không apply SQL/migration lên DB nào. MigrateOnStartup vẫn false; new binary cần expand schema, không deploy hoặc restart runtime.
+- Mobile chỉ thêm `MainOrder.fulfillmentMode` default WholeOrder và canDeliver guard, test `main_fulfillment_mode_test.dart`: CupV1/unknown không dùng nút giao toàn Order. Giữ UI/style/Demo/Payment; không dựng Serving API/UI giả. Kitchen public capability Cup/Claim vẫn version 0; Order DTO detail/list additive mode.
+- Legacy backend guards chặn CupV1 deliver/cancel unpaid/switch/transfer/ticket status/remake/sticker và giữ hold khi legacy event có thể reset cup. Paid exception/refund/session close/expiry và các đường tài chính chưa sửa, ghi blocker trước enable. Transfer/sticker v2/dual admission/reconciliation chưa hoàn chỉnh.
+- Kết quả cuối: Backend **482 PASS/0 FAIL/0 SKIP** (21 tests mới domain/InMemory/TestServer/offline EF metadata; exclude PostgreSQL-only classes), BuildingBlocks **15 PASS**, Flutter targeted **15 PASS** có overlap, full **159 PASS**, analyzer **0 issues**. Test đầu có lỗi assertion FK rỗng và fixture thiếu Include Items; đã sửa tests, không sửa financial logic. PostgreSQL/Redis Serving, migration apply, hardware/Web/full E2E **NOT RUN**.
+- Formatter cuối **199 files, 0 changed**; Git diff whitespace, static Up SQL scope/destructive scan và 7 SQL/EF SHA256 checksums PASS. Đây là kiểm tra file, không phải migration/preflight PostgreSQL đã chạy.
+- Chỉ chuẩn bị test plan cô lập; không dùng lịch sử 9/18 PG tests để chứng nhận schema/flow mới. TTL/Manager evidence/system worker và Dine-in auto-close còn cần duyệt; không tự chốt chính sách, không sửa Payment/Bill, không chạm DB chính hoặc Windows test DB, không bật feature/deploy/commit/push. Ghi rõ trạng thái PARTIAL/production BLOCKED trong report.
+
+## 2026-11-07 — Thiết kế Serving từng ly và Multi-Staff Claim (chưa code)
+
+- Đọc lại OrderItem/DTO/events/admission hash/outbox, Kitchen ticket/sticker/transition/delivery handlers, role policies, auto-close session, Mobile whole-order delivery và Demo claim; đối chiếu GAP/progress/recovery implementation. Giữ toàn bộ thay đổi source của lượt trước.
+- Thêm Backend `docs/ITEM_LEVEL_SERVING_AND_MULTI_STAFF_DESIGN.md`, Mobile `docs/ITEM_LEVEL_SERVING_AND_MULTI_STAFF_PROPOSAL.md`; cập nhật link README/GAP/design hiện có. Đề xuất CupV1 riêng từng quantity, identity ổn định, Kitchen authoritative prep/claim/serve, Ordering summary projection; đây là đổi phạm vi/ownership so với PerLineV1 cũ cần duyệt.
+- Thiết kế Reserved vs Carrying, timeout Overdue/review không tự release, Manager physical evidence + fencing, version/idempotency/audit, schema 5 Kitchen + 2 Ordering tables với additive columns/migrations dự kiến, admission v2 giữ v1 hash, durable projection, API/DTO/RBAC, UI API mode và test matrix/rollback.
+- Ghi rõ Web legacy bypass guards, combo component chưa có, session auto-close theo payment/location transfer vẫn là blocker rollout DineIn; không sửa Payment/Bill để vượt phạm vi. Feature vẫn BLOCKED, test mới NOT RUN.
+- Chỉ cập nhật Markdown; không sửa source/config, tạo EF migration, kết nối/chỉnh DB, chạy SQL/seed, tạo account/JWT, khởi động/restart service, deploy hoặc commit/push. Kiểm tra links/schema-table count/Markdown/diff; không chạy lại business test suites cho tài liệu hoặc coi test lịch sử là nghiệm thu thiết kế mới.
+
+## 2026-11-07 — Remaining Staff Operations: xem tem ly và sửa concurrency Kitchen
+
+- Audit phần còn lại, giữ các luồng DONE; thêm `docs/STAFF_ORDER_REMAINING_OPERATIONS_AUDIT.md`, cập nhật progress và design để phân biệt admission recovery đã test với recovery chung chưa có. Không mở Serving line/Claim/sửa-hủy/merge vì cần schema/policy riêng.
+- Mobile: thêm `lib/models/main_kitchen_stickers.dart`, `lib/widgets/serving/main_kitchen_sticker_preview.dart`, adapter `MainOperationsRepository.stickerPreview`; nối từ `MainKitchenTicketCard`, `MainOrdersView`, `MainStaffScreen`. Chỉ Barista/Manager có nút xem; GET mới chỉ đọc, không fallback GET legacy hoặc Demo. Có loading/error/retry, 404/409, kiểm tra ID/sequence/duplicate; hiển thị mã Order/bàn/mang về/từng ly/options/note. Giữ style Theme, Demo và các thao tác tài chính cũ.
+- Backend trong repo riêng: `KitchenStickerEndpoints` thêm GET `/api/v1/kitchen/tickets/{id}/sticker-preview`, guard hold/RBAC/tenant/branch; `KitchenEndpoints` khóa generation legacy; `KitchenAdmissionService` không phát `CupStickersPrinted` cho durable admission; `KitchenTableTransferHandler` dùng shared order lock. Không sửa Payment/Bill hoặc schema. PrintedAtUtc legacy là generation, preview không tuyên bố hardware đã in.
+- Test thêm `test/main_kitchen_stickers_test.dart`: loading/offline/retry, malformed/duplicate, role/ticket mismatch/409/404 và responsive 360/393/430px. Full Flutter 155 PASS trước 2 case cuối; sticker suite cuối 7 PASS; analyzer cuối 0 issues; formatter 198 files sạch. Không cộng chồng test thành số E2E.
+- Backend: Kitchen HTTP/InMemory 20 PASS; operations PostgreSQL/Redis 9 PASS; recovery PostgreSQL/Redis 18 PASS; BuildingBlocks 15 PASS. Broad regression đầu có 460 PASS/1 FAIL/11 SKIP; PaymentConfig fail chạy riêng PASS và full rerun 461 PASS/0 FAIL/0 SKIP (exclude CashPostgres cần runner riêng). Nguyên nhân fail đầu chưa rõ, không sửa Payment.
+- Test hạ tầng dùng container tmpfs mới/credentials riêng có preflight guard; ID/image/start/status/restart container cũ không đổi, cleanup duy nhất tài nguyên tạm, không xóa volume. Hardware/Web/thiết bị UI E2E/production rollout NOT RUN. Không deploy, bật recovery vận hành, migration DB thật, commit/push. File/API/tests/rollback/approvals tại Backend `docs/STAFF_ORDER_REMAINING_OPERATIONS_RESULT.md`.
+
 ## 2026-11-05 — Tiếp tục Staff Order phi thanh toán theo Phase A–F
 
 - Phạm vi mới: tạm dừng Payment/Cash/QR payment/Refund/Bill Settlement; không

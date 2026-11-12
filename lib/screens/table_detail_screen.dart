@@ -39,6 +39,8 @@ class TableDetailScreen extends StatefulWidget {
     this.totalsBuilder,
     this.allowAddItems = true,
     this.branchLabel,
+    this.statusLabel,
+    this.billActionLabel,
     this.onTableAction,
     this.availableTableActions,
     super.key,
@@ -51,6 +53,8 @@ class TableDetailScreen extends StatefulWidget {
   final Widget Function(TableModel)? totalsBuilder;
   final bool allowAddItems;
   final String? branchLabel;
+  final String? statusLabel;
+  final String? billActionLabel;
   final Future<void> Function(TableModel, TableDetailMenuAction)? onTableAction;
   final Set<TableDetailMenuAction>? availableTableActions;
 
@@ -128,7 +132,13 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
               _TableDetailError(message: error, onRetry: _loadDetails),
               const SizedBox(height: 10),
             ],
-            TableInformationCard(table: table),
+            TableInformationCard(
+              table: table,
+              statusLabel: widget.statusLabel,
+              unassignedLabel: _controller.supportsMutations
+                  ? 'Chưa phân công'
+                  : 'Chưa có dữ liệu',
+            ),
             if (_controller.pendingOrderChangeCount > 0) ...[
               const SizedBox(height: 10),
               OrderChangeNotice(
@@ -170,11 +180,14 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
               (table.status == TableStatus.occupied ||
                   widget.onAddItems != null)
           ? TableDetailActionBar(
-              billActionLabel: _canManagePayments
-                  ? 'Bill & thanh toán'
-                  : 'Yêu cầu thanh toán',
+              billActionLabel:
+                  widget.billActionLabel ??
+                  (_canManagePayments
+                      ? 'Bill & thanh toán'
+                      : 'Yêu cầu thanh toán'),
               onViewBill: () => _showBillPaymentSheet(table),
-              showBillAction: _controller.supportsMutations,
+              showBillAction: true,
+              billActionEnabled: _controller.supportsMutations,
               onAddItems: () async {
                 if (widget.onAddItems != null) {
                   await widget.onAddItems!();

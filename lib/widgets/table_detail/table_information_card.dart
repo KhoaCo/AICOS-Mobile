@@ -4,9 +4,16 @@ import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
 class TableInformationCard extends StatelessWidget {
-  const TableInformationCard({required this.table, super.key});
+  const TableInformationCard({
+    required this.table,
+    this.statusLabel,
+    this.unassignedLabel = 'Chưa phân công',
+    super.key,
+  });
 
   final TableModel table;
+  final String? statusLabel;
+  final String unassignedLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +98,7 @@ class TableInformationCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      table.status.label,
+                      statusLabel ?? table.status.label,
                       style: const TextStyle(
                         color: AppColors.onSecondaryContainer,
                         fontSize: 9,
@@ -137,7 +144,7 @@ class TableInformationCard extends StatelessWidget {
                   child: _InfoCell(
                     icon: Icons.badge_outlined,
                     label: 'Phục vụ',
-                    value: table.servedBy ?? 'Chưa phân công',
+                    value: table.servedBy ?? unassignedLabel,
                   ),
                 ),
               ],
