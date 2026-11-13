@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-14 — Migration validation và live-stack Bill E2E
+
+- Thêm `test/session_bill_live_stack_test.dart`: opt-in qua environment do runner test cung cấp, đăng nhập Identity thật, đọc dữ liệu bằng repository thật và render `SessionBillDetailScreen` PAID / 105.000đ qua Gateway test. Không dùng HTTP mock; không đưa mật khẩu/token vào argv hoặc tài liệu.
+- Test dùng socket/timer thật trong `tester.runAsync`; không tự chạy nếu thiếu môi trường test. Không thay đổi UI hoặc cấu hình vận hành của app.
+- Kết quả: **296 PASS, 1 SKIP** ở regression thường; live-stack test chạy riêng **1/1 PASS**; analyzer **0 issues**. SKIP là test live yêu cầu stack riêng, không phải bằng chứng đã chạy mặc định.
+- Backend full-stack đạt **28 nhóm PASS, 1 BLOCKED**. Đã sửa race Redis Started/Ready ghi đè trạng thái Ordering, không cần migration mới; PostgreSQL Bill hiện **7/7 PASS**, Backend **526 PASS / 51 SKIP**.
+- Blocker thực tế: Bill ledger đã thu 210.000đ trong fixture cuối nhưng Reporting gross và sổ ca Workforce còn 0. Không bật feature trước khi duyệt hợp đồng receipt/phân bổ/refund/ca và xử lý đồng bộ. QR chỉ là Mock test, không phải ngân hàng thật.
+- Chi tiết: `AICOS-BE/docs/SESSION_BILL_MIGRATION_AND_E2E_VALIDATION.md` và `docs/SESSION_BILL_STACK_TEST_EVIDENCE.json`. Tất cả database/container test riêng đã được dọn; container vận hành giữ nguyên ID/image/start time/status. Không apply database chính, deploy, commit hoặc push.
+
 ## Hoàn thiện source Bill Backend và tích hợp Mobile — chờ duyệt migration
 
 - Chi tiết tại [SESSION_BILL_INTEGRATION.md](SESSION_BILL_INTEGRATION.md). Các ghi chú P0/chưa có API ở checkpoint cũ bên dưới là lịch sử, không mô tả trạng thái source hiện tại.

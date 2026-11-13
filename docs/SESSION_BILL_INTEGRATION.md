@@ -1,5 +1,13 @@
 # Hóa đơn phiên bàn — Backend Bill và Mobile
 
+## Cập nhật kiểm thử 2026-11-14
+
+- Đã chạy stack test riêng với PostgreSQL/Redis, Identity/Menu/Table/Ordering/Kitchen/Payments và Gateway thật; có thêm Reporting/Workforce để đo chênh lệch doanh thu.
+- Live Flutter test đăng nhập, tải repository và render PAID bằng HTTP thật: **1/1 PASS**. Regression thường **296 PASS, 1 SKIP**, analyzer **0 issues**. Đây là widget test trên host, chưa phải thao tác trên điện thoại/máy in thật.
+- Stack: **28 nhóm PASS, 1 BLOCKED**; PostgreSQL Bill **7/7 PASS**. Race Started/Ready khiến Order lùi về Preparing đã được sửa ở Backend và kiểm thử lại; không phát sinh migration mới.
+- Reporting/ca chưa đồng bộ tiền Bill: fixture cuối Bill PAID/CLOSED tổng 210.000đ nhưng báo cáo gross và sổ ca vẫn 0. Feature vận hành tiếp tục OFF. Không sửa cách tính doanh thu khi chưa có hợp đồng được duyệt.
+- Hai migration/SQL/checksum cũ được giữ nguyên, chỉ chạy trong cluster test cô lập; backup/restore và rollback trên bản sao đã kiểm chứng. Xem báo cáo mới trong `AICOS-BE/docs/SESSION_BILL_MIGRATION_AND_E2E_VALIDATION.md`.
+
 ## Đã triển khai trong source
 
 - Một phiên nhiều lượt gọi món, một Bill tổng hợp. Màn hình lấy số tiền và dòng món từ snapshot của Payments, không tự suy ra PAID từ trạng thái Order.
