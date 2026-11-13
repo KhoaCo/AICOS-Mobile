@@ -119,6 +119,7 @@ class MainOrder {
   };
   bool get isVoid => {'Cancelled', 'NoShow', 'Unfulfillable'}.contains(status);
   bool get canCollectCash =>
+      type == 'Takeaway' &&
       {'Pending', 'Confirmed', 'Preparing', 'Ready'}.contains(status) &&
       paymentStatus == 'Unpaid' &&
       amount > 0;

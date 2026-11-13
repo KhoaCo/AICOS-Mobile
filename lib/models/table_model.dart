@@ -67,6 +67,12 @@ class TableOrderRound {
     this.bill,
     this.sentToBar = true,
     this.recordStatus = OrderRecordStatus.active,
+    this.sourceLabel,
+    this.servingLabel,
+    this.fulfillmentMode = 'WholeOrder',
+    this.createdAt,
+    this.readyAt,
+    this.deliveredAt,
   });
 
   final String code;
@@ -81,6 +87,17 @@ class TableOrderRound {
   final TableBill? bill;
   final bool sentToBar;
   final OrderRecordStatus recordStatus;
+  final String? sourceLabel, servingLabel;
+  final String fulfillmentMode;
+  final DateTime? createdAt, readyAt, deliveredAt;
+
+  bool get fullyServed =>
+      !isCancelled &&
+      items.isNotEmpty &&
+      items.fold<int>(0, (sum, item) => sum + item.quantity) == itemCount &&
+      items.every(
+        (item) => item.statusKnown && item.status == OrderItemStatus.served,
+      );
 
   bool get isCancelled => recordStatus == OrderRecordStatus.cancelled;
 
@@ -132,6 +149,12 @@ class TableOrderRound {
     bill: bill ?? this.bill,
     sentToBar: sentToBar,
     recordStatus: recordStatus ?? this.recordStatus,
+    sourceLabel: sourceLabel,
+    servingLabel: servingLabel,
+    fulfillmentMode: fulfillmentMode,
+    createdAt: createdAt,
+    readyAt: readyAt,
+    deliveredAt: deliveredAt,
   );
 }
 
@@ -143,6 +166,8 @@ class OrderItem {
     required this.options,
     required this.status,
     this.note,
+    this.statusKnown = true,
+    this.imageUrl,
   });
 
   final String name;
@@ -151,6 +176,10 @@ class OrderItem {
   final String options;
   final OrderItemStatus status;
   final String? note;
+  final bool statusKnown;
+  final String? imageUrl;
+  String get displayStatus =>
+      statusKnown ? status.label : 'Chưa có tiến độ món';
 
   int get totalPrice => quantity * unitPrice;
 
@@ -167,6 +196,8 @@ class OrderItem {
     options: options ?? this.options,
     status: status ?? this.status,
     note: clearNote ? null : note ?? this.note,
+    statusKnown: statusKnown,
+    imageUrl: imageUrl,
   );
 }
 

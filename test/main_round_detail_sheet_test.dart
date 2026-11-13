@@ -87,11 +87,11 @@ void main() {
       expect(find.textContaining('Hồ Con Rùa (Q.3)'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Bill & thanh toán'),
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Xem hóa đơn'),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       await tester.scrollUntilVisible(
         find.byTooltip('Thao tác lượt 1'),

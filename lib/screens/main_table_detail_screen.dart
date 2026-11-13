@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../models/main_operations.dart';
+import '../models/table_model.dart';
 import '../models/authentication_models.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/main_table_detail_repository.dart';
+import '../widgets/table_detail/main_session_bill_card.dart';
+import '../widgets/table_detail/main_table_serve_button.dart';
 import '../widgets/table_detail/table_total_card.dart';
+import '../widgets/table_detail/table_session_progress.dart';
+import '../services/kitchen_refresh_channel.dart';
+import '../widgets/table_detail/table_realtime_scope.dart';
 import '../widgets/billing/main_session_close_button.dart';
 import '../widgets/table_detail/table_detail_app_bar.dart';
 import '../widgets/table_detail/main_table_action_handler.dart';
@@ -13,6 +19,7 @@ import '../theme/app_theme.dart';
 import 'create_order_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
+import 'session_bill_detail_screen.dart';
 
 /// Only coordinates the main adapter with the existing Table Detail UI.
 class MainTableDetailScreen extends StatefulWidget {
@@ -35,124 +42,235 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
     widget.table,
   );
   late final _actions = MainTableActionHandler(widget.repository, _details);
-  @override
-  Widget build(BuildContext context) => TableDetailScreen(
-    tableCode: widget.table.code,
-    branchLabel: widget.branchName == null
-        ? 'AICOS Coffee'
-        : 'AICOS Coffee · ${widget.branchName}',
-    statusLabel: !_details.diningTable.canOrder
-        ? _details.diningTable.statusLabel
-        : null,
-    billActionLabel: widget.repository.identity.user?.canOperateCounter == true
-        ? 'Bill & thanh toán'
-        : 'Yêu cầu thanh toán',
-    repository: _details,
-    availableTableActions: {
-      TableDetailMenuAction.moveTable,
-      if (_details.due == 0 && _details.loadError == null)
-        TableDetailMenuAction.endSession,
-    },
-    onTableAction: (_, action) => _actions.run(context, action, () {
-      if (mounted) Navigator.pop(context);
-    }),
-    allowAddItems: widget.repository.identity.user?.canOperateCounter == true,
-    onAddItems: () async {
+  bool _openingBill = false;
+  Future<void> _refresh() async {
+    try {
       await _details.refresh();
-      if (!context.mounted) return;
-      if (_details.loadError != null || !_details.diningTable.canOrder) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bàn chưa sẵn sàng nhận đơn. Vui lòng tải lại.'),
-          ),
-        );
-        return;
+    } on SessionExpiredException {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
       }
+    }
+  }
+
+  void _showBill({bool paymentRequested = false}) async {
+    if (_openingBill || _details.sessionId == null) return;
+    _openingBill = true;
+    try {
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
-          builder: (_) => CreateOrderScreen.main(
-            repository: widget.repository,
-            branchId: widget.table.branchId,
-            table: _details.diningTable,
-            expectedSessionId: _details.sessionId,
-          ),
-        ),
-      );
-    },
-    onViewOrder: (order) async {
-      final id = _details.orderIds[order.code];
-      if (id == null) return;
-      final index = _details.table.orders.indexWhere(
-        (round) => round.code == order.code,
-      );
-      if (index < 0) return;
-      var openOrder = false;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        builder: (sheetContext) => OrderDetailSheet(
-          roundNumber: index + 1,
-          order: order,
-          history: const [],
-          backendReadOnly: true,
-          onOpenOrder: () {
-            openOrder = true;
-            Navigator.pop(sheetContext);
-          },
-        ),
-      );
-      if (!context.mounted) return;
-      if (openOrder) {
-        await Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MainOrderDetailScreen(
-              orderId: id,
-              branchId: widget.table.branchId,
-              repository: widget.repository,
+          builder: (_) => SessionBillDetailScreen(
+            repository: _details,
+            paymentRequested: paymentRequested,
+            canManageBill:
+                widget.repository.identity.user?.canOperateCounter == true,
+            summaryBuilder: (_) => Column(
+              children: [
+                _billCard(),
+                if (widget.repository.identity.user?.canOperateCounter == true)
+                  MainSessionCloseButton(
+                    blockedReason:
+                        'Chưa thể xác minh đủ điều kiện đóng phiên. Không cần thu tiền lại nếu khách đã thanh toán.',
+                    due: _details.loadError == null ? _details.due : null,
+                    onClose: () => widget.repository.closeTableSession(
+                      _details.sessionId!,
+                      widget.table.branchId,
+                    ),
+                  ),
+              ],
             ),
           ),
-        );
-      }
-      if (!mounted) return;
-      try {
-        await _details.refresh();
-      } on SessionExpiredException {
-        if (context.mounted) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
-        }
-      }
-    },
-    totalsBuilder: (table) => Column(
-      children: [
-        TableTotalCard(
+        ),
+      );
+    } finally {
+      _openingBill = false;
+    }
+  }
+
+  Widget _billCard() => MainSessionBillCard(
+    showPaymentActions:
+        widget.repository.identity.user?.canOperateCounter == true,
+    sessionId: _details.sessionId,
+    total: _details.loadError == null ? _details.total : null,
+    paid: _details.loadError == null ? _details.paid : null,
+    due: _details.loadError == null ? _details.due : null,
+  );
+
+  Widget? _roundFooter(TableOrderRound round) {
+    final id = _details.orderIds[round.code];
+    if (id == null ||
+        _details.sessionId == null ||
+        !_details.sessionVerified ||
+        _details.loadError != null ||
+        round.isCancelled) {
+      return null;
+    }
+    if (round.fulfillmentMode != 'WholeOrder') {
+      return TextButton.icon(
+        icon: const Icon(Icons.local_cafe_outlined),
+        label: const Text('Phục vụ từng ly'),
+        onPressed: () async {
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MainOrderDetailScreen(
+                orderId: id,
+                branchId: widget.table.branchId,
+                repository: widget.repository,
+              ),
+            ),
+          );
+          if (mounted) await _refresh();
+        },
+      );
+    }
+    if (widget.repository.identity.user?.canOperateCounter != true ||
+        _details.operationOrders[id]?.canDeliver != true) {
+      return null;
+    }
+    return MainTableServeButton(
+      key: ValueKey('serve-$id'),
+      orderCode: round.code,
+      onConfirm: () => _details.serveRound(round.code),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => TableRealtimeScope(
+    createChannel:
+        const bool.fromEnvironment('AICOS_MAIN_API', defaultValue: true) &&
+            widget.repository.identity.user?.canOperateCounter == true
+        ? (onHint) => SignalRKitchenRefreshChannel(
+            identity: widget.repository.identity,
+            branchId: widget.table.branchId,
+            onHint: onHint,
+          )
+        : null,
+    enabled: () => !_details.isLoading,
+    onRefresh: _refresh,
+    child: AnimatedBuilder(
+      animation: _details,
+      builder: (_, _) => TableDetailScreen(
+        tableCode: widget.table.code,
+        branchLabel: widget.branchName == null
+            ? 'AICOS Coffee'
+            : 'AICOS Coffee · ${widget.branchName}',
+        statusLabel: !_details.diningTable.canOrder
+            ? _details.diningTable.statusLabel
+            : null,
+        billActionLabel: 'Xem hóa đơn',
+        onViewBill: _showBill,
+        showPaymentAction:
+            _details.sessionId != null &&
+            widget.repository.identity.user?.canOperateCounter == true,
+        onPayment: () => _showBill(paymentRequested: true),
+        progressBuilder: (table) => TableSessionProgress(
+          table: table,
+          paid: _details.loadError == null && _details.sessionVerified
+              ? _details.paid
+              : null,
+          due: _details.loadError == null && _details.sessionVerified
+              ? _details.due
+              : null,
+        ),
+        canAddItems: () =>
+            _details.sessionId != null && _details.diningTable.canOrder,
+        roundFooterBuilder: _roundFooter,
+        repository: _details,
+        availableTableActions: {TableDetailMenuAction.moveTable},
+        onTableAction: (_, action) => _actions.run(context, action, () {
+          if (mounted) Navigator.pop(context);
+        }),
+        allowAddItems:
+            widget.repository.identity.user?.canOperateCounter == true,
+        onAddItems: () async {
+          final expectedSession = _details.sessionId;
+          await _details.refresh();
+          if (!context.mounted) return;
+          if (_details.loadError != null ||
+              !_details.diningTable.canOrder ||
+              expectedSession == null ||
+              _details.sessionId != expectedSession) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Bàn chưa sẵn sàng nhận đơn. Vui lòng tải lại.'),
+              ),
+            );
+            return;
+          }
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CreateOrderScreen.main(
+                repository: widget.repository,
+                branchId: widget.table.branchId,
+                table: _details.diningTable,
+                expectedSessionId: _details.sessionId,
+              ),
+            ),
+          );
+        },
+        onViewOrder: (order) async {
+          final id = _details.orderIds[order.code];
+          if (id == null) return;
+          final index = _details.table.orders.indexWhere(
+            (round) => round.code == order.code,
+          );
+          if (index < 0) return;
+          var openOrder = false;
+          await showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.surface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            builder: (sheetContext) => OrderDetailSheet(
+              roundNumber: index + 1,
+              order: order,
+              history: const [],
+              backendReadOnly: true,
+              onOpenOrder: () {
+                openOrder = true;
+                Navigator.pop(sheetContext);
+              },
+            ),
+          );
+          if (!context.mounted) return;
+          if (openOrder) {
+            await Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MainOrderDetailScreen(
+                  orderId: id,
+                  branchId: widget.table.branchId,
+                  repository: widget.repository,
+                ),
+              ),
+            );
+          }
+          if (!mounted) return;
+          try {
+            await _details.refresh();
+          } on SessionExpiredException {
+            if (context.mounted) {
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/login',
+                (_) => false,
+              );
+            }
+          }
+        },
+        totalsBuilder: (table) => TableTotalCard(
           table: table,
           canManagePayments: false,
           backendReadOnly: true,
-          totalOverride: _details.total,
-          dueOverride: _details.due,
-          note: _details.total == null
-              ? 'Chưa có phiên bàn. Không cộng đơn cũ thành bill mới.'
-              : 'Xem chi tiết từng lượt để xử lý đơn hàng. In bill và thanh toán QR chưa được mở.',
+          totalOverride: _details.loadError == null ? _details.total : null,
+          dueOverride: _details.loadError == null ? _details.due : null,
         ),
-        if (_details.sessionId != null &&
-            widget.repository.identity.user?.canOperateCounter == true)
-          MainSessionCloseButton(
-            due: _details.loadError == null ? _details.due : null,
-            onClose: () async {
-              await widget.repository.closeTableSession(
-                _details.sessionId!,
-                widget.table.branchId,
-              );
-              await _details.refresh();
-            },
-          ),
-      ],
+      ),
     ),
   );
 }

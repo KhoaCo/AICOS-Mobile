@@ -11,7 +11,6 @@ import '../repositories/table_detail_repository.dart';
 import '../services/app_dependencies.dart';
 import '../models/authentication_models.dart';
 import '../theme/app_theme.dart';
-import '../widgets/table_detail/bar_status_notices.dart';
 import '../widgets/table_detail/bill_payment_sheet.dart';
 import '../widgets/table_detail/order_round_card.dart';
 import '../widgets/table_detail/order_cancel_dialog.dart';
@@ -22,6 +21,10 @@ import '../widgets/table_detail/table_detail_action_bar.dart';
 import '../widgets/table_detail/table_detail_app_bar.dart';
 import '../widgets/table_detail/table_information_card.dart';
 import '../widgets/table_detail/table_orders_section.dart';
+import '../widgets/table_detail/table_session_progress.dart';
+import '../widgets/table_detail/table_session_tabs.dart';
+import '../widgets/table_detail/table_served_items.dart';
+import '../widgets/table_detail/table_session_history.dart';
 import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/table_detail/bill_adjustment_sheet.dart';
 import '../widgets/table_detail/split_bill_sheet.dart';
@@ -29,6 +32,7 @@ import '../widgets/table_detail/table_operation_history_sheet.dart';
 import '../widgets/table_detail/table_target_sheet.dart';
 import '../widgets/billing/payment_method_sheet.dart';
 import 'create_order_screen.dart';
+import 'session_bill_detail_screen.dart';
 
 class TableDetailScreen extends StatefulWidget {
   const TableDetailScreen({
@@ -43,6 +47,12 @@ class TableDetailScreen extends StatefulWidget {
     this.billActionLabel,
     this.onTableAction,
     this.availableTableActions,
+    this.onViewBill,
+    this.canAddItems,
+    this.roundFooterBuilder,
+    this.progressBuilder,
+    this.onPayment,
+    this.showPaymentAction = false,
     super.key,
   });
 
@@ -57,6 +67,12 @@ class TableDetailScreen extends StatefulWidget {
   final String? billActionLabel;
   final Future<void> Function(TableModel, TableDetailMenuAction)? onTableAction;
   final Set<TableDetailMenuAction>? availableTableActions;
+  final VoidCallback? onViewBill;
+  final bool Function()? canAddItems;
+  final Widget? Function(TableOrderRound)? roundFooterBuilder;
+  final Widget Function(TableModel)? progressBuilder;
+  final VoidCallback? onPayment;
+  final bool showPaymentAction;
 
   @override
   State<TableDetailScreen> createState() => _TableDetailScreenState();
@@ -64,6 +80,9 @@ class TableDetailScreen extends StatefulWidget {
 
 class _TableDetailScreenState extends State<TableDetailScreen> {
   late final TableDetailController _controller;
+  bool _openingOrder = false;
+  bool _openingBill = false;
+  TableSessionTab _tab = TableSessionTab.orders;
 
   bool get _canManagePayments => _controller.canManagePayments;
 
@@ -108,6 +127,15 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
         body: const Center(child: Text('Không tìm thấy dữ liệu bàn.')),
       );
     }
+    final actionsReady =
+        !_controller.isLoading && _controller.loadError == null;
+    final canAdd =
+        widget.allowAddItems &&
+        (widget.canAddItems?.call() ?? true) &&
+        table.status != TableStatus.cleaning &&
+        (table.status == TableStatus.occupied || widget.onAddItems != null);
+    final canViewBill =
+        widget.onViewBill != null && table.activeSessionId != null;
     return Scaffold(
       appBar: TableDetailAppBar(
         branchLabel: widget.branchLabel ?? 'AICOS Coffee · Chi nhánh Q.1',
@@ -121,94 +149,145 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
         onBack: () => Navigator.pop(context),
         onSelected: (action) => _handleTableAction(table, action),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_controller.isLoading) const LinearProgressIndicator(),
-            if (_controller.isLoading) const SizedBox(height: 8),
-            if (_controller.loadError case final error?) ...[
-              _TableDetailError(message: error, onRetry: _loadDetails),
-              const SizedBox(height: 10),
-            ],
-            TableInformationCard(
-              table: table,
-              statusLabel: widget.statusLabel,
-              unassignedLabel: _controller.supportsMutations
-                  ? 'Chưa phân công'
-                  : 'Chưa có dữ liệu',
-            ),
-            if (_controller.pendingOrderChangeCount > 0) ...[
-              const SizedBox(height: 10),
-              OrderChangeNotice(
-                pendingCount: _controller.pendingOrderChangeCount,
-              ),
-            ],
-            const SizedBox(height: 10),
-            BarStatusNotices(
-              orders: table.orders,
-              showBillingStatus: _controller.supportsMutations,
-            ),
-            const SizedBox(height: 16),
-            TableOrdersSection(
-              table: table,
-              readOnly: !_controller.supportsMutations,
-              onAction: (index, order, action) => _handleOrderAction(
-                index: index,
-                order: order,
-                action: action,
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (widget.totalsBuilder != null)
-              widget.totalsBuilder!(table)
-            else
-              TableTotalCard(
+      body: RefreshIndicator(
+        onRefresh: _loadDetails,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_controller.isLoading) const LinearProgressIndicator(),
+              if (_controller.isLoading) const SizedBox(height: 8),
+              if (_controller.loadError case final error?) ...[
+                _TableDetailError(message: error, onRetry: _loadDetails),
+                const SizedBox(height: 10),
+              ],
+              TableInformationCard(
                 table: table,
-                canManagePayments: _canManagePayments,
-                backendReadOnly: !_controller.supportsMutations,
+                statusLabel: widget.statusLabel,
+                unassignedLabel: _controller.supportsMutations
+                    ? 'Chưa phân công'
+                    : 'Chưa có dữ liệu',
               ),
-          ],
+              if (_controller.pendingOrderChangeCount > 0) ...[
+                const SizedBox(height: 10),
+                OrderChangeNotice(
+                  pendingCount: _controller.pendingOrderChangeCount,
+                ),
+              ],
+              const SizedBox(height: 10),
+              widget.progressBuilder?.call(table) ??
+                  TableSessionProgress(table: table),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: TableSessionTabs(
+                  selected: _tab,
+                  orderCount: table.orders.length,
+                  onChanged: (tab) => setState(() => _tab = tab),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (_tab == TableSessionTab.orders)
+                TableOrdersSection(
+                  table: table,
+                  readOnly: !_controller.supportsMutations,
+                  roundFooterBuilder: widget.roundFooterBuilder,
+                  onAction: (index, order, action) => _handleOrderAction(
+                    index: index,
+                    order: order,
+                    action: action,
+                  ),
+                ),
+              if (_tab == TableSessionTab.served)
+                TableServedItems(table: table),
+              if (_tab == TableSessionTab.history)
+                TableSessionHistory(table: table),
+              const SizedBox(height: 14),
+              if (widget.totalsBuilder != null)
+                widget.totalsBuilder!(table)
+              else
+                TableTotalCard(
+                  table: table,
+                  canManagePayments: _canManagePayments,
+                  backendReadOnly: !_controller.supportsMutations,
+                ),
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar:
-          widget.allowAddItems &&
-              table.status != TableStatus.cleaning &&
-              !_controller.isLoading &&
-              _controller.loadError == null &&
-              (table.status == TableStatus.occupied ||
-                  widget.onAddItems != null)
+      bottomNavigationBar: actionsReady && (canAdd || canViewBill)
           ? TableDetailActionBar(
-              billActionLabel:
-                  widget.billActionLabel ??
-                  (_canManagePayments
-                      ? 'Bill & thanh toán'
-                      : 'Yêu cầu thanh toán'),
-              onViewBill: () => _showBillPaymentSheet(table),
+              billActionLabel: widget.billActionLabel ?? 'Xem hóa đơn',
+              onViewBill: widget.onViewBill ?? () => _openBillScreen(table),
               showBillAction: true,
-              billActionEnabled: _controller.supportsMutations,
+              billActionEnabled: _controller.supportsMutations || canViewBill,
+              showPaymentAction: widget.showPaymentAction || _canManagePayments,
+              onPayment:
+                  widget.onPayment ??
+                  (_canManagePayments
+                      ? () => _openBillScreen(table, paymentRequested: true)
+                      : null),
+              showAddItems: canAdd,
               onAddItems: () async {
-                if (widget.onAddItems != null) {
-                  await widget.onAddItems!();
-                  if (mounted) await _loadDetails();
-                  return;
-                }
-                await Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CreateOrderScreen(
-                      tableCode: table.code,
-                      initialTable: table,
-                      orderRepository: AppDependencies.orders,
+                if (_openingOrder) return;
+                _openingOrder = true;
+                try {
+                  if (widget.onAddItems != null) {
+                    await widget.onAddItems!();
+                    if (mounted) await _loadDetails();
+                    return;
+                  }
+                  await Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CreateOrderScreen(
+                        tableCode: table.code,
+                        initialTable: table,
+                        orderRepository: AppDependencies.orders,
+                      ),
                     ),
-                  ),
-                );
-                if (mounted) await _loadDetails();
+                  );
+                  if (mounted) await _loadDetails();
+                } finally {
+                  _openingOrder = false;
+                }
               },
             )
           : null,
     );
+  }
+
+  Future<void> _openBillScreen(
+    TableModel table, {
+    bool paymentRequested = false,
+  }) async {
+    if (_openingBill) return;
+    _openingBill = true;
+    try {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SessionBillDetailScreen(
+            repository: _controller.detailRepository,
+            paymentRequested: paymentRequested,
+            canManageBill: _canManagePayments,
+            summaryBuilder: (current) => TableTotalCard(
+              table: current,
+              canManagePayments: _canManagePayments,
+              note:
+                  'Tổng hợp dữ liệu Demo. Chưa phải hóa đơn thanh toán Backend.',
+            ),
+            onDemoTools: _controller.supportsMutations
+                ? () => _showBillPaymentSheet(_controller.table ?? table)
+                : null,
+          ),
+        ),
+      );
+    } finally {
+      _openingBill = false;
+    }
   }
 
   Future<void> _handleTableAction(

@@ -9,6 +9,7 @@ class OperationalRefreshScope extends StatefulWidget {
     required this.enabled,
     required this.onRefresh,
     this.interval = const Duration(seconds: 15),
+    this.refreshTrigger,
     super.key,
   });
 
@@ -16,6 +17,7 @@ class OperationalRefreshScope extends StatefulWidget {
   final bool Function() enabled;
   final Future<void> Function() onRefresh;
   final Duration interval;
+  final Listenable? refreshTrigger;
 
   @override
   State<OperationalRefreshScope> createState() => _OperationalRefreshState();
@@ -30,7 +32,19 @@ class _OperationalRefreshState extends State<OperationalRefreshScope>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.refreshTrigger?.addListener(_trigger);
     _timer = Timer.periodic(widget.interval, (_) => unawaited(_refresh()));
+  }
+
+  void _trigger() => unawaited(_refresh());
+
+  @override
+  void didUpdateWidget(OperationalRefreshScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_trigger);
+      widget.refreshTrigger?.addListener(_trigger);
+    }
   }
 
   Future<void> _refresh() async {
@@ -58,6 +72,7 @@ class _OperationalRefreshState extends State<OperationalRefreshScope>
   @override
   void dispose() {
     _timer?.cancel();
+    widget.refreshTrigger?.removeListener(_trigger);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

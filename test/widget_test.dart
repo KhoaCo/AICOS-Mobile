@@ -532,13 +532,9 @@ void main() {
     await tester.tap(find.text('S02'));
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết bàn S02'), findsOneWidget);
-    expect(
-      find.textContaining('Bàn S02 · Tầng trệt', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('Tầng trệt'), findsOneWidget);
     expect(find.textContaining('#BK-881'), findsAtLeast(1));
     expect(find.textContaining('#BK-885'), findsAtLeast(1));
-    expect(find.textContaining('#BL-881'), findsAtLeast(1));
     expect(
       find.textContaining('In thành công', findRichText: true),
       findsAtLeast(1),
@@ -557,10 +553,18 @@ void main() {
     );
     expect(find.text('165.000đ'), findsOneWidget);
     expect(find.text('55.000đ'), findsAtLeast(1));
-    expect(find.text('Bill & thanh toán'), findsOneWidget);
+    expect(find.text('Xem hóa đơn'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Bill & thanh toán'));
+    await tester.tap(find.text('Xem hóa đơn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hóa đơn phiên bàn'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Công cụ bill Demo'),
+      220,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Công cụ bill Demo'));
     await tester.pumpAndSettle();
     expect(find.text('Bill & thanh toán · Bàn S02'), findsOneWidget);
     expect(find.text('Phát hành & in bill'), findsOneWidget);
@@ -583,6 +587,9 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('Thao tác bàn'));
     await tester.pumpAndSettle();
     expect(find.text('Chuyển bàn'), findsOneWidget);
@@ -599,6 +606,8 @@ void main() {
     expect(find.text('THAO TÁC ĐANG CHỜ XỬ LÝ'), findsNothing);
     expect(tester.takeException(), isNull);
 
+    await tester.ensureVisible(find.byTooltip('Thao tác lượt 1'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Thao tác lượt 1'));
     await tester.pumpAndSettle();
     expect(find.text('Xem chi tiết'), findsOneWidget);
@@ -655,8 +664,15 @@ void main() {
       ),
     );
 
-    expect(find.text('Yêu cầu thanh toán'), findsOneWidget);
-    await tester.tap(find.text('Yêu cầu thanh toán'));
+    expect(find.text('Xem hóa đơn'), findsOneWidget);
+    await tester.tap(find.text('Xem hóa đơn'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Công cụ bill Demo'),
+      220,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Công cụ bill Demo'));
     await tester.pumpAndSettle();
 
     expect(find.text('Gửi yêu cầu thanh toán'), findsOneWidget);

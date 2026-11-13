@@ -7,17 +7,49 @@ import 'order_round_card.dart';
 typedef OrderRoundActionCallback =
     void Function(int index, TableOrderRound order, OrderRoundAction action);
 
-class TableOrdersSection extends StatelessWidget {
+class TableOrdersSection extends StatefulWidget {
   const TableOrdersSection({
     required this.table,
     required this.onAction,
     this.readOnly = false,
+    this.roundFooterBuilder,
     super.key,
   });
 
   final TableModel table;
   final OrderRoundActionCallback onAction;
   final bool readOnly;
+  final Widget? Function(TableOrderRound)? roundFooterBuilder;
+
+  @override
+  State<TableOrdersSection> createState() => _TableOrdersSectionState();
+}
+
+class _TableOrdersSectionState extends State<TableOrdersSection> {
+  final Set<String> _collapsed = {};
+  final Set<String> _known = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _rememberOrders();
+  }
+
+  @override
+  void didUpdateWidget(TableOrdersSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _rememberOrders();
+  }
+
+  void _rememberOrders() {
+    for (var index = 0; index < widget.table.orders.length; index++) {
+      final code = widget.table.orders[index].code;
+      if (_known.add(code) && index > 0) _collapsed.add(code);
+    }
+  }
+
+  TableModel get table => widget.table;
+  bool get readOnly => widget.readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -39,10 +71,18 @@ class TableOrdersSection extends StatelessWidget {
         for (var index = 0; index < table.orders.length; index++) ...[
           if (index > 0) const SizedBox(height: 10),
           OrderRoundCard(
+            key: ValueKey(table.orders[index].code),
             index: index,
             order: table.orders[index],
             readOnly: readOnly,
-            onAction: (action) => onAction(index, table.orders[index], action),
+            expanded: !_collapsed.contains(table.orders[index].code),
+            onToggle: () => setState(() {
+              final code = table.orders[index].code;
+              if (!_collapsed.add(code)) _collapsed.remove(code);
+            }),
+            footer: widget.roundFooterBuilder?.call(table.orders[index]),
+            onAction: (action) =>
+                widget.onAction(index, table.orders[index], action),
           ),
         ],
       ],

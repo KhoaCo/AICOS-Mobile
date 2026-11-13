@@ -20,8 +20,8 @@ class TableInformationCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
         boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 5)],
       ),
       child: Column(
@@ -33,17 +33,13 @@ class TableInformationCard extends StatelessWidget {
                 height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
+                  color: AppColors.primaryFixed,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  table.code,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Icon(
+                  Icons.chair_outlined,
+                  color: AppColors.primary,
+                  size: 28,
                 ),
               ),
               const SizedBox(width: 10),
@@ -62,19 +58,12 @@ class TableInformationCard extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          TextSpan(
-                            text: ' · ${table.areaName ?? table.area.label}',
-                            style: const TextStyle(
-                              color: AppColors.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Khu vực ${(table.areaName ?? table.area.label).toLowerCase()}',
+                      table.areaName ?? table.area.label,
                       style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 11,
@@ -110,45 +99,67 @@ class TableInformationCard extends StatelessWidget {
               ),
             ],
           ),
+          if (table.activeSessionId != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SelectableText(
+                'Phiên bàn: ${table.activeSessionId}',
+                style: const TextStyle(
+                  fontFamily: 'SpaceGrotesk',
+                  fontSize: 10,
+                  color: AppColors.outline,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _InfoCell(
-                    icon: Icons.group_outlined,
-                    label: 'Khách',
-                    value: table.guestCount > 0
-                        ? '${table.guestCount} người'
-                        : 'Chưa có dữ liệu',
-                  ),
+          const Divider(height: 1, color: AppColors.outlineVariant),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _InfoCell(
+                  icon: Icons.schedule,
+                  label: 'Bắt đầu',
+                  value: table.startedAt == null
+                      ? '--'
+                      : _timeLabel(table.startedAt!),
+                  numeric: true,
                 ),
-                Expanded(
-                  child: _InfoCell(
-                    icon: Icons.schedule,
-                    label: 'Thời gian',
-                    value: _durationLabel(table.servingDuration()),
-                    subtitle: table.startedAt == null
-                        ? null
-                        : 'Bắt đầu ${_timeLabel(table.startedAt!)}',
-                    numeric: true,
-                  ),
+              ),
+              Expanded(
+                child: _InfoCell(
+                  icon: Icons.timer_outlined,
+                  label: 'Thời gian',
+                  value: _durationLabel(table.servingDuration()),
+                  numeric: true,
                 ),
-                Expanded(
-                  child: _InfoCell(
-                    icon: Icons.badge_outlined,
-                    label: 'Phục vụ',
-                    value: table.servedBy ?? unassignedLabel,
-                  ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _InfoCell(
+                  icon: Icons.group_outlined,
+                  label: 'Số khách',
+                  value: table.guestCount > 0
+                      ? '${table.guestCount} người'
+                      : 'Chưa có dữ liệu',
                 ),
-              ],
-            ),
+              ),
+              Expanded(
+                child: _InfoCell(
+                  icon: Icons.badge_outlined,
+                  label: 'Nhân viên',
+                  value: table.servedBy ?? unassignedLabel,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -172,14 +183,12 @@ class _InfoCell extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.subtitle,
     this.numeric = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final String? subtitle;
   final bool numeric;
 
   @override
@@ -209,7 +218,7 @@ class _InfoCell extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             value,
-            maxLines: 1,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: numeric ? AppColors.secondary : AppColors.onSurface,
@@ -218,13 +227,6 @@ class _InfoCell extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (subtitle case final text?)
-            Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.outline, fontSize: 8),
-            ),
         ],
       ),
     );

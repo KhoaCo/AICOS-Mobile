@@ -41,6 +41,11 @@ class MainCashPaymentRepository {
   Future<MainOrder> prepare(String orderId, String branchId) async {
     await _requireContract();
     final order = await operations.order(orderId);
+    if (order.type != 'Takeaway') {
+      throw const AuthenticationException(
+        'Đơn tại bàn cần thanh toán theo hóa đơn phiên, không thu riêng từng lượt.',
+      );
+    }
     if (order.id != orderId ||
         order.branchId != branchId ||
         !order.canCollectCash) {
@@ -79,6 +84,12 @@ class MainCashPaymentRepository {
         attempt.tendered > 100000000) {
       throw const AuthenticationException(
         'Tiền khách đưa phải đủ số tiền cần thu và không quá 100.000.000đ.',
+      );
+    }
+    final current = await operations.order(attempt.orderId);
+    if (current.branchId != attempt.branchId || current.type != 'Takeaway') {
+      throw const AuthenticationException(
+        'Không được thu tiền riêng Order tại bàn. Vui lòng dùng hóa đơn phiên.',
       );
     }
     final json = jsonObject(

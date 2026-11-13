@@ -108,7 +108,11 @@ void main() {
               'total': 12000,
               'due': 12000,
               'orders': [
-                {...mainOrder(), 'orderId': 'order-1'},
+                {
+                  ...mainOrder(),
+                  'orderId': 'order-1',
+                  'cashierId': 'other-staff',
+                },
               ],
             });
           }
@@ -126,6 +130,11 @@ void main() {
       expect(details.loadError, isNull);
       expect(details.table.orders, hasLength(1));
       expect(details.table.guestCount, 0);
+      expect(details.table.orders.single.orderedBy, 'Chưa có tên nhân viên');
+      expect(
+        details.table.orders.single.orderedBy,
+        isNot(contains('other-staff')),
+      );
     },
   );
 }

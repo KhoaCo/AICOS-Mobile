@@ -378,11 +378,7 @@ class MainOperationsRepository {
     String? expectedStatus,
     int? expectedRemakeCount,
   }) async {
-    if (!{
-      'Barista',
-      'BranchManager',
-      'BrandAdmin',
-    }.contains(identity.user?.role)) {
+    if (identity.user?.canPrepare != true) {
       throw const AuthenticationException(
         'Chỉ Barista hoặc quản lý được cập nhật pha chế.',
       );
@@ -426,11 +422,7 @@ class MainOperationsRepository {
   }
 
   void _requireCounter() {
-    if (!{
-      'Cashier',
-      'BranchManager',
-      'BrandAdmin',
-    }.contains(identity.user?.role)) {
+    if (identity.user?.canOperateCounter != true) {
       throw const AuthenticationException(
         'Vai trò hiện tại không được thao tác tại quầy.',
       );

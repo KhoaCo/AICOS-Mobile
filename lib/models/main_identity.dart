@@ -8,6 +8,7 @@ class MainIdentity {
     required this.tenantId,
     required this.branchId,
     required this.mustChangePassword,
+    this.additionalRoles = const {},
   });
 
   factory MainIdentity.fromJson(Map<String, dynamic> json) => MainIdentity(
@@ -18,6 +19,9 @@ class MainIdentity {
     tenantId: json['tenantId'] as String?,
     branchId: json['branchId'] as String?,
     mustChangePassword: json['mustChangePassword'] as bool,
+    additionalRoles: (json['roles'] as List? ?? const [])
+        .cast<String>()
+        .toSet(),
   );
 
   final String id;
@@ -27,15 +31,20 @@ class MainIdentity {
   final String? tenantId;
   final String? branchId;
   final bool mustChangePassword;
+  final Set<String> additionalRoles;
+  Set<String> get roles => Set.unmodifiable({role, ...additionalRoles});
+  bool hasRole(String value) => roles.contains(value);
 
   bool get isSupportedStaff =>
-      {'Cashier', 'Barista', 'BranchManager', 'BrandAdmin'}.contains(role) &&
+      roles.any(
+        {'Cashier', 'Barista', 'BranchManager', 'BrandAdmin'}.contains,
+      ) &&
       tenantId != null &&
-      (role == 'BrandAdmin' || branchId != null);
+      (hasRole('BrandAdmin') || branchId != null);
   bool get canOperateCounter =>
-      {'Cashier', 'BranchManager', 'BrandAdmin'}.contains(role);
+      roles.any({'Cashier', 'BranchManager', 'BrandAdmin'}.contains);
   bool get canPrepare =>
-      {'Barista', 'BranchManager', 'BrandAdmin'}.contains(role);
+      roles.any({'Barista', 'BranchManager', 'BrandAdmin'}.contains);
 
   String get roleLabel => switch (role) {
     'Cashier' => 'Thu ngân',

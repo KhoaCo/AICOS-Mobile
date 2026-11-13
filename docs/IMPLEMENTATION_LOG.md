@@ -1,5 +1,165 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-13 — Commit nâng cấp Chi tiết bàn theo yêu cầu
+
+- Người dùng yêu cầu commit. Phạm vi AICOS-Mobile gồm UI theo ảnh, màn hóa đơn
+  phiên riêng, guard phiên/serving/thanh toán, tên nhân viên, SignalR refresh,
+  test và ba tài liệu liên quan. Commit trên nhánh main hiện tại, chưa push.
+- Kết quả đã xác minh trên code trước commit: full Flutter 252 PASS, analyzer
+  0 issues, formatter và diff check sạch. Không thêm secrets/APK hoặc artifact
+  kiểm thử; không commit repository Backend hoặc thay đổi database.
+
+
+## 2026-11-13 — Refactor Chi tiết bàn theo ảnh minh họa
+
+- Đọc master prompt mới và source/theme/shared widgets hiện có. Giữ palette/token,
+  font, Demo/API, navigation architecture; không viết lại toàn app hoặc sửa Backend.
+- Bố cục mới dùng chính TableDetailScreen: thông tin bàn → stepper → ba tab →
+  đơn/món đã giao/lịch sử → tổng phiên → thanh thao tác. AppBar API lọc đúng các
+  mục được hỗ trợ; không để menu chưa kết nối. Gọi thêm vẫn giữ session và quyền.
+- Tách `table_session_progress.dart`, `table_session_tabs.dart`,
+  `table_served_items.dart`, `table_session_history.dart`. Thay overview cũ bằng
+  stepper, bỏ widget overview không còn tham chiếu. TableInformationCard chuyển
+  metadata thành 2×2, giữ sessionId thật và không gán người tạo thành người phụ trách.
+- `table_model.dart` thêm timestamp optional và fullyServed có kiểm tra đủ số lượng/
+  trạng thái known. `main_table_detail_repository.dart` ánh xạ timestamp thực từ
+  DTO, không tạo event. Progress độc lập, Payment cần paymentVerified mặc định OFF,
+  đóng phiên trung tính; không suy ra hoàn tất từ aggregate money hoặc thứ tự bước.
+- OrderRoundCard giữ item/customization/ảnh/menu/serving callback, header gọn hơn,
+  nền theo theme và badge đã phục vụ chỉ khi đủ bằng chứng. TableOrdersSection
+  mặc định mở đơn đầu, thu các đơn sau và giữ lựa chọn qua refresh.
+- TableTotalCard tái sử dụng thành Tổng phiên: món hoạt động, subtotal/discount
+  nếu có, tổng API authoritative; thiếu dữ liệu không gán 0/không tự cộng giá menu.
+- Thêm duy nhất `screens/session_bill_detail_screen.dart` cho cả Demo/API, không
+  sở hữu/dispose repository của Table Detail. Xem hóa đơn/Thanh toán cùng route,
+  refresh mới nhất, bảo vệ session thay đổi, quyền, lỗi và bấm lặp. Công cụ cash/
+  QR/in/close chỉ nằm ở Bill route; chưa có API nên chưa phát sinh giao dịch.
+  Demo giữ công cụ mô phỏng cũ qua nút có nhãn rõ; không giả bill theo phiên thật.
+- `main_table_detail_screen.dart` phối hợp route/stepper/totals, tiếp tục dùng
+  SignalR Kitchen + REST fallback đã có. `table_detail_controller.dart` chỉ expose
+  repository đọc cho Bill route. MainSessionBillCard thêm tùy chọn hiện controls
+  theo quyền; Barista chỉ đọc không thấy cash/QR/in/close.
+- `table_detail_action_bar.dart` có ba hành động theo quyền, các nút dùng chiều cao
+  tối thiểu và nội dung intrinsic để giãn khi tăng chữ. Sửa overflow thật mà test
+  phát hiện ở phiên bản ép 68px; không bỏ test hoặc thu nhỏ cỡ chữ để che lỗi.
+- Test mới `table_detail_reference_layout_test.dart`, cập nhật các test sheet/
+  session/Demo theo navigation mới; source/mock test giữ nguyên điều kiện chống
+  giả trạng thái. Kết quả cuối: **252 tests PASS / 0 FAIL**, analyzer **0 issues**;
+  formatter kiểm tra 235 file, **0 thay đổi**, `git diff --check` sạch.
+  Có 7 test mới thuộc bố cục/quyền/tiến trình; đã nằm trong 252, không cộng dồn.
+  Lượt kiểm tra trung gian phát hiện overflow chiều cao nút và các finder/luồng
+  test còn theo sheet cũ; đã sửa bố cục và expectations rồi chạy lại full suite.
+  Các test là widget/unit/MockClient/fake channel, chưa phải E2E thiết bị/SignalR/
+  PostgreSQL/Redis thật; không gọi API ghi dữ liệu vận hành.
+- Tài liệu TABLE_DETAIL_IMPLEMENTATION và BACKEND_API_REQUIREMENTS cập nhật đầy đủ
+  phần mới thay mô tả bố cục cũ. Chưa migration, deploy, commit/push hoặc bật feature
+  vận hành. Chưa xác nhận ảnh pixel-perfect hoặc thao tác trên điện thoại thật.
+
+
+## 2026-11-13 — Hiển thị tên nhân viên gọi món thay ID ở Chi tiết bàn
+
+- `main_order_actor_repository.dart` lấy tên người đăng nhập từ Identity khi ID
+  người tạo khớp chính xác, không phụ thuộc endpoint tra danh bạ và không gửi GET
+  thừa cho chính mình. Nhân viên khác tiếp tục dùng endpoint batch đã có trong
+  source; không gán tên tài khoản hiện tại cho order của người khác.
+- `main_table_detail_repository.dart` bỏ fallback `Nhân viên (ID): ...`; khi chưa
+  tra được tên hiện `Chưa có tên nhân viên`, áp dụng cả card lượt và sheet chi tiết.
+- Kiểm tra OpenAPI runtime: Identity đang chạy chưa công bố
+  `/api/v1/identity/staff/display-names`, dù source Backend có endpoint này.
+  Vì vậy tên nhân viên khác có thể chưa lấy được cho đến khi cập nhật runtime
+  Identity theo quy trình riêng. Không dùng management API hoặc truy cập DB để
+  vượt quyền; không tự build/recreate/deploy Backend trong thay đổi này.
+- Thêm test tên chính mình không gọi API, tên nhân viên khác khi directory 404,
+  fallback không lộ ID; cập nhật expectations của session/sync theo tên Identity.
+  Kiểm tra: **40 tests liên quan PASS**, analyzer **0 issues**, đã format và
+  `git diff --check` sạch. Đây là MockClient/widget tests; không tự login dữ liệu thật.
+  Không thay đổi schema/dữ liệu,
+  không commit/push; giao diện và luồng phục vụ giữ nguyên.
+
+
+## 2026-11-13 — Chẩn đoán lỗi kết nối Backend sau khi tiếp tục task
+
+- Docker CLI không kết nối được named pipe `dockerDesktopLinuxEngine` (pipe không
+  tồn tại); TCP 127.0.0.1:8081 FAIL, GET `/health/live` không truy cập được. Backend
+  chưa sẵn sàng; chưa kết luận về trạng thái từng service khi Engine chưa chạy.
+- Điện thoại thật `506e58f8` vẫn authorized nhưng ADB reverse list trống.
+  Khôi phục riêng `tcp:8081 → tcp:8081` và xác minh mapping sau lệnh. Đây là lỗi
+  kết nối runtime, không sửa UI để che lỗi.
+- Đã yêu cầu bật Docker Desktop/Engine trước khi kiểm tra container tiếp.
+  Chưa chạy compose up, migration, seed, login hay API ghi dữ liệu; không sửa
+  cấu hình/credentials. Không chạy lại Flutter suite vì chưa đổi code ứng dụng.
+- Sau khi người dùng bật Docker: Engine 29.7.2; stack `aicos-main` tự khởi động
+  container hiện có, PostgreSQL/Redis healthy. Không phải recreate/deploy image.
+  Gateway live, Identity/Menu/Table/Ordering/Payment/Kitchen ready và GET chi nhánh
+  đăng nhập qua Gateway đều HTTP 200. Sáu service .NET trên vẫn cấu hình
+  `Database__MigrateOnStartup=false`; không thực thi migration/seed thủ công.
+  ADB reverse 8081 đã có; xác minh thêm bằng run-local.ps1 -PrepareOnly.
+  Chưa tự đăng nhập hoặc tạo order trên điện thoại; health/GET PASS không thay
+  cho nghiệm thu luồng nghiệp vụ. Có thể mở lại app/thử tải lại hoặc dùng script
+  run-local để tự duy trì reverse khi kết nối USB lại.
+
+
+## 2026-11-13 — Nâng cấp Chi tiết bàn theo phiên, giữ UI AICOS/Demo
+
+- Phạm vi master prompt Table Detail: **PARTIAL**, không coi thiếu API thanh toán
+  phiên/đóng phiên là hoàn thành. Không sửa Backend, schema, migration hoặc dữ liệu
+  thật; không deploy, commit/push trong task này.
+- Tái sử dụng TableDetailScreen, TableInformationCard, TableOrdersSection,
+  OrderRoundCard, OrderDetailSheet, TableDetailActionBar và design tokens hiện có.
+  Thêm sessionId, tổng quan, thu gọn lượt, nguồn đặt/người gọi, chi tiết tùy chỉnh,
+  ảnh optional và đơn giá; sửa Flexible/wrapping ở thời gian và trailing item để
+  tránh overflow 360px khi tăng chữ. Giữ các thao tác Demo đã có và khu MV01–MV10.
+- Tách widget mới có trách nhiệm riêng:
+  `lib/widgets/table_detail/table_session_overview.dart`, `main_session_bill_card.dart`,
+  `main_table_serve_button.dart`, `table_realtime_scope.dart`.
+- `lib/repositories/main_table_detail_repository.dart`: xác minh aggregate sessionId,
+  lưu optional Order metadata, dữ liệu món chưa rõ không báo đã giao, không thay
+  số tiền thiếu bằng 0. Serving WholeOrder cần quyền, phiên hiện tại và Order fresh;
+  retry đọc trạng thái đã giao, không tự gửi lại sau timeout. CupV1 mở luồng từng ly.
+- `lib/screens/main_table_detail_screen.dart`: phối hợp add/serve/bill/refresh;
+  giữ expectedSessionId và xác minh phiên trước add. Sheet hóa đơn và trạng thái
+  bàn phản ứng theo repository. `table_detail_screen.dart` thêm overview/callbacks,
+  kéo tải lại và chặn mở Create Order nhiều lần. Nút close API bị chặn có lý do;
+  bỏ endSession API menu vì Backend chưa bảo đảm phục vụ/settlement/race đầy đủ.
+- `lib/models/table_model.dart`: metadata nguồn/serving/mode, statusKnown và ảnh
+  optional; copyWith giữ dữ liệu. `lib/models/main_identity.dart`: optional roles,
+  hợp quyền canonical; controller/screen staff và OperationsRepository dùng cùng
+  predicates. Không tự biến SERVER/CASHIER uppercase thành quyền hiện hành.
+- `lib/models/main_operations.dart` và `main_cash_payment_repository.dart`:
+  chỉ giữ cash theo Order cho Takeaway, chặn DineIn tại prepare lẫn record sau fresh
+  GET. Không thanh toán từng order để giả Bill phiên; không xác nhận QR trên client.
+- `lib/services/kitchen_refresh_channel.dart`: SignalR Kitchen authenticated
+  JoinPosGroup, status/ready hint → REST; rejoin khi reconnect. TableRealtimeScope
+  debounce/bảo vệ lifecycle và dispose, thử reconnect đầu vào 30 giây; tái sử dụng
+  `operational_refresh_scope.dart` polling 15 giây/route guard/single-flight.
+  `main_identity_repository.dart` dùng chung refresh token cho HTTP và transport,
+  không lưu/log token. Thêm dependency signalr_netcore 1.4.4 và lockfile.
+- `main_session_close_button.dart` thêm blockedReason optional giữ tương thích.
+  OrderDetailSheet giữ nhãn aggregate cho API cũ; không giả tiến độ từng món.
+- Test mới `main_table_session_upgrade_test.dart` và `table_realtime_scope_test.dart`:
+  nhiều lượt/tiền từ server, thiếu totals, mismatch phiên, chưa ready/Cup/quyền,
+  Ready chưa trả tiền vẫn serve, idempotent read, lost response, chặn double-confirm,
+  roles union, DineIn cash guard, responsive 360/393/430 và chữ 1.4x; SignalR fake
+  hints/debounce, single-flight, offline fallback, pause/resume, route ẩn và dispose.
+  Sửa fixture/expectations trong main_round_detail_sheet_test,
+  main_staff_flow_widget_test và widget_test cho session thật-shaped, bill read-only,
+  và scroll tới thao tác sau khi thêm overview.
+- Xác minh: focused nâng cấp cuối **28 PASS**; nhóm SignalR/Identity **13 PASS**.
+  Full regression cuối sau guard totals **243 PASS / 0 FAIL** (đối chiếu lại log
+  `aicos-table-upgrade-final243.log` sau khi tiếp tục phiên). Analyzer **0 issues**;
+  formatter kiểm tra 230 file, **0 thay đổi**; `git diff --check` sạch.
+  Các test mới là MockClient/widget/fake transport, không phải PostgreSQL/Redis,
+  SignalR server thật, provider QR hoặc nghiệm thu trên điện thoại. Không test
+  bằng dữ liệu vận hành. Cash/QR theo phiên và đóng phiên nghiệp vụ **BLOCKED**.
+- Lần full kiểm tra đầu phát hiện fixture thiếu session và overflow chữ lớn;
+  đã sửa fixture và bố cục, không bỏ test. Hai lệnh Flutter ban đầu trong sandbox
+  không tạo output đã dừng, chạy lại bằng môi trường có quyền SDK/cache; không
+  tính các lượt chưa chạy này là PASS.
+- Tài liệu: [TABLE_DETAIL_IMPLEMENTATION.md](TABLE_DETAIL_IMPLEMENTATION.md),
+  [BACKEND_API_REQUIREMENTS.md](BACKEND_API_REQUIREMENTS.md) ghi rõ API thực tế,
+  các contract mới chỉ là đề xuất cần duyệt và các blocker Identity/Payments/close.
+
+
 ## 2026-11-13 — Chốt 10 ô MV cố định và chuẩn bị commit/push theo yêu cầu
 
 - Người dùng thay lựa chọn mỗi đơn một ô bằng 10 ô cố định MV01–MV10. Tách TakeawaySlots và TakeawayEmptySlot; giữ card/lưới chung. Có đơn mở đúng ID, ô trống tạo đơn, hủy/lỗi không giả occupancy. Callback optional CreateOrderScreen chỉ trả ID sau submit thành công, giữ đúng ô đã chọn khi quay lại.

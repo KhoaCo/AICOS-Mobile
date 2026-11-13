@@ -10,6 +10,8 @@ class TableTotalCard extends StatelessWidget {
     this.backendReadOnly = false,
     this.totalOverride,
     this.dueOverride,
+    this.subtotalOverride,
+    this.discountOverride,
     this.note,
     super.key,
   });
@@ -18,26 +20,50 @@ class TableTotalCard extends StatelessWidget {
   final bool canManagePayments;
   final bool backendReadOnly;
   final int? totalOverride, dueOverride;
+  final int? subtotalOverride, discountOverride;
   final String? note;
 
   @override
   Widget build(BuildContext context) {
-    final itemCount = table.orders.fold<int>(
-      0,
-      (total, order) => total + order.itemCount,
-    );
+    final itemCount = table.orders
+        .where((order) => !order.isCancelled)
+        .fold<int>(0, (total, order) => total + order.itemCount);
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
         boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 4)],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _TotalRow(
-            label: 'Tổng tiền (${table.orders.length} lượt · $itemCount món)',
-            value: _formatCurrency(totalOverride ?? table.totalAmount),
+          const Text(
+            'Tổng phiên bàn',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const Divider(height: 22, color: AppColors.outlineVariant),
+          _TotalRow(label: 'Tổng món', value: '$itemCount'),
+          const SizedBox(height: 12),
+          _TotalRow(label: 'Tạm tính', value: _optionalMoney(subtotalOverride)),
+          const SizedBox(height: 12),
+          _TotalRow(label: 'Giảm giá', value: _optionalMoney(discountOverride)),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: _TotalRow(
+              label: 'Tổng thanh toán',
+              value: _optionalMoney(
+                backendReadOnly
+                    ? totalOverride
+                    : totalOverride ?? table.totalAmount,
+              ),
+              emphasized: true,
+            ),
           ),
           if (!backendReadOnly || dueOverride != null) ...[
             const SizedBox(height: 8),
@@ -61,7 +87,7 @@ class TableTotalCard extends StatelessWidget {
                 child: Text(
                   note ??
                       (backendReadOnly
-                          ? 'Đang hiển thị tổng tiền từ Ordering. Trạng thái bill và thanh toán sẽ được bổ sung từ Billing API.'
+                          ? 'Tổng hợp từ Ordering. Chi tiết tạm tính, giảm giá và hóa đơn thanh toán chưa được cung cấp đầy đủ.'
                           : canManagePayments
                           ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
                           : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.'),
@@ -107,19 +133,25 @@ class _TotalRow extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            color: emphasized ? AppColors.error : AppColors.primary,
-            fontFamily: 'SpaceGrotesk',
-            fontSize: emphasized ? 17 : 14,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: emphasized ? AppColors.error : AppColors.primary,
+              fontFamily: 'SpaceGrotesk',
+              fontSize: emphasized ? 17 : 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
     );
   }
 }
+
+String _optionalMoney(int? value) =>
+    value == null ? 'Chưa có dữ liệu' : _formatCurrency(value);
 
 String _formatCurrency(int value) {
   final digits = value.toString();

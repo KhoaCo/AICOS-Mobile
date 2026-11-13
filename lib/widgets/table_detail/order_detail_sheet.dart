@@ -215,7 +215,7 @@ class _ItemTile extends StatelessWidget {
         ),
         Flexible(
           child: Text(
-            backendReadOnly ? 'Theo trạng thái đơn' : item.status.label,
+            backendReadOnly ? 'Theo trạng thái đơn' : item.displayStatus,
             textAlign: TextAlign.end,
             style: TextStyle(
               color: item.status == OrderItemStatus.cancelled

@@ -11,6 +11,9 @@ class OrderRoundCard extends StatelessWidget {
     required this.order,
     required this.onAction,
     this.readOnly = false,
+    this.expanded = true,
+    this.onToggle,
+    this.footer,
     super.key,
   });
 
@@ -18,6 +21,9 @@ class OrderRoundCard extends StatelessWidget {
   final TableOrderRound order;
   final ValueChanged<OrderRoundAction> onAction;
   final bool readOnly;
+  final bool expanded;
+  final VoidCallback? onToggle;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +32,8 @@ class OrderRoundCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isCancelled
               ? AppColors.error.withValues(alpha: .35)
@@ -43,8 +49,8 @@ class OrderRoundCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 22,
-                height: 22,
+                width: 34,
+                height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: isCancelled
@@ -54,38 +60,49 @@ class OrderRoundCard extends StatelessWidget {
                       : AppColors.secondaryFixed,
                   borderRadius: BorderRadius.circular(5),
                 ),
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    color: isCancelled
-                        ? AppColors.error
-                        : isCompleted
-                        ? AppColors.tertiary
-                        : AppColors.secondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Icon(
+                  Icons.assignment_outlined,
+                  color: AppColors.primary,
+                  size: 23,
                 ),
               ),
               const SizedBox(width: 7),
               Expanded(
-                child: Text(
-                  'Lượt ${index + 1}${index > 0 ? ' · Gọi thêm' : ''} · ${order.code}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                order.orderedAt,
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontFamily: 'SpaceGrotesk',
-                  fontSize: 10,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Đơn ${order.code}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${order.orderedAt} · ${order.itemCount} món',
+                      style: const TextStyle(
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 10,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 2),
+              if (onToggle != null)
+                IconButton(
+                  tooltip: expanded
+                      ? 'Thu gọn lượt ${index + 1}'
+                      : 'Mở rộng lượt ${index + 1}',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onToggle,
+                  icon: Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 19,
+                  ),
+                ),
               if (isCancelled) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -175,24 +192,55 @@ class OrderRoundCard extends StatelessWidget {
             const SizedBox(height: 6),
           ],
           _StatusGroups(order: order, showBillingStatus: !readOnly),
-          const Divider(height: 17, color: AppColors.outlineVariant),
-          if (order.items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                '${order.itemCount} món · Chi tiết món đang chờ dữ liệu',
-                style: const TextStyle(color: AppColors.outline, fontSize: 11),
-              ),
-            )
-          else
-            for (
-              var itemIndex = 0;
-              itemIndex < order.items.length;
-              itemIndex++
-            ) ...[
-              if (itemIndex > 0) const SizedBox(height: 8),
-              _OrderItemRow(item: order.items[itemIndex]),
-            ],
+          if (order.sourceLabel != null || order.servingLabel != null) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (order.sourceLabel != null)
+                  Text(
+                    'Nguồn: ${order.sourceLabel}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                if (order.servingLabel != null)
+                  Text(
+                    'Phục vụ: ${order.servingLabel}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (expanded) ...[
+            const Divider(height: 17, color: AppColors.outlineVariant),
+            if (order.items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  '${order.itemCount} món · Chi tiết món đang chờ dữ liệu',
+                  style: const TextStyle(
+                    color: AppColors.outline,
+                    fontSize: 11,
+                  ),
+                ),
+              )
+            else
+              for (
+                var itemIndex = 0;
+                itemIndex < order.items.length;
+                itemIndex++
+              ) ...[
+                if (itemIndex > 0) const SizedBox(height: 8),
+                _OrderItemRow(item: order.items[itemIndex]),
+              ],
+          ],
+          ?footer,
           const SizedBox(height: 9),
           Row(
             children: [
@@ -290,6 +338,12 @@ class _StatusGroups extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
+        if (order.fullyServed)
+          _StatusBadge(
+            label: 'Phục vụ',
+            value: 'Đã phục vụ',
+            color: AppColors.tertiary,
+          ),
         _StatusBadge(
           label: 'Bar',
           value: order.barStatus.label,
@@ -395,11 +449,29 @@ class _OrderItemRow extends StatelessWidget {
               color: AppColors.primaryFixed.withValues(alpha: .55),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(
-              Icons.local_cafe_outlined,
-              color: AppColors.primary,
-              size: 22,
-            ),
+            child:
+                item.imageUrl != null &&
+                    {
+                      'http',
+                      'https',
+                    }.contains(Uri.tryParse(item.imageUrl!)?.scheme)
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Image.network(
+                      item.imageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.local_cafe_outlined,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                    ),
+                  )
+                : const Icon(
+                    Icons.local_cafe_outlined,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -432,18 +504,18 @@ class _OrderItemRow extends StatelessWidget {
                 ),
                 Text(
                   item.options,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.onSurfaceVariant,
                     fontSize: 9,
                   ),
                 ),
+                Text(
+                  '${_formatCurrency(item.unitPrice)}/món',
+                  style: const TextStyle(fontSize: 9, color: AppColors.outline),
+                ),
                 if (item.note case final note?)
                   Text(
                     'Ghi chú: $note',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.secondary,
                       fontSize: 9,
@@ -453,30 +525,34 @@ class _OrderItemRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _formatCurrency(item.totalPrice),
-                style: const TextStyle(
-                  fontFamily: 'SpaceGrotesk',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatCurrency(item.totalPrice),
+                  style: const TextStyle(
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              Text(
-                item.status.label,
-                style: TextStyle(
-                  color: item.status == OrderItemStatus.cancelled
-                      ? AppColors.error
-                      : item.status == OrderItemStatus.served
-                      ? AppColors.tertiary
-                      : AppColors.secondary,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
+                Text(
+                  item.displayStatus,
+                  style: TextStyle(
+                    color: !item.statusKnown
+                        ? AppColors.onSurfaceVariant
+                        : item.status == OrderItemStatus.cancelled
+                        ? AppColors.error
+                        : item.status == OrderItemStatus.served
+                        ? AppColors.tertiary
+                        : AppColors.secondary,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

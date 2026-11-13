@@ -1,5 +1,75 @@
 # Yêu cầu API Backend cho UI hiện có
 
+## Bổ sung từ bố cục Table Detail theo ảnh — 2026-11-13
+
+- Route Mobile Hóa đơn phiên bàn đã có; điều hướng không tạo bill/payment. Chưa có
+  persisted Payments Bill API phù hợp nên Cash/QR, in chính thức và đóng phiên vẫn
+  BLOCKED. Nút Thanh toán chỉ mở màn kiểm tra bill với thông báo hiện trạng.
+- Cần subtotal/discount/total và Bill status/version authoritative; tổng hợp
+  Ordering hiện chỉ đủ đọc total/paid/due. Không suy ra PAID hoặc giảm giá 0.
+- History hiện chỉ hiển thị timestamp đã có trên session/order. Cần API lịch sử
+  phiên tenant/branch-scoped nếu muốn audit đầy đủ tác nhân, gửi Bar, transfer,
+  thanh toán/đóng phiên; pagination/cursor cho phiên nhiều sự kiện. Không tạo
+  endpoint giả hoặc lịch sử local thay audit Backend.
+- Tiến trình thanh toán/đóng phiên ở UI giữ trung tính cho tới khi có bằng chứng
+  chính thức từ Payments/Table contracts. Không dùng due=0 để tự đóng bàn.
+- Tên người gọi món: current authenticated ID dùng fullName Identity; các ID khác
+  dùng staff display-names. Source đã có endpoint nhưng OpenAPI Identity runtime
+  local chưa công bố; cần cập nhật runtime riêng nếu muốn tra đủ nhân viên khác.
+- Những yêu cầu này chỉ được ghi nhận, chưa đổi Backend/public contract hoặc schema.
+
+
+## Đối chiếu Backend main — Chi tiết phiên bàn, 2026-11-13
+
+Mục này là kết quả source audit mới nhất cho Table Detail. Các endpoint ở các
+mục cũ phía dưới có thể là đề xuất/UI Demo, không mặc định đã có trong main.
+Không có migration hoặc API Backend nào được thay đổi trong đợt Mobile này.
+
+| API/contract | Tình trạng thực tế | Mobile |
+| --- | --- | --- |
+| GET Orders QR sessions + `/{sessionId}/bill` | Có aggregate `sessionId,total,paid,due,orders`; chưa phải persisted Payments Bill | Đọc, xác minh sessionId, hiển thị số Backend trả |
+| GET Order + POST `/{orderId}/deliver` | Có WholeOrder idempotent, role counter, Cup guard | Fresh read + xác nhận; không suy diễn từ Payment |
+| Payments transactions/cash/query | Theo Order, không đáp ứng một bill nhiều order | Giữ Takeaway; chặn DineIn payment riêng từng order |
+| `/hubs/kitchen` JoinPosGroup | Có xác thực role/tenant/branch; Kitchen status/ready hints | SignalR hint → REST refresh; không coi push là nguồn sự thật |
+| `/hubs/orders` | QR sessionToken hoặc Customer; không hỗ trợ Staff theo session | Không dùng guest token hoặc giả JWT để vượt guard |
+| Payments bill theo session + Cash/QR bill | Chưa có contract phù hợp trong source main | BLOCKED, không gọi endpoint giả |
+| Close session đủ serving/settlement/concurrency | Chưa bảo đảm đầy đủ | Disable close tại Chi tiết bàn |
+| Identity đa role issuance | Entity/DTO hiện một Role | Nhận optional roles backward compatible, không đổi quyền Backend |
+
+### Ưu tiên Backend đề xuất (chưa triển khai/chưa duyệt)
+
+1. **P0 — Bill theo session:** một session nhiều order/một Bill; service Payments sở hữu
+   Bill, đọc Ordering qua service contract thay vì truy cập bảng service khác.
+   Đề xuất GET `/api/v1/payments/bills?sessionId=...` trả billId/sessionId,
+   subtotal/discount/total/paid/due/currency/status/version và các order thuộc bill.
+   Phiên rỗng, đã đóng hoặc không thuộc tenant/branch phải được xử lý rõ.
+2. **P0 — Cash/QR bill-scoped:** endpoint mới additive sau đánh giá Web FE;
+   request billId/sessionId, expectedVersion, requestId/idempotency key; Cash có
+   amountReceived. QR tạo intent PENDING và trả paymentId, expiry, payload/URL từ
+   provider; GET query theo paymentId để khôi phục sau mất mạng/mở lại app.
+   Backend xác minh bằng chứng/provider callback và chống replay trước SUCCESS;
+   không cho client tự đánh dấu thành công. Không dùng existing order cash loop
+   để giả thanh toán một Bill.
+3. **P0 — Close:** cần kết quả eligibility (reason/version) từ serving và settlement,
+   validation authoritative tại close; serialize close và add order theo session,
+   idempotency/audit. Payment thành công không tự đóng phiên. Close lỗi không thu lại.
+   Quyết định chính sách trả trước/gọi thêm phải được duyệt trước khi code.
+4. **P1 — Session progress:** trả CupId/orderItemId/state/custody/deliveredAt hoặc
+   snapshot version phù hợp CupV1; chưa có dữ liệu không được map whole-order
+   Ready/Completed thành trạng thái từng ly. Provenance source và ảnh optional
+   nên bổ sung additive, không thay request/response Web đang dùng.
+5. **P1 — Identity/SignalR:** duyệt role canonical/đa role issuance và Staff session
+   subscription có tenant/branch guard; không suy diễn role SERVER từ chuỗi bất kỳ.
+   Giữ hub khách và legacy contract hiện có.
+
+Điều kiện nghiệm thu cần thêm: nhiều order/một Bill, cancel/refund không sai tiền,
+Cash/QR race + retry/lost ACK, QR pending/fail/success thật từ provider, token expiry,
+phân quyền/chi nhánh, hai staff add/serve/close đồng thời, tiền đã trả nhưng close
+lỗi, reopen app khi payment pending. Dùng database test riêng; không tự tạo schema,
+fixture hoặc giao dịch trên database vận hành.
+
+---
+
 Tài liệu này mô tả API cần cho ứng dụng AICOS Staff dùng chung đã triển khai: Đăng nhập,
 Home Dashboard, Sơ đồ bàn, Chi tiết bàn, Tạo đơn / Gọi thêm món, Đơn hàng,
 Thông báo, Cá nhân/Ca làm việc và nghiệp vụ phát hành/in bill, xác nhận thanh

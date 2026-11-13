@@ -34,6 +34,7 @@ class TableDetailController extends ChangeNotifier {
   final DemoSessionRepository _session = DemoSessionRepository.instance;
 
   TableModel? get table => _repository.table;
+  TableDetailRepository get detailRepository => _repository;
 
   bool get isLoading => _repository.isLoading;
 

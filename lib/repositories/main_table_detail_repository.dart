@@ -15,8 +15,10 @@ class MainTableDetailRepository extends ChangeNotifier
   MainDiningTable diningTable;
   TableModel _table;
   final Map<String, String> orderIds = {};
-  int? total, due;
+  int? total, due, paid;
+  final Map<String, MainOrder> operationOrders = {};
   String? sessionId;
+  bool sessionVerified = false;
   bool _disposed = false;
   @override
   TableModel get table => _table;
@@ -26,6 +28,52 @@ class MainTableDetailRepository extends ChangeNotifier
   String? loadError;
   @override
   bool get supportsMutations => false;
+
+  Future<void> serveRound(String orderCode) async {
+    if (source.identity.user?.canOperateCounter != true ||
+        source.identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Tài khoản chưa đủ quyền xác nhận phục vụ.',
+      );
+    }
+    final expectedSession = sessionId;
+    final expectedOrder = orderIds[orderCode];
+    if (expectedSession == null ||
+        expectedOrder == null ||
+        isLoading ||
+        !sessionVerified) {
+      throw const AuthenticationException(
+        'Phiên bàn chưa sẵn sàng. Vui lòng tải lại.',
+      );
+    }
+    await refresh();
+    if (loadError != null ||
+        sessionId != expectedSession ||
+        orderIds[orderCode] != expectedOrder) {
+      throw const AuthenticationException(
+        'Phiên bàn hoặc lượt gọi món đã thay đổi. Vui lòng tải lại.',
+      );
+    }
+    final current = await source.order(expectedOrder, resolveActor: false);
+    if (current.tableId != diningTable.id ||
+        current.branchId != diningTable.branchId ||
+        current.fulfillmentMode != 'WholeOrder') {
+      throw const AuthenticationException(
+        'Cần xử lý theo đúng phiên bàn và luồng từng ly.',
+      );
+    }
+    if (current.deliveredAt != null && !current.isVoid) return;
+    if (!current.canDeliver) {
+      throw const AuthenticationException(
+        'Món chưa sẵn sàng hoặc đã được xử lý.',
+      );
+    }
+    try {
+      await source.deliver(expectedOrder);
+    } finally {
+      await refresh();
+    }
+  }
 
   @override
   Future<void> refresh() async {
@@ -43,6 +91,11 @@ class MainTableDetailRepository extends ChangeNotifier
           .where((s) => s.tableId == diningTable.id)
           .firstOrNull;
       final bill = session == null ? null : await source.bill(session.id);
+      if (bill?['sessionId'] != null && bill!['sessionId'] != session?.id) {
+        throw const AuthenticationException(
+          'Dữ liệu hóa đơn không khớp phiên bàn.',
+        );
+      }
       final rounds = bill == null
           ? <JsonObject>[]
           : jsonObjects(bill['orders']);
@@ -75,7 +128,11 @@ class MainTableDetailRepository extends ChangeNotifier
       if (_disposed) return;
       diningTable = currentTable;
       sessionId = session?.id;
+      sessionVerified = session != null && bill?['sessionId'] == session.id;
       orderIds.clear();
+      operationOrders
+        ..clear()
+        ..addAll(metadata);
       final orders = rounds.map((round) {
         final code = round['orderCode'] as String;
         orderIds[code] = round['orderId'] as String;
@@ -88,6 +145,27 @@ class MainTableDetailRepository extends ChangeNotifier
         final delivered = round['deliveredAtUtc'] != null;
         final items = jsonObjects(round['items']);
         return TableOrderRound(
+          createdAt: DateTime.tryParse(round['createdAtUtc']?.toString() ?? ''),
+          readyAt: DateTime.tryParse(round['readyAtUtc']?.toString() ?? ''),
+          deliveredAt: DateTime.tryParse(
+            round['deliveredAtUtc']?.toString() ?? '',
+          ),
+          sourceLabel: round['cashierId'] != null
+              ? 'Nhân viên'
+              : round['customerId'] != null
+              ? 'QR'
+              : 'Chưa rõ nguồn',
+          fulfillmentMode:
+              metadata[round['orderId']]?.fulfillmentMode ?? 'WholeOrder',
+          servingLabel:
+              (metadata[round['orderId']]?.fulfillmentMode ?? 'WholeOrder') !=
+                  'WholeOrder'
+              ? 'Theo dõi từng ly'
+              : delivered
+              ? 'Đã phục vụ'
+              : status == 'Ready'
+              ? 'Chờ phục vụ'
+              : 'Chưa sẵn sàng',
           code: code,
           itemCount: items.fold(
             0,
@@ -104,8 +182,7 @@ class MainTableDetailRepository extends ChangeNotifier
           ),
           orderedBy: round['cashierId'] == null
               ? null
-              : names[round['cashierId']] ??
-                    'Nhân viên (ID): ${round['cashierId']}',
+              : names[round['cashierId']] ?? 'Chưa có tên nhân viên',
           barCompletedAt: round['readyAtUtc'] == null
               ? null
               : mainTime(
@@ -124,6 +201,8 @@ class MainTableDetailRepository extends ChangeNotifier
                     item['options'] ?? [],
                   ).map((o) => o['name']).join(' · '),
                   note: item['note'] as String?,
+                  imageUrl: item['imageUrl'] as String?,
+                  statusKnown: cancelled || delivered,
                   status: cancelled
                       ? OrderItemStatus.cancelled
                       : delivered
@@ -131,7 +210,7 @@ class MainTableDetailRepository extends ChangeNotifier
                       : switch (status) {
                           'Preparing' => OrderItemStatus.preparing,
                           'Ready' => OrderItemStatus.ready,
-                          'Completed' => OrderItemStatus.served,
+                          'Completed' => OrderItemStatus.ready,
                           'Cancelled' => OrderItemStatus.cancelled,
                           _ => OrderItemStatus.waiting,
                         },
@@ -143,8 +222,9 @@ class MainTableDetailRepository extends ChangeNotifier
       _table = diningTable
           .presentation(session: session)
           .copyWith(orders: orders, guestCount: _guestCount(rounds, metadata));
-      total = bill == null ? null : money(bill['total']);
-      due = bill == null ? null : money(bill['due']);
+      total = bill?['total'] == null ? null : money(bill!['total']);
+      due = bill?['due'] == null ? null : money(bill!['due']);
+      paid = bill?['paid'] == null ? null : money(bill!['paid']);
     } on SessionExpiredException {
       rethrow;
     } catch (failure) {

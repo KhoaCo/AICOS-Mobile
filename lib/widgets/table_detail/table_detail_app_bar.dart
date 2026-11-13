@@ -77,78 +77,98 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
           backgroundColor: AppColors.primaryFixed,
           child: Icon(Icons.person, color: AppColors.primary, size: 20),
         ),
-        if (table.status == TableStatus.occupied && showActions)
+        if (table.status == TableStatus.occupied &&
+            showActions &&
+            (availableActions == null || canManageOperations))
           PopupMenuButton<TableDetailMenuAction>(
             tooltip: 'Thao tác bàn',
             icon: const Icon(Icons.more_vert),
             onSelected: onSelected,
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: TableDetailMenuAction.moveTable,
-                enabled: _enabled(TableDetailMenuAction.moveTable),
-                child: _MenuLabel(
-                  icon: Icons.swap_horiz,
-                  label: _label(TableDetailMenuAction.moveTable, 'Chuyển bàn'),
-                ),
-              ),
-              PopupMenuItem(
-                value: TableDetailMenuAction.mergeTable,
-                enabled: _enabled(TableDetailMenuAction.mergeTable),
-                child: _MenuLabel(
-                  icon: Icons.call_merge,
-                  label: _label(TableDetailMenuAction.mergeTable, 'Ghép bàn'),
-                ),
-              ),
-              PopupMenuItem(
-                value: TableDetailMenuAction.splitBill,
-                enabled: _enabled(TableDetailMenuAction.splitBill),
-                child: _MenuLabel(
-                  icon: Icons.call_split,
-                  label: _label(TableDetailMenuAction.splitBill, 'Tách bill'),
-                ),
-              ),
-              PopupMenuItem(
-                value: TableDetailMenuAction.adjustBill,
-                enabled: _enabled(TableDetailMenuAction.adjustBill),
-                child: _MenuLabel(
-                  icon: Icons.edit_document,
-                  label: _label(
-                    TableDetailMenuAction.adjustBill,
-                    'Điều chỉnh bill',
-                  ),
-                ),
-              ),
-              PopupMenuItem(
-                value: TableDetailMenuAction.operationHistory,
-                enabled:
-                    availableActions?.contains(
-                      TableDetailMenuAction.operationHistory,
-                    ) ??
-                    true,
-                child: const _MenuLabel(
-                  icon: Icons.history,
-                  label: 'Lịch sử thao tác',
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: TableDetailMenuAction.endSession,
-                enabled:
-                    _enabled(TableDetailMenuAction.endSession) &&
-                    (availableActions != null || table.unpaidAmount == 0),
-                child: _MenuLabel(
-                  icon: Icons.stop_circle_outlined,
-                  label:
-                      (availableActions?.contains(
-                            TableDetailMenuAction.endSession,
-                          ) ??
-                          (table.unpaidAmount == 0))
-                      ? 'Kết thúc phiên phục vụ'
-                      : 'Kết thúc phiên (còn bill chưa thanh toán)',
-                  destructive: true,
-                ),
-              ),
-            ],
+            itemBuilder: (context) =>
+                <PopupMenuEntry<TableDetailMenuAction>>[
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.moveTable,
+                        enabled: _enabled(TableDetailMenuAction.moveTable),
+                        child: _MenuLabel(
+                          icon: Icons.swap_horiz,
+                          label: _label(
+                            TableDetailMenuAction.moveTable,
+                            'Chuyển bàn',
+                          ),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.mergeTable,
+                        enabled: _enabled(TableDetailMenuAction.mergeTable),
+                        child: _MenuLabel(
+                          icon: Icons.call_merge,
+                          label: _label(
+                            TableDetailMenuAction.mergeTable,
+                            'Ghép bàn',
+                          ),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.splitBill,
+                        enabled: _enabled(TableDetailMenuAction.splitBill),
+                        child: _MenuLabel(
+                          icon: Icons.call_split,
+                          label: _label(
+                            TableDetailMenuAction.splitBill,
+                            'Tách bill',
+                          ),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.adjustBill,
+                        enabled: _enabled(TableDetailMenuAction.adjustBill),
+                        child: _MenuLabel(
+                          icon: Icons.edit_document,
+                          label: _label(
+                            TableDetailMenuAction.adjustBill,
+                            'Điều chỉnh bill',
+                          ),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.operationHistory,
+                        enabled:
+                            availableActions?.contains(
+                              TableDetailMenuAction.operationHistory,
+                            ) ??
+                            true,
+                        child: const _MenuLabel(
+                          icon: Icons.history,
+                          label: 'Lịch sử thao tác',
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: TableDetailMenuAction.endSession,
+                        enabled:
+                            _enabled(TableDetailMenuAction.endSession) &&
+                            (availableActions != null ||
+                                table.unpaidAmount == 0),
+                        child: _MenuLabel(
+                          icon: Icons.stop_circle_outlined,
+                          label:
+                              (availableActions?.contains(
+                                    TableDetailMenuAction.endSession,
+                                  ) ??
+                                  (table.unpaidAmount == 0))
+                              ? 'Kết thúc phiên phục vụ'
+                              : 'Kết thúc phiên (còn bill chưa thanh toán)',
+                          destructive: true,
+                        ),
+                      ),
+                    ]
+                    .where(
+                      (entry) =>
+                          availableActions == null ||
+                          entry is PopupMenuItem<TableDetailMenuAction> &&
+                              availableActions!.contains(entry.value),
+                    )
+                    .toList(),
           )
         else
           const SizedBox(width: 12),

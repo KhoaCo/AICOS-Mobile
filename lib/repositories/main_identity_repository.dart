@@ -15,6 +15,14 @@ class MainIdentityRepository {
   String? _selectedBranchId;
 
   MainIdentity? get user => _tokens?.user;
+  Uri get gatewayUrl => _client.baseUrl;
+
+  /// Only for authenticated realtime transport; never persisted or logged.
+  Future<String> realtimeAccessToken() async {
+    await _ensureAccess();
+    return _tokens!.accessToken;
+  }
+
   String? get selectedBranchId =>
       user == null ? null : user!.branchId ?? _selectedBranchId;
 
@@ -119,17 +127,7 @@ class MainIdentityRepository {
     Map<String, dynamic>? body,
     Map<String, String> headers = const {},
   }) async {
-    if (_tokens == null) throw const SessionExpiredException();
-    if (_tokens!.expiresAt.isBefore(
-      DateTime.now().toUtc().add(const Duration(seconds: 30)),
-    )) {
-      final pending = _refreshing ??= _refresh();
-      try {
-        await pending;
-      } finally {
-        if (identical(_refreshing, pending)) _refreshing = null;
-      }
-    }
+    await _ensureAccess();
     final tokens = _tokens;
     if (tokens == null) throw const SessionExpiredException();
     try {
@@ -149,6 +147,21 @@ class MainIdentityRepository {
       }
       rethrow;
     }
+  }
+
+  Future<void> _ensureAccess() async {
+    if (_tokens == null) throw const SessionExpiredException();
+    if (_tokens!.expiresAt.isBefore(
+      DateTime.now().toUtc().add(const Duration(seconds: 30)),
+    )) {
+      final pending = _refreshing ??= _refresh();
+      try {
+        await pending;
+      } finally {
+        if (identical(_refreshing, pending)) _refreshing = null;
+      }
+    }
+    if (_tokens == null) throw const SessionExpiredException();
   }
 
   Future<void> _refresh() async {

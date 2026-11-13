@@ -17,6 +17,44 @@ import 'fixtures/main_operations_fixtures.dart';
 import 'main_identity_repository_test.dart' show repository, authResponse;
 
 void main() {
+  test(
+    'own creator name uses authenticated identity without directory API',
+    () async {
+      final identity = repository(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/login')) return authResponse();
+          throw StateError(
+            'No directory request is needed for the signed-in user',
+          );
+        }),
+      );
+      await identity.login('cashier', 'test-only');
+      expect(await MainOrderActorRepository(identity).names(['user-id']), {
+        'user-id': 'Thu ngân thử nghiệm',
+      });
+    },
+  );
+
+  test(
+    'missing directory preserves own name without attributing other staff',
+    () async {
+      final identity = repository(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/login')) return authResponse();
+          expect(request.url.queryParameters['ids'], 'other-staff');
+          return jsonResponse({}, 404);
+        }),
+      );
+      await identity.login('cashier', 'test-only');
+      expect(
+        await MainOrderActorRepository(
+          identity,
+        ).names(['user-id', 'other-staff']),
+        {'user-id': 'Thu ngân thử nghiệm'},
+      );
+    },
+  );
+
   test('Kitchen ticket reads remake cycle, legacy response starts at zero', () {
     final json = <String, dynamic>{
       'id': 'ticket-1',

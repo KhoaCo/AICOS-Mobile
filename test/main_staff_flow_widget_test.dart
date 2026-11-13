@@ -149,7 +149,26 @@ void main() {
             if (path.endsWith('/dining-tables/table-1')) {
               return jsonResponse(diningTable(status: 'Occupied'));
             }
-            if (path.endsWith('/sessions')) return jsonResponse([]);
+            if (path.endsWith('/sessions')) {
+              return jsonResponse([
+                {
+                  'id': 'session-1',
+                  'tableId': 'table-1',
+                  'tableCode': 'S01',
+                  'openedAtUtc': '2026-11-13T07:00:00Z',
+                  'due': 0,
+                },
+              ]);
+            }
+            if (path.endsWith('/bill')) {
+              return jsonResponse({
+                'sessionId': 'session-1',
+                'total': 0,
+                'paid': 0,
+                'due': 0,
+                'orders': [],
+              });
+            }
             if (path.endsWith('/menu')) return jsonResponse(menu());
             if (path.endsWith('/capabilities')) {
               return jsonResponse(counterCapabilities);

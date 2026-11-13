@@ -71,7 +71,8 @@ class MainStaffController extends ChangeNotifier {
   }
 
   Future<void> selectBranch(String id, int tab) async {
-    if (user?.role != 'BrandAdmin' || !branches.any((b) => b['id'] == id)) {
+    if (user?.hasRole('BrandAdmin') != true ||
+        !branches.any((b) => b['id'] == id)) {
       return;
     }
     ++_version;

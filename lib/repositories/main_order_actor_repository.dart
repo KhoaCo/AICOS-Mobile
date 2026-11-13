@@ -16,8 +16,17 @@ class MainOrderActorRepository {
 
   Future<Map<String, String>> names(Iterable<String> staffIds) async {
     final names = <String, String>{};
+    final requested = staffIds.toSet();
+    final current = identity.user;
+    if (current != null &&
+        requested.contains(current.id) &&
+        current.fullName.trim().isNotEmpty) {
+      names[current.id] = current.fullName.trim();
+    }
     try {
-      for (final batch in _batches(staffIds)) {
+      for (final batch in _batches(
+        requested.where((id) => !names.containsKey(id)),
+      )) {
         final rows = jsonObjects(
           await identity.request(
             'GET',

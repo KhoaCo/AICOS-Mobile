@@ -216,7 +216,7 @@ class _MainStaffState extends State<MainStaffScreen> {
                   notificationCount: 0,
                   showDemoShift: false,
                 ),
-              if (_state.user?.role == 'BrandAdmin')
+              if (_state.user?.hasRole('BrandAdmin') == true)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: DropdownButtonFormField<String>(

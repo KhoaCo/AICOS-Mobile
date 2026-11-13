@@ -219,7 +219,7 @@ void main() {
         repository.table.orders.first.items.single.status,
         OrderItemStatus.served,
       );
-      expect(repository.table.orders.first.orderedBy, contains('user-id'));
+      expect(repository.table.orders.first.orderedBy, 'Thu ngân thử nghiệm');
       expect(repository.table.orders.first.barCompletedAt, isNotNull);
       expect(repository.table.orders.last.isCancelled, isTrue);
       expect(

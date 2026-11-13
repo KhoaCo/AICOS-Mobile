@@ -7,11 +7,13 @@ class MainSessionCloseButton extends StatefulWidget {
   const MainSessionCloseButton({
     required this.due,
     required this.onClose,
+    this.blockedReason,
     super.key,
   });
 
   final int? due;
   final Future<void> Function() onClose;
+  final String? blockedReason;
 
   @override
   State<MainSessionCloseButton> createState() => _MainSessionCloseButtonState();
@@ -77,13 +79,17 @@ class _MainSessionCloseButtonState extends State<MainSessionCloseButton> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       OutlinedButton.icon(
-        onPressed: !_busy && widget.due == 0 ? _close : null,
+        onPressed: !_busy && widget.due == 0 && widget.blockedReason == null
+            ? _close
+            : null,
         icon: const Icon(Icons.stop_circle_outlined),
         label: Text(
           _busy ? 'Đang kiểm tra phiên...' : 'Kết thúc phiên phục vụ',
         ),
       ),
-      if (widget.due != 0)
+      if (widget.blockedReason != null)
+        Text(widget.blockedReason!, style: const TextStyle(fontSize: 11)),
+      if (widget.due != 0 && widget.blockedReason == null)
         const Text(
           'Cần thanh toán đủ các lượt gọi món trước khi kết thúc phiên.',
         ),
