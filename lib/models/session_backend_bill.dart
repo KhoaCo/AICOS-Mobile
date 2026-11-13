@@ -1,0 +1,167 @@
+import 'main_operations.dart';
+import 'session_bill_view.dart';
+import 'table_model.dart';
+
+int _vnd(Object? value) {
+  if (value is! num || !value.isFinite || value < 0 || value != value.round()) {
+    throw const FormatException('Số tiền hóa đơn không hợp lệ.');
+  }
+  return value.toInt();
+}
+
+class SessionBillPayment {
+  SessionBillPayment.fromJson(JsonObject json)
+    : id = json['id'] as String,
+      method = json['method'] as String,
+      status = json['status'] as String,
+      reference = json['transactionRef'] as String,
+      checkoutUrl = json['checkoutUrl'] as String?,
+      amount = _vnd(json['amount']),
+      paidAt = DateTime.tryParse(
+        json['paidAtUtc']?.toString() ?? '',
+      )?.toLocal() {
+    if (!{'Cash', 'QR'}.contains(method) ||
+        !{'PENDING', 'SUCCEEDED', 'FAILED'}.contains(status)) {
+      throw const FormatException('Trạng thái giao dịch chưa được hỗ trợ.');
+    }
+  }
+  final String id, method, status, reference;
+  final String? checkoutUrl;
+  final int amount;
+  final DateTime? paidAt;
+}
+
+class SessionBillReceiptLine {
+  SessionBillReceiptLine.fromJson(JsonObject json)
+    : orderCode = json['orderCode'] as String,
+      name = json['name'] as String,
+      options = json['options'] as String,
+      note = json['note'] as String?,
+      quantity = json['quantity'] as int,
+      unitPrice = _vnd(json['unitPrice']),
+      total = _vnd(json['total']) {
+    if (quantity <= 0 || total != quantity * unitPrice) {
+      throw const FormatException('Dòng hóa đơn không hợp lệ.');
+    }
+  }
+  final String orderCode, name, options;
+  final String? note;
+  final int quantity, unitPrice, total;
+}
+
+/// Financial truth comes from Payments; Ordering aggregates never become PAID here.
+class SessionBackendBill {
+  SessionBackendBill.fromJson(JsonObject json)
+    : id = json['id'] as String,
+      sessionId = json['sessionId'] as String,
+      branchId = json['branchId'] as String,
+      status = json['status'] as String,
+      fingerprint = json['fingerprint'] as String,
+      needsReconciliation = json['needsReconciliation'] as bool,
+      orderingAcknowledged = json['orderingAcknowledged'] as bool,
+      testProvider = json['providerIsTest'] as bool? ?? false,
+      qrAvailable = json['qrAvailable'] as bool? ?? false,
+      payment = json['payment'] == null
+          ? null
+          : SessionBillPayment.fromJson(jsonObject(json['payment'])),
+      quote = Map.unmodifiable(jsonObject(json['quote'])) {
+    if (!{'DRAFT', 'UNPAID', 'PAID', 'CLOSED'}.contains(status) ||
+        quote['sessionId'] != sessionId ||
+        quote['branchId'] != branchId ||
+        quote['fingerprint'] != fingerprint ||
+        fingerprint.length != 64) {
+      throw const FormatException('Hóa đơn không khớp phiên hoặc chi nhánh.');
+    }
+    total = _vnd(quote['total']);
+    subtotal = _vnd(quote['subtotal']);
+    discount = _vnd(quote['discount']);
+    tax = _vnd(quote['tax']);
+    serviceFee = _vnd(quote['serviceFee']);
+    if (subtotal - discount + tax + serviceFee != total) {
+      throw const FormatException('Các khoản tiền chưa khớp.');
+    }
+    lines = List.unmodifiable(
+      jsonObjects(quote['lines']).map(SessionBillReceiptLine.fromJson),
+    );
+    if (lines.isEmpty ||
+        lines.fold(0, (sum, line) => sum + line.total) != subtotal) {
+      throw const FormatException('Danh sách món chưa khớp hóa đơn.');
+    }
+    if ((status == 'PAID' || status == 'CLOSED') &&
+        (payment == null ||
+            payment!.status != 'SUCCEEDED' ||
+            payment!.amount != total ||
+            payment!.paidAt == null)) {
+      throw const FormatException('Chưa có bằng chứng thanh toán hợp lệ.');
+    }
+  }
+  final String id, sessionId, branchId, status, fingerprint;
+  final bool needsReconciliation,
+      orderingAcknowledged,
+      testProvider,
+      qrAvailable;
+  final SessionBillPayment? payment;
+  final JsonObject quote;
+  late final int total, subtotal, discount, tax, serviceFee;
+  late final List<SessionBillReceiptLine> lines;
+  bool get paid =>
+      (status == 'PAID' || status == 'CLOSED') && !needsReconciliation;
+  bool get pending => payment?.status == 'PENDING';
+  bool get canCollect => !paid && !pending && !needsReconciliation && total > 0;
+  bool get canAdd => status == 'DRAFT';
+  bool matchesRounds(TableModel table) {
+    final active = {
+      for (final round in table.orders.where((r) => !r.isCancelled))
+        round.code: round.amount,
+    };
+    final rounds = jsonObjects(quote['orders']);
+    return rounds.length == active.length &&
+        rounds.every(
+          (round) => active[round['orderCode']] == _vnd(round['amount']),
+        );
+  }
+
+  List<SessionBillLine> displayLines(TableModel table) => [
+    for (final line in lines)
+      (
+        order:
+            table.orders.where((r) => r.code == line.orderCode).firstOrNull ??
+            TableOrderRound(
+              code: line.orderCode,
+              orderedAt: '',
+              itemCount: line.quantity,
+              barStatus: BarOrderStatus.waiting,
+              amount: line.total,
+            ),
+        item: OrderItem(
+          name: line.name,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          options: line.options,
+          note: line.note,
+          status: OrderItemStatus.waiting,
+          statusKnown: false,
+        ),
+      ),
+  ];
+  String get label => needsReconciliation
+      ? 'Cần đối soát'
+      : switch (status) {
+          'PAID' => 'Đã thanh toán',
+          'CLOSED' => 'Đã đóng hóa đơn',
+          _ => pending ? 'Chờ xác nhận thanh toán' : 'Chưa thanh toán',
+        };
+  SessionBillAmounts get amounts => SessionBillAmounts(
+    subtotal: subtotal,
+    discount: discount,
+    tax: tax,
+    serviceFee: serviceFee,
+    total: total,
+    paid: paid ? total : null,
+    due: needsReconciliation
+        ? null
+        : paid
+        ? 0
+        : total,
+  );
+}

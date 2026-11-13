@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../models/session_bill_view.dart';
 import '../../models/table_model.dart';
+import '../../services/session_estimate_document.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
+import 'session_estimate_export.dart';
 
 /// Customer-facing estimate preview. No debt row, print job or payment mutation.
 class SessionBillEstimatePreview extends StatelessWidget {
@@ -117,6 +119,16 @@ class SessionBillEstimatePreview extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: AppColors.outline),
           ),
           const OutlinedButton(onPressed: null, child: Text('Gửi máy in')),
+          SessionEstimateExport(
+            buildDocument: () => SessionEstimateDocument(
+              table: table,
+              lines: lines,
+              amounts: amounts,
+              preparedAt: preparedAt,
+              branchName: branchName,
+              staffName: staffName,
+            ),
+          ),
         ],
       ),
     ),

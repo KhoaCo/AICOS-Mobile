@@ -1,5 +1,14 @@
 # Chi tiết bàn AICOS Staff
 
+## Đối soát trên màn Bill — 2026-11-13
+
+Màn Bill thêm Kiểm tra giao dịch qua API settlement GET hiện có, với scope phiên/
+Order, concurrency giới hạn và cảnh báo Pending/đối soát/thiếu dữ liệu. Đây là
+advisory snapshot, không xác nhận Bill PAID hoặc cho phép close; giữ nguyên UI
+Chi tiết bàn và guard một phiên/một Bill. Audit mới phát hiện auto-close theo
+Paid trong source Backend: xem [SESSION_BILL_BACKEND_AUDIT.md](SESSION_BILL_BACKEND_AUDIT.md).
+
+
 ## Khung món và số lượng — 2026-11-13
 
 Bill và Chi tiết bàn dùng chung OrderItemTile mới: từng món có khung viền riêng,

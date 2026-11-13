@@ -3,6 +3,7 @@ import '../models/main_operations.dart';
 import '../models/main_takeaway_summary.dart';
 import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
+import '../models/session_close_eligibility.dart';
 import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
 import '../services/main_backend_client.dart';
@@ -124,6 +125,27 @@ class MainOperationsRepository {
   ).map(MainTableSession.fromJson).toList();
   Future<JsonObject> bill(String sessionId) async =>
       jsonObject(await _get('/api/v1/orders/qr/sessions/$sessionId/bill'));
+
+  Future<SessionCloseEligibility?> closeEligibility(
+    String sessionId,
+    String branchId,
+  ) async {
+    try {
+      final result = SessionCloseEligibility.fromJson(
+        jsonObject(
+          await _get('/api/v1/orders/qr/sessions/$sessionId/close-eligibility'),
+        ),
+      );
+      if (result.sessionId != sessionId || result.branchId != branchId) {
+        throw const FormatException('Phiên hoặc chi nhánh không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<List<MainOrder>> orders(
     String branchId, {
     int offset = 0,

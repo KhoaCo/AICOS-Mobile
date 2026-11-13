@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../../repositories/main_session_bill_repository.dart';
+import '../../theme/app_theme.dart';
+
+class SessionBillBackendPanel extends StatelessWidget {
+  const SessionBillBackendPanel({
+    required this.repository,
+    required this.onRetry,
+    required this.onRefresh,
+    required this.onClose,
+    super.key,
+  });
+  final MainSessionBillRepository repository;
+  final VoidCallback? onRetry, onRefresh, onClose;
+  @override
+  Widget build(BuildContext context) {
+    final bill = repository.bill;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (repository.loading || repository.sending)
+              const LinearProgressIndicator(),
+            Text(
+              bill?.label ?? 'Chưa xác minh hóa đơn',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (repository.error != null)
+              Text(
+                repository.error!,
+                style: const TextStyle(color: AppColors.error),
+              ),
+            if (bill?.testProvider == true || bill?.qrAvailable == true)
+              const Text(
+                'QR KIỂM THỬ — không sử dụng để thu tiền thật.',
+                style: TextStyle(fontSize: 12, color: AppColors.error),
+              ),
+            if (bill?.pending == true) ...[
+              const Text(
+                'Đang chờ Backend xác minh. Không thu tiền mặt hoặc tạo QR khác.',
+              ),
+              SelectableText('Nội dung giao dịch: ${bill!.payment!.reference}'),
+              if (bill.payment!.checkoutUrl != null)
+                SelectableText('Thông tin QR: ${bill.payment!.checkoutUrl}'),
+            ],
+            if (bill?.paid == true && bill?.orderingAcknowledged == false)
+              const Text(
+                'Đã ghi nhận tiền, đang chờ đồng bộ vận hành. Không thu lại tiền.',
+              ),
+            if (bill?.needsReconciliation == true)
+              const Text(
+                'Có giao dịch cần đối soát. Liên hệ quản lý; không thu thêm hoặc đóng phiên.',
+              ),
+            if (bill?.payment?.status == 'FAILED')
+              const Text(
+                'Backend đã xác minh giao dịch không thành công. Có thể chọn phương thức và xác nhận lại.',
+              ),
+            for (final reason in repository.eligibility?.labels ?? <String>[])
+              Text(reason, style: const TextStyle(fontSize: 11)),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Kiểm tra trạng thái'),
+                ),
+                if (repository.hasUncertainRequest)
+                  OutlinedButton(
+                    onPressed: onRetry,
+                    child: const Text('Gửi lại yêu cầu cũ'),
+                  ),
+                if (bill?.paid == true)
+                  FilledButton.tonal(
+                    onPressed: onClose,
+                    child: const Text('Đóng phiên bàn'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

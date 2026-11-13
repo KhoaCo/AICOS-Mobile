@@ -9,7 +9,7 @@
             "name": "AICOS-Mobile",
             "request": "launch",
             "type": "dart",
-            "preLaunchTask": "Prepare AICOS local API",
+            "preLaunchTask": "Watch AICOS local API",
             "toolArgs": [
                 "--dart-define=AICOS_MAIN_API=true",
                 "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"
@@ -19,13 +19,23 @@
             "name": "AICOS-Mobile (profile mode)",
             "request": "launch",
             "type": "dart",
-            "flutterMode": "profile"
+            "flutterMode": "profile",
+            "preLaunchTask": "Watch AICOS local API",
+            "toolArgs": ["--dart-define=AICOS_MAIN_API=true", "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"]
         },
         {
             "name": "AICOS-Mobile (release mode)",
             "request": "launch",
             "type": "dart",
-            "flutterMode": "release"
+            "flutterMode": "release",
+            "preLaunchTask": "Watch AICOS local API",
+            "toolArgs": ["--dart-define=AICOS_MAIN_API=true", "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"]
+        },
+        {
+            "name": "AICOS-Mobile (Demo)",
+            "request": "launch",
+            "type": "dart",
+            "toolArgs": ["--dart-define=AICOS_MAIN_API=false"]
         }
     ]
 }

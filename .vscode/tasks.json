@@ -12,6 +12,27 @@
                 "-PrepareOnly"
             ],
             "problemMatcher": []
+        },
+        {
+            "label": "Watch AICOS local API",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-File", "${workspaceFolder}/scripts/watch-local.ps1"],
+            "isBackground": true,
+            "runOptions": { "instanceLimit": 1 },
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": [{
+                "owner": "aicos-local-api",
+                "pattern": {
+                    "regexp": "^(.*):([0-9]+):([0-9]+): (.*)$",
+                    "file": 1, "line": 2, "column": 3, "message": 4
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^AICOS_CONNECTING$",
+                    "endsPattern": "^AICOS_READY$"
+                }
+            }]
         }
     ]
 }

@@ -6,10 +6,13 @@ class MainSettlement {
     : orderId = json['orderId'] as String,
       branchId = json['branchId'] as String,
       state = json['state'] as String,
+      hasPendingPayments = json['hasPendingPayments'] as bool?,
+      hasUnresolvedRefunds = json['hasUnresolvedRefunds'] as bool?,
       netReceived = money(json['netReceived']);
 
   final String orderId, branchId, state;
   final int netReceived;
+  final bool? hasPendingPayments, hasUnresolvedRefunds;
 
   String get label => switch (state) {
     'AwaitingPayment' => 'Chưa đủ thanh toán được ghi nhận',

@@ -20,6 +20,10 @@ class SessionBillContent extends StatelessWidget {
     this.isDemo = false,
     this.footer,
     this.onDemoTools,
+    this.paymentReview,
+    this.paymentStatusLabel,
+    this.backendMessage,
+    this.billLines,
     super.key,
   });
   final TableModel table;
@@ -30,23 +34,29 @@ class SessionBillContent extends StatelessWidget {
   final bool canManageBill, isDemo;
   final Widget? footer;
   final VoidCallback? onDemoTools;
+  final Widget? paymentReview;
+  final String? paymentStatusLabel, backendMessage;
+  final List<SessionBillLine>? billLines;
 
   @override
   Widget build(BuildContext context) {
-    final lines = sessionBillLines(table);
+    final lines = billLines ?? sessionBillLines(table);
+    final quantity = lines.fold(0, (sum, line) => sum + line.item.quantity);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TableInformationCard(
           table: table,
-          statusLabel: isDemo ? 'Dữ liệu Demo' : 'Chưa xác minh',
+          statusLabel:
+              paymentStatusLabel ?? (isDemo ? 'Dữ liệu Demo' : 'Chưa xác minh'),
           unassignedLabel: 'Chưa có dữ liệu',
         ),
         const SizedBox(height: 10),
         Text(
-          isDemo
-              ? 'Chế độ Demo — chưa phải hóa đơn Backend.'
-              : 'Chưa có hóa đơn thanh toán được xác minh. Các khoản chưa được cung cấp sẽ không được tính là 0.',
+          backendMessage ??
+              (isDemo
+                  ? 'Chế độ Demo — chưa phải hóa đơn Backend.'
+                  : 'Chưa có hóa đơn thanh toán được xác minh. Các khoản chưa được cung cấp sẽ không được tính là 0.'),
           style: const TextStyle(
             fontSize: 11,
             color: AppColors.onSurfaceVariant,
@@ -57,7 +67,7 @@ class SessionBillContent extends StatelessWidget {
           const Text('Phiên chưa có đơn hàng.')
         else
           SessionBillOrders(orders: table.orders, onOpenOrder: onOpenOrder),
-        _Heading('Danh sách món (${sessionBillQuantity(table)})'),
+        _Heading('Danh sách món ($quantity)'),
         if (lines.isEmpty)
           const Text('Chưa có món trong hóa đơn phiên.')
         else
@@ -78,9 +88,10 @@ class SessionBillContent extends StatelessWidget {
         const _Heading('Chi tiết thanh toán'),
         SessionBillPaymentDetails(
           amounts: amounts,
-          quantity: sessionBillQuantity(table),
+          quantity: quantity,
           showCollected: canManageBill,
         ),
+        ?paymentReview,
         if (canManageBill) ...[
           const _Heading('Thanh toán'),
           SizedBox(

@@ -1,80 +1,64 @@
 [CmdletBinding()]
 param(
     [string]$DeviceId,
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    [switch]$WatchOnly,
+    [ValidateRange(1, 65535)][int]$Port = 8081,
+    [string]$TenantCode = 'aicos-cashier-local',
+    [ValidateRange(0, 120)][int]$WaitSeconds = 30
 )
-
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot -Parent
-$propertiesPath = Join-Path $repository 'android/local.properties'
-$properties = if (Test-Path -LiteralPath $propertiesPath) { Get-Content -LiteralPath $propertiesPath } else { @() }
-
-function Get-LocalSdk([string]$Name) {
-    $line = $properties | Where-Object { $_.StartsWith($Name + '=') } | Select-Object -First 1
-    if ($line) { return $line.Substring($Name.Length + 1).Replace('\\', '\').Replace('\:', ':') }
+$watchScript = Join-Path $PSScriptRoot 'watch-local.ps1'
+if ($WatchOnly) {
+    if ($PrepareOnly) { throw 'Choose either PrepareOnly or WatchOnly.' }
+    & $watchScript -DeviceId $DeviceId -Port $Port -DevicePort $Port -TenantCode $TenantCode
+    exit $LASTEXITCODE
 }
-
-$androidSdk = Get-LocalSdk 'sdk.dir'
-if (-not $androidSdk) { $androidSdk = Join-Path $env:LOCALAPPDATA 'Android/sdk' }
-$adb = Join-Path $androidSdk 'platform-tools/adb.exe'
-if (-not (Test-Path -LiteralPath $adb)) { throw 'Android SDK adb.exe was not found. Configure android/local.properties first.' }
-
-$gateway = 'http://127.0.0.1:8081'
-foreach ($path in @('/health/live', '/api/v1/identity/branches/active?tenantCode=aicos-cashier-local')) {
-    try {
-        $response = Invoke-WebRequest -UseBasicParsing -Uri ($gateway + $path) -TimeoutSec 8
-        if ($response.StatusCode -ne 200) { throw 'Unexpected status' }
-    } catch {
-        throw 'Gateway/Identity is not ready at 127.0.0.1:8081. Start the existing AICOS Backend, then run this script again. No containers were changed.'
+Import-Module (Join-Path $PSScriptRoot 'lib/AicosLocalConnection.psm1') -Force -DisableNameChecking
+$tools = Get-AicosLocalTools -Repository $repository
+$deadline = [DateTime]::UtcNow.AddSeconds($WaitSeconds)
+$reported = ''
+do {
+    $backend = Test-AicosGateway -Port $Port -TenantCode $TenantCode
+    if ($backend.Ready) { break }
+    if ($backend.Stage -ne $reported) {
+        Write-Output ('WAIT: ' + $backend.Stage + ' is not ready. Waiting for the existing Backend.')
+        $reported = $backend.Stage
     }
-}
+    if ([DateTime]::UtcNow -ge $deadline) {
+        throw ($backend.Stage + ' is not ready. Start Docker Desktop/Backend. No containers or database were changed.')
+    }
+    Start-Sleep -Seconds 2
+} while ($true)
 
-$rows = & $adb devices
-if ($LASTEXITCODE -ne 0) { throw 'Cannot query Android devices.' }
-$devices = @($rows | ForEach-Object { if ($_ -match '^(\S+)\s+device\s*$') { $Matches[1] } })
-if ($DeviceId) {
-    if ($devices -notcontains $DeviceId) { throw 'The requested Android device is not authorized/connected. Check USB debugging and the phone authorization prompt.' }
-    $devices = @($DeviceId)
-}
-if ($devices.Count -eq 0) { throw 'No authorized Android device. Connect the phone/emulator and accept USB debugging before running.' }
-if (-not $PrepareOnly -and $devices.Count -gt 1) { throw 'Multiple Android devices detected. Run .\scripts\run-local.ps1 -DeviceId <serial>.' }
-
-foreach ($serial in $devices) {
-    & $adb -s $serial reverse tcp:8081 tcp:8081 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw ('Cannot configure API port forwarding on ' + $serial) }
-    $reverse = & $adb -s $serial reverse --list
-    if ($LASTEXITCODE -ne 0 -or -not ($reverse -match '\btcp:8081\s+tcp:8081\b')) { throw 'API port forwarding verification failed.' }
-    Write-Output ('PASS: ' + $serial + ' -> Gateway 127.0.0.1:8081')
+$devices = @(Get-AicosDevices -Adb $tools.Adb | Where-Object { $_.State -eq 'device' })
+if ($DeviceId) { $devices = @($devices | Where-Object { $_.Id -eq $DeviceId }) }
+if ($devices.Count -eq 0) { throw 'No authorized Android device. Connect USB and accept USB debugging.' }
+if (-not $PrepareOnly -and $devices.Count -gt 1) { throw 'Multiple Android devices. Add -DeviceId <serial>.' }
+foreach ($device in $devices) {
+    $null = Ensure-AicosReverse -Adb $tools.Adb -DeviceId $device.Id -DevicePort $Port -HostPort $Port
+    $probe = Test-AicosAndroidHttp -Adb $tools.Adb -DeviceId $device.Id -DevicePort $Port
+    if ($probe.State -eq 'Fail') { throw 'Android cannot reach Gateway although the port mapping exists. Run scripts/check-local.ps1.' }
+    Write-Output ("PASS: " + $device.Id + " -> Gateway 127.0.0.1:$Port; Android HTTP: " + $probe.State)
 }
 if ($PrepareOnly) { return }
-
-$flutterSdk = Get-LocalSdk 'flutter.sdk'
-$flutter = if ($flutterSdk) { Join-Path $flutterSdk 'bin/flutter.bat' } else { (Get-Command flutter -ErrorAction Stop).Source }
-if (-not (Test-Path -LiteralPath $flutter)) { throw 'Flutter SDK was not found. Configure android/local.properties first.' }
+$flutter = $tools.Flutter
+if (-not $flutter) { $flutter = (Get-Command flutter -ErrorAction Stop).Source }
+if (-not (Test-Path -LiteralPath $flutter)) { throw 'Flutter SDK was not found. Check android/local.properties.' }
+$watcher = $null
 Push-Location $repository
-$portWatcher = $null
 try {
-    # Own this job only for the lifetime of this Flutter run. Never restart adb
-    # or change other ports; reconnecting USB can remove reverse mappings.
-    $portWatcher = Start-Job -ArgumentList $adb, $devices[0] -ScriptBlock {
-        param($adbPath, $serial)
-        while ($true) {
-            $deviceState = & $adbPath -s $serial get-state 2>$null
-            if ($LASTEXITCODE -eq 0 -and $deviceState -eq 'device') {
-                $mapping = & $adbPath -s $serial reverse --list 2>$null
-                if ($LASTEXITCODE -eq 0 -and -not ($mapping -match '\btcp:8081\s+tcp:8081\b')) {
-                    & $adbPath -s $serial reverse tcp:8081 tcp:8081 2>$null | Out-Null
-                }
-            }
-            Start-Sleep -Seconds 5
-        }
+    $watcher = Start-Job -ArgumentList $watchScript, $devices[0].Id, $Port, $TenantCode -ScriptBlock {
+        param($scriptPath, $serial, $apiPort, $tenant)
+        & $scriptPath -DeviceId $serial -Port $apiPort -DevicePort $apiPort -TenantCode $tenant
     }
-    & $flutter run -d $devices[0] '--dart-define=AICOS_MAIN_API=true' '--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081'
+    & $flutter run -d $devices[0].Id '--dart-define=AICOS_MAIN_API=true' "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:$Port" "--dart-define=AICOS_MAIN_TENANT_CODE=$TenantCode"
     $flutterExit = $LASTEXITCODE
 } finally {
-    if ($null -ne $portWatcher) {
-        Stop-Job -Job $portWatcher -ErrorAction SilentlyContinue
-        Remove-Job -Job $portWatcher -Force -ErrorAction SilentlyContinue
+    if ($null -ne $watcher) {
+        Stop-Job -Job $watcher -ErrorAction SilentlyContinue
+        Remove-Job -Job $watcher -Force -ErrorAction SilentlyContinue
     }
     Pop-Location
 }

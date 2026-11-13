@@ -1,4 +1,36 @@
+> Cập nhật source Bill mới: [SESSION_BILL_INTEGRATION.md](SESSION_BILL_INTEGRATION.md). Các kết luận BLOCKED/API chưa có bên dưới thuộc checkpoint trước. Source Cash và QR test đã có; schema vận hành, QR ngân hàng thật và E2E toàn stack chưa được triển khai.
+
 # Yêu cầu API Backend cho UI hiện có
+
+## Source P0 đã sửa — chưa rollout (2026-11-13)
+
+- GET `/orders/qr/sessions/{id}/close-eligibility` đã được code/test phía BE,
+  Mobile đã tích hợp tùy chọn vào kiểm tra giao dịch, nhận 404 vẫn unknown.
+  Advisory không thay thế POST close; used session còn bị chặn để tránh đóng sai.
+- Payments response thêm `requiresReconciliation`; không thu lại khi local
+  Expired/Cancelled nhưng provider chưa xác minh. Bill-scoped APIs vẫn thiếu.
+- Đã chốt không gọi thêm sau Bill PAID. Chưa có Ordering checkout fence bền vững
+  để chống mọi race với thanh toán hoặc Web legacy không tham chiếu session.
+- SQL draft 4 bảng Payments nằm tại `AICOS-BE/docs/proposals/session-billing/`.
+  Chưa EF migration/Ordering DDL/triển khai; không coi draft là sẵn sàng apply.
+- Báo cáo source/test/blocker: `AICOS-BE/docs/SESSION_BILL_P0_IMPLEMENTATION.md`.
+
+## Audit bổ sung Session Bill — 2026-11-13
+
+Bảng API thực tế, source evidence, P0 và phương án chờ duyệt:
+[SESSION_BILL_BACKEND_AUDIT.md](SESSION_BILL_BACKEND_AUDIT.md).
+
+- GET settlement hiện có được nối vào thao tác đối soát **chỉ đọc**, không xác nhận
+  Bill PAID/close và không tạo một Bill theo từng Order.
+- P0 source: PaymentSucceededHandler gọi CloseIfSettledAsync mà chưa kiểm tra
+  hoàn tất Serving; explicit close/idle close cũng cần rà soát khóa và eligibility.
+- P0 source: CreateAsync online có thể thay pending attempt khác bằng cancel/create;
+  không tái sử dụng hành vi này cho Bill khi chưa đối soát.
+- GET transaction detail hiện gọi ExpireIfDueAsync (có thể ghi/phát event), nên
+  không xem là endpoint smoke/poll chỉ đọc. Mobile mới chỉ dùng GET settlement.
+- GET Payments Bill/session, Cash/QR Bill, safe close và print contract tiếp tục
+  BLOCKED. Không sửa Backend hoặc database trước khi được phê duyệt.
+
 
 ## Audit cho Session Bill Detail — 2026-11-13
 

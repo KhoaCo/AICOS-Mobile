@@ -83,6 +83,18 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'billing.session_frozen' =>
+      'Phiên đang thu tiền hoặc đã thanh toán. Không thêm, sửa hoặc hủy món trong hóa đơn này.',
+    'billing.stale' =>
+      'Nội dung hóa đơn đã thay đổi. Vui lòng tải lại và kiểm tra số tiền trước khi xác nhận.',
+    'billing.not_settled' =>
+      'Hóa đơn chưa được thanh toán và đồng bộ đầy đủ. Không thu tiền lại.',
+    'billing.not_collectible' =>
+      'Hóa đơn đã thu tiền hoặc cần đối soát. Không thu thêm; kiểm tra tiền khách vừa đưa.',
+    'billing.legacy_payment' =>
+      'Có giao dịch hoặc đơn cũ cần đối soát. Liên hệ quản lý trước khi thu tiền.',
+    'billing.session_required' =>
+      'Cần phiên bàn đã được xác minh để gọi món và thanh toán tổng hợp.',
     'ticket.stale' =>
       'Phiếu pha chế đã thay đổi. Vui lòng tải lại trước khi thao tác.',
     'table.target_occupied' =>
@@ -94,6 +106,14 @@ class MainBackendClient {
     'table.unavailable' => 'Bàn đích đang ngừng phục vụ.',
     'qr.session_changed' || 'qr.session_closed' =>
       'Phiên bàn đã thay đổi hoặc kết thúc. Vui lòng tải lại trước khi gọi món.',
+    'qr.session_already_settled' =>
+      'Phiên đã ghi nhận thanh toán đủ. Hãy phục vụ xong, đóng phiên rồi mở phiên mới để gọi thêm món.',
+    'qr.session_verification_required' =>
+      'Backend chưa xác minh đủ hóa đơn, giao dịch và phục vụ để đóng phiên.',
+    'qr.session_unsettled' => 'Còn lượt gọi món chưa thanh toán.',
+    'qr.session_unserved' => 'Còn món chưa có xác nhận phục vụ.',
+    'payment.online_pending' =>
+      'Giao dịch online trước đó chưa được đối soát. Không tạo giao dịch mới hoặc thu thêm tiền.',
     'payment.reconciliation_required' =>
       'Có thông tin đã nhận tiền cần đối soát. Không thu thêm tiền từ khách.',
     'payment.order_closed' =>
@@ -106,8 +126,6 @@ class MainBackendClient {
     'branch.suspended' => 'Thương hiệu hoặc chi nhánh đang tạm ngưng.',
     'payment.already_paid' =>
       'Đơn đã được ghi nhận thanh toán. Không thu thêm tiền, vui lòng tải lại.',
-    'payment.online_pending' =>
-      'Còn giao dịch online chờ xử lý. Vui lòng đối soát trước khi nhận tiền mặt.',
     'payment.request_key_conflict' =>
       'Xác nhận trước có thông tin khác. Không thu lại tiền, vui lòng đối soát.',
     'payment.amount_mismatch' =>

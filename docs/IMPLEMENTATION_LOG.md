@@ -1,5 +1,80 @@
 # AICOS-Mobile Implementation Log
 
+## Hoàn thiện source Bill Backend và tích hợp Mobile — chờ duyệt migration
+
+- Chi tiết tại [SESSION_BILL_INTEGRATION.md](SESSION_BILL_INTEGRATION.md). Các ghi chú P0/chưa có API ở checkpoint cũ bên dưới là lịch sử, không mô tả trạng thái source hiện tại.
+- Thêm model Bill xác thực snapshot, repository quản lý Cash/QR/retry/đóng phiên và widget riêng cho nhận tiền, trạng thái Backend, hóa đơn PAID. Cập nhật `session_bill_detail_screen.dart`, `main_table_detail_screen.dart`, repository chi tiết bàn và action bar; giữ Demo Mode/theme.
+- Cash chỉ ghi nhận sau xác nhận nhận đủ tiền. QR PENDING không tự thành công. Dữ liệu PAID và invoice lấy từ Backend; cùng key/body khi retry; không cho gọi thêm trên checkout đã khóa.
+- Đóng phiên phải đủ phục vụ và xác minh Payments/Ordering; bản hóa đơn cho khách không có “Còn phải thu”. Chỉ xuất preview/HTML, chưa chạy máy in thật.
+- Kiểm tra: formatter; Flutter **296 PASS**, analyzer **0 issues**; 13 test Bill mới dùng HTTP mock, có responsive 360/393/430px. Backend PostgreSQL riêng **6/6 PASS**, không dùng database vận hành.
+- Backend có hai migration additive và SQL/rollback/GRANT proposal riêng trong `AICOS-BE`; chưa apply vận hành, feature mặc định OFF. QR thật và E2E toàn stack còn BLOCKED/NOT RUN, không báo hoàn thành giả lập.
+- Không thay đổi Gradle, deploy, commit hoặc push. Các thay đổi tooling kết nối có sẵn được giữ nguyên.
+
+## 2026-11-13 — Triển khai P0 Backend và bản in tạm tính độc lập
+
+- Task mới đã cho phép sửa Backend; code BE nằm tại `AICOS-BE`, không đưa vào
+  Mobile. Không deploy/migrate/commit/push hoặc ghi database vận hành.
+- Backend bỏ auto-close dựa payment; used session hiện fail-closed vì chưa có
+  authoritative Bill/fulfillment permit. QR checkout và close cùng table lock,
+  recheck phiên/bàn. Online intent commit trước provider I/O; unresolved pending,
+  expired/cancelled không cho thay attempt hoặc thu Cash. Deadline local không
+  phát payment failure để hủy Order. DTO thêm `requiresReconciliation` additive.
+- Chốt chính sách: Bill PAID không gọi thêm; phục vụ xong, đóng phiên rồi mở mới.
+  Guard legacy theo round đã có cho Mobile/QR, còn cần durable Bill checkout fence
+  và xử lý Web legacy unscoped trước khi mở thanh toán theo phiên.
+- Thêm model `session_close_eligibility.dart`, GET adapter trong
+  `main_operations_repository.dart`, ghép vào review repository/model/panel.
+  Hiển thị lý do Backend, giữ unknown khi lỗi/404/sai scope, không dùng advisory
+  để tự đóng phiên hoặc bật thanh toán. Client localize các conflict codes.
+- Thêm `session_estimate_document.dart`, `session_estimate_export.dart`, nối vào
+  preview cũ: HTML snapshot có món/tùy chỉnh/SL/đơn giá/thành tiền, escape text,
+  không external assets/script, không Còn phải thu/paid balance. Xuất clipboard
+  có single-flight và retry; chưa gọi driver hoặc ghi nhận in thành công.
+- Kiểm thử: Flutter **283 PASS / 0 FAIL**, analyzer **0 issues**. Backend full
+  **511 PASS / 44 SKIP / 0 FAIL** (555 cases), PostgreSQL scratch **13 PASS / 0 SKIP**.
+  PostgreSQL tests dùng DB/network/container mới RAM-only; các dependency khác
+  vẫn có test doubles. Không gọi đây là full Bill/provider/Redis E2E.
+- Responsive Bill/preview 360/393/430 có test; test export và review scope mới nằm
+  tại `session_estimate_document_test.dart`, `session_payment_review_test.dart`.
+- Cash/QR theo Bill, invoice PAID, máy in thật và safe close used session còn
+  **BLOCKED/NOT IMPLEMENTED**. SQL proposal 4 bảng Payments chỉ là draft để review,
+  chưa EF migration/schema rollout; Ordering fence/inbox còn cần chuẩn bị.
+- Báo cáo chi tiết: `AICOS-BE/docs/SESSION_BILL_P0_IMPLEMENTATION.md` và
+  [audit Mobile](SESSION_BILL_BACKEND_AUDIT.md). Các thay đổi connection tooling
+  từ task trước được giữ nguyên, không tính là chức năng hoàn tất mới trong lượt này.
+
+## 2026-11-13 — Audit Payment/Table/Gateway và tích hợp đối soát Bill chỉ đọc
+
+- Audit source Backend main HEAD 6ee0e70 (working tree sạch), Payment Entity/
+  DbContext/endpoints, Ordering sessions/close/payment handlers, Table handlers,
+  Gateway YARP/Compose và Identity role/JWT. Không sửa file Backend/DB/migration.
+- Xác nhận Bills/Cash/QR bill-scoped còn thiếu; Payments hiện gắn OrderId. Tìm
+  thấy P0: PaymentSucceeded gọi auto-close chỉ dựa Paid/Refunded; online Create có
+  replacement pending khác chưa đủ an toàn cho Bill. GET transaction detail gọi
+  expiry có side effects. Các phần phụ thuộc dừng chờ duyệt, không gỡ guard Mobile.
+- Runtime READ ONLY: Gateway/Payments health 200; Bills GET không JWT 404, OpenAPI
+  không có Bills route; settlement GET không JWT 401. Không login/tạo JWT hay test
+  tài chính trên database thật, không khởi động/recreate container.
+- Mobile thêm SessionPaymentReview/model, MainSessionPaymentReviewRepository và
+  SessionPaymentReviewPanel, nối callback từ MainTableDetailScreen vào Bill.
+  Dùng GET settlement có sẵn, tối đa 3 song song; response sai scope/403/404/503
+  thành Unknown, 401 đi luồng hết phiên. Không gọi POST query/cancel/simulate.
+- Bảo vệ phiên/các Order/amount/cancel state trước và sau đọc; snapshot thay đổi
+  bị loại; UI đổi dữ liệu làm kết quả cũ stale. Nút single-flight, không hiện Bill
+  PAID hoặc mở khóa thu/in/đóng bàn từ advisory result. Không sum tiền thay Payments.
+- Tái sử dụng MainSettlement, parser nhận optional pending/refund flags từ DTO
+  hiện có; giữ UI/Theme/Demo và toàn bộ print preview không có dư nợ cho khách.
+- Nhóm test liên quan **32 PASS**, full cuối **277 PASS / 0 FAIL** (11 test mới
+  đã nằm trong tổng), analyzer **0 issues**, formatter/diff check sạch.
+  Các test mới dùng MockClient/
+  fake widget data, không phải PostgreSQL/provider E2E; các flow Bill mutation
+  còn BLOCKED. Không chạy .NET tests vì không thay source Backend.
+- Tài liệu chính: SESSION_BILL_BACKEND_AUDIT.md; đồng bộ Backend API requirements,
+  billing implementation và Table Detail. Các thay đổi script/VS Code kết nối từ
+  task bị ngắt trước đó được giữ nguyên, chưa gộp hay commit trong task Bill này.
+- Không commit/push/deploy hoặc thay đổi dữ liệu thật.
+
+
 ## 2026-11-13 — Chuẩn bị commit/push Bill và khung món theo yêu cầu
 
 - Người dùng yêu cầu push. Phạm vi AICOS-Mobile: màn Bill theo ảnh, preview tạm

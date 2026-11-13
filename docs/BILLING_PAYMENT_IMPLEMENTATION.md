@@ -1,4 +1,36 @@
+> Cập nhật source Bill mới: [SESSION_BILL_INTEGRATION.md](SESSION_BILL_INTEGRATION.md). Các kết luận BLOCKED/API chưa có bên dưới thuộc checkpoint trước. Source Cash và QR test đã có; schema vận hành, QR ngân hàng thật và E2E toàn stack chưa được triển khai.
+
 # Bill và Thanh toán mock
+
+## P0 và xuất bản in — 2026-11-13
+
+- Source BE đã chặn payment-only auto-close, pending replacement và thu lại từ
+  local expiry/cancel chưa đối soát. Local expiry không phát failure để tự hủy đơn.
+- API close-eligibility chỉ đọc đã nối Mobile; không mở khóa đóng phiên hoặc Cash/QR.
+- Preview có xuất HTML bản tạm tính, có cột SL/đơn giá/thành tiền/tùy chỉnh/ghi chú.
+  Escape text, không external assets/script, không số dư phải thu trên bản khách.
+  Clipboard ACK không phải printer ACK. Không báo đã in hoặc tạo hóa đơn PAID.
+- Chính sách: sau PAID phục vụ xong rồi đóng/mở phiên mới, không reopen để gọi thêm.
+- Kết quả: Flutter 283 PASS/analyzer 0; BE 511 PASS/44 SKIP; PostgreSQL scratch
+  13 PASS. Provider thật/máy in thật/full Bill E2E NOT RUN. Cash/QR bill-scoped và
+  close used session vẫn chưa hoàn thành, không dùng Order aggregate thay Bill.
+
+## Đối soát chỉ đọc và audit lại Backend — 2026-11-13
+
+- Giữ UI Bill/khung món/preview đã hoàn thành. Tái dùng GET Payments settlement
+  để thêm nút Kiểm tra giao dịch cho Cashier, tối đa 3 request đồng thời, kiểm tra
+  lại đúng phiên/các lượt trước và sau đọc. Snapshot cũ khi dữ liệu đổi không còn
+  được hiển thị như kết quả hiện tại.
+- Pending/unresolved refunds/unknown được hiển thị thật theo dữ liệu trả về, không
+  tạo hoặc thay QR, không cộng tiền thành Bill mới và không mở khóa Cash/QR/print/close.
+  Nút review là single-flight; token expiry, lỗi từng lượt và response sai scope
+  đều có guard. Không dùng POST query hoặc GET transaction detail có side effects.
+- Audit xác định thêm auto-close sau Paid trong Ordering và replacement pending
+  online trong Payments là P0 cần xử lý trước khi mở thanh toán Dine-in theo Bill.
+  Backend vẫn một Role/JWT; Cashier canonical đã bao gồm quyền phục vụ hiện hành.
+- Bảng source/runtime, phương án hợp đồng và điểm cần duyệt:
+  [SESSION_BILL_BACKEND_AUDIT.md](SESSION_BILL_BACKEND_AUDIT.md).
+
 
 ## Điều chỉnh khung món — 2026-11-13
 

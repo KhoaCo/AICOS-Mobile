@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// The estimate opens a preview. There is no printer or bill payment contract yet.
+/// Opens receipt previews and checkout; printer transport is handled separately.
 class SessionBillActionBar extends StatelessWidget {
-  const SessionBillActionBar({required this.onEstimatePreview, super.key});
+  const SessionBillActionBar({
+    required this.onEstimatePreview,
+    this.onPay,
+    this.onInvoice,
+    super.key,
+  });
   final VoidCallback? onEstimatePreview;
+  final VoidCallback? onPay, onInvoice;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -25,20 +31,22 @@ class SessionBillActionBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          const Expanded(
+          Expanded(
             child: _Action(
               icon: Icons.receipt_long_outlined,
               label: 'In hóa đơn',
-              hint: 'Cần hóa đơn đã thanh toán được xác minh và kết nối máy in',
+              hint: 'Xem hóa đơn đã thanh toán được Backend xác minh',
+              onPressed: onInvoice,
             ),
           ),
           const SizedBox(width: 7),
-          const Expanded(
+          Expanded(
             child: _Action(
               icon: Icons.payments_outlined,
               label: 'Thanh toán',
-              hint: 'Chưa có API thanh toán theo phiên bàn',
+              hint: 'Thanh toán hóa đơn tổng hợp của phiên bàn',
               primary: true,
+              onPressed: onPay,
             ),
           ),
         ],

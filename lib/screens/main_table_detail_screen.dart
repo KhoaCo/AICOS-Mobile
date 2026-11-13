@@ -6,6 +6,8 @@ import '../models/authentication_models.dart';
 import '../models/session_bill_view.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/main_table_detail_repository.dart';
+import '../repositories/main_session_payment_review_repository.dart';
+import '../repositories/main_session_bill_repository.dart';
 import '../widgets/table_detail/main_table_serve_button.dart';
 import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/table_detail/table_session_progress.dart';
@@ -42,6 +44,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
     widget.table,
   );
   late final _actions = MainTableActionHandler(widget.repository, _details);
+  late final _paymentReview = MainSessionPaymentReviewRepository(_details);
   bool _openingBill = false;
   Future<void> _refresh() async {
     try {
@@ -56,18 +59,25 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
   void _showBill({bool paymentRequested = false}) async {
     if (_openingBill || _details.sessionId == null) return;
     _openingBill = true;
+    final payments = MainSessionBillRepository(
+      widget.repository,
+      _details.sessionId!,
+      widget.table.branchId,
+    );
     try {
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: (_) => SessionBillDetailScreen(
             repository: _details,
+            payments: payments,
             paymentRequested: paymentRequested,
             canManageBill:
                 widget.repository.identity.user?.canOperateCounter == true,
             branchName: widget.branchName,
             staffName: widget.repository.identity.user?.fullName,
             canPreviewEstimate: () => _details.sessionVerified,
+            onReviewPayments: _paymentReview.load,
             amountsBuilder: (_) => SessionBillAmounts(
               total: _details.loadError == null ? _details.total : null,
               paid: _details.loadError == null ? _details.paid : null,
@@ -103,7 +113,9 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
         ),
       );
       if (mounted) await _refresh();
+      if (mounted && payments.closedConfirmed) Navigator.pop(context);
     } finally {
+      payments.dispose();
       _openingBill = false;
     }
   }
@@ -186,7 +198,9 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
               : null,
         ),
         canAddItems: () =>
-            _details.sessionId != null && _details.diningTable.canOrder,
+            _details.sessionId != null &&
+            _details.diningTable.canOrder &&
+            !_details.checkoutLocked,
         roundFooterBuilder: _roundFooter,
         repository: _details,
         availableTableActions: {TableDetailMenuAction.moveTable},
@@ -200,6 +214,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
           await _details.refresh();
           if (!context.mounted) return;
           if (_details.loadError != null ||
+              _details.checkoutLocked ||
               !_details.diningTable.canOrder ||
               expectedSession == null ||
               _details.sessionId != expectedSession) {

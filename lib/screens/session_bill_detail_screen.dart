@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../models/authentication_models.dart';
 import '../models/session_bill_view.dart';
+import '../models/session_payment_review.dart';
 import '../models/table_model.dart';
 import '../repositories/table_detail_repository.dart';
+import '../repositories/main_session_bill_repository.dart';
+import '../widgets/billing/session_bill_backend_panel.dart';
+import '../widgets/billing/session_bill_cash_dialog.dart';
+import '../widgets/billing/session_paid_invoice_preview.dart';
 import '../widgets/billing/payment_method_sheet.dart' show PaymentMethod;
 import '../widgets/billing/session_bill_action_bar.dart';
 import '../widgets/billing/session_bill_content.dart';
 import '../widgets/billing/session_bill_estimate_preview.dart';
+import '../widgets/billing/session_payment_review_panel.dart';
 import '../widgets/serving/operational_refresh_scope.dart';
 import '../widgets/table_detail/order_detail_sheet.dart';
 
@@ -20,11 +26,13 @@ class SessionBillDetailScreen extends StatefulWidget {
     this.footerBuilder,
     this.onViewOrder,
     this.canPreviewEstimate,
+    this.onReviewPayments,
     this.paymentRequested = false,
     this.onDemoTools,
     this.canManageBill = false,
     this.branchName,
     this.staffName,
+    this.payments,
     super.key,
   });
   final TableDetailRepository repository;
@@ -32,9 +40,11 @@ class SessionBillDetailScreen extends StatefulWidget {
   final Widget Function(TableModel)? footerBuilder;
   final Future<void> Function(TableOrderRound)? onViewOrder;
   final bool Function()? canPreviewEstimate;
+  final Future<SessionPaymentReview> Function()? onReviewPayments;
   final bool paymentRequested, canManageBill;
   final VoidCallback? onDemoTools;
   final String? branchName, staffName;
+  final MainSessionBillRepository? payments;
 
   @override
   State<SessionBillDetailScreen> createState() => _SessionBillDetailState();
@@ -43,8 +53,22 @@ class SessionBillDetailScreen extends StatefulWidget {
 class _SessionBillDetailState extends State<SessionBillDetailScreen> {
   String? _sessionId;
   bool _previewing = false, _openingOrder = false, _refreshFailed = false;
+  bool _reviewing = false;
+  SessionPaymentReview? _paymentReview;
+  String? _reviewError;
+  bool _paying = false, _viewingInvoice = false;
+  TableModel? _lastTable;
+  bool get _closed => widget.payments?.closedConfirmed == true;
+  bool get _busy =>
+      _previewing ||
+      _openingOrder ||
+      _reviewing ||
+      _paying ||
+      _viewingInvoice ||
+      widget.payments?.sending == true ||
+      widget.payments?.loading == true;
   PaymentMethod _method = PaymentMethod.cash;
-  TableModel? get _table => widget.repository.table;
+  TableModel? get _table => _closed ? _lastTable : widget.repository.table;
   bool get _sameSession =>
       _table != null && _table!.activeSessionId == _sessionId;
   bool get _hasSession =>
@@ -57,11 +81,16 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       widget.repository.loadError == null &&
       !_refreshFailed;
   SessionBillAmounts _amounts(TableModel table) =>
-      widget.amountsBuilder?.call(table) ?? const SessionBillAmounts();
+      widget.payments?.bill?.amounts ??
+      widget.amountsBuilder?.call(table) ??
+      const SessionBillAmounts();
 
   Future<void> _refresh() async {
     try {
+      final before = widget.repository.table;
+      if (before?.activeSessionId == _sessionId) _lastTable = before;
       await widget.repository.refresh();
+      await widget.payments?.refresh();
       if (mounted && _refreshFailed) setState(() => _refreshFailed = false);
     } on SessionExpiredException {
       if (mounted) {
@@ -76,13 +105,116 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
   void initState() {
     super.initState();
     _sessionId = widget.repository.table?.activeSessionId;
+    _lastTable = widget.repository.table;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refresh();
     });
   }
 
+  void _showFailure(Object error) {
+    if (!mounted) return;
+    if (error is SessionExpiredException) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error is AuthenticationException
+              ? error.message
+              : 'Chưa xác minh được kết quả. Không thu tiền lại; hãy kiểm tra trạng thái.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pay({bool retry = false}) async {
+    final payments = widget.payments;
+    if (payments == null || _busy || !_ready || !widget.canManageBill) return;
+    setState(() => _paying = true);
+    try {
+      if (retry) {
+        await payments.retryUncertain();
+      } else if (_method == PaymentMethod.cash) {
+        final amount = payments.bill?.total;
+        if (amount == null) return;
+        final received = await showDialog<int>(
+          context: context,
+          builder: (_) => SessionBillCashDialog(amount: amount),
+        );
+        if (!mounted || received == null || !_sameSession) return;
+        await payments.collectCash(received, true);
+      } else {
+        await payments.createQr();
+      }
+    } catch (error) {
+      _showFailure(error);
+    } finally {
+      if (mounted) {
+        await _refresh();
+        if (mounted) setState(() => _paying = false);
+      }
+    }
+  }
+
+  Future<void> _invoice() async {
+    if (_busy || widget.payments == null || !widget.canManageBill) return;
+    setState(() => _viewingInvoice = true);
+    try {
+      final invoice = await widget.payments!.invoice();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .92,
+          child: SessionPaidInvoicePreview(bill: invoice),
+        ),
+      );
+    } catch (error) {
+      _showFailure(error);
+    } finally {
+      if (mounted) setState(() => _viewingInvoice = false);
+    }
+  }
+
+  Future<void> _closeBillSession() async {
+    if (_busy || widget.payments == null || !widget.canManageBill) return;
+    setState(() => _paying = true);
+    try {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Đóng phiên bàn?'),
+          content: const Text(
+            'Backend sẽ kiểm tra hóa đơn, giao dịch và phục vụ. Thao tác này không thu thêm tiền.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Quay lại'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Đóng phiên'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true || !mounted) return;
+      await widget.payments!.close();
+    } catch (error) {
+      _showFailure(error);
+    } finally {
+      if (mounted) {
+        await _refresh();
+        if (mounted) setState(() => _paying = false);
+      }
+    }
+  }
+
   Future<void> _openOrder(TableOrderRound order) async {
-    if (!_ready || _openingOrder) return;
+    if (!_ready || _busy) return;
     setState(() => _openingOrder = true);
     try {
       await _refresh();
@@ -112,7 +244,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
   }
 
   Future<void> _preview() async {
-    if (!_ready || !widget.canManageBill || _previewing) return;
+    if (!_ready || !widget.canManageBill || _busy) return;
     setState(() => _previewing = true);
     try {
       await _refresh();
@@ -145,20 +277,61 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
     }
   }
 
+  Future<void> _reviewPayments() async {
+    if (!_ready ||
+        _busy ||
+        !widget.canManageBill ||
+        widget.onReviewPayments == null) {
+      return;
+    }
+    setState(() {
+      _reviewing = true;
+      _reviewError = null;
+      _paymentReview = null;
+    });
+    try {
+      final review = await widget.onReviewPayments!();
+      if (!mounted) return;
+      if (!_sameSession || !review.matches(_table!)) {
+        setState(
+          () => _reviewError =
+              'Phiên hoặc các lượt gọi món đã thay đổi. Vui lòng kiểm tra lại.',
+        );
+      } else {
+        setState(() => _paymentReview = review);
+      }
+    } on SessionExpiredException {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _reviewError = error is AuthenticationException
+              ? error.message
+              : 'Chưa đọc được trạng thái giao dịch. Vui lòng thử lại.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _reviewing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => OperationalRefreshScope(
-    enabled: () =>
-        !_previewing && !_openingOrder && !widget.repository.isLoading,
+    enabled: () => !_busy && !widget.repository.isLoading,
     onRefresh: _refresh,
     child: AnimatedBuilder(
-      animation: widget.repository,
+      animation: Listenable.merge([
+        widget.repository,
+        if (widget.payments != null) widget.payments!,
+      ]),
       builder: (_, _) {
         final table = _table;
         final showContent = table != null && _sameSession && _hasSession;
         final canPreview =
             _ready &&
-            !_previewing &&
-            !_openingOrder &&
+            !_busy &&
             (widget.canPreviewEstimate?.call() ?? false) &&
             _amounts(table!).total != null &&
             sessionBillLines(table).isNotEmpty;
@@ -189,14 +362,64 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                   SessionBillContent(
                     table: table,
                     amounts: _amounts(table),
+                    billLines: widget.payments?.bill?.displayLines(table),
+                    paymentStatusLabel: widget.payments?.bill?.label,
+                    backendMessage: widget.payments?.bill == null
+                        ? null
+                        : _closed
+                        ? 'Backend đã xác nhận đóng phiên. Có thể xem lại hóa đơn đã thanh toán.'
+                        : widget.payments?.bill?.matchesRounds(table) == false
+                        ? 'Danh sách đơn đang đồng bộ. Vui lòng tải lại trước khi thu tiền.'
+                        : 'Hóa đơn tổng hợp từ Backend. Thanh toán và hoàn tất phục vụ là hai bước độc lập.',
                     canManageBill: widget.canManageBill,
                     isDemo: widget.onDemoTools != null,
                     method: _method,
-                    onMethodChanged: _ready
+                    onMethodChanged:
+                        _ready &&
+                            !_busy &&
+                            !_closed &&
+                            widget.payments?.bill?.paid != true
                         ? (method) => setState(() => _method = method)
                         : null,
-                    onOpenOrder: _ready && !_openingOrder ? _openOrder : null,
-                    footer: widget.footerBuilder?.call(table),
+                    onOpenOrder: _ready && !_busy && !_closed
+                        ? _openOrder
+                        : null,
+                    paymentReview:
+                        widget.canManageBill && widget.onReviewPayments != null
+                        ? SessionPaymentReviewPanel(
+                            review: _paymentReview,
+                            stale:
+                                _paymentReview != null &&
+                                !_paymentReview!.matches(table),
+                            busy: _reviewing,
+                            error: _reviewError,
+                            onCheck: _ready && !_busy && !_closed
+                                ? _reviewPayments
+                                : null,
+                          )
+                        : null,
+                    footer: widget.payments != null && widget.canManageBill
+                        ? Column(
+                            children: [
+                              SessionBillBackendPanel(
+                                repository: widget.payments!,
+                                onRefresh: !_busy ? _refresh : null,
+                                onRetry: !_busy && _ready
+                                    ? () => _pay(retry: true)
+                                    : null,
+                                onClose:
+                                    !_busy &&
+                                        !_closed &&
+                                        widget.payments!.canClose
+                                    ? _closeBillSession
+                                    : null,
+                              ),
+                              if (widget.payments!.bill == null &&
+                                  widget.footerBuilder != null)
+                                widget.footerBuilder!(table),
+                            ],
+                          )
+                        : widget.footerBuilder?.call(table),
                     onDemoTools: _ready ? widget.onDemoTools : null,
                   ),
               ],
@@ -205,6 +428,19 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
           bottomNavigationBar: showContent && widget.canManageBill
               ? SessionBillActionBar(
                   onEstimatePreview: canPreview ? _preview : null,
+                  onInvoice: !_busy && widget.payments?.bill?.paid == true
+                      ? _invoice
+                      : null,
+                  onPay:
+                      _ready &&
+                          !_busy &&
+                          widget.payments?.hasUncertainRequest == false &&
+                          widget.payments?.bill?.canCollect == true &&
+                          widget.payments?.bill?.matchesRounds(table) == true &&
+                          (_method == PaymentMethod.cash ||
+                              widget.payments?.bill?.qrAvailable == true)
+                      ? _pay
+                      : null,
                 )
               : null,
         );

@@ -19,6 +19,7 @@ class MainTableDetailRepository extends ChangeNotifier
   final Map<String, MainOrder> operationOrders = {};
   String? sessionId;
   bool sessionVerified = false;
+  bool checkoutLocked = false;
   bool _disposed = false;
   @override
   TableModel get table => _table;
@@ -129,6 +130,7 @@ class MainTableDetailRepository extends ChangeNotifier
       diningTable = currentTable;
       sessionId = session?.id;
       sessionVerified = session != null && bill?['sessionId'] == session.id;
+      checkoutLocked = bill?['checkoutLocked'] == true;
       orderIds.clear();
       operationOrders
         ..clear()
