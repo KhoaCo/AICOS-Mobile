@@ -20,6 +20,7 @@ import 'package:aicos_mobile/widgets/create_order/order_submission_dialog.dart';
 import 'package:aicos_mobile/widgets/home/responsive_two_column_wrap.dart';
 import 'package:aicos_mobile/widgets/home/bar_order_card.dart';
 import 'package:aicos_mobile/widgets/table_detail/order_round_card.dart';
+import 'package:aicos_mobile/widgets/billing/payment_method_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -564,6 +565,7 @@ void main() {
       220,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Công cụ bill Demo'));
     await tester.pumpAndSettle();
     expect(find.text('Bill & thanh toán · Bàn S02'), findsOneWidget);
@@ -574,7 +576,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Xác nhận thanh toán'));
     await tester.pumpAndSettle();
-    expect(find.text('Tiền mặt'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PaymentMethodSheet),
+        matching: find.text('Tiền mặt'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('QR'), findsOneWidget);
     await tester.tap(find.text('QR'));
     await tester.pumpAndSettle();
@@ -672,6 +680,7 @@ void main() {
       220,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Công cụ bill Demo'));
     await tester.pumpAndSettle();
 

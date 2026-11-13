@@ -384,10 +384,10 @@ void main() {
       await tester.tap(find.widgetWithText(OutlinedButton, 'Xem hóa đơn'));
       await tester.pumpAndSettle();
       expect(find.text('Thanh toán QR'), findsWidgets);
-      final qr = tester.widget<OutlinedButton>(
-        find.widgetWithText(OutlinedButton, 'Thanh toán QR').last,
+      final payment = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Thanh toán').last,
       );
-      expect(qr.onPressed, isNull);
+      expect(payment.onPressed, isNull);
       expect(
         tester
             .widget<OutlinedButton>(

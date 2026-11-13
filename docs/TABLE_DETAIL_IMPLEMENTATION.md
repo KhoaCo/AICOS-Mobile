@@ -1,5 +1,35 @@
 # Chi tiết bàn AICOS Staff
 
+## Khung món và số lượng — 2026-11-13
+
+Bill và Chi tiết bàn dùng chung OrderItemTile mới: từng món có khung viền riêng,
+số thứ tự và tên đầy đủ, phần tùy chỉnh/ghi chú riêng, bảng ba cột **Số lượng –
+Đơn giá – Thành tiền**. Hàng giá trị thẳng nhau kể cả khi nhãn xuống dòng ở chữ
+lớn. Giá và quantity vẫn là snapshot đã đặt; khung này chỉ hiển thị, không tự sửa
+đơn. Các món cùng tên khác tùy chỉnh không bị gộp. Kết quả kiểm tra tại mục cùng
+ngày trong IMPLEMENTATION_LOG.md.
+
+
+## Hóa đơn phiên bàn theo ảnh riêng — 2026-11-13
+
+Nâng cấp chính `SessionBillDetailScreen` đã có; không tạo màn hình hóa đơn trùng.
+Chi tiết triển khai tại [BILLING_PAYMENT_IMPLEMENTATION.md](BILLING_PAYMENT_IMPLEMENTATION.md).
+
+- Xem hóa đơn/Thanh toán từ Chi tiết bàn vẫn truyền đúng phiên, refresh khi mở và
+  khi quay lại; không tạo bill. Màn Bill có thông tin bàn, tổng hợp các đơn dạng
+  hàng ngắn, danh sách món phẳng giữ tùy chỉnh, chi tiết tiền, chọn Cash/QR và
+  thanh ba nút cố định.
+- Order trong Bill mở đúng MainOrderDetailScreen bằng real orderId; Demo giữ sheet
+  chi tiết hiện có. Bấm lặp được chặn, trước khi mở đọc lại và kiểm tra phiên/đơn.
+- Thay MainSessionBillCard cũ bằng các widget billing nhỏ. OrderItemTile được tách
+  từ OrderRoundCard và tái sử dụng, không sao chép UI món sang Bill.
+- Bản xem trước tạm tính đọc lại dữ liệu trước mở, khóa vào snapshot của phiên,
+  không có dòng Còn phải thu. Không gửi máy in/không đánh dấu in thành công.
+- Trạng thái payment vẫn Chưa xác minh vì chưa có Payments Bill contract;
+  tiền mặt/QR theo Bill, in chính thức và đóng phiên vẫn BLOCKED. Chọn phương thức
+  chỉ đổi lựa chọn UI, không tạo giao dịch hoặc QR giả.
+
+
 ## Bố cục theo ảnh tham khảo — 2026-11-13
 
 Đây là cập nhật mới nhất, thay phần bố cục/điều hướng trong mục nâng cấp trước.

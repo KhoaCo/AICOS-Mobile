@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import 'order_item_tile.dart';
 
 enum OrderRoundAction { viewDetails, editItems, cancelItems, cancelOrder }
 
@@ -237,7 +238,10 @@ class OrderRoundCard extends StatelessWidget {
                 itemIndex++
               ) ...[
                 if (itemIndex > 0) const SizedBox(height: 8),
-                _OrderItemRow(item: order.items[itemIndex]),
+                OrderItemTile(
+                  item: order.items[itemIndex],
+                  lineNumber: itemIndex + 1,
+                ),
               ],
           ],
           ?footer,
@@ -422,139 +426,6 @@ class _StatusBadge extends StatelessWidget {
           ],
         ),
         style: const TextStyle(fontSize: 9),
-      ),
-    );
-  }
-}
-
-class _OrderItemRow extends StatelessWidget {
-  const _OrderItemRow({required this.item});
-
-  final OrderItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.primaryFixed.withValues(alpha: .55),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child:
-                item.imageUrl != null &&
-                    {
-                      'http',
-                      'https',
-                    }.contains(Uri.tryParse(item.imageUrl!)?.scheme)
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Image.network(
-                      item.imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.local_cafe_outlined,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                    ),
-                  )
-                : const Icon(
-                    Icons.local_cafe_outlined,
-                    color: AppColors.primary,
-                    size: 22,
-                  ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'x${item.quantity}',
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  item.options,
-                  style: const TextStyle(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 9,
-                  ),
-                ),
-                Text(
-                  '${_formatCurrency(item.unitPrice)}/món',
-                  style: const TextStyle(fontSize: 9, color: AppColors.outline),
-                ),
-                if (item.note case final note?)
-                  Text(
-                    'Ghi chú: $note',
-                    style: const TextStyle(
-                      color: AppColors.secondary,
-                      fontSize: 9,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _formatCurrency(item.totalPrice),
-                  style: const TextStyle(
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  item.displayStatus,
-                  style: TextStyle(
-                    color: !item.statusKnown
-                        ? AppColors.onSurfaceVariant
-                        : item.status == OrderItemStatus.cancelled
-                        ? AppColors.error
-                        : item.status == OrderItemStatus.served
-                        ? AppColors.tertiary
-                        : AppColors.secondary,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

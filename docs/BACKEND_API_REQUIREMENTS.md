@@ -1,5 +1,33 @@
 # Yêu cầu API Backend cho UI hiện có
 
+## Audit cho Session Bill Detail — 2026-11-13
+
+Source Payments main hiện có `/transactions`, `/transactions/cash`, transaction
+query, webhooks và order settlement; không có các Bill endpoints dưới đây.
+Mobile chưa gọi endpoint giả và chưa thay đổi contract Backend.
+
+| Nhu cầu | Tình trạng | Tác động Mobile |
+| --- | --- | --- |
+| GET `/api/v1/payments/bills?sessionId=...` | MISSING | Đang đọc Ordering session aggregate, header Chưa xác minh; chưa phân biệt Bill not-found 404 với Bill tồn tại |
+| POST `/api/v1/payments/bills/{billId}/payments/cash` | MISSING | Chặn thu tiền theo phiên; không dùng cash order trong vòng lặp |
+| POST `/api/v1/payments/bills/{billId}/payments/qr` | MISSING | Chọn QR được ở UI, không tạo QR/giao dịch hoặc tự xác nhận thành công |
+| Query/realtime/recovery payment theo Bill | MISSING | Chưa có paymentId gắn Bill để đối soát timeout/reopen/pending |
+| Bill ID/status/version/subtotal/discount/tax/fee | MISSING | Chỉ hiển thị trường có dữ liệu; không suy ra PAID hoặc gán khoản thiếu bằng 0 |
+| Print job/ack + cấu hình máy in | MISSING | Chỉ preview tạm tính; chưa thể xác nhận in thật hoặc in invoice PAID |
+| Close eligibility serving + settlement + concurrency | BLOCKED | Đóng phiên chưa khả dụng; không thu lại khi chỉ close lỗi |
+
+Hợp đồng mới cần review riêng: tenant/branch/session ownership; một session nhiều
+order/một Bill; authoritative totals và persisted status; idempotency key/requestId
+gắn Bill + expectedVersion; chặn pending giao dịch chưa đối soát; query trạng thái
+đáng tin cậy; provider/webhook được xác minh. Không cho Cashier tự đánh dấu QR PAID.
+Cash phải ghi nhận amountReceived và trả change/transactionRef từ Backend; retry
+cùng định danh, timeout phải đối soát trước thu mới. In không cập nhật payment.
+
+Preview hiện dùng dữ liệu Order snapshot và total aggregate read-only, có nhãn
+chưa xác minh và chưa có billId. Chưa có giao thức/thiết bị in được chốt nên chưa
+cài plugin, không giả định Bluetooth/TCP/USB hoặc khổ giấy thiết bị.
+
+
 ## Bổ sung từ bố cục Table Detail theo ảnh — 2026-11-13
 
 - Route Mobile Hóa đơn phiên bàn đã có; điều hướng không tạo bill/payment. Chưa có

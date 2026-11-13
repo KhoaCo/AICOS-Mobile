@@ -10,6 +10,7 @@ import '../repositories/demo_session_repository.dart';
 import '../repositories/table_detail_repository.dart';
 import '../services/app_dependencies.dart';
 import '../models/authentication_models.dart';
+import '../models/session_bill_view.dart';
 import '../theme/app_theme.dart';
 import '../widgets/table_detail/bill_payment_sheet.dart';
 import '../widgets/table_detail/order_round_card.dart';
@@ -273,18 +274,16 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
             repository: _controller.detailRepository,
             paymentRequested: paymentRequested,
             canManageBill: _canManagePayments,
-            summaryBuilder: (current) => TableTotalCard(
-              table: current,
-              canManagePayments: _canManagePayments,
-              note:
-                  'Tổng hợp dữ liệu Demo. Chưa phải hóa đơn thanh toán Backend.',
-            ),
+            amountsBuilder: (current) =>
+                SessionBillAmounts(total: current.totalAmount),
+            canPreviewEstimate: () => _controller.supportsMutations,
             onDemoTools: _controller.supportsMutations
                 ? () => _showBillPaymentSheet(_controller.table ?? table)
                 : null,
           ),
         ),
       );
+      if (mounted) await _loadDetails();
     } finally {
       _openingBill = false;
     }

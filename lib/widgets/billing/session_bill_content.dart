@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+
+import '../../models/session_bill_view.dart';
+import '../../models/table_model.dart';
+import '../../theme/app_theme.dart';
+import '../table_detail/order_item_tile.dart';
+import '../table_detail/table_information_card.dart';
+import 'payment_method_sheet.dart' show PaymentMethod;
+import 'session_bill_orders.dart';
+import 'session_bill_payment_details.dart';
+
+class SessionBillContent extends StatelessWidget {
+  const SessionBillContent({
+    required this.table,
+    required this.amounts,
+    required this.onOpenOrder,
+    required this.method,
+    required this.onMethodChanged,
+    required this.canManageBill,
+    this.isDemo = false,
+    this.footer,
+    this.onDemoTools,
+    super.key,
+  });
+  final TableModel table;
+  final SessionBillAmounts amounts;
+  final ValueChanged<TableOrderRound>? onOpenOrder;
+  final PaymentMethod method;
+  final ValueChanged<PaymentMethod>? onMethodChanged;
+  final bool canManageBill, isDemo;
+  final Widget? footer;
+  final VoidCallback? onDemoTools;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = sessionBillLines(table);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TableInformationCard(
+          table: table,
+          statusLabel: isDemo ? 'Dữ liệu Demo' : 'Chưa xác minh',
+          unassignedLabel: 'Chưa có dữ liệu',
+        ),
+        const SizedBox(height: 10),
+        Text(
+          isDemo
+              ? 'Chế độ Demo — chưa phải hóa đơn Backend.'
+              : 'Chưa có hóa đơn thanh toán được xác minh. Các khoản chưa được cung cấp sẽ không được tính là 0.',
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        _Heading('Tổng hợp đơn trong phiên (${table.orders.length})'),
+        if (table.orders.isEmpty)
+          const Text('Phiên chưa có đơn hàng.')
+        else
+          SessionBillOrders(orders: table.orders, onOpenOrder: onOpenOrder),
+        _Heading('Danh sách món (${sessionBillQuantity(table)})'),
+        if (lines.isEmpty)
+          const Text('Chưa có món trong hóa đơn phiên.')
+        else
+          Column(
+            children: [
+              for (var index = 0; index < lines.length; index++) ...[
+                if (index > 0) const SizedBox(height: 10),
+                OrderItemTile(
+                  item: lines[index].item,
+                  orderCode: lines[index].order.code,
+                  showStatus: false,
+                  nameMaxLines: null,
+                  lineNumber: index + 1,
+                ),
+              ],
+            ],
+          ),
+        const _Heading('Chi tiết thanh toán'),
+        SessionBillPaymentDetails(
+          amounts: amounts,
+          quantity: sessionBillQuantity(table),
+          showCollected: canManageBill,
+        ),
+        if (canManageBill) ...[
+          const _Heading('Thanh toán'),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<PaymentMethod>(
+              showSelectedIcon: false,
+              selected: {method},
+              segments: const [
+                ButtonSegment(
+                  value: PaymentMethod.cash,
+                  icon: Icon(Icons.payments_outlined, size: 21),
+                  label: Text('Tiền mặt'),
+                ),
+                ButtonSegment(
+                  value: PaymentMethod.qr,
+                  icon: Icon(Icons.qr_code_2, size: 21),
+                  label: Text('Thanh toán QR'),
+                ),
+              ],
+              onSelectionChanged: onMethodChanged == null
+                  ? null
+                  : (values) => onMethodChanged!(values.single),
+              style: const ButtonStyle(
+                textStyle: WidgetStatePropertyAll(
+                  TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Thanh toán theo phiên chưa khả dụng. Không thu riêng từng lượt tại bàn. QR chỉ thành công khi được xác minh từ hệ thống thanh toán.',
+              style: TextStyle(fontSize: 11, color: AppColors.outline),
+            ),
+          ),
+        ],
+        ?footer,
+        if (onDemoTools != null)
+          TextButton(
+            onPressed: onDemoTools,
+            child: const Text('Công cụ bill Demo'),
+          ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.title);
+  final String title;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 22, bottom: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 3,
+          height: 20,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
+}

@@ -1,5 +1,83 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-13 — Chuẩn bị commit/push Bill và khung món theo yêu cầu
+
+- Người dùng yêu cầu push. Phạm vi AICOS-Mobile: màn Bill theo ảnh, preview tạm
+  tính, khung món dùng chung Bill/Chi tiết bàn, test và tài liệu. Fetch origin trước
+  khi commit: main remote không có commit mới ngoài phần local đã biết.
+- Code đã kiểm tra: full 266 PASS, analyzer 0 issues, formatter/diff check sạch.
+  Không thêm secrets/artifact, không force push hoặc thay đổi repository Backend.
+- Chỉ push commit sau khi kiểm tra staged diff; phần payment/in/close còn BLOCKED
+  giữ nguyên, không đổi database hoặc tự deploy feature trên môi trường vận hành.
+
+
+## 2026-11-13 — Đóng khung từng món, tách cột số lượng và giá
+
+- Theo yêu cầu làm rõ khung Bill và Chi tiết bàn: sửa chung OrderItemTile để mỗi
+  dòng món có border/bo góc riêng, số thứ tự, ảnh, tên đầy đủ, tùy chỉnh và ghi chú.
+  Phần số liệu dùng Table ba cột Số lượng / Đơn giá / Thành tiền; nhãn và giá trị
+  nằm trên hàng riêng để luôn thẳng cột khi tăng chữ. Không thêm nút sửa số lượng
+  hoặc thay nghiệp vụ tạo/sửa đơn.
+- OrderRoundCard truyền số thứ tự từng món; SessionBillContent bỏ khung ngoài/
+  divider trùng, mỗi món cách nhau 10px và giữ mã đơn nguồn. Món cùng tên khác
+  đường/đá/topping vẫn là các khung riêng; không đổi giá/quantity hoặc tổng Bill.
+- Tên món không bị giới hạn một dòng ở Chi tiết bàn, ghi chú có nền riêng; tiếp
+  tục dùng theme/token AICOS, không thay đổi Backend/DB/thanh toán/in.
+- Thêm order_item_tile_test.dart ở 360/393/430px/chữ 1.4x, tên/topping/ghi chú dài,
+  quantity 12, snapshot 45.000đ và thành tiền 540.000đ; kiểm tra cả nhãn lẫn giá trị
+  thẳng hàng và không overflow. Nhóm liên quan 39 PASS; full cuối **266 PASS /
+  0 FAIL**, analyzer **0 issues**, formatter và diff check sạch. Các test mới dùng
+  dữ liệu widget/MockClient, chưa nghiệm thu trên thiết bị thật trong task này.
+- Không deploy, commit/push hoặc thêm dependency; không gọi API ghi dữ liệu thật.
+
+
+## 2026-11-13 — Khôi phục kết nối USB sau lỗi Backend lặp lại
+
+- Engine 29.7.2 đang chạy, stack aicos-main Up, PostgreSQL/Redis healthy;
+  Gateway `/health/live` HTTP 200. Điện thoại 506e58f8 authorized nhưng reverse
+  list trống: đường chuyển tiếp localhost từ điện thoại tới máy tính bị mất.
+- Chạy run-local.ps1 -DeviceId 506e58f8 -PrepareOnly để xác minh Gateway/Identity,
+  khôi phục và kiểm tra reverse 8081. Không restart/recreate Backend, không sửa
+  credentials, cấu hình hoặc dữ liệu. Không thay code app nên không chạy lại suite.
+- Khi phát triển qua USB, dùng run-local.ps1 thay cho flutter run đơn lẻ để watcher
+  trong script tự khôi phục mapping khi thiết bị kết nối lại; vẫn cần Docker chạy.
+
+
+## 2026-11-13 — Hoàn thiện UI Hóa đơn phiên bàn theo ảnh
+
+- Audit SessionBillDetailScreen, các widget bill/receipt/print, Payments main và
+  dependencies. Chưa có Payments Bill/session Cash/QR/print endpoints; không gọi
+  đường dẫn giả, không sửa Backend hay thêm printer plugin chưa rõ thiết bị.
+- Refactor screen đã có: thông tin phiên với payment badge trung tính, các Order
+  dạng hàng mở chi tiết thật, danh sách món riêng, tiền chi tiết, lựa chọn Cash/QR,
+  thanh In bill tạm tính/In hóa đơn/Thanh toán cố định, vẫn dùng theme AICOS.
+- Tách model SessionBillAmounts/lines + quantity helper, billing content/orders/
+  payment-details/action-bar/estimate-preview; tách OrderItemTile từ OrderRoundCard
+  để dùng chung. Bỏ MainSessionBillCard cũ trùng chức năng; formatter VND chung vào
+  display_formatters. Screen chỉ phối hợp state/refresh/điều hướng/preview.
+- MainTableDetailScreen truyền snapshot amount từ API, real orderId, branch/name,
+  session guard và refresh khi quay lại. Demo giữ công cụ cũ có nhãn mô phỏng rõ;
+  không biến bill theo lượt Demo thành Bill phiên thật.
+- Qty tính tổng quantity, không gộp các tùy chỉnh, giá theo Order snapshot; tổng
+  chính thức không được cộng lại trên UI, khoản thiếu không gán 0. Payment unknown
+  không suy ra từ bàn hoặc số dư; Cash/QR/paid-print/close vẫn chặn và ghi blocker.
+- Preview tạm tính đọc lại trước mở, chặn bấm lặp, kiểm tra phiên; snapshot ổn định,
+  không có Còn phải thu, mã bill giả, ĐÃ THANH TOÁN hoặc print-success giả. Bản xem
+  trước không gửi máy in, có nhãn trạng thái chưa xác minh và nút in thật bị disable.
+- 11 test mới trong session_bill_detail_screen_test (fake repository); focused
+  trước test thiếu totals **37 PASS**. Kết quả full cuối **263 PASS / 0 FAIL**,
+  analyzer **0 issues**, formatter kiểm tra 242 file không còn thay đổi,
+  `git diff --check` sạch. 11 test mới đã nằm trong tổng 263, không cộng dồn.
+  Lượt full đầu có 2 test Demo dùng finder/cuộn theo bố cục cũ bị fail; đã sửa
+  chờ layout và giới hạn finder trong PaymentMethodSheet, chạy riêng 2 PASS rồi
+  chạy lại full 263 PASS. Không bỏ test hoặc che lỗi overflow.
+  Không gọi API ghi dữ liệu thật; chưa có PostgreSQL/Redis/provider/printer E2E.
+- Tài liệu cập nhật: TABLE_DETAIL_IMPLEMENTATION, BACKEND_API_REQUIREMENTS và
+  BILLING_PAYMENT_IMPLEMENTATION. Cash/QR/print hardware/close/E2E được phân loại
+  BLOCKED hoặc NOT RUN, không lấy widget test làm bằng chứng thanh toán thật.
+- Chưa deploy, migration, sửa dữ liệu/database hoặc commit/push trong task này.
+
+
 ## 2026-11-13 — Commit nâng cấp Chi tiết bàn theo yêu cầu
 
 - Người dùng yêu cầu commit. Phạm vi AICOS-Mobile gồm UI theo ảnh, màn hóa đơn

@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/main_operations.dart';
 import '../models/table_model.dart';
 import '../models/authentication_models.dart';
+import '../models/session_bill_view.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/main_table_detail_repository.dart';
-import '../widgets/table_detail/main_session_bill_card.dart';
 import '../widgets/table_detail/main_table_serve_button.dart';
 import '../widgets/table_detail/table_total_card.dart';
 import '../widgets/table_detail/table_session_progress.dart';
@@ -65,11 +65,31 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
             paymentRequested: paymentRequested,
             canManageBill:
                 widget.repository.identity.user?.canOperateCounter == true,
-            summaryBuilder: (_) => Column(
-              children: [
-                _billCard(),
-                if (widget.repository.identity.user?.canOperateCounter == true)
-                  MainSessionCloseButton(
+            branchName: widget.branchName,
+            staffName: widget.repository.identity.user?.fullName,
+            canPreviewEstimate: () => _details.sessionVerified,
+            amountsBuilder: (_) => SessionBillAmounts(
+              total: _details.loadError == null ? _details.total : null,
+              paid: _details.loadError == null ? _details.paid : null,
+              due: _details.loadError == null ? _details.due : null,
+            ),
+            onViewOrder: (round) async {
+              final id = _details.orderIds[round.code];
+              if (id == null) return;
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MainOrderDetailScreen(
+                    orderId: id,
+                    branchId: widget.table.branchId,
+                    repository: widget.repository,
+                  ),
+                ),
+              );
+            },
+            footerBuilder: (_) =>
+                widget.repository.identity.user?.canOperateCounter == true
+                ? MainSessionCloseButton(
                     blockedReason:
                         'Chưa thể xác minh đủ điều kiện đóng phiên. Không cần thu tiền lại nếu khách đã thanh toán.',
                     due: _details.loadError == null ? _details.due : null,
@@ -77,25 +97,16 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                       _details.sessionId!,
                       widget.table.branchId,
                     ),
-                  ),
-              ],
-            ),
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       );
+      if (mounted) await _refresh();
     } finally {
       _openingBill = false;
     }
   }
-
-  Widget _billCard() => MainSessionBillCard(
-    showPaymentActions:
-        widget.repository.identity.user?.canOperateCounter == true,
-    sessionId: _details.sessionId,
-    total: _details.loadError == null ? _details.total : null,
-    paid: _details.loadError == null ? _details.paid : null,
-    due: _details.loadError == null ? _details.due : null,
-  );
 
   Widget? _roundFooter(TableOrderRound round) {
     final id = _details.orderIds[round.code];
