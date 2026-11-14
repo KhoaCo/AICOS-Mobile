@@ -7,12 +7,14 @@ class AppBottomNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.notificationCount = 0,
+    this.cashierMode = false,
     super.key,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final int notificationCount;
+  final bool cashierMode;
 
   @override
   Widget build(BuildContext context) {
@@ -44,23 +46,29 @@ class AppBottomNavigation extends StatelessWidget {
           selectedIcon: Icon(Icons.table_restaurant),
           label: 'Bàn',
         ),
-        const NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          label: 'Đơn hàng',
-        ),
         NavigationDestination(
-          icon: Badge(
-            isLabelVisible: notificationCount > 0,
-            label: Text('$notificationCount'),
-            child: const Icon(Icons.notifications_outlined),
-          ),
-          selectedIcon: Badge(
-            isLabelVisible: notificationCount > 0,
-            label: Text('$notificationCount'),
-            child: const Icon(Icons.notifications),
-          ),
-          label: 'Thông báo',
+          icon: Icon(Icons.receipt_long_outlined),
+          label: cashierMode ? 'Hóa đơn' : 'Đơn hàng',
         ),
+        if (cashierMode)
+          const NavigationDestination(
+            icon: Icon(Icons.point_of_sale),
+            label: 'Ca thu ngân',
+          )
+        else
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: notificationCount > 0,
+              label: Text('$notificationCount'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: notificationCount > 0,
+              label: Text('$notificationCount'),
+              child: const Icon(Icons.notifications),
+            ),
+            label: 'Thông báo',
+          ),
         const NavigationDestination(
           icon: Icon(Icons.person_outline),
           selectedIcon: Icon(Icons.person),

@@ -60,9 +60,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Xin chào, Nguyễn Thùy Linh'), findsOneWidget);
-        expect(find.text('AICOS Staff · Thu ngân'), findsOneWidget);
-        expect(find.text('Hồ Con Rùa (Q.3)'), findsOneWidget);
+        expect(find.text('Nguyễn Thùy Linh'), findsOneWidget);
+        expect(find.text('AICOS'), findsOneWidget);
+        expect(find.text('Chào bạn, Thu ngân'), findsOneWidget);
+        expect(
+          find.textContaining('Chi nhánh: Hồ Con Rùa (Q.3)'),
+          findsOneWidget,
+        );
         expect(find.textContaining('Thu ngân thử nghiệm'), findsNothing);
         expect(tester.takeException(), isNull, reason: '$width');
       }

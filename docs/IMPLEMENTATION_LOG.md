@@ -1,5 +1,17 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-15 — Cashier Home Dashboard
+
+- Người dùng đổi ưu tiên: tạm dừng Cup-Level Contract V2 và thực hiện Dashboard theo prompt/hình mới. Giữ nguyên code Backend V2 đang dở, không reset/xóa/commit; phần đó còn lỗi build và không được dùng để báo cáo E2E Dashboard thành công.
+- Triển khai Home Thu ngân: header nâu AICOS, avatar chữ đầu/tên/email thật từ session, branch theo quyền; card ca OPEN/CLOSED/chưa mở, thời lượng động; Cash trong ca và tiền két; summary khoản thu chi nhánh theo khoảng ngày; thao tác nhanh; Bill chờ đã tải; hoạt động và điều hướng.
+- Thêm Overview với lọc ngày UTC+7 tối đa 93 ngày, donut Cash/QR/khác, lọc lịch sử; không tạo growth, không cộng QR vào két, không gọi khoản thu là lợi nhuận. Các section lỗi độc lập, kiểm tra scope/tổng/receipt, bỏ response cũ sau đổi phạm vi và không tự phát mutation khi refresh.
+- Bottom navigation Cashier: Home/Bàn/Hóa đơn/Ca thu ngân/Cá nhân. Tái sử dụng màn ca, Session Bill Detail, Orders/Serving/Takeaway; giữ đường vào Barista cho tài khoản kiêm nhiệm. Demo và navigation không có quyền Counter giữ nguyên. Mở Bill kiểm tra lại đúng session, không thanh toán riêng order bàn.
+- File mới: `models/cashier_dashboard_data.dart`, `repositories/main_cashier_dashboard_repository.dart`, `controllers/cashier_dashboard_controller.dart`, `screens/cashier_overview_screen.dart`, các widget trách nhiệm riêng trong `widgets/cashier/`, `test/cashier_dashboard_test.dart`. Sửa `main_staff_screen.dart`, `app_bottom_navigation.dart`, `order_session_bill_navigation.dart` và assertion Header trong `main_staff_flow_widget_test.dart`.
+- API giữ nguyên: Identity me/branch, Payments shifts, Reporting collections theo from/to/branch, Ordering sessions/capabilities/transfers, Payments Bill theo session. Đọc Bill theo đợt sáu phiên; không tải toàn bộ lịch sử. Không thêm API, không viết Backend trong Mobile, không bật feature hoặc sửa ledger.
+- Blocker/giới hạn: chưa có enforcement flag ca OPEN cho Cash, tổng Bill toàn chi nhánh, Bill orderId Takeaway, feed tách/gộp nhóm hoặc ảnh/mã nhân viên. Giữ thông báo chưa xác minh; shortcut thanh toán nhóm chưa khả dụng. Các số liệu trong hình không được hardcode vào app.
+- Kiểm thử mới: **13/13 PASS** gồm read-only/scoping/feature OFF/multi-role/ba kích thước/navigation khi Table API lỗi và loading không giả định chưa có ca. Không coi MockClient là integration PostgreSQL thật. Chi tiết tại `docs/CASHIER_HOME_DASHBOARD.md`.
+- Kiểm chứng cuối: formatter PASS; `flutter analyze` **0 issues**; `flutter test --no-pub --dart-define=AICOS_MAIN_API=false` **345 PASS, 2 SKIP**, không FAIL. Hai test live HTTP cần môi trường riêng vẫn SKIP; chưa chạy PostgreSQL/Gateway E2E Dashboard. Lượt chạy đầu sai Demo test mode và assertion Header cũ đã được xử lý, không tính lượt FAIL đó là PASS. Không commit/push, deploy, thay Gradle hoặc bật feature.
+
 ## 2026-11-15 — Xác minh thiết kế chuyển món thật theo CupId
 
 - Người dùng đồng ý nguyên tắc MVP: ly chưa pha/chưa Claim, hai phiên OPEN cùng chi nhánh, giữ Order/ticket/CupId, không sửa PAID, bảo toàn tiền và không tự release khi timeout. Lượt này hoàn thiện thiết kế/kiểm chứng cô lập, không triển khai API hoặc UI chuyển món vận hành.
