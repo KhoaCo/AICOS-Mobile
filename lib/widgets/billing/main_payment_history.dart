@@ -14,6 +14,7 @@ class MainPaymentHistory extends StatelessWidget {
     this.onCash,
     this.cashPending = false,
     this.cashReceipt,
+    this.showActions = true,
     super.key,
   });
   final List<JsonObject> payments;
@@ -22,6 +23,7 @@ class MainPaymentHistory extends StatelessWidget {
   final VoidCallback? onCash;
   final bool cashPending;
   final MainCashReceipt? cashReceipt;
+  final bool showActions;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,8 +70,10 @@ class MainPaymentHistory extends StatelessWidget {
                 Text(
                   'Nhận tiền lúc: ${mainTime(DateTime.parse(value).toLocal())}',
                 ),
-              if (payment['cashierUserId'] case final String id)
-                Text('Thu ngân (ID): $id'),
+              if (payment['cashierUserId'] != null)
+                Text(
+                  'Thu ngân: ${payment['cashierName'] ?? 'Chưa xác minh tên'}',
+                ),
               if (payment['refundedAmount'] is num &&
                   money(payment['refundedAmount']) > 0)
                 Text(
@@ -86,23 +90,25 @@ class MainPaymentHistory extends StatelessWidget {
       const Text(
         'Trạng thái máy in: chưa kết nối. Không phát hành bill tự động.',
       ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: [
-          OutlinedButton(
-            onPressed: onCash,
-            child: Text(
-              cashPending ? 'Kiểm tra xác nhận tiền mặt' : 'Tiền mặt',
+      if (showActions) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: onCash,
+              child: Text(
+                cashPending ? 'Kiểm tra xác nhận tiền mặt' : 'Tiền mặt',
+              ),
             ),
-          ),
-          const OutlinedButton(onPressed: null, child: Text('Thanh toán QR')),
-        ],
-      ),
-      const Text(
-        'Thu ngân hoặc quản lý xác nhận tiền mặt sau khi nhận đủ tiền. '
-        'Thanh toán QR chưa được mở.',
-      ),
+            const OutlinedButton(onPressed: null, child: Text('Thanh toán QR')),
+          ],
+        ),
+        const Text(
+          'Thu ngân hoặc quản lý xác nhận tiền mặt sau khi nhận đủ tiền. '
+          'Thanh toán QR chưa được mở.',
+        ),
+      ],
     ],
   );
 

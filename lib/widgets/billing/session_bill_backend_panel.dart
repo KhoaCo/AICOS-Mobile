@@ -28,6 +28,17 @@ class SessionBillBackendPanel extends StatelessWidget {
               bill?.label ?? 'Chưa xác minh hóa đơn',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            if (bill != null) SelectableText('Mã Bill: ${bill.id}'),
+            if (bill?.paid == true) ...[
+              Text(
+                'Thu ngân xác nhận: ${repository.cashierName ?? 'Chưa xác minh tên'}',
+              ),
+              Text(
+                'Phương thức: ${bill!.payment!.method == 'Cash' ? 'Tiền mặt' : 'QR'}',
+              ),
+              SelectableText('Mã giao dịch: ${bill.payment!.reference}'),
+            ],
+            if (repository.closeError != null) Text(repository.closeError!),
             if (repository.error != null)
               Text(
                 repository.error!,

@@ -10,12 +10,12 @@ import '../services/main_backend_client.dart';
 import 'main_operations_repository.dart';
 
 class _BillCommand {
-  _BillCommand(this.path, this.body)
+  _BillCommand(this.path, this.body, this.actorId)
     : key = List.generate(
         24,
         (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join();
-  final String path, key;
+  final String path, key, actorId;
   final JsonObject body;
 }
 
@@ -27,6 +27,8 @@ class MainSessionBillRepository extends ChangeNotifier {
   SessionBackendBill? bill;
   SessionCloseEligibility? eligibility;
   String? error;
+  String? closeError;
+  String? cashierName;
   bool loading = false, sending = false, unavailable = false;
   bool closedConfirmed = false, _disposed = false;
   _BillCommand? _pending;
@@ -58,14 +60,26 @@ class MainSessionBillRepository extends ChangeNotifier {
           '/api/v1/payments/bills?sessionId=${Uri.encodeQueryComponent(sessionId)}',
         ),
       );
-      final close = await operations.closeEligibility(sessionId, branchId);
-      final closed = result.status == 'CLOSED' && await _orderingClosed();
       if (_disposed) return;
       bill = result;
-      eligibility = close;
+      cashierName = null;
+      if (result.payment?.cashierId case final String id) {
+        cashierName = (await operations.actors.names([id]))[id];
+      }
+      eligibility = null;
+      closeError = null;
       unavailable = false;
-      if (closed) closedConfirmed = true;
       if (result.paid || result.pending) _pending = null;
+      try {
+        eligibility = await operations.closeEligibility(sessionId, branchId);
+        if (result.status == 'CLOSED' && await _orderingClosed()) {
+          closedConfirmed = true;
+        }
+      } on SessionExpiredException {
+        rethrow;
+      } catch (_) {
+        closeError = 'Đã tải hóa đơn; chưa xác minh được điều kiện đóng phiên.';
+      }
     } on SessionExpiredException {
       rethrow;
     } catch (e) {
@@ -87,13 +101,16 @@ class MainSessionBillRepository extends ChangeNotifier {
     if (!received || tendered < current.total) {
       throw const AuthenticationException('Cần xác nhận đã nhận đủ tiền.');
     }
-    _pending =
-        _BillCommand('/api/v1/payments/bills/${current.id}/payments/cash', {
-          'sessionId': sessionId,
-          'fingerprint': current.fingerprint,
-          'amountTendered': tendered,
-          'confirmReceived': true,
-        });
+    _pending = _BillCommand(
+      '/api/v1/payments/bills/${current.id}/payments/cash',
+      {
+        'sessionId': sessionId,
+        'fingerprint': current.fingerprint,
+        'amountTendered': tendered,
+        'confirmReceived': true,
+      },
+      operations.identity.user!.id,
+    );
     await retryUncertain();
   }
 
@@ -104,17 +121,21 @@ class MainSessionBillRepository extends ChangeNotifier {
         'Chưa có nhà cung cấp QR được cấu hình và xác minh.',
       );
     }
-    _pending =
-        _BillCommand('/api/v1/payments/bills/${current.id}/payments/qr', {
-          'sessionId': sessionId,
-          'fingerprint': current.fingerprint,
-          'providerCode': 'Mock',
-        });
+    _pending = _BillCommand(
+      '/api/v1/payments/bills/${current.id}/payments/qr',
+      {
+        'sessionId': sessionId,
+        'fingerprint': current.fingerprint,
+        'providerCode': 'Mock',
+      },
+      operations.identity.user!.id,
+    );
     await retryUncertain();
   }
 
   SessionBackendBill _requireCollect() {
     if (operations.identity.user?.canOperateCounter != true ||
+        operations.identity.user?.mustChangePassword != false ||
         sending ||
         loading ||
         _pending != null ||
@@ -128,7 +149,9 @@ class MainSessionBillRepository extends ChangeNotifier {
 
   Future<void> retryUncertain() async {
     if (sending || _pending == null) return;
-    if (operations.identity.user?.canOperateCounter != true) {
+    if (operations.identity.user?.canOperateCounter != true ||
+        operations.identity.user?.mustChangePassword != false ||
+        operations.identity.user?.id != _pending!.actorId) {
       throw const AuthenticationException('Tài khoản chưa đủ quyền thu ngân.');
     }
     final request = _pending!;
@@ -185,6 +208,35 @@ class MainSessionBillRepository extends ChangeNotifier {
       throw const FormatException('Backend chưa xác nhận hóa đơn PAID.');
     }
     return invoice;
+  }
+
+  Future<JsonObject> history() async {
+    if (bill == null) await refresh();
+    if (bill == null) {
+      throw const AuthenticationException(
+        'Chưa xác minh được Bill để xem lịch sử.',
+      );
+    }
+    final response = jsonObject(
+      await operations.identity.request(
+        'GET',
+        '/api/v1/payments/bills/${bill!.id}/history?sessionId=${Uri.encodeQueryComponent(sessionId)}',
+      ),
+    );
+    if (response['billId'] != bill!.id ||
+        response['sessionId'] != sessionId ||
+        response['branchId'] != branchId) {
+      throw const FormatException('Lịch sử không khớp hóa đơn.');
+    }
+    final rows = jsonObjects(response['attempts']);
+    final names = await operations.actors.names(
+      rows.map((r) => r['cashierUserId']).whereType<String>(),
+    );
+    response['attempts'] = [
+      for (final row in rows)
+        {...row, 'cashierName': names[row['cashierUserId']]},
+    ];
+    return response;
   }
 
   Future<void> close() async {

@@ -8,8 +8,13 @@ import '../../utils/display_formatters.dart';
 import '../table_detail/order_item_tile.dart';
 
 class SessionPaidInvoicePreview extends StatefulWidget {
-  const SessionPaidInvoicePreview({required this.bill, super.key});
+  const SessionPaidInvoicePreview({
+    required this.bill,
+    this.cashierName,
+    super.key,
+  });
   final SessionBackendBill bill;
+  final String? cashierName;
   @override
   State<SessionPaidInvoicePreview> createState() =>
       _SessionPaidInvoicePreviewState();
@@ -23,7 +28,12 @@ class _SessionPaidInvoicePreviewState extends State<SessionPaidInvoicePreview> {
     setState(() => _copying = true);
     try {
       await Clipboard.setData(
-        ClipboardData(text: SessionPaidInvoiceDocument(widget.bill).html),
+        ClipboardData(
+          text: SessionPaidInvoiceDocument(
+            widget.bill,
+            cashierName: widget.cashierName,
+          ).html,
+        ),
       );
       if (mounted) {
         setState(() => _message = 'Đã sao chép hóa đơn HTML; chưa gửi máy in.');
@@ -60,6 +70,7 @@ class _SessionPaidInvoicePreviewState extends State<SessionPaidInvoicePreview> {
             ),
             Text('Thanh toán lúc: ${mainTime(bill.payment!.paidAt!)}'),
             SelectableText('Mã giao dịch: ${bill.payment!.reference}'),
+            Text('Thu ngân: ${widget.cashierName ?? 'Chưa xác minh tên'}'),
             const SizedBox(height: 12),
             for (final line in bill.lines)
               Padding(

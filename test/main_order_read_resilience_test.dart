@@ -42,7 +42,12 @@ void main() {
           if (request.method != 'GET') writes++;
           if (path.contains('display-names')) return jsonResponse([]);
           if (path == '/api/v1/orders/order-1') {
-            return jsonResponse(mainOrder());
+            return jsonResponse({
+              ...mainOrder(),
+              'type': 'Takeaway',
+              'tableId': null,
+              'tableNumber': null,
+            });
           }
           if (path.contains('/transactions/')) {
             return offline ? http.Response('', 503) : jsonResponse([]);

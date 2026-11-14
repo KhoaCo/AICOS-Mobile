@@ -4,8 +4,13 @@ import '../../utils/display_formatters.dart';
 import '../../theme/app_theme.dart';
 
 class MainOrderInformationCard extends StatelessWidget {
-  const MainOrderInformationCard({required this.order, super.key});
+  const MainOrderInformationCard({
+    required this.order,
+    this.billStatusLabel,
+    super.key,
+  });
   final MainOrder order;
+  final String? billStatusLabel;
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -33,8 +38,15 @@ class MainOrderInformationCard extends StatelessWidget {
                 color: order.isVoid ? AppColors.error : AppColors.primary,
               ),
               _StatusLabel(
-                text: 'Thanh toán: ${order.paymentLabel}',
-                color: order.paymentStatus == 'Paid'
+                text:
+                    'Thanh toán: ${billStatusLabel ?? (order.type == 'DineIn' ? 'Chưa xác minh hóa đơn phiên' : order.paymentLabel)}',
+                color:
+                    (order.type == 'DineIn'
+                        ? {
+                            'Đã thanh toán',
+                            'Đã đóng hóa đơn',
+                          }.contains(billStatusLabel)
+                        : order.paymentStatus == 'Paid')
                     ? AppColors.tertiary
                     : AppColors.secondary,
               ),
@@ -42,6 +54,8 @@ class MainOrderInformationCard extends StatelessWidget {
           ),
           const Divider(height: 26),
           Text('Tạo lúc: ${mainTime(order.createdAt)}'),
+          if (order.type == 'DineIn')
+            SelectableText('Phiên: ${order.sessionId ?? 'Chưa có dữ liệu'}'),
           SelectableText(
             order.cashierName == null
                 ? 'Nhân viên (ID): ${order.cashierId ?? 'Chưa có dữ liệu'}'

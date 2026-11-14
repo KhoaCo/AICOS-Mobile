@@ -1,5 +1,12 @@
 # Hóa đơn phiên bàn — Backend Bill và Mobile
 
+## Cashier Order Detail — kết quả mới nhất 2026-11-14
+
+- Đơn Dine-in mở đúng Bill theo `tableSessionId` gốc, không thu riêng từng order; UI Bill có mở rộng món và lịch sử thu tiền qua API history mới. Form Cash dùng chung, retry gắn actor/key/body, PAID giữ nguyên khi close eligibility lỗi.
+- Flutter **318 PASS, 1 SKIP**, analyzer **0 issues**; 19 test Cashier/Cash chạy lại PASS với chữ lớn. Backend **550 PASS, 51 SKIP**; stack thật PostgreSQL/Redis/Gateway **29 nhóm PASS, 1 BLOCKED**, Flutter HTTP live **1/1 PASS**.
+- BLOCKED vẫn là Reporting/ca, provider QR thật, Bill Takeaway theo orderId và rollout migration/ACL/machine contract vận hành. SessionBilling runtime vẫn OFF; không apply migration vận hành trong task này.
+- Danh sách API/file và giới hạn: [CASHIER_ORDER_DETAIL_AND_BILL.md](CASHIER_ORDER_DETAIL_AND_BILL.md). Các số kiểm thử ở phần dưới là checkpoint cũ.
+
 ## Cập nhật kiểm thử 2026-11-14
 
 - Đã chạy stack test riêng với PostgreSQL/Redis, Identity/Menu/Table/Ordering/Kitchen/Payments và Gateway thật; có thêm Reporting/Workforce để đo chênh lệch doanh thu.

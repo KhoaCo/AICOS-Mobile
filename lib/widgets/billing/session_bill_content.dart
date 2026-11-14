@@ -24,6 +24,7 @@ class SessionBillContent extends StatelessWidget {
     this.paymentStatusLabel,
     this.backendMessage,
     this.billLines,
+    this.paid = false,
     super.key,
   });
   final TableModel table;
@@ -32,6 +33,7 @@ class SessionBillContent extends StatelessWidget {
   final PaymentMethod method;
   final ValueChanged<PaymentMethod>? onMethodChanged;
   final bool canManageBill, isDemo;
+  final bool paid;
   final Widget? footer;
   final VoidCallback? onDemoTools;
   final Widget? paymentReview;
@@ -66,7 +68,11 @@ class SessionBillContent extends StatelessWidget {
         if (table.orders.isEmpty)
           const Text('Phiên chưa có đơn hàng.')
         else
-          SessionBillOrders(orders: table.orders, onOpenOrder: onOpenOrder),
+          SessionBillOrders(
+            orders: table.orders,
+            onOpenOrder: onOpenOrder,
+            lines: billLines,
+          ),
         _Heading('Danh sách món ($quantity)'),
         if (lines.isEmpty)
           const Text('Chưa có món trong hóa đơn phiên.')
@@ -92,7 +98,7 @@ class SessionBillContent extends StatelessWidget {
           showCollected: canManageBill,
         ),
         ?paymentReview,
-        if (canManageBill) ...[
+        if (canManageBill && !paid) ...[
           const _Heading('Thanh toán'),
           SizedBox(
             width: double.infinity,
@@ -124,7 +130,7 @@ class SessionBillContent extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              'Thanh toán theo phiên chưa khả dụng. Không thu riêng từng lượt tại bàn. QR chỉ thành công khi được xác minh từ hệ thống thanh toán.',
+              'Thanh toán chung theo phiên, không thu riêng từng lượt tại bàn. Chỉ ghi nhận PAID sau khi Backend xác minh giao dịch.',
               style: TextStyle(fontSize: 11, color: AppColors.outline),
             ),
           ),

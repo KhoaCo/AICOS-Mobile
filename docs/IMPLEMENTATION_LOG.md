@@ -1,5 +1,38 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-14 — Cashier Order Detail và Session Bill
+
+- Dine-in giữ `tableSessionId` gốc và điều hướng sang Session Bill hiện có; không hiển thị thu tiền/lịch sử tài chính theo từng order. Phân biệt tổng lượt gọi món với tổng Bill, chặn dùng phiên mới cho đơn cũ.
+- Cash dùng form chung: nhập/chọn nhanh tiền nhận, tính tiền trả lại, bắt buộc xác nhận nhận đủ tiền. Retry Bill giữ actor/key/body; Takeaway sau mất ACK ưu tiên xác minh yêu cầu cũ trước nút in PAID, không tạo giao dịch mới.
+- Thêm lịch sử Bill, tên thu ngân khi Identity cho phép; hiển thị Bill ID, phương thức, mã giao dịch. Close eligibility lỗi không xóa bằng chứng PAID; đóng phiên vẫn phải do Backend xác nhận, không fallback đóng kiểu cũ khi Bill API chưa sẵn sàng.
+- Takeaway preview từ Order + settlement + payment proof đúng scope và tổng tiền; escape HTML, không ghi “Còn phải thu”, không gọi GET receipt cũ có tác dụng tăng bộ đếm in. Không giả lập Bill orderId hoặc ngân hàng xác nhận tiền.
+- File chính: `models/main_operations.dart`, `models/main_identity.dart`, `models/session_backend_bill.dart`, `repositories/main_session_bill_repository.dart`, hai screen chi tiết đơn/Bill, `navigation/order_session_bill_navigation.dart`, các widget trong `widgets/billing/`, `widgets/serving/`, hai service xuất HTML. Chi tiết contract và blocker: `docs/CASHIER_ORDER_DETAIL_AND_BILL.md`.
+- Backend ở repository AICOS-BE: API GET history additive, thêm optional cashierUserId, không cần migration mới. SessionBilling vận hành vẫn OFF; task không deploy, apply migration vận hành, thay credentials, commit hoặc push. Các thay đổi Barista local ở mục trước là công việc riêng đã duyệt trước đó.
+- Kiểm tra: formatter PASS; analyzer **0 issues**; Flutter regression **318 PASS, 1 SKIP, 0 FAIL**. Sau đó tăng cỡ chữ lên 130% cho test mới và chạy lại hai file Cashier/Cash: **19/19 PASS**. Test nền tảng Flutter dùng HTTP mock; không gọi chúng là ngân hàng hoặc thiết bị E2E.
+- Backend regression **550 PASS, 51 SKIP, 0 FAIL**, focused Bill **14/14 PASS**. Stack PostgreSQL/Redis/Gateway cô lập cluster **7708001629431062581**: **29 nhóm PASS, 1 BLOCKED**, gồm migration/ACL/backup-restore, Cash lost ACK, concurrent cashiers, Add Order race, QR Mock restart/callback trùng, phục vụ/đóng phiên, API history và Flutter HTTP thật render PAID **1/1 PASS**.
+- Reporting/ca vẫn BLOCKED: fixture Bill đã thu **210.000đ**, gross revenue và ledger ca đều **0**. Không chế sự kiện từng order hoặc tự thay cách tính doanh thu. QR ngân hàng thật, Bill orderId Takeaway và máy in thật chưa hoàn thành. Container có trước giữ nguyên ID/image/start/status/restart count; runner chỉ dọn container/network test của nó.
+
+## 2026-11-14 — Đã bật Barista trên Backend local sau phê duyệt
+
+- Người dùng duyệt thêm bốn migration nền tảng và migration Barista. Đã áp dụng vào **Docker `aicos_kitchen.kitchen`**, không phải PostgreSQL Windows `aicos_db`. Backup mới ngoài Git, restore/migration thử trên bản sao trước khi ghi local.
+- Schema Kitchen 4 → 12 bảng (gồm history), history 2 → 7 migration. Dữ liệu cũ giữ nguyên theo fingerprint từng cột gốc: 14 phiếu, 14 dòng món, 13 tem. Không tạo đơn, tiếp nhận, thanh toán hoặc job in giả để smoke test.
+- Cập nhật riêng Kitchen: Barista ON; CupV1/claim flags OFF; MigrateOnStartup=false; credentials/JWT giữ nguyên. Các service khác giữ nguyên ID/image/start time/status. Không thay đổi Payment/Bill.
+- Health/Gateway HTTP 200, OpenAPI đã có route Barista, GET bảo vệ trả 401 khi thiếu/sai JWT. Điện thoại kết nối lại: ADB reverse PASS, Android HTTP **200**. Người dùng bấm tải lại trên app để sử dụng API mới; chưa thử thao tác nghiệp vụ bằng app trên dữ liệu thật.
+- Chưa có máy in thật: job có thể FAILED/printer_not_configured, không bật Mock để báo in thành công. Báo cáo: `AICOS-BE/docs/BARISTA_LOCAL_DEPLOYMENT.md`, bằng chứng `BARISTA_LOCAL_DEPLOYMENT_RESULT.json`. Không commit/push cho lượt triển khai này.
+
+## 2026-11-14 — Preflight bật Barista local: phát hiện dependency migration
+
+- Sau khi người dùng đồng ý bật luồng, kiểm tra database Docker hiện tại `aicos_kitchen.kitchen`: mới có hai migration KitchenTickets/TicketRemake, thiếu bốn prerequisite trước migration Barista. Chưa apply SQL, cấp quyền, đổi ownership hoặc restart service vận hành.
+- Tạo backup Kitchen ngoài Git với ACL hạn chế; thử bốn prerequisite và Barista trên bản restore trong PostgreSQL container cô lập. **4 nhóm kiểm tra PASS**, giữ nguyên dữ liệu gốc: 14 phiếu, 14 dòng món, 13 tem. Container test đã dọn; container có trước giữ nguyên.
+- Phần phát sinh cần duyệt: thêm 6 bảng nền tảng và 8 cột trước hai bảng Barista; quyền đọc Cup tasks và buffer Early Payments của Kitchen. CupV1/Payment/Bill không được bật hoặc thay đổi. Runtime local có ownership rộng của kitchen_svc; chưa tự harden/quyền lại.
+- Báo cáo/SQL chính xác: `AICOS-BE/docs/proposals/barista-local-prerequisites/README.md`. Chờ phê duyệt phạm vi bổ sung; máy in thật chưa cấu hình và không dùng Mock để báo in thành công.
+
+## 2026-11-14 — Khôi phục kết nối điện thoại thật tới Backend
+
+- Docker Engine 29.7.2 và stack `aicos-main` đang chạy. Gateway `8081`, Identity public, Menu/Kitchen metadata đều HTTP 200; lỗi thực tế là điện thoại `506e58f8` thiếu ADB reverse `tcp:8081`.
+- Chạy `scripts/run-local.ps1 -PrepareOnly -DeviceId 506e58f8` để khôi phục mapping bằng tooling có sẵn. Kiểm tra lại `scripts/check-local.ps1`: host Gateway/Identity Ready, mapping PASS, Android HTTP **200**.
+- Không sửa code kết nối, restart/recreate Backend hoặc thay đổi database. App đang mở có thể bấm Thử lại. Khi chạy mới, dùng `./scripts/run-local.ps1 -DeviceId 506e58f8` để chuẩn bị và theo dõi mapping trong lúc Flutter chạy; mapping ADB không bền qua mọi lần ngắt USB/ADB.
+
 ## 2026-11-14 — Role Barista: tiếp nhận, pha chế, phiếu và tem
 
 - Thêm model/repository, hai screen Barista và widgets riêng trong `lib/widgets/barista/`; routing theo quyền, giữ Demo Mode và luồng thu ngân. Tài khoản kiêm nhiệm mở được Quầy Barista từ màn Staff.

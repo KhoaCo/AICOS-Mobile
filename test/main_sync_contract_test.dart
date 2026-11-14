@@ -70,7 +70,7 @@ void main() {
             if (request.url.path.contains('/transactions/')) {
               return jsonResponse([]);
             }
-            return jsonResponse(mainOrder());
+            return jsonResponse({...mainOrder(), 'type': 'Takeaway'});
           }),
         ),
       );
@@ -295,7 +295,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.textContaining('Thu ngân (ID)'), findsOneWidget);
+        expect(
+          find.textContaining('Thu ngân: Chưa xác minh tên'),
+          findsOneWidget,
+        );
         expect(find.textContaining('Nhận tiền lúc'), findsOneWidget);
         expect(find.textContaining('cần đối soát'), findsOneWidget);
         for (final button in tester.widgetList<OutlinedButton>(

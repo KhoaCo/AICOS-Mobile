@@ -77,6 +77,13 @@ class MainTableSession {
   final bool billRequested;
 }
 
+int wholeVnd(Object? value) {
+  if (value is! num || !value.isFinite || value < 0 || value != value.round()) {
+    throw const FormatException('Số tiền Backend phải là số đồng hợp lệ.');
+  }
+  return value.toInt();
+}
+
 class MainOrder {
   MainOrder.fromJson(JsonObject json)
     : id = json['id'] as String,
@@ -86,8 +93,15 @@ class MainOrder {
       paymentStatus = json['paymentStatus'] as String,
       fulfillmentMode = json['fulfillmentMode'] as String? ?? 'WholeOrder',
       type = json['type'] as String,
-      amount = money(json['finalAmount']),
+      amount = wholeVnd(json['finalAmount']),
+      originalAmount = json['originalAmount'] == null
+          ? null
+          : wholeVnd(json['originalAmount']),
+      discountAmount = json['discountAmount'] == null
+          ? null
+          : wholeVnd(json['discountAmount']),
       tableId = json['tableId'] as String?,
+      sessionId = json['tableSessionId'] as String?,
       tableCode = json['tableNumber'] as String?,
       cashierId = json['cashierId'] as String?,
       cashierName = json['cashierName'] as String?,
@@ -102,8 +116,9 @@ class MainOrder {
   final String fulfillmentMode;
   final String? branchId;
   final String? cashierName;
-  final String? tableId, tableCode, cashierId, customerId, note;
+  final String? tableId, sessionId, tableCode, cashierId, customerId, note;
   final int amount;
+  final int? originalAmount, discountAmount;
   final DateTime createdAt;
   final DateTime? deliveredAt;
   final List<JsonObject> items;

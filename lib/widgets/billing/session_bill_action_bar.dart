@@ -8,10 +8,12 @@ class SessionBillActionBar extends StatelessWidget {
     required this.onEstimatePreview,
     this.onPay,
     this.onInvoice,
+    this.paid = false,
     super.key,
   });
   final VoidCallback? onEstimatePreview;
   final VoidCallback? onPay, onInvoice;
+  final bool paid;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -39,16 +41,17 @@ class SessionBillActionBar extends StatelessWidget {
               onPressed: onInvoice,
             ),
           ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: _Action(
-              icon: Icons.payments_outlined,
-              label: 'Thanh toán',
-              hint: 'Thanh toán hóa đơn tổng hợp của phiên bàn',
-              primary: true,
-              onPressed: onPay,
+          if (!paid) const SizedBox(width: 7),
+          if (!paid)
+            Expanded(
+              child: _Action(
+                icon: Icons.payments_outlined,
+                label: 'Thanh toán',
+                hint: 'Thanh toán hóa đơn tổng hợp của phiên bàn',
+                primary: true,
+                onPressed: onPay,
+              ),
             ),
-          ),
         ],
       ),
     ),

@@ -62,21 +62,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Đơn: Sẵn sàng phục vụ'), findsOneWidget);
-      expect(find.text('Thanh toán: Chưa thanh toán'), findsOneWidget);
+      expect(
+        find.text('Thanh toán: Chưa xác minh hóa đơn phiên'),
+        findsOneWidget,
+      );
       expect(find.text('Người gọi món: Nguyễn Thùy Linh'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Xác nhận đã giao món'),
         180,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Xác nhận đã giao món'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Xác nhận đã giao món'));
       await tester.pumpAndSettle();
       expect(delivered, 1);
-      await tester.scrollUntilVisible(
-        find.text('Thanh toán QR'),
-        180,
-        scrollable: find.byType(Scrollable).first,
-      );
+      expect(find.text('Thanh toán QR'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

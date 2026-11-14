@@ -258,7 +258,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap(find.widgetWithText(OutlinedButton, 'Tiền mặt'));
+      await tap(find.widgetWithText(FilledButton, 'Thanh toán'));
       await tester.enterText(find.byType(TextField), '100000');
       await tap(find.byType(Checkbox));
       await tap(find.text('Xác nhận đã nhận tiền'));
@@ -270,6 +270,12 @@ void main() {
       expect(
         api.writes[0].headers['Idempotency-Key'],
         api.writes[1].headers['Idempotency-Key'],
+      );
+      expect(find.text('In hóa đơn'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Đã ghi nhận tiền mặt'),
+        180,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Đã ghi nhận tiền mặt'), findsOneWidget);
       expect(tester.takeException(), isNull);

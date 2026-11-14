@@ -23,6 +23,8 @@ class MainOrderDetailView extends StatelessWidget {
     this.cashReceipt,
     this.cupServing,
     this.onRefresh,
+    this.billStatusLabel,
+    this.billMessage,
     super.key,
   });
   final MainOrder? order;
@@ -38,6 +40,7 @@ class MainOrderDetailView extends StatelessWidget {
   final MainCashReceipt? cashReceipt;
   final Widget? cupServing;
   final Future<void> Function()? onRefresh;
+  final String? billStatusLabel, billMessage;
   @override
   Widget build(BuildContext context) {
     final content = ListView(
@@ -90,7 +93,15 @@ class MainOrderDetailView extends StatelessWidget {
             ),
           ),
         if (order case final current?) ...[
-          MainOrderInformationCard(order: current),
+          MainOrderInformationCard(
+            order: current,
+            billStatusLabel: billStatusLabel,
+          ),
+          if (billMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(billMessage!),
+            ),
           const SizedBox(height: 16),
           ?cupServing,
           _SectionTitle(
@@ -114,9 +125,11 @@ class MainOrderDetailView extends StatelessWidget {
               spacing: 16,
               runSpacing: 8,
               children: [
-                const Text(
-                  'Tổng tiền đơn hàng',
-                  style: TextStyle(color: Colors.white),
+                Text(
+                  current.type == 'DineIn'
+                      ? 'Giá trị lượt gọi món (tham khảo)'
+                      : 'Tổng tiền đơn hàng',
+                  style: const TextStyle(color: Colors.white),
                 ),
                 Text(
                   formatOrderMoney(current.amount),
@@ -149,29 +162,32 @@ class MainOrderDetailView extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          const _SectionTitle(
-            title: 'Thông tin thanh toán',
-            subtitle: 'Theo dữ liệu hệ thống',
-          ),
-          if (paymentHistoryError case final message?)
-            Text(
-              message,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            )
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: MainPaymentHistory(
-                  payments: payments,
-                  settlement: settlement,
-                  settlementError: settlementError,
-                  onCash: busy ? null : onCash,
-                  cashPending: cashPending,
-                  cashReceipt: cashReceipt,
+          if (current.type != 'DineIn') ...[
+            const _SectionTitle(
+              title: 'Thông tin thanh toán',
+              subtitle: 'Theo dữ liệu hệ thống',
+            ),
+            if (paymentHistoryError case final message?)
+              Text(
+                message,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
+            else
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: MainPaymentHistory(
+                    showActions: false,
+                    payments: payments,
+                    settlement: settlement,
+                    settlementError: settlementError,
+                    onCash: busy ? null : onCash,
+                    cashPending: cashPending,
+                    cashReceipt: cashReceipt,
+                  ),
                 ),
               ),
-            ),
+          ],
         ],
       ],
     );

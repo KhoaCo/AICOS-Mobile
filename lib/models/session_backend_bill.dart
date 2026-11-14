@@ -15,6 +15,7 @@ class SessionBillPayment {
       method = json['method'] as String,
       status = json['status'] as String,
       reference = json['transactionRef'] as String,
+      cashierId = json['cashierUserId'] as String?,
       checkoutUrl = json['checkoutUrl'] as String?,
       amount = _vnd(json['amount']),
       paidAt = DateTime.tryParse(
@@ -26,6 +27,7 @@ class SessionBillPayment {
     }
   }
   final String id, method, status, reference;
+  final String? cashierId;
   final String? checkoutUrl;
   final int amount;
   final DateTime? paidAt;

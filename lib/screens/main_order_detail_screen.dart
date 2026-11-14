@@ -11,6 +11,14 @@ import '../models/main_cash_payment.dart';
 import '../repositories/main_cash_payment_repository.dart';
 import '../services/main_backend_client.dart';
 import '../widgets/billing/main_cash_payment_dialog.dart';
+import '../navigation/order_session_bill_navigation.dart';
+import '../repositories/main_session_bill_repository.dart';
+import '../widgets/billing/cashier_order_action_bar.dart';
+import '../widgets/billing/main_payment_history.dart';
+import '../services/takeaway_receipt_document.dart';
+import '../widgets/billing/takeaway_receipt_preview.dart';
+import '../widgets/serving/operational_refresh_scope.dart';
+import '../widgets/billing/session_bill_history_view.dart';
 
 class MainOrderDetailScreen extends StatefulWidget {
   const MainOrderDetailScreen({
@@ -36,6 +44,13 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   late final _cash = MainCashPaymentRepository(widget.repository);
   MainCashAttempt? _cashAttempt;
   MainCashReceipt? _cashReceipt;
+  MainSessionBillRepository? _sessionBill;
+  @override
+  void dispose() {
+    _sessionBill?.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -83,11 +98,32 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         _paymentHistoryError = null;
       });
     }
+    if (order.type == 'DineIn') {
+      if (_sessionBill?.sessionId != order.sessionId) {
+        _sessionBill?.dispose();
+        _sessionBill = order.sessionId == null
+            ? null
+            : MainSessionBillRepository(
+                widget.repository,
+                order.sessionId!,
+                widget.branchId,
+              );
+      }
+      await _sessionBill?.refresh();
+      if (mounted) setState(() {});
+      return;
+    }
     try {
       final payments = await widget.repository.payments(
         widget.orderId,
         widget.branchId,
       );
+      final names = await widget.repository.actors.names(
+        payments.map((p) => p['cashierUserId']).whereType<String>(),
+      );
+      for (final payment in payments) {
+        payment['cashierName'] = names[payment['cashierUserId']];
+      }
       if (mounted) setState(() => _payments = payments);
     } on SessionExpiredException {
       rethrow;
@@ -119,6 +155,93 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   }
 
   Future<void> _load() => _run(_read);
+  Future<void> _openBill() => _run(() async {
+    final fresh = await widget.repository.order(widget.orderId);
+    if (!mounted) return;
+    await openOrderSessionBill(
+      context,
+      fresh,
+      widget.repository,
+      onViewOrder: (id) => Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MainOrderDetailScreen(
+            orderId: id,
+            branchId: widget.branchId,
+            repository: widget.repository,
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _read();
+  });
+
+  Future<void> _receipt(bool paid) => _run(() async {
+    await _read();
+    if (!mounted || _order == null || _paymentHistoryError != null && paid) {
+      return;
+    }
+    final document = TakeawayReceiptDocument(
+      _order!,
+      _payments,
+      _settlement,
+      paid: paid,
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .92,
+        child: TakeawayReceiptPreview(document: document),
+      ),
+    );
+  });
+
+  Future<void> _history() => _run(() async {
+    if (_order?.type == 'DineIn') {
+      if (_sessionBill == null) {
+        throw const AuthenticationException(
+          'Chưa có phiên hóa đơn được xác minh.',
+        );
+      }
+      final history = await _sessionBill!.history();
+      if (mounted) {
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => FractionallySizedBox(
+            heightFactor: .8,
+            child: SessionBillHistoryView(history: history),
+          ),
+        );
+      }
+    } else {
+      await _read();
+      if (mounted) {
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => FractionallySizedBox(
+            heightFactor: .8,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text('Lịch sử thanh toán'),
+                if (_paymentHistoryError != null)
+                  Text(_paymentHistoryError!)
+                else
+                  MainPaymentHistory(
+                    showActions: false,
+                    payments: _payments,
+                    settlement: _settlement,
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+  });
   Future<void> _collectCash() async {
     if (_busy) return;
     if (_cashAttempt == null) {
@@ -127,8 +250,9 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         fresh = await _cash.prepare(widget.orderId, widget.branchId);
       });
       if (!mounted || fresh == null) return;
-      final tendered = await showDialog<int>(
+      final tendered = await showModalBottomSheet<int>(
         context: context,
+        isScrollControlled: true,
         builder: (_) => MainCashPaymentDialog(order: fresh!),
       );
       if (!mounted || tendered == null) return;
@@ -220,37 +344,83 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         ),
       ],
     ),
-    body: MainOrderDetailView(
+    body: OperationalRefreshScope(
+      enabled: () => !_busy,
       onRefresh: _load,
-      cupServing: _order?.fulfillmentMode == 'CupV1'
-          ? MainCupServingPanel(
-              orderId: widget.orderId,
-              repository: MainCupServingRepository(widget.repository.identity),
-            )
-          : null,
-      order: _order,
-      payments: _payments,
-      settlement: _settlement,
-      settlementError: _settlementError,
-      paymentHistoryError: _paymentHistoryError,
-      busy: _busy,
-      error: _error,
-      cashPending: _cashAttempt != null,
-      cashReceipt: _cashReceipt,
-      onCash:
-          widget.repository.identity.user?.canOperateCounter == true &&
-              _cashReceipt == null &&
-              (_cashAttempt != null ||
-                  (_order?.canCollectCash == true &&
-                      _settlement?.state == 'AwaitingPayment' &&
-                      _settlement?.netReceived == 0))
-          ? _collectCash
-          : null,
-      onDeliver:
-          _order?.canDeliver == true &&
-              widget.repository.identity.user?.canOperateCounter == true
-          ? _deliver
-          : null,
+      child: MainOrderDetailView(
+        billStatusLabel: _order?.type == 'DineIn'
+            ? _sessionBill?.bill?.label ?? 'Chưa xác minh hóa đơn phiên'
+            : null,
+        billMessage: _order?.type == 'DineIn'
+            ? _sessionBill?.error ??
+                  'Thanh toán chung một Bill theo phiên; giá trị bên dưới chỉ của lượt gọi món này.'
+            : null,
+        onRefresh: _load,
+        cupServing: _order?.fulfillmentMode == 'CupV1'
+            ? MainCupServingPanel(
+                orderId: widget.orderId,
+                repository: MainCupServingRepository(
+                  widget.repository.identity,
+                ),
+              )
+            : null,
+        order: _order,
+        payments: _payments,
+        settlement: _settlement,
+        settlementError: _settlementError,
+        paymentHistoryError: _paymentHistoryError,
+        busy: _busy,
+        error: _error,
+        cashPending: _cashAttempt != null,
+        cashReceipt: _cashReceipt,
+        onCash:
+            widget.repository.identity.user?.canOperateCounter == true &&
+                _cashReceipt == null &&
+                (_cashAttempt != null ||
+                    (_order?.canCollectCash == true &&
+                        _settlement?.state == 'AwaitingPayment' &&
+                        _settlement?.netReceived == 0))
+            ? _collectCash
+            : null,
+        onDeliver:
+            _order?.canDeliver == true &&
+                widget.repository.identity.user?.canOperateCounter == true
+            ? _deliver
+            : null,
+      ),
     ),
+    bottomNavigationBar: _order == null
+        ? null
+        : CashierOrderActionBar(
+            cashPending: _cashAttempt != null,
+            dineIn: _order!.type == 'DineIn',
+            onHistory: _busy ? null : _history,
+            onBill: _busy || _order!.sessionId == null ? null : _openBill,
+            onEstimate:
+                _busy ||
+                    _order!.isVoid ||
+                    _order!.paymentStatus != 'Unpaid' ||
+                    _settlement?.state != 'AwaitingPayment' ||
+                    widget.repository.identity.user?.canOperateCounter != true
+                ? null
+                : () => _receipt(false),
+            onPay:
+                _busy ||
+                    widget.repository.identity.user?.canOperateCounter !=
+                        true ||
+                    !(_cashAttempt != null ||
+                        _order!.canCollectCash &&
+                            _settlement?.state == 'AwaitingPayment' &&
+                            _settlement?.netReceived == 0)
+                ? null
+                : _collectCash,
+            onInvoice:
+                _cashAttempt == null &&
+                    _order!.paymentStatus == 'Paid' &&
+                    _settlement?.state == 'Settled' &&
+                    widget.repository.identity.user?.canOperateCounter == true
+                ? (_busy ? null : () => _receipt(true))
+                : null,
+          ),
   );
 }

@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import '../../models/session_bill_view.dart';
+import '../table_detail/order_item_tile.dart';
 
 class SessionBillOrders extends StatelessWidget {
   const SessionBillOrders({
     required this.orders,
     required this.onOpenOrder,
+    this.lines,
     super.key,
   });
   final List<TableOrderRound> orders;
   final ValueChanged<TableOrderRound>? onOpenOrder;
+  final List<SessionBillLine>? lines;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -60,6 +64,32 @@ class SessionBillOrders extends StatelessWidget {
                 ? null
                 : () => onOpenOrder!(orders[index]),
           ),
+          if ((lines
+                  ?.where((line) => line.order.code == orders[index].code)
+                  .isNotEmpty ??
+              orders[index].items.isNotEmpty))
+            ExpansionTile(
+              title: const Text(
+                'Xem món trong đơn',
+                style: TextStyle(fontSize: 12),
+              ),
+              childrenPadding: const EdgeInsets.all(12),
+              children: [
+                for (final item
+                    in lines == null
+                        ? orders[index].items
+                        : lines!
+                              .where(
+                                (line) => line.order.code == orders[index].code,
+                              )
+                              .map((line) => line.item))
+                  OrderItemTile(
+                    item: item,
+                    showStatus: false,
+                    nameMaxLines: null,
+                  ),
+              ],
+            ),
         ],
       ],
     ),

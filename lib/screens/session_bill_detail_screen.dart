@@ -9,6 +9,7 @@ import '../repositories/main_session_bill_repository.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
 import '../widgets/billing/session_bill_cash_dialog.dart';
 import '../widgets/billing/session_paid_invoice_preview.dart';
+import '../widgets/billing/session_bill_history_view.dart';
 import '../widgets/billing/payment_method_sheet.dart' show PaymentMethod;
 import '../widgets/billing/session_bill_action_bar.dart';
 import '../widgets/billing/session_bill_content.dart';
@@ -17,7 +18,7 @@ import '../widgets/billing/session_payment_review_panel.dart';
 import '../widgets/serving/operational_refresh_scope.dart';
 import '../widgets/table_detail/order_detail_sheet.dart';
 
-/// Read-only bill presentation until bill-scoped Payments contracts exist.
+/// Session bill presentation with feature-gated, bill-scoped Payments commands.
 /// The parent owns the repository; opening this route never creates a bill.
 class SessionBillDetailScreen extends StatefulWidget {
   const SessionBillDetailScreen({
@@ -138,9 +139,13 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       } else if (_method == PaymentMethod.cash) {
         final amount = payments.bill?.total;
         if (amount == null) return;
-        final received = await showDialog<int>(
+        final received = await showModalBottomSheet<int>(
           context: context,
-          builder: (_) => SessionBillCashDialog(amount: amount),
+          isScrollControlled: true,
+          builder: (_) => SessionBillCashDialog(
+            amount: amount,
+            billCode: payments.bill?.id,
+          ),
         );
         if (!mounted || received == null || !_sameSession) return;
         await payments.collectCash(received, true);
@@ -168,13 +173,37 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         isScrollControlled: true,
         builder: (_) => FractionallySizedBox(
           heightFactor: .92,
-          child: SessionPaidInvoicePreview(bill: invoice),
+          child: SessionPaidInvoicePreview(
+            bill: invoice,
+            cashierName: widget.payments!.cashierName,
+          ),
         ),
       );
     } catch (error) {
       _showFailure(error);
     } finally {
       if (mounted) setState(() => _viewingInvoice = false);
+    }
+  }
+
+  Future<void> _history() async {
+    if (_busy || widget.payments == null || !widget.canManageBill) return;
+    setState(() => _reviewing = true);
+    try {
+      final history = await widget.payments!.history();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .85,
+          child: SessionBillHistoryView(history: history),
+        ),
+      );
+    } catch (error) {
+      _showFailure(error);
+    } finally {
+      if (mounted) setState(() => _reviewing = false);
     }
   }
 
@@ -250,12 +279,15 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       await _refresh();
       if (!mounted ||
           !_ready ||
+          widget.payments?.bill?.paid == true ||
           !(widget.canPreviewEstimate?.call() ?? false)) {
         return;
       }
       final table = _table!;
       final amounts = _amounts(table);
-      final lines = List<SessionBillLine>.unmodifiable(sessionBillLines(table));
+      final lines = List<SessionBillLine>.unmodifiable(
+        widget.payments?.bill?.displayLines(table) ?? sessionBillLines(table),
+      );
       if (amounts.total == null || lines.isEmpty) return;
       await showModalBottomSheet<void>(
         context: context,
@@ -331,12 +363,23 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         final showContent = table != null && _sameSession && _hasSession;
         final canPreview =
             _ready &&
+            widget.payments?.bill?.paid != true &&
             !_busy &&
             (widget.canPreviewEstimate?.call() ?? false) &&
             _amounts(table!).total != null &&
             sessionBillLines(table).isNotEmpty;
         return Scaffold(
-          appBar: AppBar(title: const Text('Hóa đơn phiên bàn')),
+          appBar: AppBar(
+            title: const Text('Hóa đơn phiên bàn'),
+            actions: [
+              if (widget.payments != null && widget.canManageBill)
+                IconButton(
+                  tooltip: 'Lịch sử thanh toán',
+                  onPressed: _busy ? null : _history,
+                  icon: const Icon(Icons.history),
+                ),
+            ],
+          ),
           body: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -360,6 +403,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                 ],
                 if (showContent)
                   SessionBillContent(
+                    paid: widget.payments?.bill?.paid == true,
                     table: table,
                     amounts: _amounts(table),
                     billLines: widget.payments?.bill?.displayLines(table),
@@ -414,9 +458,6 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                                     ? _closeBillSession
                                     : null,
                               ),
-                              if (widget.payments!.bill == null &&
-                                  widget.footerBuilder != null)
-                                widget.footerBuilder!(table),
                             ],
                           )
                         : widget.footerBuilder?.call(table),
@@ -427,6 +468,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
           ),
           bottomNavigationBar: showContent && widget.canManageBill
               ? SessionBillActionBar(
+                  paid: widget.payments?.bill?.paid == true,
                   onEstimatePreview: canPreview ? _preview : null,
                   onInvoice: !_busy && widget.payments?.bill?.paid == true
                       ? _invoice

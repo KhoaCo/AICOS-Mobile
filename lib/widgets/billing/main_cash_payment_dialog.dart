@@ -1,80 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
 import '../../models/main_cash_payment.dart';
 import '../../models/main_operations.dart';
 import '../create_order/customization_options.dart';
+import 'cash_collection_form.dart';
 
-class MainCashPaymentDialog extends StatefulWidget {
+class MainCashPaymentDialog extends StatelessWidget {
   const MainCashPaymentDialog({required this.order, super.key});
   final MainOrder order;
   @override
-  State<MainCashPaymentDialog> createState() => _MainCashPaymentDialogState();
-}
-
-class _MainCashPaymentDialogState extends State<MainCashPaymentDialog> {
-  late final _tendered = TextEditingController(text: '${widget.order.amount}');
-  bool _received = false;
-  int get _amount => int.tryParse(_tendered.text) ?? 0;
-  bool get _valid => _amount >= widget.order.amount && _amount <= 100000000;
-  @override
-  void dispose() {
-    _tendered.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nhận tiền mặt'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(widget.order.code),
-          Text('Cần thu: ${formatOrderMoney(widget.order.amount)}'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _tendered,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(9),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Tiền khách đưa',
-              suffixText: 'đ',
-              errorText: _valid
-                  ? null
-                  : 'Nhập đủ số tiền, tối đa 100.000.000đ.',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Tiền thừa: ${formatOrderMoney(_valid ? _amount - widget.order.amount : 0)}',
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Tôi đã nhận đủ tiền mặt từ khách'),
-            value: _received,
-            onChanged: (value) => setState(() => _received = value == true),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Quay lại'),
-      ),
-      FilledButton(
-        onPressed: _valid && _received
-            ? () => Navigator.pop(context, _amount)
-            : null,
-        child: const Text('Xác nhận đã nhận tiền'),
-      ),
-    ],
+  Widget build(BuildContext context) => CashCollectionForm(
+    amount: order.amount,
+    billCode: order.code,
+    orderStyle: true,
+    scopeLabel:
+        'Ch\u1ec9 thu ti\u1ec1n \u0111\u01a1n mang v\u1ec1 n\u00e0y. Backend x\u00e1c nh\u1eadn th\u00e0nh c\u00f4ng m\u1edbi ghi nh\u1eadn \u0111\u00e3 thanh to\u00e1n.',
   );
 }
 

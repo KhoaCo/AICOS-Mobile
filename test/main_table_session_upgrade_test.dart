@@ -388,14 +388,7 @@ void main() {
         find.widgetWithText(OutlinedButton, 'Thanh toán').last,
       );
       expect(payment.onPressed, isNull);
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Kết thúc phiên phục vụ'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Kết thúc phiên phục vụ'), findsNothing);
       expect(api.writes, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

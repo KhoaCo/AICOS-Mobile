@@ -51,7 +51,7 @@ class MainIdentity {
     'Barista' => 'Nhân viên pha chế',
     'BranchManager' => 'Quản lý chi nhánh',
     'BrandAdmin' => 'Quản trị thương hiệu',
-    _ => 'Chưa hỗ trợ vai trò này',
+    _ => canOperateCounter ? 'Thu ngân' : 'Chưa hỗ trợ vai trò này',
   };
 }
 

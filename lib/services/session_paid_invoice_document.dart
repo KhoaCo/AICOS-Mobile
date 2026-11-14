@@ -5,7 +5,7 @@ import '../utils/display_formatters.dart';
 
 /// Builds only from the verified Payments invoice endpoint, never an Ordering sum.
 class SessionPaidInvoiceDocument {
-  SessionPaidInvoiceDocument(SessionBackendBill bill) {
+  SessionPaidInvoiceDocument(SessionBackendBill bill, {String? cashierName}) {
     if (!bill.paid) {
       throw const FormatException('Chưa có hóa đơn đã thanh toán hợp lệ.');
     }
@@ -37,7 +37,7 @@ ${bill.testProvider ? '<p>GIAO DỊCH KIỂM THỬ — KHÔNG CÓ GIÁ TRỊ THU
 <p>Thuế: ${text(formatVnd(bill.tax))}</p><p>Phí dịch vụ: ${text(formatVnd(bill.serviceFee))}</p>
 <p>Tổng thanh toán: ${text(formatVnd(bill.total))}</p>
 <p>Phương thức: $method</p><p>Thanh toán lúc: ${text(mainTime(bill.payment!.paidAt!))}</p>
-<p>Mã giao dịch: ${text(bill.payment!.reference)}</p><p>Cảm ơn quý khách!</p></body></html>''';
+<p>Mã giao dịch: ${text(bill.payment!.reference)}</p><p>Thu ngân: ${text(cashierName ?? 'Chưa xác minh tên')}</p><p>Cảm ơn quý khách!</p></body></html>''';
   }
   late final String html;
 }
