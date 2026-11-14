@@ -156,8 +156,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(attempts, 2);
       expect(find.text('BK-50 · Mang về · BK-50'), findsNWidgets(2));
-      expect(find.textContaining('Ly 1/2'), findsOneWidget);
-      expect(find.textContaining('Ly 2/2'), findsOneWidget);
+      expect(find.textContaining('Ly 1/2'), findsNothing);
+      expect(find.textContaining('Ly 2/2'), findsNothing);
+      expect(find.text('Bạc xỉu đặc biệt'), findsNWidgets(2));
       expect(
         find.textContaining('Chưa xác minh trạng thái in'),
         findsOneWidget,

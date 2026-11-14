@@ -67,7 +67,7 @@ class _StickerPreviewState extends State<MainKitchenStickerPreview> {
                     children: [
                       Text('${preview.orderCode} · ${preview.locationLabel}'),
                       Text(
-                        'Ly ${sticker['cupIndex']}/${sticker['totalCupsInOrder']} · ${sticker['productName']}',
+                        '${sticker['productName']}',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       if (sticker['customizations'] case final String note

@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-14 — Role Barista: tiếp nhận, pha chế, phiếu và tem
+
+- Thêm model/repository, hai screen Barista và widgets riêng trong `lib/widgets/barista/`; routing theo quyền, giữ Demo Mode và luồng thu ngân. Tài khoản kiêm nhiệm mở được Quầy Barista từ màn Staff.
+- Nối API Kitchen thật cho danh sách/chi tiết/tiếp nhận, thống kê, lịch sử, sơ đồ bàn chỉ xem và job in. Chỉ tạo phiếu khi tiếp nhận, tem phải chọn món/số lượng rồi xác nhận. Không in khi GET/mở màn/hủy sheet; tem không có số thứ tự hoặc giá.
+- Retry giữ key/body/nhân viên cũ, 409 tải lại; metadata/statistics lỗi không giấu phiếu. CupV1 chỉ Start/Ready theo từng ly khi Backend hỗ trợ; không thêm quyền phục vụ hoặc thanh toán cho Barista. Giờ đặt từ Ordering và giờ xuống Bar được phân biệt; UTC+7; khu vực cập nhật theo Backend.
+- Kết quả cuối: Flutter **309 PASS / 1 SKIP**, analyzer **0 issues**; Barista riêng **13 PASS** (HTTP mock, responsive toàn màn Home/Detail và chọn tem ở 360/393/430). Backend **548 PASS / 51 SKIP**, 16 test Barista/adapter; stack PostgreSQL/Redis/Gateway/Mock printer **24 nhóm PASS, 0 BLOCKED**. Những lượt bị gián đoạn/lỗi test runner không tính PASS; xem báo cáo bằng chứng cuối. Backend regression chạy với hot-reload cấu hình test tắt sau lỗi FileSystemWatcher Windows trong lượt trước.
+- Backend ở repository riêng, migration mới hai bảng Kitchen và SQL guarded/GRANT/rollback đã chuẩn bị. Chỉ thử database tạm; feature vận hành OFF, chưa duyệt migration chính, chưa in máy thật. Không deploy/commit/push.
+- Chi tiết và file liên quan: [BARISTA_WORKFLOW_INTEGRATION.md](BARISTA_WORKFLOW_INTEGRATION.md); báo cáo Backend `docs/BARISTA_WORKFLOW_IMPLEMENTATION.md`.
+
 ## 2026-11-14 — Migration validation và live-stack Bill E2E
 
 - Thêm `test/session_bill_live_stack_test.dart`: opt-in qua environment do runner test cung cấp, đăng nhập Identity thật, đọc dữ liệu bằng repository thật và render `SessionBillDetailScreen` PAID / 105.000đ qua Gateway test. Không dùng HTTP mock; không đưa mật khẩu/token vào argv hoặc tài liệu.

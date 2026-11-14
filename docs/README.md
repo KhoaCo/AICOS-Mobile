@@ -1,5 +1,7 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Barista: UI, tiếp nhận, in phiếu/tem, API và giới hạn kiểm thử](BARISTA_WORKFLOW_INTEGRATION.md)
+
 - [Serving/Claim: conditional approval, schema 4+2, phần đã code/test và blocker](../../AICOS-BE/docs/CUP_SERVING_CONDITIONAL_APPROVAL_REVIEW.md)
 
 - [Đề xuất Serving từng ly và Multi-Staff Claim — schema/business đang chờ duyệt](ITEM_LEVEL_SERVING_AND_MULTI_STAFF_PROPOSAL.md)

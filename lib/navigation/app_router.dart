@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../config/main_backend_config.dart';
 import '../screens/main_staff_screen.dart';
+import '../screens/main_barista_screen.dart';
+import '../screens/main_backend_account_screen.dart';
 import '../repositories/demo_session_repository.dart';
 import '../services/app_dependencies.dart';
 import '../screens/home_screen.dart';
@@ -48,6 +50,23 @@ abstract final class AppRouter {
 
   static Widget _screenFor(String route, String requestedRoute) {
     if (MainBackendConfig.enabled && AppRoutes.protected.contains(route)) {
+      final identity = AppDependencies.mainIdentity.user;
+      if (identity?.hasRole('Barista') == true &&
+          !identity!.canOperateCounter) {
+        if (route == AppRoutes.profile) {
+          return MainBackendAccountScreen(
+            identity: AppDependencies.mainIdentity,
+          );
+        }
+        return MainBaristaScreen(
+          operations: AppDependencies.mainStaff.repository,
+          initialIndex: switch (route) {
+            AppRoutes.tables => 2,
+            AppRoutes.orders || AppRoutes.notifications => 1,
+            _ => 0,
+          },
+        );
+      }
       return MainStaffScreen(
         controller: AppDependencies.mainStaff,
         initialIndex: switch (route) {

@@ -16,6 +16,7 @@ import 'create_order_screen.dart';
 import 'main_backend_account_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'main_table_detail_screen.dart';
+import 'main_barista_screen.dart';
 
 /// Shared main state; demo screens/repositories are never used by this router.
 class MainStaffScreen extends StatefulWidget {
@@ -241,6 +242,18 @@ class _MainStaffState extends State<MainStaffScreen> {
                 ),
               Row(
                 children: [
+                  if (_state.user?.canPrepare == true)
+                    TextButton.icon(
+                      onPressed: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MainBaristaScreen(operations: _state.repository),
+                        ),
+                      ),
+                      icon: const Icon(Icons.local_cafe_outlined),
+                      label: const Text('Quầy Barista'),
+                    ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Làm mới dữ liệu',
