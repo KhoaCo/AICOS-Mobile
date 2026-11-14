@@ -17,6 +17,8 @@ import 'main_backend_account_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'main_table_detail_screen.dart';
 import 'main_barista_screen.dart';
+import 'main_cashier_shift_screen.dart';
+import '../repositories/main_cashier_shift_repository.dart';
 
 /// Shared main state; demo screens/repositories are never used by this router.
 class MainStaffScreen extends StatefulWidget {
@@ -295,6 +297,20 @@ class _MainStaffState extends State<MainStaffScreen> {
       areas: _state.areas,
       sessions: _state.sessions,
       canOperateCounter: _state.user?.canOperateCounter == true,
+      onCashierShift: _state.branchId == null
+          ? null
+          : () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MainCashierShiftScreen(
+                  repository: MainCashierShiftRepository(
+                    _state.repository.identity,
+                    _state.branchId!,
+                  ),
+                  branchName: _state.branchName,
+                ),
+              ),
+            ),
       onTables: () => _select(1),
       onOrders: () => _select(2),
       onTable: _table,

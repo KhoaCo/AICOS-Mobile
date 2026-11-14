@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/authentication_models.dart';
+import '../../models/main_operations.dart';
 import '../../repositories/main_operations_repository.dart';
 import '../../repositories/main_table_detail_repository.dart';
+import '../../services/main_backend_client.dart';
 import 'table_detail_app_bar.dart';
 import 'table_target_sheet.dart';
+import 'table_transfer_pending_dialog.dart';
 
 /// Main mutations never fall through to Demo controllers.
 class MainTableActionHandler {
@@ -39,7 +42,7 @@ class MainTableActionHandler {
   Future<void> run(
     BuildContext context,
     TableDetailMenuAction action,
-    VoidCallback onTransferred,
+    Future<void> Function(MainDiningTable) onTransferred,
   ) async {
     if (_busy) return;
     _busy = true;
@@ -51,7 +54,50 @@ class MainTableActionHandler {
         );
       }
       final session = details.sessionId!;
+      if (action == TableDetailMenuAction.operationHistory) {
+        final rows = await source.tableTransfers.history(session);
+        final names = await source.actors.names(
+          rows.map((r) => r['actorId']).whereType<String>(),
+        );
+        if (!context.mounted) return;
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => FractionallySizedBox(
+            heightFactor: .75,
+            child: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    'Lịch sử chuyển bàn',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  for (final row in rows)
+                    ListTile(
+                      title: Text('${row['sourceCode']} → ${row['tableCode']}'),
+                      subtitle: Text(
+                        '${row['syncStatus'] == 'COMPLETED' ? 'Đã đồng bộ' : 'Đang chờ đồng bộ Kitchen'}\n${row['createdAtUtc']} · ${names[row['actorId']] ?? 'Chưa xác minh tên'}',
+                      ),
+                    ),
+                  if (rows.isEmpty) const Text('Chưa có lịch sử chuyển bàn.'),
+                ],
+              ),
+            ),
+          ),
+        );
+        return;
+      }
       if (action == TableDetailMenuAction.moveTable) {
+        await details.refresh();
+        if (details.sessionId != session ||
+            !details.sessionVerified ||
+            details.checkoutLocked ||
+            details.loadError != null) {
+          throw const AuthenticationException(
+            'Phiên đã thay đổi hoặc Bill đang khóa/thanh toán. Không thể chuyển bàn.',
+          );
+        }
         final areas = await source.floorPlan(details.diningTable.branchId);
         final sessions = await source.sessions(details.diningTable.branchId);
         final occupied = sessions.map((s) => s.tableId).toSet();
@@ -86,8 +132,36 @@ class MainTableActionHandler {
             !context.mounted) {
           return;
         }
-        await source.transferTableSession(session, details.diningTable, target);
-        if (context.mounted) onTransferred();
+        final result = await source.transferTableSession(
+          session,
+          details.diningTable,
+          target,
+        );
+        if (!context.mounted) return;
+        if (result['syncStatus'] != 'COMPLETED') {
+          final completed = await showDialog<bool>(
+            context: context,
+            builder: (_) => TableTransferPendingDialog(
+              check: () =>
+                  source.tableTransfers.status(result['operationId'] as String),
+              sessionId: session,
+              targetId: target.id,
+            ),
+          );
+          if (!context.mounted) return;
+          if (completed != true) {
+            await details.refresh();
+            return;
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Đã chuyển sang bàn ${target.code} và xác minh đồng bộ.',
+            ),
+          ),
+        );
+        await onTransferred(target);
       } else if (action == TableDetailMenuAction.endSession) {
         if (!await _confirm(
               context,
@@ -113,7 +187,16 @@ class MainTableActionHandler {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              error is AuthenticationException
+              error is MainBackendException
+                  ? switch (error.statusCode) {
+                      403 => 'Tài khoản không đủ quyền thao tác với phiên này.',
+                      409 =>
+                        'Phiên hoặc bàn đích đã thay đổi. Tải lại trước khi thử tiếp.',
+                      503 => 'Backend chưa bật chức năng này.',
+                      _ =>
+                        'Chưa xác minh được kết quả. Vui lòng tải lại trước khi thao tác tiếp.',
+                    }
+                  : error is AuthenticationException
                   ? error.message
                   : 'Chưa xác minh được kết quả. Vui lòng tải lại trước khi thao tác tiếp.',
             ),

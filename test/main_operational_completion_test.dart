@@ -157,7 +157,10 @@ void main() {
         MockClient((request) async {
           if (request.url.path.endsWith('/login')) return authResponse();
           if (request.url.path.endsWith('/capabilities')) {
-            return jsonResponse({'counterTableTransfer': supported});
+            return jsonResponse({
+              'counterTableTransfer': supported,
+              'durableTableTransfer': supported,
+            });
           }
           expect(request.method, 'POST');
           expect(
@@ -173,6 +176,8 @@ void main() {
             'sessionId': 'session-1',
             'tableId': wrongResult ? 'wrong-table' : target.id,
             'tableCode': target.code,
+            'operationId': 'transfer-operation',
+            'syncStatus': 'COMPLETED',
           });
         }),
       );
@@ -186,7 +191,7 @@ void main() {
       await transfer();
       expect(writes, 1);
       wrongResult = true;
-      await expectLater(transfer(), throwsA(isA<AuthenticationException>()));
+      await expectLater(transfer(), throwsFormatException);
       expect(
         writes,
         2,

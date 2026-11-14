@@ -46,6 +46,32 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
   late final _actions = MainTableActionHandler(widget.repository, _details);
   late final _paymentReview = MainSessionPaymentReviewRepository(_details);
   bool _openingBill = false;
+  bool _tableActionBusy = false;
+  Future<void> _transferred(MainDiningTable target) async {
+    final fresh = await widget.repository.table(target.id, target.branchId);
+    if (!mounted) return;
+    await Navigator.pushReplacement<void, void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MainTableDetailScreen(
+          table: fresh,
+          repository: widget.repository,
+          branchName: widget.branchName,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _tableAction(TableDetailMenuAction action) async {
+    if (_tableActionBusy) return;
+    setState(() => _tableActionBusy = true);
+    try {
+      await _actions.run(context, action, _transferred);
+    } finally {
+      if (mounted) setState(() => _tableActionBusy = false);
+    }
+  }
+
   Future<void> _refresh() async {
     try {
       await _details.refresh();
@@ -188,14 +214,57 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
             _details.sessionId != null &&
             widget.repository.identity.user?.canOperateCounter == true,
         onPayment: () => _showBill(paymentRequested: true),
-        progressBuilder: (table) => TableSessionProgress(
-          table: table,
-          paid: _details.loadError == null && _details.sessionVerified
-              ? _details.paid
-              : null,
-          due: _details.loadError == null && _details.sessionVerified
-              ? _details.due
-              : null,
+        progressBuilder: (table) => Column(
+          children: [
+            TableSessionProgress(
+              table: table,
+              paid: _details.loadError == null && _details.sessionVerified
+                  ? _details.paid
+                  : null,
+              due: _details.loadError == null && _details.sessionVerified
+                  ? _details.due
+                  : null,
+            ),
+            if (widget.repository.identity.user?.canOperateCounter == true &&
+                _details.sessionId != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed:
+                          _tableActionBusy ||
+                              _details.isLoading ||
+                              _details.checkoutLocked ||
+                              !_details.sessionVerified
+                          ? null
+                          : () => _tableAction(TableDetailMenuAction.moveTable),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: const Text('Chuyển bàn'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _tableActionBusy
+                          ? null
+                          : () => _tableAction(
+                              TableDetailMenuAction.operationHistory,
+                            ),
+                      icon: const Icon(Icons.history),
+                      label: const Text('Lịch sử chuyển'),
+                    ),
+                    const Tooltip(
+                      message:
+                          'Đang chờ duyệt contract Kitchen và phân bổ giữa hai phiên.',
+                      child: OutlinedButton(
+                        onPressed: null,
+                        child: Text('Chuyển món · Chờ duyệt'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         canAddItems: () =>
             _details.sessionId != null &&
@@ -203,10 +272,11 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
             !_details.checkoutLocked,
         roundFooterBuilder: _roundFooter,
         repository: _details,
-        availableTableActions: {TableDetailMenuAction.moveTable},
-        onTableAction: (_, action) => _actions.run(context, action, () {
-          if (mounted) Navigator.pop(context);
-        }),
+        availableTableActions: {
+          TableDetailMenuAction.moveTable,
+          TableDetailMenuAction.operationHistory,
+        },
+        onTableAction: (_, action) => _tableAction(action),
         allowAddItems:
             widget.repository.identity.user?.canOperateCounter == true,
         onAddItems: () async {

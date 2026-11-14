@@ -1,3 +1,4 @@
+import 'main_table_transfer_repository.dart';
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
 import '../models/main_takeaway_summary.dart';
@@ -14,6 +15,7 @@ class MainOperationsRepository {
   MainOperationsRepository(this.identity);
   final MainIdentityRepository identity;
   late final actors = MainOrderActorRepository(identity);
+  late final tableTransfers = MainTableTransferRepository(identity);
 
   Future<MainOrder> submitCart({
     required String branchId,
@@ -356,43 +358,11 @@ class MainOperationsRepository {
     );
   }
 
-  Future<void> transferTableSession(
+  Future<JsonObject> transferTableSession(
     String sessionId,
     MainDiningTable source,
     MainDiningTable target,
-  ) async {
-    _requireCounter();
-    if (identity.user?.mustChangePassword != false ||
-        source.branchId != target.branchId ||
-        source.id == target.id ||
-        !target.canOrder) {
-      throw const AuthenticationException(
-        'Bàn đích hoặc quyền thao tác không phù hợp.',
-      );
-    }
-    final contract = jsonObject(
-      await _get('/api/v1/orders/staff/capabilities'),
-    );
-    if (contract['counterTableTransfer'] != true) {
-      throw const AuthenticationException(
-        'Chức năng chuyển bàn cần được cập nhật trước khi sử dụng.',
-      );
-    }
-    final result = jsonObject(
-      await identity.request(
-        'POST',
-        '/api/v1/orders/qr/sessions/$sessionId/transfer',
-        body: {'expectedTableId': source.id, 'targetQrToken': target.qrToken},
-      ),
-    );
-    if (result['sessionId'] != sessionId ||
-        result['tableId'] != target.id ||
-        result['tableCode'] != target.code) {
-      throw const AuthenticationException(
-        'Chưa xác minh được kết quả chuyển bàn. Vui lòng tải lại sơ đồ bàn.',
-      );
-    }
-  }
+  ) => tableTransfers.move(sessionId, source, target);
 
   Future<void> updateKitchen(
     String ticketId,

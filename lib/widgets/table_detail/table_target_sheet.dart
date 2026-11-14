@@ -5,7 +5,7 @@ import '../../theme/app_theme.dart';
 
 enum TableTargetMode { move, merge }
 
-class TableTargetSheet extends StatelessWidget {
+class TableTargetSheet extends StatefulWidget {
   const TableTargetSheet({
     required this.source,
     required this.targets,
@@ -18,6 +18,19 @@ class TableTargetSheet extends StatelessWidget {
   final List<TableModel> targets;
   final TableTargetMode mode;
   final String? description;
+
+  @override
+  State<TableTargetSheet> createState() => _TableTargetSheetState();
+}
+
+class _TableTargetSheetState extends State<TableTargetSheet> {
+  String? _area;
+  TableModel get source => widget.source;
+  TableTargetMode get mode => widget.mode;
+  String? get description => widget.description;
+  List<TableModel> get targets => widget.targets
+      .where((t) => _area == null || (t.areaName ?? t.area.label) == _area)
+      .toList();
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +69,27 @@ class TableTargetSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            Text('Khu vực hiện tại: ${source.areaName ?? source.area.label}'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Tất cả khu vực'),
+                  selected: _area == null,
+                  onSelected: (_) => setState(() => _area = null),
+                ),
+                for (final area
+                    in widget.targets
+                        .map((t) => t.areaName ?? t.area.label)
+                        .toSet())
+                  ChoiceChip(
+                    label: Text(area),
+                    selected: _area == area,
+                    onSelected: (_) => setState(() => _area = area),
+                  ),
+              ],
+            ),
             if (targets.isEmpty)
               const _EmptyTargets()
             else
@@ -85,7 +119,7 @@ class TableTargetSheet extends StatelessWidget {
                         ),
                       ),
                       title: Text(
-                        'Bàn ${table.code} · ${table.area.label}',
+                        'Bàn ${table.code} · ${table.areaName ?? table.area.label}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,

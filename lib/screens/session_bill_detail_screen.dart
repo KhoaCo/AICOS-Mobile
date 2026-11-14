@@ -10,6 +10,8 @@ import '../widgets/billing/session_bill_backend_panel.dart';
 import '../widgets/billing/session_bill_cash_dialog.dart';
 import '../widgets/billing/session_paid_invoice_preview.dart';
 import '../widgets/billing/session_bill_history_view.dart';
+import '../repositories/main_split_bill_repository.dart';
+import 'main_split_bill_screen.dart';
 import '../widgets/billing/payment_method_sheet.dart' show PaymentMethod;
 import '../widgets/billing/session_bill_action_bar.dart';
 import '../widgets/billing/session_bill_content.dart';
@@ -372,6 +374,30 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
           appBar: AppBar(
             title: const Text('Hóa đơn phiên bàn'),
             actions: [
+              if (widget.payments != null && widget.canManageBill)
+                IconButton(
+                  tooltip: 'Tách Bill / nhóm thanh toán',
+                  icon: const Icon(Icons.call_split),
+                  onPressed: _busy || widget.payments!.bill == null
+                      ? null
+                      : () async {
+                          final p = widget.payments!;
+                          await Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MainSplitBillScreen(
+                                repository: MainSplitBillRepository(
+                                  p.operations.identity,
+                                  p.bill!.id,
+                                  p.sessionId,
+                                  p.branchId,
+                                ),
+                              ),
+                            ),
+                          );
+                          if (mounted) await _refresh();
+                        },
+                ),
               if (widget.payments != null && widget.canManageBill)
                 IconButton(
                   tooltip: 'Lịch sử thanh toán',

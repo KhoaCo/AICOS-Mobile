@@ -12,6 +12,7 @@ class MainHomeView extends StatelessWidget {
     required this.onOrders,
     required this.onTable,
     required this.canOperateCounter,
+    this.onCashierShift,
     super.key,
   });
   final List<MainTableArea> areas;
@@ -19,12 +20,22 @@ class MainHomeView extends StatelessWidget {
   final VoidCallback onTables, onOrders;
   final ValueChanged<MainDiningTable> onTable;
   final bool canOperateCounter;
+  final VoidCallback? onCashierShift;
   @override
   Widget build(BuildContext context) {
     final requested = sessions.where((s) => s.billRequested).toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (canOperateCounter && onCashierShift != null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.point_of_sale),
+              title: const Text('Ca thu ngân'),
+              subtitle: const Text('Mở ca, kiểm đếm tiền và đối soát'),
+              onTap: onCashierShift,
+            ),
+          ),
         QuickActionsSection(
           canManagePayments: canOperateCounter,
           showTableOperations: false,
