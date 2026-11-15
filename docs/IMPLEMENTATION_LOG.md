@@ -1,5 +1,17 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-15 — Cashier Dashboard full-stack validation
+
+- Thêm `test/cashier_dashboard_live_stack_test.dart`: Identity/Gateway HTTP thật, Home/Overview/ca/navigation, 360/393/430px, no-shift/OPEN/CLOSED, khoảng ngày UTC+7, Reporting offline/recovery và xóa dữ liệu controller sau đổi actor. Không dùng Demo/MockClient để báo API thành công.
+- Bổ sung test thao tác Cash UI thật trong `test/session_bill_live_stack_test.dart`: Bill 35.000đ, khách đưa 50.000đ, hiển thị trả lại 15.000đ, checkbox xác nhận và receipt PAID từ Backend. Probe này chỉ chạy khi runner cấp `AICOS_CASH_UI=true`.
+- `lib/services/main_backend_client.dart` dịch hai mã lỗi yêu cầu ca; `test/cashier_shift_test.dart` thêm hai case kiểm tra thông báo. Không thay theme, screen/business flow hoặc Demo Mode.
+- Backend diff riêng: cờ `CashierShifts:RequireOpenForCash` mặc định false; authoritative guard trong transaction/actor lock, fail closed nếu cờ yêu cầu bật nhưng service ca tắt. Không thêm migration hoặc endpoint, giữ QR và receipt recovery ngoài két. Không viết Backend trong Mobile.
+- Chuẩn hóa LF/manifest SQL để checksum portable; không đổi DDL/EF migration. E2E test dùng PostgreSQL tmpfs/Redis/network/JWT riêng, không chạm Windows PostgreSQL hoặc `aicos_db`. Giữ nguyên V2 đang dở, test source ổn định `9161e23` + diff Cashier trong worktree tạm.
+- Kiểm tra hiện có: Backend solution **832 PASS, 51 SKIP** (Services **564/51**, BuildingBlocks **15**, Identity **203**, Smoke **50**); Flutter **347 PASS, 4 SKIP**, analyzer **0 issues**, formatter PASS. Các SKIP hạ tầng không được tính là PostgreSQL hoặc HTTP E2E đã chạy.
+- Stack bật yêu cầu ca ON: **49 nhóm PASS, 3 BLOCKED**; Cash 175.000đ + QR 70.000đ = 245.000đ. OFF: **50 nhóm PASS, 3 BLOCKED**, exit 0; Cash 315.000đ + QR 70.000đ = 385.000đ/9 receipt. Cả ba nguồn Payments/Reporting/Dashboard khớp; Cash UI thật PASS sau sửa FakeAsync của test. Container có trước không đổi; toàn bộ tài nguyên lượt cuối đã dọn. Không tính lượt bị ngắt/lỗi là PASS. Chi tiết/file/API/checklist tại `docs/CASHIER_DASHBOARD_E2E_VALIDATION.md`.
+- Blocker: Identity thật chỉ lưu một role; thiếu tổng Bill toàn chi nhánh; gross/net/refund/Manager policy chưa chốt. QR ngân hàng, máy in và thiết bị Android thật NOT RUN. Không mở Item Transfer V2/group payment, không bật feature vận hành/deploy.
+- Người dùng bổ sung yêu cầu commit phần hoàn tất sau kiểm thử. Chỉ stage diff task đã xác minh trong từng repo; loại V2/local Barista rollout khỏi commit; chưa push.
+
 ## 2026-11-15 — Cashier Home Dashboard
 
 - Người dùng đổi ưu tiên: tạm dừng Cup-Level Contract V2 và thực hiện Dashboard theo prompt/hình mới. Giữ nguyên code Backend V2 đang dở, không reset/xóa/commit; phần đó còn lỗi build và không được dùng để báo cáo E2E Dashboard thành công.

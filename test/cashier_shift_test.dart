@@ -13,6 +13,30 @@ import 'package:http/testing.dart';
 
 import 'main_identity_repository_test.dart' show authResponse;
 
+void cashierShiftErrorTests() {
+  for (final code in [
+    'cashier.open_shift_required',
+    'cashier.shift_unavailable',
+  ]) {
+    test('Cash rejection $code explains the drawer requirement', () async {
+      final client = MainBackendClient(
+        baseUrl: Uri.parse('http://test.invalid'),
+        client: MockClient((_) async => response({'errorCode': code}, 409)),
+      );
+      await expectLater(
+        client.requestJson('POST', '/api/v1/payments/bills/test/payments/cash'),
+        throwsA(
+          isA<MainBackendException>().having(
+            (e) => e.message,
+            'localized message',
+            contains('ca thu ngân'),
+          ),
+        ),
+      );
+    });
+  }
+}
+
 http.Response response(Object body, [int code = 200]) => http.Response(
   jsonEncode(body),
   code,
@@ -50,6 +74,7 @@ Future<MainCashierShiftRepository> repository(
 }
 
 void main() {
+  cashierShiftErrorTests();
   test(
     'ambiguous open retries exact key/body and cannot create a second command',
     () async {

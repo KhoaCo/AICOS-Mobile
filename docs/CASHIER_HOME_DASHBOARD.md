@@ -47,7 +47,7 @@ Path thông báo chính xác được giữ trong MainOperationsRepository.notif
 - Dùng canOperateCounter/roles set hiện có. SERVER + CASHIER vẫn dùng Dashboard và phục vụ; SERVER đơn thuần/Barista không có quyền Counter không được đọc ca/collections qua repository mới.
 - Không bật SessionBilling, CashierShifts, SplitBill, TableTransfer hoặc ItemTransfer. API OFF/thiếu trả thông báo chưa khả dụng; chuyển bàn shortcut mặc định khóa nếu capability chưa xác nhận.
 - Shortcut Tách Bill hiển thị chưa khả dụng: hiện chưa có capability riêng cho SplitBill và thanh toán nhóm còn BLOCKED. Chức năng phân bổ nhóm hiện có vẫn nằm trong Bill Detail với guard của Backend; không quảng bá như đã thu tiền nhóm được.
-- Prompt mới mô tả bắt buộc ca OPEN khi enforcement flag bật. Source/contract hiện tại chưa công bố flag enforcement và vẫn cho phép Cash không thuộc ca. Dashboard **không tự thay đổi chính sách hoặc chặn/cho thu tiền thay Backend**; màn chưa có ca hướng dẫn mở ca để theo dõi và cho biết điều kiện thu do Backend xác nhận. Cần API/cờ Backend riêng trước khi hiển thị khẳng định “bắt buộc mở ca”.
+- Backend đã bổ sung `CashierShifts:RequireOpenForCash`, mặc định false. Dashboard **không tự thay đổi chính sách hoặc chặn/cho thu tiền thay Backend**; chưa có capability công khai của cờ nên không tự khẳng định đang bắt buộc mở ca. Khi Backend yêu cầu, Mobile hiển thị mã lỗi đã dịch tiếng Việt và hướng dẫn mở đúng ca/chi nhánh.
 
 ## File
 
@@ -64,8 +64,8 @@ Path thông báo chính xác được giữ trong MainOperationsRepository.notif
 - 13 test Dashboard: DTO/read-only composition; scope ngày/branch; sai tổng/phương thức; không hiển thị PENDING như confirmed; feature OFF; SERVER+CASHIER; navigation với Table API lỗi; ca chưa mở/OPEN/CLOSED; loading không giả định chưa có ca; Home/Overview trên 360/393/430px; giữ navigation cũ.
 - Các test này dùng MockClient/HTTP DTO test, không gọi là PostgreSQL/Gateway E2E thật. Không POST khi mở Home, lọc ngày, đổi tab hoặc retry tải dữ liệu.
 - Regression Demo phải chạy với `--dart-define=AICOS_MAIN_API=false` vì app mặc định chạy API Mode. Lượt chạy đầu thiếu cờ này đã FAIL các assertion Demo và assertion Header cũ; đã sửa test Header đúng UI mới và chạy lại toàn bộ, không tính lượt FAIL là PASS.
-- Không sửa API Backend trong task Dashboard, không chạy migration/seed, không đổi secrets hoặc bật tính năng. Không chạy Backend integration vì code V2 người dùng vừa tạm dừng đang viết dở và còn lỗi build; chưa có HTTP E2E Dashboard với database thật trong lượt này.
-- Tổng số Bill PAID/chờ của toàn chi nhánh, Bill orderId cho Takeaway, mã/ảnh nhân viên, enforcement flag, feed tách/gộp nhóm và growth comparison chưa có contract phù hợp. UI không bịa các dữ liệu đó. Takeaway mở màn Order Detail/settlement hiện có, không tạo Bill theo orderId giả.
+- Task UI Dashboard đầu tiên không sửa Backend/chạy E2E. Task validation tiếp theo đã chạy stack thật trên worktree ổn định cộng diff Cashier, giữ riêng V2 đang dở. Xem kết quả và giới hạn source tại [CASHIER_DASHBOARD_E2E_VALIDATION.md](CASHIER_DASHBOARD_E2E_VALIDATION.md); không dùng kết quả đó để khẳng định toàn working tree V2 build được.
+- Tổng số Bill PAID/chờ của toàn chi nhánh, Bill orderId cho Takeaway, mã/ảnh nhân viên, capability công khai của enforcement flag, feed tách/gộp nhóm và growth comparison chưa có contract phù hợp. UI không bịa các dữ liệu đó. Takeaway mở màn Order Detail/settlement hiện có, không tạo Bill theo orderId giả.
 - Native date picker dùng nhãn nhập/xác nhận tiếng Việt; lịch Material vẫn theo locale hiện có của ứng dụng, task không thay localization toàn app.
 
 Kết quả cuối: formatter PASS, analyzer **0 issues**, full Flutter regression với `--dart-define=AICOS_MAIN_API=false` **345 PASS, 2 SKIP**. Trong đó **13 test Dashboard PASS**. Hai test live HTTP không có môi trường riêng vẫn SKIP; không dùng chúng để tuyên bố E2E Backend thật đã chạy. Nhật ký tại `docs/IMPLEMENTATION_LOG.md`. Không commit/push hoặc deploy.

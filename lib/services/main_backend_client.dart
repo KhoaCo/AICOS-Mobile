@@ -83,6 +83,10 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'cashier.open_shift_required' =>
+      'Hãy mở ca thu ngân của bạn tại chi nhánh này trước khi thu tiền mặt.',
+    'cashier.shift_unavailable' =>
+      'Backend chưa sẵn sàng kiểm tra ca thu ngân. Chưa thể thu tiền mặt.',
     'billing.session_frozen' =>
       'Phiên đang thu tiền hoặc đã thanh toán. Không thêm, sửa hoặc hủy món trong hóa đơn này.',
     'billing.stale' =>

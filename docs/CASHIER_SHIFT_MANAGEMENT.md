@@ -12,7 +12,7 @@ Home API Mode có mục **Ca thu ngân** cho CASHIER/Manager. Chi nhánh lấy t
 
 ## Chính sách đã chốt và giới hạn
 
-- **Không bắt buộc mở ca trước khi thu tiền.** Khoản thu không có ca giữ nguyên trạng thái chưa gán.
+- **Mặc định không bắt buộc mở ca trước khi thu tiền.** `CashierShifts:RequireOpenForCash=false` giữ hành vi này; khoản thu ngoài ca không bị gán ngược. Khi cờ bật, Backend yêu cầu đúng ca OPEN/actor/branch dưới khóa giao dịch; Mobile không tự quyết định cờ. Chỉ bật trong test của task validation, chưa bật vận hành.
 - **QR chưa phân bổ vào ca**, báo cáo riêng theo chi nhánh. `qrCollected=null` tại ca là chưa phân bổ, không phải 0đ; UI không cộng QR vào tiền két.
 - Cash đầu ca + Cash xác nhận = tiền mặt dự kiến. Refund/chi ra chưa có hợp đồng phân bổ vào ca mới: Backend chặn kết ca liên quan, không tự trừ tiền hoặc tạo giao dịch bù.
 - Ca đóng giữ số dự kiến/kiểm đếm đã chốt. Khoản thu phục hồi đánh dấu `recovered`, không gán ngược vào ca cũ.
@@ -54,3 +54,7 @@ Task không thay runtime vận hành, bật feature, migration DB chính, secret
 Kết quả test cuối cùng ghi trong `IMPLEMENTATION_LOG.md`; bằng chứng E2E ở `AICOS-BE/docs/CASHIER_SHIFT_STACK_TEST_EVIDENCE.json`. Các test mock không được gọi là PostgreSQL E2E.
 
 Kết quả cuối: Flutter **326 PASS, 2 SKIP**, analyzer **0 issues**; Backend **555 PASS, 51 SKIP**; 8 test UI/repository ca PASS, 2 test Flutter HTTP thật PASS trong stack cô lập. E2E **37 nhóm PASS, 1 BLOCKED**: khoản thu **210.000đ** đã khớp Reporting collections mới; gross legacy vẫn 0 vì chưa duyệt phân bổ doanh thu, không dùng tổng thu thay doanh thu thuần. Không còn container của lượt test cô lập này.
+
+## Kiểm chứng Dashboard mới — 15/11/2026
+
+Kết quả mới và phân biệt test doubles/HTTP thật được ghi trong [CASHIER_DASHBOARD_E2E_VALIDATION.md](CASHIER_DASHBOARD_E2E_VALIDATION.md). Backend thêm cờ yêu cầu ca OPEN mặc định OFF, không đổi schema hoặc endpoint. Mobile dịch hai mã `cashier.open_shift_required`/`cashier.shift_unavailable`. Không cộng QR vào két, không đổi ca đã đóng hoặc quyết định refund/Manager policy. Các số liệu ở phần kết quả cũ phía trên được giữ như lịch sử, không phải kết quả mới nhất.
