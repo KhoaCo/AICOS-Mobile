@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation/cash_precheck_navigation.dart';
 
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
@@ -246,10 +247,19 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
     if (_busy) return;
     if (_cashAttempt == null) {
       MainOrder? fresh;
+      var prechecked = false;
       await _run(() async {
-        fresh = await _cash.prepare(widget.orderId, widget.branchId);
+        if (!mounted) return;
+        prechecked = await ensureCashPrecheck(
+          context,
+          widget.repository,
+          widget.branchId,
+        );
+        if (prechecked) {
+          fresh = await _cash.prepare(widget.orderId, widget.branchId);
+        }
       });
-      if (!mounted || fresh == null) return;
+      if (!mounted || fresh == null || !prechecked) return;
       final tendered = await showModalBottomSheet<int>(
         context: context,
         isScrollControlled: true,

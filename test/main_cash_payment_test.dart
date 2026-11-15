@@ -50,6 +50,16 @@ class CashApi {
   };
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
+    if (path.endsWith('/cash-precheck')) {
+      return jsonResponse({
+        'branchId': 'branch-id',
+        'cashierId': 'user-id',
+        'allowed': true,
+        'requiresOpenShift': false,
+        'shiftStatus': 'NOT_REQUIRED',
+        'reasonCode': 'cashier.allowed',
+      });
+    }
     if (path.endsWith('/login')) return authResponse(role: role);
     if (path.endsWith('/capabilities')) {
       return supportsCash

@@ -83,6 +83,8 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'cashier.actor_changed' =>
+      'Quyền hoặc chi nhánh của tài khoản đã thay đổi. Vui lòng đăng nhập lại.',
     'cashier.open_shift_required' =>
       'Hãy mở ca thu ngân của bạn tại chi nhánh này trước khi thu tiền mặt.',
     'cashier.shift_unavailable' =>

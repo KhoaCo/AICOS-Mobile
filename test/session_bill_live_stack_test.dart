@@ -4,6 +4,8 @@ import 'package:aicos_mobile/repositories/main_identity_repository.dart';
 import 'package:aicos_mobile/repositories/main_cashier_shift_repository.dart';
 import 'package:aicos_mobile/widgets/billing/cashier_shift_summary.dart';
 import 'package:aicos_mobile/widgets/billing/session_bill_action_bar.dart';
+import 'package:aicos_mobile/widgets/billing/session_bill_cash_dialog.dart';
+import 'package:aicos_mobile/widgets/billing/cashier_shift_money_form.dart';
 import 'package:aicos_mobile/repositories/main_operations_repository.dart';
 import 'package:aicos_mobile/repositories/main_session_bill_repository.dart';
 import 'package:aicos_mobile/repositories/main_table_detail_repository.dart';
@@ -91,7 +93,62 @@ void main() {
         matching: find.text('Thanh toán'),
       );
       await tester.runAsync(() => tester.tap(action));
-      await tester.pumpAndSettle();
+      if (env['AICOS_OPEN_SHIFT_FIRST'] == 'true') {
+        Future<void> waitFor(bool Function() done) async {
+          for (var i = 0; i < 150; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 100)),
+            );
+            await tester.pump(const Duration(milliseconds: 50));
+            if (done()) return;
+          }
+          fail('Precheck route did not finish; Cash not assumed allowed.');
+        }
+
+        await waitFor(() => find.text('Mở ca thu ngân').evaluate().isNotEmpty);
+        expect(find.byType(SessionBillCashDialog), findsNothing);
+        await tester.runAsync(() => tester.tap(find.text('Mở ca thu ngân')));
+        await waitFor(
+          () =>
+              find.text('Mở ca').evaluate().isNotEmpty &&
+              find.byType(LinearProgressIndicator).evaluate().isEmpty,
+        );
+        await tester.runAsync(() => tester.tap(find.text('Mở ca')));
+        await waitFor(
+          () => find.byType(CashierShiftMoneyForm).evaluate().isNotEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.enterText(find.byType(TextField).first, '100000');
+        await tester.tap(find.byType(CheckboxListTile));
+        await tester.pump();
+        await tester.runAsync(() => tester.tap(find.text('XÁC NHẬN MỞ CA')));
+        await waitFor(
+          () =>
+              find.byType(CashierShiftMoneyForm).evaluate().isEmpty &&
+              find.byType(LinearProgressIndicator).evaluate().isEmpty,
+        );
+        final shifts = (await tester.runAsync(
+          () => MainCashierShiftRepository(
+            identity,
+            env['AICOS_BILL_STACK_BRANCH']!,
+          ).shifts(status: 'OPEN'),
+        ))!;
+        expect(shifts, hasLength(1));
+        expect(shifts.single['version'], 1);
+        await tester.runAsync(tester.pageBack);
+        await waitFor(
+          () => find.byType(SessionBillCashDialog).evaluate().isNotEmpty,
+        );
+      }
+      for (var i = 0; i < 150; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        if (find.byType(SessionBillCashDialog).evaluate().isNotEmpty) break;
+      }
+      expect(find.byType(SessionBillCashDialog), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.enterText(find.byType(TextField), '50000');
       await tester.pump();
       expect(find.textContaining('15.000'), findsWidgets);

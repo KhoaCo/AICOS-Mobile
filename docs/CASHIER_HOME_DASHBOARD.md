@@ -1,5 +1,7 @@
 # Cashier Home Dashboard — 15/11/2026
 
+Luồng Cash có bước precheck dùng chung trước form và hướng dẫn mở ca qua màn hiện có, không thay layout Dashboard. Xem [CASH_PRECHECK.md](CASH_PRECHECK.md) cho contract, revalidation và kết quả kiểm thử mới.
+
 ## Phạm vi
 
 Triển khai Dashboard API Mode theo hình tham khảo bằng theme AICOS hiện có: nền kem, header nâu, card bo góc, font Be Vietnam Pro/Space Grotesk. Không đưa số tiền, ảnh nhân viên, mã ca hoặc Bill mẫu trong hình vào ứng dụng thật. Avatar dùng chữ đầu của tên đăng nhập; API chưa có mã nhân viên/ảnh đại diện nên không dùng UUID hoặc thông tin giả để thay thế.

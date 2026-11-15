@@ -1,5 +1,7 @@
 # Ca thu ngân và đối soát khoản thu — 2026-11-14
 
+Cập nhật 15/11: Mobile đọc precheck từ Payments trước form Cash; thiếu ca sẽ điều hướng mở ca và kiểm tra lại khi quay về. Backend vẫn xác minh tài khoản hiện tại/ca khi ghi tiền. Xem [CASH_PRECHECK.md](CASH_PRECHECK.md); không thay chính sách QR hoặc schema.
+
 ## Luồng đã triển khai
 
 Home API Mode có mục **Ca thu ngân** cho CASHIER/Manager. Chi nhánh lấy từ lựa chọn theo quyền trên Home; không dùng ca demo hoặc ca chấm công để thu tiền.

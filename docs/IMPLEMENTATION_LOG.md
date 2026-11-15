@@ -1,5 +1,18 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-15 — Chốt Cash Precheck và kiểm tra điều kiện chạy local
+
+- Người dùng cho phép commit phần Precheck đã hoàn tất và chuẩn bị checkout Backend sạch; không push. Giữ riêng phần V2 và ghi chú Barista local đang dở.
+- Kiểm tra lại formatter 7 file Dart không có thay đổi, analyzer 0 issues, 11 test Precheck PASS. Kết quả regression/E2E đầy đủ của task Precheck vẫn được ghi ở mục dưới, không tính chúng là kiểm thử trên điện thoại thật.
+- Audit PostgreSQL Docker local bằng transaction READ ONLY: cluster `7703616372368646182`, 7 database theo service, 48 bảng tính cả EF history; số dòng và fingerprint trước/sau không đổi. Không phải PostgreSQL Windows `aicos_db`. Chỉ bật PostgreSQL sẵn có để đọc rồi trả về trạng thái dừng ban đầu; chưa khởi động Backend.
+- Runtime còn dùng image cũ và thiếu 15 bảng/5 cột so với EF model Backend sạch, gồm Session Billing/Cashier Shift và các prerequisite Ordering. Chưa chạy bản mới với dữ liệu local, chưa bật enforcement hoặc apply migration. Chi tiết/schema thiếu và bước chờ duyệt tại `AICOS-BE/docs/LOCAL_PRECHECK_DEPLOYMENT_READINESS.md`.
+
+## 2026-11-15 — Precheck ca trước form Cash
+
+- Thêm repository precheck và helper điều hướng dùng chung cho Session Bill/Mang về: loading, fail closed, nhắc mở ca qua màn hiện có, GET lại khi quay về, refresh Bill/Order rồi mới hiển thị form. Không đổi Dashboard hoặc Demo, không gọi precheck cho QR/replay kết quả chưa rõ.
+- Backend thêm GET Payments cash-precheck và HTTP Identity /auth/me verifier cho precheck/cả hai POST Cash. Giữ guard transaction/actor lock và idempotency hiện có; không migration hoặc truy cập database xuyên service. Quyền/tài khoản đổi được đọc lại thay vì tin JWT cũ. Chi tiết tại `docs/CASH_PRECHECK.md`.
+- Test regression: solution Backend **842 PASS/51 SKIP** (Services 574/51, BuildingBlocks 15, Identity 203, Smoke 50); Flutter **358 PASS/7 SKIP**, 11 test precheck tập trung PASS, formatter PASS/analyzer 0 issues. E2E ON/OFF đều **56 nhóm PASS/3 blocker cũ**, exit 0. ON đối soát 315.000đ/7 receipt, OFF 420.000đ/10 receipt khớp Payment/Reporting/Dashboard. Dine-in mở ca qua điều hướng rồi recheck và Takeaway UI đều PASS; JWT cũ bị chặn sau role/branch change. Không tính probe Takeaway lỗi do bấm khi nút còn disabled là PASS; đã sửa chờ enabled và chạy lại. Stack test cuối đã dọn, container có trước không đổi. Source V2/Barista local giữ ngoài phạm vi; không commit/push theo yêu cầu task mới.
+
 ## 2026-11-15 — Mở/kết ca bằng UI qua Backend thật
 
 - Thêm `test/cashier_shift_live_stack_test.dart`: hai probe OPEN/CLOSE dùng Identity/Gateway HTTP thật, kiểm tra nút xác nhận, chưa mutation trước checkbox, đúng actor/branch, một ca OPEN, kiểm đếm/ghi chú và reload lịch sử.

@@ -20,6 +20,14 @@ import 'main_identity_repository_test.dart'
     show repository, authResponse, userJson;
 
 class TableApi {
+  Map<String, dynamic> precheck = {
+    'branchId': 'branch-id',
+    'cashierId': 'user-id',
+    'allowed': true,
+    'requiresOpenShift': false,
+    'shiftStatus': 'NOT_REQUIRED',
+    'reasonCode': 'cashier.allowed',
+  };
   String session = 'session-1', status = 'Ready', mode = 'WholeOrder';
   String? wrongBillSession;
   String role = 'Cashier';
@@ -38,6 +46,7 @@ class TableApi {
   };
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
+    if (path.endsWith('/cash-precheck')) return jsonResponse(precheck);
     if (path.endsWith('/login')) return authResponse(role: role);
     if (request.method == 'POST') {
       writes.add(path);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation/cash_precheck_navigation.dart';
 
 import '../models/authentication_models.dart';
 import '../models/session_bill_view.dart';
@@ -139,8 +140,20 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       if (retry) {
         await payments.retryUncertain();
       } else if (_method == PaymentMethod.cash) {
-        final amount = payments.bill?.total;
-        if (amount == null) return;
+        if (!await ensureCashPrecheck(
+              context,
+              payments.operations,
+              payments.branchId,
+            ) ||
+            !mounted ||
+            !_sameSession) {
+          return;
+        }
+        await _refresh();
+        if (!mounted || !_sameSession || payments.bill?.canCollect != true) {
+          return;
+        }
+        final amount = payments.bill!.total;
         final received = await showModalBottomSheet<int>(
           context: context,
           isScrollControlled: true,
