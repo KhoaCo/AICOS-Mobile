@@ -1,5 +1,30 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Phạm vi commit/push Dashboard và tiếp tục backup
+
+- Người dùng yêu cầu commit/push phần đã kiểm chứng và duyệt backup/restore full, chưa migration. Mobile đưa tài liệu Dashboard/kết nối USB vào commit; source V2, ghi chú Barista local và thay đổi ngoài phạm vi giữ nguyên trong working tree.
+- Backend origin/main đã có thay đổi mới và diverge với local; gói Dashboard gửi lên nhánh review `be/cashier-dashboard-migration-review`, chưa merge/force-push main hoặc áp dụng schema. Cần đối chiếu contract/migrations upstream trước rollout.
+## 2026-11-16 — Chuẩn bị SQL Dashboard local và kiểm thử cô lập
+
+- Backend tạo gói proposal theo đúng predecessor của bốn database Docker local: 10 migrations đã có, 15 bảng/5 cột; SQL forward/grants/unused rollback có guard database/schema/cluster, toàn bộ history và approval riêng. Không thêm bảng V2, không sửa migration EF đã chốt hoặc code nghiệp vụ.
+- Rehearsal cuối PostgreSQL thật cluster `7708462343496974377`: 16 nhóm PASS/0 FAIL, schema-only main + dữ liệu mẫu tự tạo; kiểm tra 4 role LOGIN/ACL, sai đích/history dù count/max giống nhau, repeat refusal, backup/restore clone, unused rollback và refusal khi có dữ liệu mới. 24 bảng gốc trong bốn main DB giữ nguyên count/fingerprint; các container có trước giữ nguyên.
+- Chuẩn bị `AICOS-BE/scripts/Backup-LocalCashierDashboard.ps1`: parser/PLAN PASS; full-data backup/restore main NOT RUN, cần maintenance riêng. SQL/schema/quyền/rollout local vẫn chờ duyệt, app vẫn có thể báo chưa khả dụng cho tới khi triển khai.
+- Kiểm tra: StackTools build 0 warning/error; 32 test Backend liên quan PASS/0 SKIP, Flutter Dashboard 13 PASS, analyzer 0 issues, formatter 0 changes, diff whitespace và 13 SQL checksum PASS. Không coi widget/host doubles là HTTP E2E hoặc fixture restore là full main restore.
+- Báo cáo và file đầy đủ: `AICOS-BE/docs/CASHIER_DASHBOARD_LOCAL_MIGRATION_REVIEW.md`, `AICOS-BE/docs/proposals/cashier-dashboard-local/README.md`, `REHEARSAL_RESULT.json`. Chỉ cập nhật Markdown trong Mobile; không restart services, apply/GRANT main, bật feature, deploy hoặc commit/push.
+
+## 2026-11-16 — Dashboard local trả 404 do image cũ và schema chưa có
+
+- Xác minh Gateway 200 nhưng logs Payments/Reporting trả 404 cho cashier-shifts/bills/collections. OpenAPI thật không có các route đó; các image đang chạy chưa chứa API Dashboard mới. Không phải lỗi kết nối điện thoại trong lượt này.
+- Audit metadata ba database Docker bằng transaction READ ONLY, pin container/cluster: còn thiếu 6 bảng Ordering, 8 bảng Payments và 1 bảng Reporting trong tập prerequisite đã kiểm tra; không chạy SQL thay đổi. Chi tiết API, migration history và điều kiện rollout ghi tại [CASHIER_HOME_DASHBOARD.md](CASHIER_HOME_DASHBOARD.md).
+- Chưa bật feature hoặc thay image vì schema/ACL cần duyệt trước. Không sửa business code, database, credentials, container hoặc commit/push. Không coi E2E trên stack test là đã triển khai local; không chạy lại Dart tests cho thay đổi Markdown.
+
+## 2026-11-16 — Khôi phục kết nối Backend qua điện thoại USB
+
+- Lần kiểm tra hiện tại: Docker/stack main đang chạy, Gateway `http://127.0.0.1:8081/health/live` HTTP 200; điện thoại `506e58f8` authorized nhưng ADB reverse trống. Không phải bằng chứng Backend chưa được khởi động trong lần lỗi này; chưa xác định thao tác làm mất mapping.
+- Chạy runner hiện có `scripts/run-local.ps1 -DeviceId 506e58f8 -PrepareOnly -WaitSeconds 0`: Gateway/Identity PASS, thiết lập `tcp:8081 → tcp:8081`, HTTP từ Android thật PASS. Không cài lại app, không đăng nhập, không restart/recreate container hoặc thay đổi dữ liệu/schema/feature flags.
+- Khi chạy từ terminal, dùng `scripts/run-local.ps1 -DeviceId 506e58f8` để có watcher khôi phục mapping trong phiên Flutter; `flutter run` trực tiếp không kích hoạt watcher. Chưa chứng nhận thao tác đăng nhập/thanh toán trong UI của phiên app đang mở.
+- Kiểm tra cuối `scripts/check-local.ps1`: Gateway/Identity Ready, mapping PASS, Android HTTP 200. Formatter cấu hình 0 thay đổi, Flutter analyzer 0 issues, 13 test đăng nhập/chi nhánh PASS (HTTP doubles; không phải đăng nhập thật trên điện thoại). Diff whitespace PASS; không commit/push.
+
 ## 2026-11-15 — Chốt Cash Precheck và kiểm tra điều kiện chạy local
 
 - Người dùng cho phép commit phần Precheck đã hoàn tất và chuẩn bị checkout Backend sạch; không push. Giữ riêng phần V2 và ghi chú Barista local đang dở.

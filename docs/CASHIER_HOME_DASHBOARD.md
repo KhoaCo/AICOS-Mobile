@@ -1,5 +1,32 @@
 # Cashier Home Dashboard — 15/11/2026
 
+Gói triển khai local đã được chuẩn bị ngày 16/11: `AICOS-BE/docs/CASHIER_DASHBOARD_LOCAL_MIGRATION_REVIEW.md` và `docs/proposals/cashier-dashboard-local/README.md` trong Backend. Rehearsal SQL/ACL/backup dữ liệu mẫu/restore/rollback trên PostgreSQL riêng **16 nhóm PASS**, nhưng chưa backup/restore full main, apply schema/GRANT hoặc rollout image/flags. Dashboard local chưa được bật chỉ bằng kết quả test này.
+
+## Kiểm tra Backend local ngày 16/11/2026
+
+Thông báo “Backend chưa cung cấp hoặc chưa bật tính năng này” hiện có bằng chứng **API chưa có trong image đang chạy**, không phải lỗi đường kết nối USB:
+
+| Phần Dashboard | API qua Gateway | Kết quả thực tế |
+| --- | --- | --- |
+| Ca thu ngân | GET `/api/v1/payments/cashier-shifts` | Log Payments trả 404; OpenAPI image hiện tại không có route |
+| Bill cần xử lý | GET `/api/v1/payments/bills?sessionId=...` | Log Payments trả 404; OpenAPI image hiện tại không có route |
+| Tổng thu Cash/QR | GET `/api/v1/reporting/collections` | Log Reporting trả 404; OpenAPI image hiện tại không có route |
+
+Gateway `/health/live` vẫn 200. Payments đang dùng image `aicos-main/payment:local`, Reporting `aicos-main/reporting:local`, Ordering `aicos-main/order:session-guard-20261112`. Tên tag `local` không chứng minh binary đã được build lại từ source mới. Không thấy cấu hình bật SessionBilling/CashierShifts trong environment hoặc appsettings các image đã đọc.
+
+Audit trực tiếp bằng `BEGIN READ ONLY`, pin container `c014190eed2d`/cluster `7703616372368646182`:
+
+- `aicos_payment.payment` còn thiếu `session_bills`, `session_bill_orders`, `session_bill_attempts`, `session_bill_events`, `cashier_shifts`, `collection_outbox`, `bill_split_plans`, `bill_split_operations`.
+- `aicos_reporting.reporting` thiếu `collection_facts`.
+- `aicos_ordering.ordering` còn thiếu `kitchen_admission_outbox`, `kitchen_admission_reconcile_state`, `fulfillment_receipts`, `order_fulfillment_projection`, `session_checkouts`, `table_transfer_operations`.
+- Lịch sử tương ứng dừng ở Ordering `20261101173630_TableBillRequest`, Payments `20261021102642_ConstraintsAndIndexes`, Reporting `20261021151155_OrderFacts`. Đây là database Docker main mới, không phải PostgreSQL Windows `aicos_db`.
+
+Chưa thể chỉ bật cờ hoặc thay image mới: phải review SQL delta/prerequisites, backup/restore và ACL theo `AICOS-BE/docs/LOCAL_PRECHECK_DEPLOYMENT_READINESS.md` trước; kiểm tra lại các cột/FK/index khi chuẩn bị rollout. Các bảng V2 không thuộc gói bật Dashboard mặc định. Không tự bổ sung Bill PAID hoặc replay các payments cũ để tạo số liệu.
+
+Sau phê duyệt schema/quyền và rollout local riêng: cập nhật Backend phù hợp, giữ `MigrateOnStartup=false`, cấu hình Billing/collections keys an toàn, bật đúng tính năng rồi kiểm tra Dashboard bằng tài khoản Cashier hợp lệ. Kết quả E2E trong môi trường cô lập không thay thế bước triển khai này.
+
+Lượt này chỉ kiểm tra cấu hình, OpenAPI, log HTTP và metadata database READ ONLY; không đổi business code, cờ, schema, dữ liệu, credentials hoặc restart/recreate container. Không đăng nhập hay gọi API thanh toán. Không chạy lại Flutter tests cho thay đổi Markdown; lượt kiểm tra kết nối ngay trước đó có analyzer 0 issues và 13 test đăng nhập/chi nhánh PASS.
+
 Luồng Cash có bước precheck dùng chung trước form và hướng dẫn mở ca qua màn hiện có, không thay layout Dashboard. Xem [CASH_PRECHECK.md](CASH_PRECHECK.md) cho contract, revalidation và kết quả kiểm thử mới.
 
 ## Phạm vi
