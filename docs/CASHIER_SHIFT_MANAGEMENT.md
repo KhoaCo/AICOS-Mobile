@@ -58,3 +58,5 @@ Kết quả cuối: Flutter **326 PASS, 2 SKIP**, analyzer **0 issues**; Backend
 ## Kiểm chứng Dashboard mới — 15/11/2026
 
 Kết quả mới và phân biệt test doubles/HTTP thật được ghi trong [CASHIER_DASHBOARD_E2E_VALIDATION.md](CASHIER_DASHBOARD_E2E_VALIDATION.md). Backend thêm cờ yêu cầu ca OPEN mặc định OFF, không đổi schema hoặc endpoint. Mobile dịch hai mã `cashier.open_shift_required`/`cashier.shift_unavailable`. Không cộng QR vào két, không đổi ca đã đóng hoặc quyết định refund/Manager policy. Các số liệu ở phần kết quả cũ phía trên được giữ như lịch sử, không phải kết quả mới nhất.
+
+Lượt tiếp theo đã thực hiện mở/kết ca qua chính form Flutter, Cash, PostgreSQL stale-version 409, retry và reload lịch sử: **53 nhóm PASS, 3 BLOCKED**, Flutter **347 PASS, 6 SKIP**, analyzer **0 issues**. Xem [CASHIER_SHIFT_UI_E2E.md](CASHIER_SHIFT_UI_E2E.md). Không thay code nghiệp vụ hoặc bật feature vận hành.

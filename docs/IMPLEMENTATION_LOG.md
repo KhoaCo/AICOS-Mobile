@@ -1,5 +1,12 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-15 — Mở/kết ca bằng UI qua Backend thật
+
+- Thêm `test/cashier_shift_live_stack_test.dart`: hai probe OPEN/CLOSE dùng Identity/Gateway HTTP thật, kiểm tra nút xác nhận, chưa mutation trước checkbox, đúng actor/branch, một ca OPEN, kiểm đếm/ghi chú và reload lịch sử.
+- Runner Backend dùng UI mở ca trước Cash test, kiểm tra PostgreSQL stale version 409, rồi dùng UI kết ca/retry không đổi số liệu đã chốt. Không thêm/sửa API, schema hoặc code nghiệp vụ.
+- Dùng worktree từ `27ab924`, giữ riêng V2/Barista local. Không chạm DB vận hành. Báo cáo hiện trạng và phân biệt test SKIP/hạ tầng tại `docs/CASHIER_SHIFT_UI_E2E.md`.
+- Formatter PASS; analyzer 0 issues; regression Flutter 347 PASS, 6 SKIP. E2E cuối **53 nhóm PASS, 3 BLOCKED, 0 FAIL**, exit 0, cluster `7708345966499213353`; OPEN/CLOSE UI và PostgreSQL stale version 409 PASS. Cash 210.000đ + QR 70.000đ = 280.000đ/6 receipt khớp ba nguồn. Container có trước không đổi; stack test cuối đã dọn. Các lượt Engine tắt hoặc probe animation bị lỗi không tính PASS; sửa clock của test, không đổi luồng ứng dụng.
+
 ## 2026-11-15 — Cashier Dashboard full-stack validation
 
 - Thêm `test/cashier_dashboard_live_stack_test.dart`: Identity/Gateway HTTP thật, Home/Overview/ca/navigation, 360/393/430px, no-shift/OPEN/CLOSED, khoảng ngày UTC+7, Reporting offline/recovery và xóa dữ liệu controller sau đổi actor. Không dùng Demo/MockClient để báo API thành công.
