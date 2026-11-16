@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Gate B đồng bộ hai khoản Cash lịch sử PASS
+
+- Người dùng duyệt riêng đúng hai nguồn Cash **258.000đ** theo fingerprint plan. Preflight đầu dừng vì toàn bộ 13 container đã stopped (exit 0, không OOM, khoảng 19:44); không có ghi tài chính trong lần dừng đó. Chỉ bật lại PostgreSQL/Redis/Reporting/Payments hiện có, giữ ID/image/config, chín container còn lại vẫn dừng.
+- Preflight mới xác nhận đúng cluster Docker 7703616372368646182, role/key/flags/quyền, bằng chứng tiền và trạng thái phiên gốc, không writer. Backup mới riêng Payment/Reporting theo cửa sổ không ghi và fingerprint trước/sau; restore scratch **5/5 PASS**. Không áp dụng schema, GRANT hoặc restore vào nguồn.
+- Chạy đúng một one-shot đã kiểm thử: **2 collection_outbox, 2 Reporting facts, 2 ACK**, tổng **258.000đ** (208.000đ + 50.000đ). Giữ original Payment/OrderId, cashier/reference/PaidAtUtc tới vi giây; Recovered=true, ShiftId=null. Không thu lại tiền, tạo Payment/Bill/Order/ca mới hoặc đóng/mở lại phiên.
+- Toàn bộ bảng ngoài hai ledger, schema/ACL/history và role metadata khớp baseline; trạng thái container khớp sau bước dependency start. Dispatcher OFF được theo dõi thêm 12 giây, không có record/ca phát sinh thêm. Không tự retry/rollback hoặc chạy lại main chỉ để chứng minh idempotency.
+- Backend báo cáo docs/CASHIER_COLLECTION_RECOVERY_EXECUTION.md cùng execution/restore/dependencies JSON. Bộ 19 nhóm PostgreSQL/HTTP và 18 regression in-memory thuộc bước chuẩn bị trước, không tính thành test chạy mới hoặc E2E Mobile ở Gate B.
+- Gateway/Identity/Menu/Table/Ordering/Kitchen/Workforce/Customer/AI vẫn dừng nên Mobile chưa dùng được toàn luồng. SessionBilling và các worker khác OFF, phiên legacy OPEN chưa chuyển đổi; hai khoản cũ giữ ngày 04/11 và 06/11, không cộng vào hôm nay.
+- Mobile chỉ cập nhật Markdown, không đổi UI/Dart hoặc chạy Flutter suite. Không đọc/rotate secrets mới, không sửa PostgreSQL Windows, không deploy feature khác; giữ riêng source V2 đang dở.
+
 ## 2026-11-16 — Chuẩn bị one-shot Cash recovery Gate B
 
 - Backend thêm ApprovedCollectionRecovery/CollectionRecoveryProbe trong test StackTools, hai dòng phân luồng mode và runner test scratch. Không sửa source service, API công khai, EF migration hoặc image/container vận hành. Không viết Backend trong Mobile.
