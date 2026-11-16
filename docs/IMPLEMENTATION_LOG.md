@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Gate A cấu hình CashierShifts PASS
+
+- Người dùng duyệt tạo key Collections riêng và chỉ recreate Payments/Reporting. Preflight đúng Docker cluster 7703616372368646182, image đã kiểm thử, không thấy writer/request nghiệp vụ gần đây; không kết nối PostgreSQL Windows.
+- Key random 32 byte lưu current-user DPAPI và backup config hai container được mã hóa ngoài Git, ACL current user/SYSTEM; roundtrip PASS. Key chỉ truyền qua env tiến trình/container, không ghi plaintext vào source/file/log. Không đổi DB credentials, JWT hoặc key Payment hiện có.
+- Reporting rồi Payments đều **PASS** health live/ready, Swagger, Gateway metadata và 401/401 khi thiếu/sai token. Giữ nguyên image ID; chỉ thay flag CashierShifts Enabled và thêm MachineKey như đã duyệt. Các container khác, schema/data/ACL/history và role flags giữ nguyên.
+- CashierShifts **ON** cho hai service, dispatcher **OFF**, RequireOpenForCash=false. Theo dõi thêm 12 giây: outbox/Reporting facts/ca vẫn **0**, hai nguồn Cash lịch sử giữ nguyên **258.000đ**. Không thu tiền, mở ca, tạo JWT hoặc ghi historical recovery.
+- SessionBilling, expiry/recovery/print và feature khác tiếp tục OFF. Chưa kiểm thử đọc dữ liệu bằng token hợp lệ hoặc E2E Mobile; vùng Bill phiên có thể vẫn chưa khả dụng. Không xem 401 hoặc dữ liệu rỗng là Dashboard E2E PASS.
+- Backend báo cáo docs/CASHIER_DASHBOARD_GATE_A_EXECUTION.md và docs/CASHIER_DASHBOARD_GATE_A_RESULT.json. Tiếp theo chuẩn bị/test cô lập one-shot recovery, rồi cần duyệt Gate B riêng trước ghi đối soát. Mobile chỉ cập nhật Markdown, không đổi Dart/UI hoặc chạy lại Flutter suite; V2 đang dở giữ riêng.
+
 ## 2026-11-16 — Preview đối soát Dashboard, chưa activation tài chính
 
 - Audit tiếp CollectionDispatcher/CashierLedger/Reporting/SessionBill guards; truy vấn READ ONLY đúng Docker cluster 7703616372368646182, không thay đổi database, credentials, container hoặc flags.
