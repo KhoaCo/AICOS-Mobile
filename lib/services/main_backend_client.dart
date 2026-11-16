@@ -128,6 +128,10 @@ class MainBackendClient {
     'account.temporarily_locked' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
     'auth.email_not_verified' => 'Tài khoản chưa xác minh email.',
     'tenant.pending_approval' => 'Thương hiệu đang chờ phê duyệt.',
+    'tenant.awaiting_payment' =>
+      'Thương hiệu đang chờ xác nhận thanh toán gói dịch vụ. Vui lòng liên hệ quản trị viên.',
+    'tenant.deleted' =>
+      'Thương hiệu đã ngừng hoạt động trên hệ thống. Vui lòng liên hệ quản trị viên.',
     'tenant.suspended' ||
     'branch.suspended' => 'Thương hiệu hoặc chi nhánh đang tạm ngưng.',
     'payment.already_paid' =>

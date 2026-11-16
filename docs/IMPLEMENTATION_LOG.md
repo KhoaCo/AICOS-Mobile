@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Dashboard tương thích Backend main mới
+
+- Ghép Backend `origin/main` vào nhánh review riêng, giữ nguyên source V2 đang dở. Fixture HTTP E2E xác nhận thương hiệu chờ thanh toán gói không được đăng nhập, sau đó kích hoạt bằng API thật với dữ liệu test cô lập.
+- Mobile hiển thị thông báo tiếng Việt cho `tenant.awaiting_payment` và `tenant.deleted`, giữ trạng thái chưa đăng nhập. Sửa test fixture dùng đúng trường `errorCode`; không đổi UI Dashboard.
+- Kiểm tra: Flutter **362 PASS, 7 SKIP**, analyzer **0 issues**, formatter 2 file không đổi; Identity/Dashboard targeted **25 PASS**. Backend regression **850 PASS, 51 SKIP**; full-stack Dashboard có enforcement **54 nhóm PASS, 3 BLOCKED**, PostgreSQL/Redis/Gateway thật và Flutter HTTP trên 360/393/430px. QR chỉ dùng provider Mock, không phải ngân hàng production.
+- Tiền xác nhận cuối: Cash **210.000đ**, QR theo chi nhánh **70.000đ**, tổng **280.000đ** khớp ledger/Reporting/Dashboard. Không đưa QR vào két Cash. Blocker: chính sách net sales/refund, Identity cấp đa role thực tế và số lượng Bill toàn chi nhánh.
+- Backend có thêm proposal riêng cho 5 migration upstream; không áp dụng lên database vận hành. Full restore cũ chỉ bao phủ 4 DB; Identity/Workforce cần backup/restore riêng trước rollout. Backend local vẫn stopped, chưa triển khai image/schema/features mới.
+- Chi tiết Backend: `docs/DASHBOARD_MAIN_SYNC_RESULT.md`, `docs/proposals/cashier-dashboard-upstream/README.md`. Không trộn source Item Transfer V2 vào commit Dashboard.
+
 ## 2026-11-16 — Commit/push và backup/restore full
 
 - Đã push Mobile main `945a467`; Backend review branch `be/cashier-dashboard-migration-review`: `3f57e79` gói SQL chuẩn bị và `98c2783` kiểm chứng backup full. Không merge/force-push Backend main; source V2/runtime chưa hoàn tất vẫn ngoài commit.

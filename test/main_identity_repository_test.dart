@@ -50,6 +50,34 @@ MainIdentityRepository repository(MockClient client) => MainIdentityRepository(
 );
 
 void main() {
+  for (final entry in {
+    'tenant.awaiting_payment': 'chờ xác nhận thanh toán gói dịch vụ',
+    'tenant.deleted': 'đã ngừng hoạt động',
+  }.entries) {
+    test('main tenant restriction ${entry.key} stays signed out', () async {
+      final repo = repository(
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({'errorCode': entry.key}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+      await expectLater(
+        repo.login('cashier', 'secret'),
+        throwsA(
+          isA<MainBackendException>().having(
+            (error) => error.message,
+            'Vietnamese tenant restriction',
+            contains(entry.value),
+          ),
+        ),
+      );
+      expect(repo.user, isNull);
+    });
+  }
+
   test(
     'changed server role requires reauthentication instead of reusing old JWT claims',
     () async {
