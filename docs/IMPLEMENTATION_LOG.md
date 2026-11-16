@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Hoàn tất migration bổ sung và Backend smoke feature OFF
+
+- Người dùng duyệt riêng ba SQL Menu/Customer/GRANT sau preflight. Backup mới tám DB và restore cô lập **11/11 PASS**, **22 checksum PASS**, đúng cluster Docker 7703616372368646182, không có writers; PostgreSQL Windows không kết nối/thay đổi.
+- **3/3 SQL COMMIT và xác minh PASS**: Menu mở rộng image_url; Customer thêm member_orders cùng bốn cột voucher, **backfill 0 dòng**; role Customer chỉ có SELECT/INSERT và UPDATE ba cột cancellation/audit trên bảng mới. Dữ liệu cũ, role flags, owner và cấu trúc cũ giữ nguyên. Không chạy lại SQL hoặc rollback.
+- Verifier ban đầu dừng sau GRANT do ACL schema NULL được PostgreSQL materialize thành đúng ACL mặc định của owner. Đã chẩn đoán và xác minh lại toàn bộ READ ONLY; quyền hiệu lực không vượt phạm vi được duyệt. Ghi rõ lần dừng này trong báo cáo, không xem SQL thất bại hoặc tự replay.
+- Tiếp tục gate runtime đã duyệt: **11/11 ứng dụng PASS**, PostgreSQL/Redis hiện có healthy, không recreate; Gateway metadata/DNS/TCP tới mười downstream PASS; chín protected GET routes đều 401 khi thiếu/sai token. Schema/ACL/data/history mười DB không đổi trong smoke, không tạo tài khoản/JWT hoặc gọi API ghi dữ liệu.
+- Feature/worker tài chính, expiry, recovery, print và migration/seed giữ OFF. **Dashboard nghiệp vụ chưa bật**, hai khoản thu lịch sử và machine keys tài chính vẫn cần gate activation riêng. Không tuyên bố Mobile thanh toán/E2E hoặc production-ready từ runtime smoke.
+- Báo cáo Backend: docs/RUNTIME_COMPATIBILITY_EXECUTION.md và docs/CASHIER_DASHBOARD_RUNTIME_SMOKE_EXECUTION.md cùng JSON bằng chứng. Mobile chỉ cập nhật Markdown; không đổi Dart/UI hoặc chạy lại Flutter/business regression; giữ riêng V2 đang dở.
+
 ## 2026-11-16 — Runtime smoke được duyệt, dừng trước ứng dụng do thiếu schema
 
 - Đã bật đúng PostgreSQL/Redis hiện có, không recreate; health và Redis AUTH PING PASS. **0/11 ứng dụng được khởi động/thay thế** vì preflight phát hiện Menu image_url còn varchar(1000), model cần varchar(400000), và Customer thiếu member_orders cùng bốn cột voucher.
