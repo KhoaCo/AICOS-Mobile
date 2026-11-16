@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Chuẩn bị quyền Dashboard sau migration
+
+- Audit Backend READ ONLY xác nhận history mới, CONNECT/USAGE và role flags của Ordering/Kitchen/Payments/Reporting; Identity/Workforce đã có quyền bảng bao phủ các cột upstream. Không chạy GRANT/REVOKE hoặc đổi mật khẩu trên Docker local; PostgreSQL bật để audit rồi dừng, các container khác giữ nguyên.
+- Proposal Payments mới chỉ bổ sung RefundToBankAccount vào history guard, giữ nguyên toàn bộ GRANT body; 16 checksum SQL cũ không đổi, thêm 1 checksum proposal mới. Đề xuất chỉ chạy 3 file cần thiết cho Ordering/Payments/Reporting; Kitchen đã đủ quyền nên bỏ qua.
+- PostgreSQL cô lập với 4 role LOGIN thật, không sở hữu bảng: **26 nhóm PASS, 1 N/A**, kiểm tra guard sai đích/history/approval, quyền SELECT/INSERT trên 15 bảng mới, UPDATE từng cột, chặn immutable/DELETE/TRUNCATE/DDL/history write và cross-database CONNECT; chạy lại GRANT idempotent. INSERT/UPDATE dùng `WHERE false` để kiểm chứng quyền, không coi là business E2E. Kitchen không có bảng mới nên nhóm đó N/A.
+- Backend bổ sung exporter offline và runner test; build/export, Node syntax, checksum và diff whitespace PASS. Hai lượt phát triển runner lỗi readiness/FATAL formatting được sửa, không tính thành PASS; chỉ kết quả cuối được báo cáo. Không sửa Dart/UI hoặc chạy lại Flutter/business regression trong task này.
+- Báo cáo: Backend `docs/CASHIER_DASHBOARD_PERMISSIONS_REVIEW.md`, `docs/CASHIER_DASHBOARD_PERMISSIONS_AUDIT.json`, `docs/CASHIER_DASHBOARD_PERMISSIONS_TEST_RESULT.json` và `docs/proposals/cashier-dashboard-permissions/`. Chưa áp dụng quyền hoặc bật Backend/Dashboard. Ownership/quyền rộng trên bảng cũ được giữ nguyên, chưa phải hardening toàn hệ thống.
+
 ## 2026-11-16 — Áp dụng riêng bảy SQL migration Docker local
 
 - Người dùng duyệt bước migration-only. Đã chạy tuần tự 4 expand Dashboard và 3 proposal upstream trên cluster Docker `7703616372368646182`; **7/7 stage PASS**, exit 0/COMMIT, không thay đổi PostgreSQL Windows. Trước chạy: backup sáu DB mới, restore 9/9, ACL backup, 16 checksum SQL, đầy đủ history và fingerprints đều PASS.

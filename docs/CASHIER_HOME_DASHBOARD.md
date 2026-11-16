@@ -1,6 +1,6 @@
 # Cashier Home Dashboard — 15/11/2026
 
-Trạng thái 16/11: **7/7 file SQL migration đã COMMIT và xác minh PASS trên Docker local**; sáu DB tăng từ 49 lên 64 bảng, 626 lên 807 cột, dữ liệu cũ giữ nguyên, Identity UPDATE 0. Backup/restore sáu DB trước chạy **9/9 PASS**. Chưa GRANT hoặc rollout image/flags; Backend local đang stopped nên Dashboard chưa hoạt động trên đó. Bước tiếp cần cập nhật/kiểm thử guard GRANT Payments cho history mới và duyệt cấp quyền riêng. Xem `AICOS-BE/docs/CASHIER_DASHBOARD_SEVEN_SQL_EXECUTION.md`. Các kết quả trước đó: full-stack Dashboard/enforcement **54 nhóm PASS, 3 BLOCKED**, Flutter **362 PASS, 7 SKIP**, analyzer **0 issues**; không phải lượt test mới trong bước triển khai SQL này.
+Trạng thái 16/11: **7/7 file SQL migration đã COMMIT và xác minh PASS trên Docker local**; sáu DB tăng từ 49 lên 64 bảng, 626 lên 807 cột, dữ liệu cũ giữ nguyên, Identity UPDATE 0. Backup/restore trước chạy **9/9 PASS**. Proposal quyền đã cập nhật/kiểm thử PostgreSQL cô lập **26 PASS, 1 N/A**; chỉ cần duyệt 3 file GRANT Ordering/Payments/Reporting, Kitchen đã đủ quyền. **Chưa GRANT hoặc rollout image/flags; Backend local đang stopped nên Dashboard chưa hoạt động trên đó.** Xem Backend `docs/CASHIER_DASHBOARD_PERMISSIONS_REVIEW.md` và `docs/CASHIER_DASHBOARD_SEVEN_SQL_EXECUTION.md`. Các kết quả trước đó: full-stack Dashboard/enforcement **54 nhóm PASS, 3 BLOCKED**, Flutter **362 PASS, 7 SKIP**, analyzer **0 issues**; không phải lượt business test mới của bước kiểm tra quyền này.
 
 ## Kiểm tra Backend local ngày 16/11/2026
 
