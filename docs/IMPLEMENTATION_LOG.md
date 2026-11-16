@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Chuẩn bị runtime Backend sau migration/GRANT
+
+- Backend bổ sung `BackgroundJobs:ExpiryEnabled` cho ba worker hết hạn Order/phiên/Payment, **mặc định true giữ behavior cũ**; smoke đặt false để không tự sửa dữ liệu. Không đổi API/DTO, schema, cách tính tiền hoặc UI. Sáu host test mới PASS; full Backend **856 PASS, 51 SKIP, 0 FAIL**. Lượt test đầu dùng điều kiện đăng ký service có 2 FAIL do thời điểm nạp config của factory; implementation cuối kiểm tra ở ExecuteAsync và đã PASS toàn bộ.
+- Thêm overlay `docker-compose.dashboard-smoke.yml`, chưa áp dụng: migration/seed/expiry/financial/recovery/print workers và feature flags OFF. **11/11 image candidate build PASS**, tag/label source pin `396b7e8596bb1d993272d6fe7c0620b6c62db7c4`, không đổi image/tag `:local` hoặc container đang có.
+- Credentials hiện tại của **9 service đăng nhập PostgreSQL thật READ ONLY PASS**, đúng database/schema. JWT/Payment encryption key/DB/Redis config được giữ nguyên, không đổi mật khẩu. AI vẫn placeholder; Redis live auth/Docker DNS/HTTP smoke chưa chạy vì Backend chưa được bật.
+- Backup config/credentials của 13 container bằng DPAPI ngoài Git, ACL Windows riêng; roundtrip PASS, không lưu plaintext. Audit thấy **2 khoản thu cũ chưa có collection**; các machine key tài chính chưa cấu hình. Chưa bật dispatcher hoặc tự tạo receipt/đối soát.
+- Báo cáo Backend: `docs/CASHIER_DASHBOARD_RUNTIME_READINESS.md`, `docs/CASHIER_DASHBOARD_RUNTIME_READINESS_RESULT.json`, `docs/CASHIER_DASHBOARD_CANDIDATE_IMAGES.json`. Bước kế tiếp cần duyệt runtime smoke với feature OFF; không tự coi đó là duyệt bật Dashboard/tài chính. Gateway candidate dự kiến loopback 8081, khác binding cũ 0.0.0.0; chưa áp dụng.
+- Mobile chỉ cập nhật Markdown, không đổi Dart/UI hoặc chạy lại Flutter tests; các kết quả Flutter/E2E trước đó là checkpoint cũ. Mọi container local còn stopped, source V2 đang dở giữ riêng.
+
 ## 2026-11-16 — Áp dụng riêng ba GRANT Dashboard trên Docker local
 
 - Người dùng duyệt Ordering/Payments/Reporting; **3/3 file GRANT COMMIT và xác minh PASS** trên cluster `7703616372368646182`. Dùng proposal Payments mới, không chạy file cũ; Kitchen đã đủ quyền nên bỏ qua. 17 checksum SQL giữ nguyên, không đổi credentials/ownership/feature flags hoặc chạy migration.
