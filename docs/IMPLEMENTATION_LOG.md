@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Chuẩn bị phần tiếp theo khi chờ gate runtime
+
+- Gate khởi động/thay container runtime đang chờ xác nhận riêng; lượt này không bật PostgreSQL/Redis/app, không đổi flags, secrets hoặc dữ liệu.
+- Đối chiếu contract Payments/Reporting/Mobile, lập Backend `docs/CASHIER_DASHBOARD_ACTIVATION_PLAN.md`: tái sử dụng API/ledger/outbox hiện có, không cần endpoint hoặc migration mới cho phần này.
+- Ghi rõ `CashierShifts:Enabled` vừa mở API đọc vừa ảnh hưởng capture trong payment; dispatcher có thể tạo collection lịch sử trước khi kiểm tra key gửi Reporting. Do đó không xem việc bật flag là thay đổi chỉ đọc hoặc tự bật dispatcher khi thiếu key.
+- Phương án giữ recovered Cash ngoài ca mới, QR theo chi nhánh, metric confirmed collections khác net sales; cần preview hai record lịch sử và duyệt riêng trước ghi. Không sửa Bill/Payment business code, không tự tạo machine keys hoặc gán tiền cũ vào ca mới.
+- Chỉ thay Markdown; không chạy lại Flutter/Backend tests hoặc dùng kết quả cũ như test mới. Sau smoke, tiếp tục các phần độc lập theo kế hoạch, giữ các gate tài chính đã chốt.
+
 ## 2026-11-16 — Chuẩn bị runtime Backend sau migration/GRANT
 
 - Backend bổ sung `BackgroundJobs:ExpiryEnabled` cho ba worker hết hạn Order/phiên/Payment, **mặc định true giữ behavior cũ**; smoke đặt false để không tự sửa dữ liệu. Không đổi API/DTO, schema, cách tính tiền hoặc UI. Sáu host test mới PASS; full Backend **856 PASS, 51 SKIP, 0 FAIL**. Lượt test đầu dùng điều kiện đăng ký service có 2 FAIL do thời điểm nạp config của factory; implementation cuối kiểm tra ở ExecuteAsync và đã PASS toàn bộ.
