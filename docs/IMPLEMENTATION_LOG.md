@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Preview đối soát Dashboard, chưa activation tài chính
+
+- Audit tiếp CollectionDispatcher/CashierLedger/Reporting/SessionBill guards; truy vấn READ ONLY đúng Docker cluster 7703616372368646182, không thay đổi database, credentials, container hoặc flags.
+- Hai khoản Cash thiếu collection tổng **258.000đ** (208.000đ + 50.000đ), số tiền khớp Order và scope thu ngân. Một record thuộc phiên legacy OPEN có ba Order, record còn lại thuộc phiên CLOSED; chưa có Session Bill tương ứng. Chi tiết IDs lưu private ngoài Git, tài liệu công khai chỉ dùng alias.
+- Đề xuất giữ original Payment ID/OrderId/PaidAtUtc, Recovered=true, ShiftId=null; không tạo Bill giả, thu lại tiền, đóng/mở lại phiên hoặc đưa tiền cũ vào ca mới. Các khoản có ngày thanh toán 04/11 và 06/11, không đổi thành thu hôm nay để làm Dashboard có dữ liệu.
+- Backend cập nhật docs/CASHIER_DASHBOARD_ACTIVATION_PLAN.md và thêm docs/CASHIER_DASHBOARD_ACTIVATION_REVIEW.md, docs/CASHIER_DASHBOARD_ACTIVATION_PREVIEW.json. Tách gate cấu hình key/enable API với gate ghi historical recovery; worker scan rộng chưa có one-shot allowlist nên chưa được phép tự bật.
+- Regression mới CashierShiftTests/CashPrecheckTests **18 PASS, 0 FAIL, 0 SKIP**, HTTP harness/in-memory và test doubles, không phải PostgreSQL/Redis E2E. Không chạy Flutter analyzer/test vì chỉ sửa Markdown, không đổi Dart/UI; giữ nguyên source V2 đang dở.
+- Chưa tạo machine key hoặc bật feature/dispatcher. Gate A cấu hình riêng Payments/Reporting đang chờ người dùng duyệt; SessionBilling, expiry/recovery/print và các feature khác vẫn OFF. Chưa tuyên bố Dashboard nghiệp vụ đã hoàn thành.
+
 ## 2026-11-16 — Hoàn tất migration bổ sung và Backend smoke feature OFF
 
 - Người dùng duyệt riêng ba SQL Menu/Customer/GRANT sau preflight. Backup mới tám DB và restore cô lập **11/11 PASS**, **22 checksum PASS**, đúng cluster Docker 7703616372368646182, không có writers; PostgreSQL Windows không kết nối/thay đổi.
