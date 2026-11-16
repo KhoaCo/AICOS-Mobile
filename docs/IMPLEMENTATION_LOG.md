@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Áp dụng riêng bảy SQL migration Docker local
+
+- Người dùng duyệt bước migration-only. Đã chạy tuần tự 4 expand Dashboard và 3 proposal upstream trên cluster Docker `7703616372368646182`; **7/7 stage PASS**, exit 0/COMMIT, không thay đổi PostgreSQL Windows. Trước chạy: backup sáu DB mới, restore 9/9, ACL backup, 16 checksum SQL, đầy đủ history và fingerprints đều PASS.
+- Tổng sáu DB: **49 → 64 bảng, 626 → 807 cột**, thêm 15 migration IDs. Dữ liệu/cột cũ và history cũ giữ nguyên; 15 bảng nghiệp vụ mới rỗng; Identity UPDATE đúng **0 dòng**. Sau từng stage đã xác minh metadata EF và constraint validated.
+- Một lần preflight dừng trước SQL do runner so sánh ID container ngắn/đầy đủ; đã sửa phép so sánh, xác nhận 0 stage/commit và chạy lại toàn bộ guard. Không stage SQL nào thất bại, không rollback tự động.
+- PostgreSQL bật cho maintenance rồi dừng; các container khác giữ nguyên. **Chưa GRANT, đổi image, bật tính năng hoặc chạy API nghiệp vụ trên local**. GRANT Payments cũ phải cập nhật guard để nhận migration RefundToBankAccount rồi kiểm thử/duyệt riêng.
+- Báo cáo Backend: `docs/CASHIER_DASHBOARD_SEVEN_SQL_EXECUTION.md` và `.json` tương ứng. Mobile không đổi Dart/UI; không chạy lại business regression cho task thao tác SQL/tài liệu. Các count test ở mục trước không phải lượt kiểm thử mới này.
+
 ## 2026-11-16 — Backup/restore đủ sáu database cho Dashboard
 
 - Theo yêu cầu tiếp tục, mở rộng helper Backend bằng `-IncludeUpstream` để backup thêm Identity/Workforce, giữ mặc định bốn DB. PostgreSQL local chỉ bật trong lúc backup READ ONLY rồi dừng lại; không khởi động ứng dụng Backend.
