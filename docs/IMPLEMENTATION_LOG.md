@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Runtime smoke được duyệt, dừng trước ứng dụng do thiếu schema
+
+- Đã bật đúng PostgreSQL/Redis hiện có, không recreate; health và Redis AUTH PING PASS. **0/11 ứng dụng được khởi động/thay thế** vì preflight phát hiện Menu image_url còn varchar(1000), model cần varchar(400000), và Customer thiếu member_orders cùng bốn cột voucher.
+- Backend tái sử dụng hai EF migration pending ProductPictureUpload/HuntVouchers, chuẩn bị SQL có guard và một GRANT Customer riêng; chưa áp dụng vào Docker main hoặc PostgreSQL Windows. Backfill Customer từ loyalty note hiện có 0 ứng viên, proposal bắt buộc giữ kết quả 0; không tự xóa dữ liệu hoặc chạy rollback.
+- Kiểm thử PostgreSQL tổng hợp cô lập **13 nhóm PASS**; backup tám database và restore vào cluster riêng **11 nhóm PASS**, fingerprints/schema/history khớp. Bổ sung Customer vào exporter model và mở rộng helper backup/restore; không sửa source ứng dụng, UI hoặc migration đã chốt.
+- Báo cáo Backend: docs/CASHIER_DASHBOARD_RUNTIME_SMOKE_EXECUTION.md, docs/proposals/runtime-compatibility/README.md và các JSON bằng chứng tương ứng. Cần duyệt riêng hai expand và GRANT trước khi tiếp tục gate smoke runtime đã được duyệt; không xin lại quyền khởi động trong cùng phạm vi.
+- Financial/recovery/expiry features/workers vẫn OFF; chưa đối soát hai khoản thu lịch sử, tạo JWT hoặc gọi API nghiệp vụ. Không chạy lại Flutter/business regression trong bước tooling/SQL proposal này; các count trước là checkpoint cũ. Giữ riêng code V2 đang dở.
+
 ## 2026-11-16 — Chuẩn bị phần tiếp theo khi chờ gate runtime
 
 - Gate khởi động/thay container runtime đang chờ xác nhận riêng; lượt này không bật PostgreSQL/Redis/app, không đổi flags, secrets hoặc dữ liệu.
