@@ -1,5 +1,14 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Áp dụng riêng ba GRANT Dashboard trên Docker local
+
+- Người dùng duyệt Ordering/Payments/Reporting; **3/3 file GRANT COMMIT và xác minh PASS** trên cluster `7703616372368646182`. Dùng proposal Payments mới, không chạy file cũ; Kitchen đã đủ quyền nên bỏ qua. 17 checksum SQL giữ nguyên, không đổi credentials/ownership/feature flags hoặc chạy migration.
+- Đã lưu raw ACL/schema/table/column/owner/grantor và fingerprints trước/sau trong thư mục private ngoài Git, ACL Windows current user/SYSTEM. Bổ sung đúng 46 ACL entries Ordering, 44 Payments, 2 Reporting; không xóa quyền cũ, thêm grant option hoặc cấp quyền ngoài allowlist.
+- **15 bảng mới** có SELECT/INSERT, **58 cột UPDATE** được kiểm tra; các cột bất biến trên bảng mới không thêm UPDATE, DELETE/TRUNCATE vẫn bị từ chối. SELECT thực tế dùng SET LOCAL ROLE; INSERT/UPDATE xác minh qua catalog, không ghi dữ liệu nghiệp vụ hoặc dùng mật khẩu service để đăng nhập trong bước này.
+- Cả sáu DB vẫn **64 bảng/807 cột**, dữ liệu/fingerprint/history/constraint/index/owner không đổi; ACL Kitchen/Identity/Workforce và role metadata giữ nguyên. PostgreSQL bật cho maintenance rồi dừng; các container khác không đổi, Backend/Dashboard chưa bật.
+- Lượt preflight đầu dừng trước GRANT do aclexplode không chấp nhận ACL array rỗng 0 chiều; đã tái hiện READ ONLY và sửa xử lý NULL, xác nhận 0 stage trước khi chạy lại đầy đủ guard. Không GRANT nào thất bại, không rollback/REVOKE tự động.
+- Báo cáo Backend: `docs/CASHIER_DASHBOARD_GRANTS_EXECUTION.md` và `docs/CASHIER_DASHBOARD_GRANTS_EXECUTION_RESULT.json`. Bước tiếp là kiểm tra cấu hình/image/credentials/workers và kế hoạch rollout riêng. Không sửa Dart/UI hoặc chạy lại business regression; các kết quả E2E ở mục trước là checkpoint cũ.
+
 ## 2026-11-16 — Chuẩn bị quyền Dashboard sau migration
 
 - Audit Backend READ ONLY xác nhận history mới, CONNECT/USAGE và role flags của Ordering/Kitchen/Payments/Reporting; Identity/Workforce đã có quyền bảng bao phủ các cột upstream. Không chạy GRANT/REVOKE hoặc đổi mật khẩu trên Docker local; PostgreSQL bật để audit rồi dừng, các container khác giữ nguyên.
