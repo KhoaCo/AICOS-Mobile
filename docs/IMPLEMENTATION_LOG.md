@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Chuẩn bị one-shot Cash recovery Gate B
+
+- Backend thêm ApprovedCollectionRecovery/CollectionRecoveryProbe trong test StackTools, hai dòng phân luồng mode và runner test scratch. Không sửa source service, API công khai, EF migration hoặc image/container vận hành. Không viết Backend trong Mobile.
+- One-shot bắt buộc duyệt ghi riêng, fingerprint plan, đúng cluster/DB/role, allowlist hai nguồn Cash tổng **258.000đ**, original Payment/OrderId/actor/reference/UTC timestamp. Recovered=true, BillId/ShiftId=null; từ chối source/refund/scope/payload thay đổi. Capture theo transaction có khóa, commit trước HTTP; chỉ ACK 200 đúng EventId mới đánh dấu Delivered.
+- PostgreSQL + receiver HTTP/Kestrel dùng production handler, role hạn chế và fixtures/keys riêng trong network internal/tmpfs, không host port: **19 nhóm PASS**. Bao gồm concurrent process, retry, crash sau commit, lost/wrong/202 ACK, machine auth, payload/source drift và quyền DELETE/UPDATE tiền bị cấm; bảo toàn vi giây. Scratch tự dọn đúng container/network có label, container vận hành không đổi.
+- Regression mới CashierShift/CashPrecheck **18 PASS, 0 FAIL, 0 SKIP**, HTTP harness/in-memory/test doubles. Không cộng lẫn nhóm PostgreSQL với test case, không gọi đây là Mobile/Gateway full-stack E2E. Redis N/A cho đường recovery PostgreSQL/HTTP này, không tuyên bố Redis recovery PASS.
+- Private proposed plan đã lưu ngoài Git từ preview cũ đã review, summary/hash ở Backend docs/CASHIER_COLLECTION_RECOVERY_PLAN.json; chỉ là kế hoạch, cần preflight mới và duyệt Gate B trước khi chạy. Không đọc/rotate key Gate A, không ghi collection thật, không tạo ca/khách hàng/JWT hoặc Bill giả.
+- Báo cáo Backend docs/CASHIER_COLLECTION_RECOVERY_READINESS.md và docs/CASHIER_COLLECTION_RECOVERY_TEST_RESULT.json. Gate A giữ nguyên CashierShifts ON, dispatcher OFF, SessionBilling/worker khác OFF. Phiên legacy OPEN chưa được chuyển đổi hoặc tự đóng.
+- Mobile chỉ cập nhật Markdown, không đổi UI/Dart hoặc chạy lại Flutter analyzer/test trong bước test tooling Backend này; source V2 đang dở giữ nguyên.
+
 ## 2026-11-16 — Gate A cấu hình CashierShifts PASS
 
 - Người dùng duyệt tạo key Collections riêng và chỉ recreate Payments/Reporting. Preflight đúng Docker cluster 7703616372368646182, image đã kiểm thử, không thấy writer/request nghiệp vụ gần đây; không kết nối PostgreSQL Windows.
