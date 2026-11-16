@@ -1,6 +1,6 @@
 # Cashier Home Dashboard — 15/11/2026
 
-Trạng thái 16/11: Backend đã ghép `main` mới trên nhánh review; full-stack Dashboard/enforcement **54 nhóm PASS, 3 BLOCKED**, Flutter **362 PASS, 7 SKIP**, analyzer **0 issues**. Full backup/restore bốn DB đã **7/7 PASS**; SQL upstream bổ sung đã kiểm chứng riêng **8 nhóm PASS**. Identity/Workforce vẫn cần backup/restore full riêng trước rollout. Chưa apply schema/GRANT hoặc rollout image/flags; Backend local đang stopped nên Dashboard chưa hoạt động trên đó. Xem `AICOS-BE/docs/DASHBOARD_MAIN_SYNC_RESULT.md` và `docs/proposals/cashier-dashboard-upstream/README.md` trong Backend.
+Trạng thái 16/11: Backend đã ghép `main` mới trên nhánh review; full-stack Dashboard/enforcement **54 nhóm PASS, 3 BLOCKED**, Flutter **362 PASS, 7 SKIP**, analyzer **0 issues**. Full backup/restore đủ sáu DB, bao gồm Identity/Workforce, đã **9/9 PASS**; SQL upstream bổ sung đã kiểm chứng riêng **8 nhóm PASS**. Chưa apply schema/GRANT hoặc rollout image/flags; Backend local đang stopped nên Dashboard chưa hoạt động trên đó. Xem `AICOS-BE/docs/CASHIER_DASHBOARD_SIX_DB_BACKUP_REVIEW.md`, `docs/DASHBOARD_MAIN_SYNC_RESULT.md` và `docs/proposals/cashier-dashboard-upstream/README.md` trong Backend.
 
 ## Kiểm tra Backend local ngày 16/11/2026
 

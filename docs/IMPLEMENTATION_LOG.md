@@ -1,5 +1,12 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Backup/restore đủ sáu database cho Dashboard
+
+- Theo yêu cầu tiếp tục, mở rộng helper Backend bằng `-IncludeUpstream` để backup thêm Identity/Workforce, giữ mặc định bốn DB. PostgreSQL local chỉ bật trong lúc backup READ ONLY rồi dừng lại; không khởi động ứng dụng Backend.
+- Backup thật đủ sáu DB lưu riêng ngoài Git, ACL chỉ current user/SYSTEM; restore trên PostgreSQL cô lập **9/9 nhóm PASS, 0 FAIL**, dữ liệu/fingerprint/cột/PK/FK/CHECK/index/history khớp. Kiểm tra manifest sai danh sách bị từ chối trước Docker PASS; parser PowerShell, PLAN và Node syntax PASS; **16 checksum SQL không đổi**.
+- Chưa apply SQL/GRANT hoặc bật Dashboard; các gate đó vẫn cần duyệt riêng. Báo cáo Backend: `docs/CASHIER_DASHBOARD_SIX_DB_BACKUP_REVIEW.md`, evidence `docs/CASHIER_DASHBOARD_SIX_DB_RESTORE_RESULT.json`. Restore dùng `--no-owner/--no-acl`, không thay cho kiểm tra quyền vận hành.
+- Không đổi Dart/UI; không chạy lại Flutter/Backend business suites cho thay đổi script backup và tài liệu. Các count regression ở mục trước là kết quả trước đó. Source V2 đang dở vẫn được giữ riêng.
+
 ## 2026-11-16 — Dashboard tương thích Backend main mới
 
 - Ghép Backend `origin/main` vào nhánh review riêng, giữ nguyên source V2 đang dở. Fixture HTTP E2E xác nhận thương hiệu chờ thanh toán gói không được đăng nhập, sau đó kích hoạt bằng API thật với dữ liệu test cô lập.
