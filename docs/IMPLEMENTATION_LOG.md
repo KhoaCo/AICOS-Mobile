@@ -1,5 +1,10 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Commit/push và backup/restore full
+
+- Đã push Mobile main `945a467`; Backend review branch `be/cashier-dashboard-migration-review`: `3f57e79` gói SQL chuẩn bị và `98c2783` kiểm chứng backup full. Không merge/force-push Backend main; source V2/runtime chưa hoàn tất vẫn ngoài commit.
+- Full restore cuối 7/7 nhóm PASS trên cluster test mới: bốn dump SHA256/size khớp, dữ liệu/fingerprint/schema/PK/FK/CHECK/index/history khớp. Backup private ngoài Git, không công bố dữ liệu hoặc credentials. Checker chuẩn hóa CHECK/index qua PostgreSQL TEMP tables, không bỏ qua constraints.
+- Chưa apply migration/GRANT hoặc bật feature. Kiểm tra runtime cuối: các container aicos-main đang stopped, exit 0; Gateway không truy cập được. Restore test không start/recreate main và không xác định được tác nhân đã dừng stack. Trạng thái Gateway 200 trong báo cáo backup là checkpoint trước đó, không phải trạng thái hiện tại.
 ## 2026-11-16 — Phạm vi commit/push Dashboard và tiếp tục backup
 
 - Người dùng yêu cầu commit/push phần đã kiểm chứng và duyệt backup/restore full, chưa migration. Mobile đưa tài liệu Dashboard/kết nối USB vào commit; source V2, ghi chú Barista local và thay đổi ngoài phạm vi giữ nguyên trong working tree.
