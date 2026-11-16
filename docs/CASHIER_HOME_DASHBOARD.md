@@ -1,6 +1,6 @@
 # Cashier Home Dashboard — 15/11/2026
 
-Trạng thái 16/11 mới nhất: **Gate B PASS**. Hai khoản Cash lịch sử **258.000đ** đã có đúng 2 outbox/2 Reporting facts/2 ACK, giữ nguồn tiền/ngày gốc/thu ngân và ShiftId=null; không thu lại tiền hoặc tạo Bill mới. Backup Payment/Reporting và restore scratch **5/5 PASS**, dữ liệu ngoài ledger giữ nguyên. CashierShifts ON, dispatcher OFF, SessionBilling/worker khác OFF. **Hiện chỉ PostgreSQL/Redis/Reporting/Payments healthy** sau khi phát hiện toàn stack đã dừng; chín container còn lại gồm Gateway vẫn dừng nên Mobile chưa sử dụng toàn luồng. Chưa chạy authenticated Mobile E2E, không cộng tiền cũ vào hôm nay. Tiếp theo khôi phục runtime còn lại và kiểm tra Dashboard có xác thực trong phạm vi được duyệt. Xem Backend docs/CASHIER_COLLECTION_RECOVERY_EXECUTION.md; các checkpoint test phía dưới là lịch sử.
+Trạng thái 16/11 mới nhất: **Backend runtime khôi phục đủ 13 container**, giữ ID/image/config, Gateway **http://127.0.0.1:8081** route/negative auth PASS. Bốn dependency Gate B không restart, dữ liệu chín DB không đổi; 2 receipt Cash lịch sử **258.000đ** vẫn đồng bộ đủ ACK, hôm nay 16/11 **0đ** là đúng theo ngày nguồn. CashierShifts ON, dispatcher OFF, SessionBilling/worker khác OFF. Người dùng chọn **chỉ kiểm tra Backend**, chưa có authenticated Dashboard/Mobile E2E hoặc đăng nhập/JWT mới; phần Bill phiên vẫn có thể chưa khả dụng. Xem Backend docs/CASHIER_DASHBOARD_RUNTIME_RESTORED.md. Các checkpoint test phía dưới thuộc các bước trước, không phải kết quả chạy mới.
 
 ## Kiểm tra Backend local ngày 16/11/2026
 

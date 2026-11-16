@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-16 — Khôi phục runtime Backend đầy đủ, giữ phạm vi Backend-only
+
+- Người dùng yêu cầu bật runtime còn lại, sau đó chọn chỉ kiểm tra Backend. Đã start chín container hiện có theo phụ thuộc, không recreate/đổi image/config; PostgreSQL/Redis/Payments/Reporting đang chạy giữ nguyên start time. **13 container running**, health runtime PASS, không restart.
+- Gateway **http://127.0.0.1:8081**: metadata mười downstream/public GET 200; chín protected GET trả 401 khi thiếu/sai token. Không tạo JWT/đăng nhập để ép dữ liệu 200, không gọi API ghi tiền hoặc mở ca.
+- Waiter ban đầu chọn sai cổng AI 8011, thực tế publish 5211; đã sửa script lấy mapping HostConfig, xác minh AI khỏe và chỉ tiếp tục Gateway, không đổi config hoặc restart service đã PASS. AI business vẫn placeholder, Gateway ready/Swagger N/A theo source.
+- Snapshot READ ONLY chín service DB/schema/ACL/history và role metadata khớp trước/sau mỗi startup; hai khoản lịch sử **2 outbox/2 facts/2 ACK, 258.000đ** giữ nguyên. Reporting role SELECT ngày 16/11 Việt Nam cho **0đ hôm nay**, đúng vì nguồn thu thuộc 04/11 và 06/11; không tạo dữ liệu giả cho Dashboard.
+- CashierShifts ON cho Payments/Reporting; dispatcher/RequireOpenForCash/SessionBilling và worker/feature khác đang OFF giữ nguyên. Phần Bill phiên vẫn có thể báo chưa bật; chưa xác minh Dashboard có token thật hoặc RBAC/branch bằng API nghiệp vụ.
+- Theo lựa chọn Backend-only, không chạy app/máy ảo/ADB reverse hay thay UI/Dart/test. Một test tùy chọn đang chuẩn bị đã được rút lại về đúng bản gốc; chỉ hủy shell formatter/test của lượt này, không dừng Dart process có sẵn. Không báo Flutter test/analyzer PASS khi chưa chạy; source V2 trước đó giữ nguyên.
+- Báo cáo Backend docs/CASHIER_DASHBOARD_RUNTIME_RESTORED.md và docs/CASHIER_DASHBOARD_RUNTIME_RESTORE_RESULT.json. Tiếp theo kiểm thử API Dashboard có tài khoản hợp lệ trong phạm vi được duyệt; không tự bật worker, thu tiền hoặc SessionBilling.
+
 ## 2026-11-16 — Gate B đồng bộ hai khoản Cash lịch sử PASS
 
 - Người dùng duyệt riêng đúng hai nguồn Cash **258.000đ** theo fingerprint plan. Preflight đầu dừng vì toàn bộ 13 container đã stopped (exit 0, không OOM, khoảng 19:44); không có ghi tài chính trong lần dừng đó. Chỉ bật lại PostgreSQL/Redis/Reporting/Payments hiện có, giữ ID/image/config, chín container còn lại vẫn dừng.
