@@ -31,14 +31,14 @@ void main() {
     'portable estimate retains rows, quantities and source prices without debt',
     () {
       final html = buildDocument().html;
-      expect(html, contains('<th>Số lượng</th>'));
+      expect(html, contains('<th>SL</th>'));
       expect(html, contains('90.000đ'));
       expect(html, contains('235.000đ'));
       expect(html, contains('Đường 50%'));
       expect(html, contains('Đường 70%'));
       expect(html, contains('Không ống hút'));
       expect(html, contains('Chưa có dữ liệu')); // Never invent tax/discount.
-      expect(html, contains('CHƯA XÁC MINH THANH TOÁN'));
+      expect(html, contains('PHIẾU TẠM TÍNH – CHƯA THANH TOÁN'));
       expect(html, isNot(contains('Còn phải thu')));
       expect(html, isNot(contains('205.000')));
       expect(html, isNot(contains('30.000')));

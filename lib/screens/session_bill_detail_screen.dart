@@ -8,12 +8,17 @@ import '../models/table_model.dart';
 import '../repositories/table_detail_repository.dart';
 import '../repositories/main_session_bill_repository.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
-import '../widgets/billing/session_bill_cash_dialog.dart';
+import '../widgets/billing/bill_page_header.dart';
+import '../repositories/customer_receipt_repository.dart';
+import '../services/session_estimate_document.dart';
+import 'bill_payment_screen.dart';
+import 'session_qr_payment_screen.dart';
 import '../widgets/billing/session_paid_invoice_preview.dart';
 import '../widgets/billing/session_bill_history_view.dart';
 import '../repositories/main_split_bill_repository.dart';
 import 'main_split_bill_screen.dart';
-import '../widgets/billing/payment_method_sheet.dart' show PaymentMethod;
+import '../widgets/billing/payment_method_sheet.dart'
+    show PaymentMethod, PaymentSelection;
 import '../widgets/billing/session_bill_action_bar.dart';
 import '../widgets/billing/session_bill_content.dart';
 import '../widgets/billing/session_bill_estimate_preview.dart';
@@ -37,6 +42,7 @@ class SessionBillDetailScreen extends StatefulWidget {
     this.branchName,
     this.staffName,
     this.payments,
+    this.splitBillEnabled = false,
     super.key,
   });
   final TableDetailRepository repository;
@@ -49,6 +55,7 @@ class SessionBillDetailScreen extends StatefulWidget {
   final VoidCallback? onDemoTools;
   final String? branchName, staffName;
   final MainSessionBillRepository? payments;
+  final bool splitBillEnabled;
 
   @override
   State<SessionBillDetailScreen> createState() => _SessionBillDetailState();
@@ -61,6 +68,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
   SessionPaymentReview? _paymentReview;
   String? _reviewError;
   bool _paying = false, _viewingInvoice = false;
+  bool _viewingQr = false;
   TableModel? _lastTable;
   bool get _closed => widget.payments?.closedConfirmed == true;
   bool get _busy =>
@@ -69,6 +77,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       _reviewing ||
       _paying ||
       _viewingInvoice ||
+      _viewingQr ||
       widget.payments?.sending == true ||
       widget.payments?.loading == true;
   PaymentMethod _method = PaymentMethod.cash;
@@ -139,34 +148,59 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
     try {
       if (retry) {
         await payments.retryUncertain();
-      } else if (_method == PaymentMethod.cash) {
-        if (!await ensureCashPrecheck(
-              context,
-              payments.operations,
-              payments.branchId,
-            ) ||
-            !mounted ||
-            !_sameSession) {
-          return;
-        }
+      } else {
         await _refresh();
-        if (!mounted || !_sameSession || payments.bill?.canCollect != true) {
+        if (!mounted ||
+            !_ready ||
+            payments.bill?.canCollect != true ||
+            payments.bill?.matchesRounds(_table!) != true) {
           return;
         }
-        final amount = payments.bill!.total;
-        final received = await showModalBottomSheet<int>(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => SessionBillCashDialog(
-            amount: amount,
-            billCode: payments.bill?.id,
+        final bill = payments.bill!;
+        final choice = await Navigator.push<PaymentSelection>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BillPaymentScreen(
+              amount: bill.total,
+              title: 'Bàn ${_table!.code}',
+              reference: 'Phiên: ${payments.sessionId}',
+              initialMethod: _method,
+              qrAvailable: bill.qrAvailable,
+              // The current Bill QR contract can create only Mock payments.
+              testProvider: bill.testProvider || bill.qrAvailable,
+              statusLabel: bill.label,
+              precheck: () async {
+                if (!await ensureCashPrecheck(
+                      context,
+                      payments.operations,
+                      payments.branchId,
+                    ) ||
+                    !mounted) {
+                  return false;
+                }
+                await _refresh();
+                return _ready &&
+                    payments.bill?.canCollect == true &&
+                    payments.bill?.fingerprint == bill.fingerprint &&
+                    payments.bill?.matchesRounds(_table!) == true;
+              },
+            ),
           ),
         );
-        if (!mounted || received == null || !_sameSession) return;
-        await payments.collectCash(received, true);
-      } else {
-        await payments.createQr();
+        if (!mounted ||
+            choice == null ||
+            !_ready ||
+            payments.bill?.fingerprint != bill.fingerprint) {
+          return;
+        }
+        if (choice.method == PaymentMethod.cash) {
+          final received = choice.cashReceived;
+          if (received != null) await payments.collectCash(received, true);
+        } else {
+          await payments.createQr();
+        }
       }
+      if (mounted && payments.bill?.payment?.method == 'QR') await _viewQr();
     } catch (error) {
       _showFailure(error);
     } finally {
@@ -174,6 +208,23 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         await _refresh();
         if (mounted) setState(() => _paying = false);
       }
+    }
+  }
+
+  Future<void> _viewQr() async {
+    final payments = widget.payments;
+    if (_viewingQr || payments == null || !widget.canManageBill) return;
+    setState(() => _viewingQr = true);
+    try {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SessionQrPaymentScreen(repository: payments),
+        ),
+      );
+      if (mounted) await _refresh();
+    } finally {
+      if (mounted) setState(() => _viewingQr = false);
     }
   }
 
@@ -191,6 +242,12 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
           child: SessionPaidInvoicePreview(
             bill: invoice,
             cashierName: widget.payments!.cashierName,
+            table: _table,
+            reloadBill: widget.payments!.invoice,
+            loadStore: () => loadReceiptStore(
+              widget.payments!.operations.identity,
+              widget.payments!.branchId,
+            ),
           ),
         ),
       );
@@ -316,6 +373,36 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
             preparedAt: DateTime.now(),
             branchName: widget.branchName,
             staffName: widget.staffName,
+            reloadDocument: () async {
+              await _refresh();
+              if (!_ready ||
+                  widget.payments?.bill?.paid == true ||
+                  !(widget.canPreviewEstimate?.call() ?? false)) {
+                throw const AuthenticationException(
+                  'Phiên đã thay đổi. Vui lòng tải lại hóa đơn.',
+                );
+              }
+              final current = _table!;
+              final backend = widget.payments;
+              final store = backend == null
+                  ? null
+                  : await loadReceiptStore(
+                      backend.operations.identity,
+                      backend.branchId,
+                    );
+              return SessionEstimateDocument(
+                table: current,
+                lines:
+                    backend?.bill?.displayLines(current) ??
+                    sessionBillLines(current),
+                amounts: _amounts(current),
+                preparedAt: DateTime.now(),
+                branchName: widget.branchName,
+                staffName: widget.staffName,
+                store: store,
+                demo: widget.onDemoTools != null,
+              );
+            },
           ),
         ),
       );
@@ -384,10 +471,12 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
             _amounts(table!).total != null &&
             sessionBillLines(table).isNotEmpty;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Hóa đơn phiên bàn'),
+          appBar: BillPageHeader(
+            title: 'Chi tiết hóa đơn',
             actions: [
-              if (widget.payments != null && widget.canManageBill)
+              if (widget.splitBillEnabled &&
+                  widget.payments != null &&
+                  widget.canManageBill)
                 IconButton(
                   tooltip: 'Tách Bill / nhóm thanh toán',
                   icon: const Icon(Icons.call_split),
@@ -457,6 +546,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                     canManageBill: widget.canManageBill,
                     isDemo: widget.onDemoTools != null,
                     method: _method,
+                    qrAvailable: widget.payments?.bill?.qrAvailable == true,
                     onMethodChanged:
                         _ready &&
                             !_busy &&
@@ -486,6 +576,16 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                             children: [
                               SessionBillBackendPanel(
                                 repository: widget.payments!,
+                                onViewQr:
+                                    !_busy &&
+                                        widget
+                                                .payments!
+                                                .bill
+                                                ?.payment
+                                                ?.method ==
+                                            'QR'
+                                    ? _viewQr
+                                    : null,
                                 onRefresh: !_busy ? _refresh : null,
                                 onRetry: !_busy && _ready
                                     ? () => _pay(retry: true)

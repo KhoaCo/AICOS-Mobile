@@ -19,8 +19,9 @@ class SessionBillPaymentDetails extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
     color: AppColors.surfaceContainerLowest,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     child: Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           for (final row in {
@@ -35,8 +36,8 @@ class SessionBillPaymentDetails extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.primaryFixed.withValues(alpha: .45),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: _MoneyRow(
               label: 'Tổng thanh toán',

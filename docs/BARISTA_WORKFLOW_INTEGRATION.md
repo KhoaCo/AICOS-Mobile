@@ -1,6 +1,6 @@
 # Barista: tiếp nhận, pha chế và in
 
-Checkpoint: 14/11/2026. Chưa bật feature trên môi trường vận hành.
+Checkpoint: 14/11/2026. Sau phê duyệt bổ sung, Barista đã bật trên Backend **local `aicos-main`**, với schema `aicos_kitchen.kitchen` đã nâng cấp. Default Backend chung vẫn OFF; không triển khai production. Kết quả thực tế: `AICOS-BE/docs/BARISTA_LOCAL_DEPLOYMENT.md`.
 
 ## Màn hình và luồng
 

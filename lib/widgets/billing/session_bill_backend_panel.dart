@@ -9,10 +9,14 @@ class SessionBillBackendPanel extends StatelessWidget {
     required this.onRetry,
     required this.onRefresh,
     required this.onClose,
+    this.onViewQr,
+    this.showClose = true,
     super.key,
   });
   final MainSessionBillRepository repository;
   final VoidCallback? onRetry, onRefresh, onClose;
+  final VoidCallback? onViewQr;
+  final bool showClose;
   @override
   Widget build(BuildContext context) {
     final bill = repository.bill;
@@ -84,7 +88,13 @@ class SessionBillBackendPanel extends StatelessWidget {
                     onPressed: onRetry,
                     child: const Text('Gửi lại yêu cầu cũ'),
                   ),
-                if (bill?.paid == true)
+                if (bill?.payment?.method == 'QR' && onViewQr != null)
+                  OutlinedButton.icon(
+                    onPressed: onViewQr,
+                    icon: const Icon(Icons.qr_code_2),
+                    label: const Text('Xem giao dịch QR'),
+                  ),
+                if (showClose && bill?.paid == true)
                   FilledButton.tonal(
                     onPressed: onClose,
                     child: const Text('Đóng phiên bàn'),

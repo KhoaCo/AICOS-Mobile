@@ -60,7 +60,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/aicos_staff_emblem.png
+    - assets/images/aicos_logo.jpg
 
   fonts:
     - family: BeVietnamPro

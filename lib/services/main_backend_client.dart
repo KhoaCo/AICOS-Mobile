@@ -83,6 +83,22 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'transfer.legacy_session' =>
+      'Không trộn đơn cũ hoặc QR PayFirst với phiên phục vụ từng ly. Hãy hoàn tất phiên hiện tại rồi mở phiên mới.',
+    'transfer.protocol_required' =>
+      'Luồng phục vụ từng ly đang tạm dừng. Liên hệ quản lý; không tạo lại đơn hoặc thu tiền riêng.',
+    'transfer.capture_disabled' =>
+      'Phiên phục vụ từng ly đang tạm dừng nhận món mới. Vui lòng liên hệ quản lý.',
+    'transfer.route_stale' =>
+      'Bàn nhận món đã thay đổi. Vui lòng tải lại trước khi pha hoặc giao ly.',
+    'transfer.cup_reserved' || 'transfer.pending' =>
+      'Ly đang chuyển bàn và chờ đồng bộ. Chưa thể nhận hoặc giao ly.',
+    'transfer.bill_frozen' =>
+      'Phiên đang thu tiền hoặc đã thanh toán. Không thể chuyển món.',
+    'transfer.table_route_blocked' =>
+      'Phiên phục vụ từng ly chưa hỗ trợ chuyển cả bàn. Vui lòng liên hệ quản lý.',
+    'transfer.print_route_required' =>
+      'Tem của ly đã chuyển bàn cần được kiểm tra. Chưa thể in lại theo phiếu cũ.',
     'cashier.actor_changed' =>
       'Quyền hoặc chi nhánh của tài khoản đã thay đổi. Vui lòng đăng nhập lại.',
     'cashier.open_shift_required' =>

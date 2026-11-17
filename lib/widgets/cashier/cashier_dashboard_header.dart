@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/main_identity.dart';
 import '../../theme/app_theme.dart';
+import '../aicos_logo.dart';
 
 class CashierDashboardHeader extends StatelessWidget {
   const CashierDashboardHeader({
@@ -26,11 +27,7 @@ class CashierDashboardHeader extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.local_cafe_outlined,
-              color: AppColors.onPrimary,
-              size: 38,
-            ),
+            const AicosLogo(width: 64),
             const SizedBox(width: 12),
             const Expanded(
               child: Column(

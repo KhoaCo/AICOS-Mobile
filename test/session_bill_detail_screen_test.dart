@@ -282,7 +282,17 @@ void main() {
               find.byType(SegmentedButton<PaymentMethod>),
             )
             .selected,
-        {PaymentMethod.qr},
+        {PaymentMethod.cash},
+      );
+      expect(
+        tester
+            .widget<SegmentedButton<PaymentMethod>>(
+              find.byType(SegmentedButton<PaymentMethod>),
+            )
+            .segments
+            .singleWhere((segment) => segment.value == PaymentMethod.qr)
+            .enabled,
+        isFalse,
       );
       final beforePreview = source.reads;
       final action = tester
@@ -293,7 +303,7 @@ void main() {
       action();
       action();
       await tester.pumpAndSettle();
-      expect(source.reads, beforePreview + 1);
+      expect(source.reads, beforePreview + 2);
       expect(find.byType(SessionBillEstimatePreview), findsOneWidget);
       final receipt = find.byType(SessionBillEstimatePreview);
       expect(
@@ -304,14 +314,14 @@ void main() {
         find.descendant(of: receipt, matching: find.text('Đã thanh toán')),
         findsNothing,
       );
-      expect(find.text('TẠM TÍNH – CHƯA XÁC MINH THANH TOÁN'), findsOneWidget);
+      expect(find.text('PHIẾU TẠM TÍNH – CHƯA THANH TOÁN'), findsOneWidget);
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Gửi máy in'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'In hóa đơn'),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

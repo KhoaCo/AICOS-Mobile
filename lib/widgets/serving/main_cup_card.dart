@@ -24,6 +24,7 @@ class MainCupCard extends StatelessWidget {
     final overdue = cup.overdue(snapshot.serverTime);
     final blocked =
         disabled ||
+        cup.transferPending ||
         snapshot.hold != null ||
         overdue ||
         !snapshot.eligible ||
@@ -61,6 +62,10 @@ class MainCupCard extends StatelessWidget {
           children: [
             Text('Ly ${cup.index} · ${cup.label}'),
             if (cup.productName != null) Text(cup.productName!),
+            if (cup.destinationTable != null)
+              Text('Giao tại bàn: ${cup.destinationTable}'),
+            if (cup.transferPending)
+              const Text('Đang chuyển món. Chờ xác nhận bàn đích.'),
             if (cup.owner != null)
               Text(
                 own

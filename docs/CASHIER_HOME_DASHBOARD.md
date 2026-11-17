@@ -1,5 +1,9 @@
 # Cashier Home Dashboard — 15/11/2026
 
+Checkpoint QR 17/11: runner cô lập mới **58 PASS/3 BLOCKED** bao gồm Flutter tạo/theo dõi QR, restart/callback trùng, đối soát Dashboard/Reporting/offline-recovery. Lượng thu fixture vẫn Cash 245.000đ + QR Mock 70.000đ; không phải số liệu vận hành. Không đổi UI/cách tính Dashboard hoặc bật feature chính. Xem `SESSION_QR_PAYMENT_PROGRESS.md`.
+
+Cập nhật Mobile 17/11: đường vào Bill tiếp tục dùng màn hiện có, thêm trang thanh toán Cash/QR dùng chung; không thiết kế lại Dashboard hoặc sửa cách tính doanh thu. PAID lấy từ Backend, refresh các repository hiện có sau lệnh; chưa tự bật feature runtime hay worker để làm Dashboard có số. Xem `CASHIER_BILL_PAYMENT_UI.md` và `IMPLEMENTATION_LOG.md` cho test mới; checkpoint runtime bên dưới là lịch sử 16/11, không phải xác nhận runtime hôm nay.
+
 Trạng thái 16/11 mới nhất: **Backend runtime khôi phục đủ 13 container**, giữ ID/image/config, Gateway **http://127.0.0.1:8081** route/negative auth PASS. Bốn dependency Gate B không restart, dữ liệu chín DB không đổi; 2 receipt Cash lịch sử **258.000đ** vẫn đồng bộ đủ ACK, hôm nay 16/11 **0đ** là đúng theo ngày nguồn. CashierShifts ON, dispatcher OFF, SessionBilling/worker khác OFF. Người dùng chọn **chỉ kiểm tra Backend**, chưa có authenticated Dashboard/Mobile E2E hoặc đăng nhập/JWT mới; phần Bill phiên vẫn có thể chưa khả dụng. Xem Backend docs/CASHIER_DASHBOARD_RUNTIME_RESTORED.md. Các checkpoint test phía dưới thuộc các bước trước, không phải kết quả chạy mới.
 
 ## Kiểm tra Backend local ngày 16/11/2026

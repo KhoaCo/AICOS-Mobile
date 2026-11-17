@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/session_estimate_document.dart';
+import '../aicos_logo.dart';
 
 /// Export only. A clipboard acknowledgement is never treated as a print result.
 class SessionEstimateExport extends StatefulWidget {
@@ -24,7 +25,10 @@ class _SessionEstimateExportState extends State<SessionEstimateExport> {
     });
     try {
       final document = widget.buildDocument();
-      await Clipboard.setData(ClipboardData(text: document.html));
+      final logo = await aicosLogoDataUri();
+      await Clipboard.setData(
+        ClipboardData(text: document.receipt.toHtml(logoDataUri: logo)),
+      );
       if (mounted) {
         setState(
           () => _message =

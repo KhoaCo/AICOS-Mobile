@@ -12,11 +12,14 @@ import '../models/main_cash_payment.dart';
 import '../repositories/main_cash_payment_repository.dart';
 import '../services/main_backend_client.dart';
 import '../widgets/billing/main_cash_payment_dialog.dart';
+import '../widgets/billing/payment_method_sheet.dart' show PaymentSelection;
+import 'bill_payment_screen.dart';
 import '../navigation/order_session_bill_navigation.dart';
 import '../repositories/main_session_bill_repository.dart';
 import '../widgets/billing/cashier_order_action_bar.dart';
 import '../widgets/billing/main_payment_history.dart';
 import '../services/takeaway_receipt_document.dart';
+import '../repositories/customer_receipt_repository.dart';
 import '../widgets/billing/takeaway_receipt_preview.dart';
 import '../widgets/serving/operational_refresh_scope.dart';
 import '../widgets/billing/session_bill_history_view.dart';
@@ -193,7 +196,29 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
       isScrollControlled: true,
       builder: (_) => FractionallySizedBox(
         heightFactor: .92,
-        child: TakeawayReceiptPreview(document: document),
+        child: TakeawayReceiptPreview(
+          document: document,
+          reloadDocument: () async {
+            await _read();
+            if (_order == null ||
+                _paymentHistoryError != null ||
+                _settlementError != null) {
+              throw const AuthenticationException(
+                'Chưa xác minh đủ dữ liệu để in.',
+              );
+            }
+            return TakeawayReceiptDocument(
+              _order!,
+              _payments,
+              _settlement,
+              paid: paid,
+              store: await loadReceiptStore(
+                widget.repository.identity,
+                widget.branchId,
+              ),
+            );
+          },
+        ),
       ),
     );
   });
@@ -260,11 +285,21 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         }
       });
       if (!mounted || fresh == null || !prechecked) return;
-      final tendered = await showModalBottomSheet<int>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => MainCashPaymentDialog(order: fresh!),
+      final selection = await Navigator.push<PaymentSelection>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BillPaymentScreen(
+            amount: fresh!.amount,
+            title: 'Đơn mang về',
+            reference: fresh!.code,
+            takeaway: true,
+            statusLabel: fresh!.paymentLabel,
+            precheck: () =>
+                ensureCashPrecheck(context, widget.repository, widget.branchId),
+          ),
+        ),
       );
+      final tendered = selection?.cashReceived;
       if (!mounted || tendered == null) return;
       final cashier = widget.repository.identity.user;
       if (cashier == null) return;

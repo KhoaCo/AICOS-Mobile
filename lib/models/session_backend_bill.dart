@@ -18,6 +18,10 @@ class SessionBillPayment {
       cashierId = json['cashierUserId'] as String?,
       checkoutUrl = json['checkoutUrl'] as String?,
       amount = _vnd(json['amount']),
+      tendered = json['amountTendered'] == null
+          ? null
+          : _vnd(json['amountTendered']),
+      change = json['change'] == null ? null : _vnd(json['change']),
       paidAt = DateTime.tryParse(
         json['paidAtUtc']?.toString() ?? '',
       )?.toLocal() {
@@ -25,11 +29,20 @@ class SessionBillPayment {
         !{'PENDING', 'SUCCEEDED', 'FAILED'}.contains(status)) {
       throw const FormatException('Trạng thái giao dịch chưa được hỗ trợ.');
     }
+    if (method == 'Cash' &&
+        tendered != null &&
+        change != null &&
+        (tendered! < amount || change != tendered! - amount)) {
+      throw const FormatException(
+        'Tiền khách đưa/tiền thối không khớp giao dịch.',
+      );
+    }
   }
   final String id, method, status, reference;
   final String? cashierId;
   final String? checkoutUrl;
   final int amount;
+  final int? tendered, change;
   final DateTime? paidAt;
 }
 

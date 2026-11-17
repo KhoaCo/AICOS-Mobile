@@ -34,7 +34,7 @@ class OrderItemTile extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _ItemImage(url: item.imageUrl),
+            OrderItemImage(url: item.imageUrl),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -159,8 +159,8 @@ class _ItemValue extends StatelessWidget {
   );
 }
 
-class _ItemImage extends StatelessWidget {
-  const _ItemImage({this.url});
+class OrderItemImage extends StatelessWidget {
+  const OrderItemImage({this.url, super.key});
   final String? url;
   @override
   Widget build(BuildContext context) => Container(

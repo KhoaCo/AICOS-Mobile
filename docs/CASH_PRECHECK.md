@@ -1,5 +1,11 @@
 # Cash Precheck — 15/11/2026
 
+## UI 17/11/2026
+
+Bổ sung sau checkpoint Cash: QR Bill có trang polling GET-only và E2E Flutter thật. Chọn QR từ Bill đi thẳng nhánh QR, không mở form Cash/không yêu cầu ca; fixture ký callback ở phía server, Mobile không giữ signing secret. Không thay policy Cash Precheck, không cộng QR vào két. Xem `SESSION_QR_PAYMENT_PROGRESS.md`.
+
+`BillPaymentScreen` là trang chọn Cash/QR chung cho Session Bill và Takeaway. Cash có trạng thái kiểm tra/lỗi/thử lại; chỉ render `CashCollectionForm` sau Backend precheck PASS. Callback vẫn tái sử dụng `ensureCashPrecheck`, màn ca hiện có và kiểm tra lại khi quay về. Session Bill còn đối chiếu fingerprint/phiên/Order để chặn form khi quote đổi. QR không gọi Cash guard, không yêu cầu ca OPEN và không có nút tự xác nhận nhận tiền. Backend vẫn revalidate khi ghi Cash; không thay contract hoặc chính sách enforcement. Chi tiết UI/test: `CASHIER_BILL_PAYMENT_UI.md`.
+
 ## Contract và phạm vi
 
 GET `/api/v1/payments/cashier-shifts/cash-precheck?branchId=...` thuộc Payments, qua route Gateway hiện có. API lấy ca OPEN cũ không công bố enforcement nên không đủ để Mobile quyết định. Endpoint mới additive, không đổi request/response API cũ, không cần migration.

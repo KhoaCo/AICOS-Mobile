@@ -4,7 +4,7 @@ import 'package:aicos_mobile/repositories/main_operations_repository.dart';
 import 'package:aicos_mobile/screens/main_order_detail_screen.dart';
 import 'package:aicos_mobile/services/main_backend_client.dart';
 import 'package:aicos_mobile/widgets/billing/cashier_order_action_bar.dart';
-import 'package:aicos_mobile/widgets/billing/main_cash_payment_dialog.dart';
+import 'package:aicos_mobile/widgets/billing/cash_collection_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
@@ -38,7 +38,9 @@ void main() {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 100)),
           );
-          await tester.pump(const Duration(milliseconds: 50));
+          await tester.runAsync(
+            () => tester.pump(const Duration(milliseconds: 50)),
+          );
           if (done()) return;
         }
         fail('Takeaway did not reach expected state.');
@@ -73,18 +75,20 @@ void main() {
       );
       await tester.runAsync(() => tester.tap(action));
       await waitFor(
-        () => find.byType(MainCashPaymentDialog).evaluate().isNotEmpty,
+        () => find.byType(CashCollectionForm).evaluate().isNotEmpty,
       );
       await tester.pump(const Duration(milliseconds: 350));
       await tester.enterText(find.byType(TextField), '50000');
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.pump();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
+      await tester.ensureVisible(find.text('Xác nhận đã nhận đủ tiền'));
+      await tester.pump();
       await tester.runAsync(
-        () => tester.tap(find.text('Xác nhận đã nhận tiền')),
+        () => tester.tap(find.text('Xác nhận đã nhận đủ tiền')),
       );
-      await waitFor(
-        () => find.byType(MainCashPaymentDialog).evaluate().isEmpty,
-      );
+      await waitFor(() => find.byType(CashCollectionForm).evaluate().isEmpty);
       var paid = false;
       for (var i = 0; i < 100; i++) {
         await tester.runAsync(() async {

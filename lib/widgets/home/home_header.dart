@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../aicos_logo.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -37,19 +38,7 @@ class HomeHeader extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.local_cafe,
-                    color: Colors.white,
-                    size: 21,
-                  ),
-                ),
+                const AicosLogo(width: 48),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

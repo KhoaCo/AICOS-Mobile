@@ -4,7 +4,7 @@ import 'package:aicos_mobile/repositories/main_identity_repository.dart';
 import 'package:aicos_mobile/repositories/main_cashier_shift_repository.dart';
 import 'package:aicos_mobile/widgets/billing/cashier_shift_summary.dart';
 import 'package:aicos_mobile/widgets/billing/session_bill_action_bar.dart';
-import 'package:aicos_mobile/widgets/billing/session_bill_cash_dialog.dart';
+import 'package:aicos_mobile/widgets/billing/cash_collection_form.dart';
 import 'package:aicos_mobile/widgets/billing/cashier_shift_money_form.dart';
 import 'package:aicos_mobile/repositories/main_operations_repository.dart';
 import 'package:aicos_mobile/repositories/main_session_bill_repository.dart';
@@ -72,7 +72,7 @@ void main() {
             }
           }
         });
-        await tester.pump();
+        await tester.runAsync(tester.pump);
       }
 
       await tester.runAsync(
@@ -99,14 +99,16 @@ void main() {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 100)),
             );
-            await tester.pump(const Duration(milliseconds: 50));
+            await tester.runAsync(
+              () => tester.pump(const Duration(milliseconds: 50)),
+            );
             if (done()) return;
           }
           fail('Precheck route did not finish; Cash not assumed allowed.');
         }
 
         await waitFor(() => find.text('Mở ca thu ngân').evaluate().isNotEmpty);
-        expect(find.byType(SessionBillCashDialog), findsNothing);
+        expect(find.byType(CashCollectionForm), findsNothing);
         await tester.runAsync(() => tester.tap(find.text('Mở ca thu ngân')));
         await waitFor(
           () =>
@@ -137,25 +139,31 @@ void main() {
         expect(shifts.single['version'], 1);
         await tester.runAsync(tester.pageBack);
         await waitFor(
-          () => find.byType(SessionBillCashDialog).evaluate().isNotEmpty,
+          () => find.byType(CashCollectionForm).evaluate().isNotEmpty,
         );
       }
       for (var i = 0; i < 150; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
-        await tester.pump(const Duration(milliseconds: 50));
-        if (find.byType(SessionBillCashDialog).evaluate().isNotEmpty) break;
+        await tester.runAsync(
+          () => tester.pump(const Duration(milliseconds: 50)),
+        );
+        if (find.byType(CashCollectionForm).evaluate().isNotEmpty) break;
       }
-      expect(find.byType(SessionBillCashDialog), findsOneWidget);
+      expect(find.byType(CashCollectionForm), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 350));
       await tester.enterText(find.byType(TextField), '50000');
       await tester.pump();
       expect(find.textContaining('15.000'), findsWidgets);
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.pump();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
+      await tester.ensureVisible(find.text('Xác nhận đã nhận đủ tiền'));
+      await tester.pump();
       await tester.runAsync(() async {
-        await tester.tap(find.text('Xác nhận đã nhận tiền'));
+        await tester.tap(find.text('Xác nhận đã nhận đủ tiền'));
         await tester.pump();
       });
       await drain(paid: true);

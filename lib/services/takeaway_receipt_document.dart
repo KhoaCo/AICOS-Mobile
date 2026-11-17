@@ -1,7 +1,8 @@
-import 'dart:convert';
-
+import '../models/customer_receipt.dart';
 import '../models/main_operations.dart';
 import '../models/main_settlement.dart';
+import '../models/session_bill_view.dart';
+import '../models/table_model.dart';
 import '../utils/display_formatters.dart';
 
 /// Customer preview from real Ordering lines and Payments proof; never calls receipt GET (which mutates print count).
@@ -11,6 +12,8 @@ class TakeawayReceiptDocument {
     List<JsonObject> payments,
     MainSettlement? settlement, {
     required bool paid,
+    ReceiptStore store = const ReceiptStore(),
+    DateTime? printedAt,
   }) {
     if (order.type != 'Takeaway' || order.items.isEmpty) {
       throw const FormatException('Chỉ xem phiếu của đơn mang về.');
@@ -60,29 +63,80 @@ class TakeawayReceiptDocument {
           payment!['amount'] != order.amount ||
           payment!['requiresReconciliation'] == true ||
           (payment!['refundedAmount'] as num? ?? 0) != 0 ||
-          DateTime.tryParse('${payment!['paidAtUtc']}') == null) {
+          DateTime.tryParse('${payment!['paidAtUtc']}') == null ||
+          (payment!['transactionRef'] as String? ?? '').trim().isEmpty) {
         throw const FormatException('Giao dịch không khớp phiếu mang về.');
       }
     }
     isPaid = paid;
-    String e(Object? value) => const HtmlEscape().convert('$value');
-    final rows = order.items
-        .map(
-          (item) =>
-              '<tr><td>${e(item['productName'])}<br>${e(jsonObjects(item['options'] ?? []).map((o) => '${o['groupName']}: ${o['name']}').join(' · '))}<br>${e(item['note'] ?? '')}</td><td>${e(item['quantity'])}</td><td>${e(formatVnd(money(item['unitPrice'])))}</td><td>${e(formatVnd(money(item['totalPrice'])))}</td></tr>',
-        )
-        .join();
-    html =
-        '<!doctype html><html lang="vi"><meta charset="utf-8"><style>body{font-family:sans-serif}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}td:first-child{width:45%}</style>'
-        '<h2>AICOS Coffee</h2><h3>${paid ? 'ĐÃ THANH TOÁN' : 'TẠM TÍNH – CHƯA THANH TOÁN'}</h3>'
-        '<p>Mang về · ${e(order.code)}</p><table><tr><th>Món / Tùy chỉnh</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr>$rows</table>'
-        '<p>Tạm tính: ${e(formatVnd(subtotal))}</p>${order.discountAmount == null ? '' : '<p>Giảm giá: ${e(formatVnd(order.discountAmount!))}</p>'}'
-        '<p>Tổng thanh toán: ${e(formatVnd(order.amount))}</p>'
-        '${paid ? '<p>Phương thức: ${e(payment!['method'])}</p><p>Thanh toán lúc: ${e(payment!['paidAtUtc'])}</p><p>Mã giao dịch: ${e(payment!['transactionRef'])}</p>' : ''}'
-        '<p>Cảm ơn quý khách!</p></html>';
+    final tendered = payment?['amountTendered'] == null
+        ? null
+        : wholeVnd(payment!['amountTendered']);
+    final change = payment?['change'] == null
+        ? null
+        : wholeVnd(payment!['change']);
+    if (payment?['method'] == 'Cash' &&
+        tendered != null &&
+        change != null &&
+        (tendered < order.amount || change != tendered - order.amount)) {
+      throw const FormatException('Tiền khách đưa/tiền thối chưa khớp.');
+    }
+    receipt = CustomerReceipt(
+      paid: paid,
+      printedAt: printedAt ?? DateTime.now(),
+      store: store,
+      testOutput: payment?['method'] == 'Mock',
+      amounts: SessionBillAmounts(
+        subtotal: subtotal,
+        discount: order.discountAmount,
+        total: order.amount,
+      ),
+      lines: [
+        for (final item in order.items)
+          OrderItem(
+            name: item['productName'] as String,
+            quantity: item['quantity'] as int,
+            unitPrice: wholeVnd(item['unitPrice']),
+            options:
+                item['optionsText'] as String? ??
+                jsonObjects(
+                  item['options'] ?? [],
+                ).map((o) => '${o['groupName']}: ${o['name']}').join(' · '),
+            note: item['note'] as String?,
+            status: OrderItemStatus.waiting,
+            statusKnown: false,
+          ),
+      ],
+      details: {
+        'Loại đơn': 'Mang về',
+        'Mã đơn': order.code,
+        if (paid) 'Mã giao dịch': payment!['transactionRef'] as String,
+        if (paid)
+          'Thu ngân': payment!['cashierName'] as String? ?? 'Chưa xác minh tên',
+      },
+      paymentDetails: paid
+          ? {
+              'Phương thức': switch (payment!['method']) {
+                'Cash' => 'Tiền mặt (Cash)',
+                'QR' => 'QR Pay',
+                _ => '${payment!['method']} (theo Backend)',
+              },
+              'Thời gian xác nhận': mainTime(
+                DateTime.parse('${payment!['paidAtUtc']}').toLocal(),
+              ),
+              if (payment!['method'] == 'Cash' &&
+                  tendered != null &&
+                  change != null) ...{
+                'Tiền khách đưa': formatVnd(tendered),
+                'Tiền thối': formatVnd(change),
+              },
+            }
+          : const {},
+    );
   }
   final MainOrder order;
   JsonObject? payment;
   late final bool isPaid;
-  late final String html;
+  late final CustomerReceipt receipt;
+  String get html => receipt.html;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../aicos_logo.dart';
 
 class LoginBrandHeader extends StatelessWidget {
   const LoginBrandHeader({super.key});
@@ -11,23 +12,8 @@ class LoginBrandHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         children: [
-          Container(
-            width: 96,
-            height: 96,
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceContainer,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x24000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: const _Emblem(),
-          ),
+          const AicosLogo(width: 130),
+          const SizedBox(height: 12),
           const _BrandTitle(),
           const SizedBox(height: 4),
           const Text(
@@ -41,65 +27,6 @@ class LoginBrandHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Emblem extends StatelessWidget {
-  const _Emblem();
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Center(
-          child: Container(
-            width: 82,
-            height: 82,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.secondaryContainer.withValues(alpha: .2),
-                  blurRadius: 14,
-                ),
-              ],
-            ),
-          ),
-        ),
-        Center(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.asset(
-              'assets/images/aicos_staff_emblem.png',
-              width: 64,
-              height: 64,
-            ),
-          ),
-        ),
-        Positioned(
-          right: 4,
-          bottom: 4,
-          child: Container(
-            width: 16,
-            height: 16,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.tertiary,
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 2)],
-            ),
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: AppColors.onTertiary,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

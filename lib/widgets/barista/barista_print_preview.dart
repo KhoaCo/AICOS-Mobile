@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/barista_ticket.dart';
 import '../../models/main_operations.dart';
+import '../aicos_logo.dart';
 
 class BaristaPrintPreview extends StatelessWidget {
   const BaristaPrintPreview({required this.preview, super.key});
@@ -16,6 +17,7 @@ class BaristaPrintPreview extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const Center(child: AicosLogo(width: 80, monochrome: true)),
           Text(printStatusLabel(preview['status'])),
           const Text('Bản xem trước không xác nhận máy in đã in.'),
           for (final line in jsonObjects(doc['lines']))

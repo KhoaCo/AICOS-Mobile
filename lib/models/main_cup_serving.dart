@@ -4,11 +4,18 @@ class MainCup {
       data = Map<String, dynamic>.from(json['cup'] as Map),
       claim = json['claim'] == null
           ? null
-          : Map<String, dynamic>.from(json['claim'] as Map);
+          : Map<String, dynamic>.from(json['claim'] as Map),
+      route = json['route'] == null
+          ? null
+          : Map<String, dynamic>.from(json['route'] as Map);
 
   final Map<String, dynamic> data;
   final String? productName;
   final Map<String, dynamic>? claim;
+  final Map<String, dynamic>? route;
+  String? get destinationTable => route?['currentTableCode'] as String?;
+  int? get routeVersion => route?['routeVersion'] as int?;
+  bool get transferPending => route?['transferOperationId'] != null;
   String get id => data['id'] as String;
   int get index => data['orderCupIndex'] as int;
   int get version => data['version'] as int;

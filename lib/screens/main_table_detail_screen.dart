@@ -255,10 +255,10 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                     ),
                     const Tooltip(
                       message:
-                          'Đang chờ duyệt contract Kitchen và phân bổ giữa hai phiên.',
+                          'Backend chuyển món V2 đang được kiểm thử cô lập. Chưa bật trên dữ liệu đang dùng.',
                       child: OutlinedButton(
                         onPressed: null,
-                        child: Text('Chuyển món · Chờ duyệt'),
+                        child: Text('Chuyển món · Chưa bật'),
                       ),
                     ),
                   ],

@@ -42,6 +42,94 @@ Map<String, dynamic> snapshot({String state = 'Available', String? hold}) => {
 };
 
 void main() {
+  test(
+    'stale destination fails once with Vietnamese text and no raw body',
+    () async {
+      var requests = 0;
+      final client = MainBackendClient(
+        baseUrl: Uri.parse('https://test.invalid'),
+        client: MockClient((_) async {
+          requests++;
+          return http.Response(
+            jsonEncode({
+              'errorCode': 'transfer.route_stale',
+              'detail': 'private server diagnostic',
+            }),
+            409,
+          );
+        }),
+      );
+      await expectLater(
+        client.requestJson('POST', '/api/v1/kitchen/cups/cup-1/start'),
+        throwsA(
+          isA<MainBackendException>().having(
+            (error) => error.message,
+            'localized message',
+            allOf(
+              contains('Bàn nhận món đã thay đổi'),
+              isNot(contains('private')),
+            ),
+          ),
+        ),
+      );
+      expect(requests, 1);
+    },
+  );
+
+  testWidgets('transfer destination is visible and reserved cup cannot act', (
+    tester,
+  ) async {
+    final json = snapshot();
+    (json['cups'] as List).single['route'] = {
+      'currentTableCode': 'B02',
+      'routeVersion': 2,
+      'transferOperationId': 'pending-transfer',
+    };
+    final data = MainCupSnapshot.fromJson(json);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MainCupCard(
+            cup: data.cups.single,
+            snapshot: data,
+            disabled: false,
+            user: const MainIdentity(
+              id: 'staff-1',
+              fullName: 'Thùy Linh',
+              email: 'test@example.test',
+              role: 'Cashier',
+              tenantId: 'tenant',
+              branchId: 'branch',
+              mustChangePassword: false,
+            ),
+            onAction: (_) => fail('Reserved cup must not mutate'),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Giao tại bàn: B02'), findsOneWidget);
+    expect(
+      find.text('Đang chuyển món. Chờ xác nhận bàn đích.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Nhận ly'),
+          )
+          .onPressed,
+      isNull,
+    );
+    final intent = MainCupIntent(
+      data.cups.single,
+      'claim',
+      'route-key',
+      actorId: 'staff-1',
+    );
+    expect(intent.body['expectedRouteVersion'], 2);
+    expect(tester.takeException(), isNull);
+  });
+
   test('cup owners use the existing scoped staff display-name API', () async {
     final identity = MainIdentityRepository(
       MainBackendClient(

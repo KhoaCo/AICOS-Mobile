@@ -219,7 +219,7 @@ void main() {
         await tester.tap(find.text('Thu tiền'));
         await tester.pumpAndSettle();
         FilledButton confirm() => tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Xác nhận đã nhận tiền'),
+          find.widgetWithText(FilledButton, 'Xác nhận đã nhận đủ tiền'),
         );
         expect(confirm().onPressed, isNull);
         await tester.enterText(find.byType(TextField), '40000');
@@ -229,7 +229,7 @@ void main() {
         await tester.enterText(find.byType(TextField), '100000');
         await tester.pumpAndSettle();
         expect(find.text('Tiền thừa: 50.000đ'), findsOneWidget);
-        await tester.tap(find.text('Xác nhận đã nhận tiền'));
+        await tester.tap(find.text('Xác nhận đã nhận đủ tiền'));
         await tester.pumpAndSettle();
         expect(result, 100000);
         expect(tester.takeException(), isNull);
@@ -271,7 +271,7 @@ void main() {
       await tap(find.widgetWithText(FilledButton, 'Thanh toán'));
       await tester.enterText(find.byType(TextField), '100000');
       await tap(find.byType(Checkbox));
-      await tap(find.text('Xác nhận đã nhận tiền'));
+      await tap(find.text('Xác nhận đã nhận đủ tiền'));
       expect(api.writes, hasLength(1));
       expect(find.text('Đã ghi nhận tiền mặt'), findsNothing);
       await tap(find.text('Kiểm tra xác nhận tiền mặt'));

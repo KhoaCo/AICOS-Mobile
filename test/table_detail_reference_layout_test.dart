@@ -238,7 +238,7 @@ void main() {
         await tester.tap(find.widgetWithText(OutlinedButton, 'Thanh toán'));
         await tester.pumpAndSettle();
         expect(find.byType(SessionBillDetailScreen), findsOneWidget);
-        expect(find.text('Hóa đơn phiên bàn'), findsOneWidget);
+        expect(find.text('Chi tiết hóa đơn'), findsOneWidget);
         final route = tester.widget<SessionBillDetailScreen>(
           find.byType(SessionBillDetailScreen),
         );

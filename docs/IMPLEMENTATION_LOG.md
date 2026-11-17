@@ -1,5 +1,60 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-17 — Chuẩn bị commit/push theo yêu cầu
+
+- Người dùng cho phép commit/push phần Mobile đã hoàn thiện. Rà soát nhánh `main` đồng bộ `origin/main`, không cần merge/rebase; không đưa build APK, credentials hoặc file môi trường vào commit.
+- Phạm vi gồm UI Cash/QR hiện có, receipt K80, logo chính thức và guard route/custody Cup đã có test; không bật tính năng vận hành hoặc thay Backend/database. Bỏ thay đổi dòng trống không liên quan trong repository chi tiết bàn.
+- Dùng kết quả kiểm thử vừa hoàn thành: regression 382 PASS/8 SKIP, thêm 2 test receipt API PASS, analyzer 0 issues, Android debug build PASS. Máy in thật/Apple vẫn chưa kiểm thử; QR Mock không phải tích hợp ngân hàng thật.
+
+## 2026-11-17 — Logo chính thức và hóa đơn khách K80
+
+- Dùng nguyên ảnh logo người dùng cung cấp trong asset chung; thay logo đăng nhập, Home, Cashier, Bill/Payment, preview tem/hóa đơn; cập nhật 32 icon nền tảng và splash Android/iOS. Chi tiết/hash: [BRANDING.md](BRANDING.md).
+- Chuẩn hóa snapshot hóa đơn Dine-in/Takeaway, món/SL/đơn giá/thành tiền và tùy chỉnh dài; phân biệt tạm tính với PAID có bằng chứng Backend. Nối GET branch thật, kiểm tra lại proof trước in/in lại, không in “Còn phải thu”, QR giả hoặc phí tự tạo.
+- Tái sử dụng ba preview bằng widget chung, bổ sung loading/error/retry và Android PrintManager K80; chỉ báo mở dialog, không giả lập đã in. Không thay Payment/Session hoặc gọi endpoint tăng print count.
+- Files: shared logo; customer receipt model/repository/widgets/printer; ba document adapters; Session Bill/Takeaway callers; optional Cash tender/change parser; Android print adapter/MainActivity; assets/icon/splash/pubspec; test K80/API và các kỳ vọng title/button liên quan.
+- Flutter regression **382 PASS, 8 SKIP**; test contract mới **2 PASS** riêng (không PostgreSQL thật); K80 **9 PASS** nằm trong regression. Giữ nguyên các thay đổi CupV1/V2 và Cash/QR có trước task. Chi tiết phạm vi, giới hạn driver/hardware và dữ liệu: [CUSTOMER_RECEIPT_K80.md](CUSTOMER_RECEIPT_K80.md).
+- Không sửa Backend, migration/database, bật feature, deploy hoặc commit/push. Máy in K80 thật và nền tảng Apple chưa kiểm thử.
+- Kiểm tra cuối: formatter PASS, analyzer **0 issues**, Android debug APK **build PASS**, `git diff --check` PASS. Ảnh asset khớp SHA256 nguồn, không dựng lại logo.
+
+## 2026-11-17 — Kết nối OPPO và tiếp tục QR theo Bill
+
+- CPH2333 đã kết nối USB/authorized, HTTP Android → Gateway 8081 PASS qua helper có sẵn. Build/install/launch Main API PASS, foreground đúng app và không thấy startup error riêng PID. Chưa đăng nhập, tạo dữ liệu thử hoặc xác nhận thu tiền trên điện thoại.
+- Start lại 13 container local hiện có theo dependency, giữ ID/image/env, migration/seed/SessionBilling/worker giữ OFF. Snapshot READ ONLY 10 database của cluster 7703616372368646182 khớp trước/sau; không đổi credentials/quyền/schema/dữ liệu.
+- Thêm trang QR read-only về nghiệp vụ tài chính: mở sau createQr hoặc xem lại, polling GET 15 giây/on-resume, lỗi đọc/retry, PENDING/PAID từ proof Backend. Dùng lại panel/scope/repository, không tự xác nhận QR hoặc đóng phiên. Cảnh báo Mock ngay trước tạo QR vì contract hiện chỉ hỗ trợ Mock.
+- Thêm widget tests và live test guard; Backend chỉ đổi test harness để callback ký do fixture giữ, không gửi webhook secret cho Flutter. Không đổi API/migration. Xem `SESSION_QR_PAYMENT_PROGRESS.md`.
+- Kết quả regression và live QR được bổ sung sau khi chạy thực tế; không dùng kết quả Cash/E2E của checkpoint trước làm bằng chứng QR mới.
+
+### Kết quả chốt — tiếp tục QR
+
+- Full regression cuối trên code GET-only: **373 PASS, 8 SKIP**, `flutter test --dart-define=AICOS_MAIN_API=false`; QR widget suite cuối riêng **5 PASS** (chồng lặp, không cộng dồn). Analyzer **0 issues**, formatter/diff check PASS.
+- E2E thật mới: **58 nhóm PASS, 0 FAIL, 3 BLOCKED**, exit 0, cluster test **7709090157328588841**. Flutter tạo một PENDING qua UI, Payments restart giữ attempt, chỉ hiển thị PAID sau fixture server ký callback; một attempt/một provider receipt, không Cash/đóng phiên tự động. Cash/shift/Serving/session close/retry/outbox và Reporting/Dashboard offline-recovery vẫn PASS, fixture 245.000đ Cash + 70.000đ QR Mock không đổi.
+- Lần QR trước cluster 7708830465671856169 có **36 PASS/1 FAIL** ở live test sau callback Backend. Đã sửa harness chờ repository hết loading, pump frame và scroll control lazy; fresh E2E PASS là bằng chứng hiện tại, không coi callback-only là UI PASS. Bước kiểm tra từng bị quota auto-review chặn đã được chạy lại, không bỏ qua approval.
+- Dọn đúng 11 test containers/network cũ đã stopped/mất tmpfs bằng guard label/name/network/no-volume trước run mới, không restart để giả giữ cluster. Runner mới tự dọn stack của mình; snapshot toàn bộ container có sẵn khớp ID/image/start/status/restart, không sửa database vận hành.
+- Backend chỉ đổi hai file test harness và thêm `docs/SESSION_QR_UI_E2E.md`; không đổi service/API/EF migration hoặc bật feature chính. JSON `CASH_PRECHECK_E2E_EVIDENCE.json` là lần chạy cuối, 58 PASS/3 BLOCKED, unchanged=true.
+- Điện thoại từng build/install/startup/connectivity PASS ở đầu bước, nhưng lần kiểm tra ADB sau cùng không còn thấy thiết bị. **Chưa cài bản QR cuối và chưa Cash/QR E2E trên điện thoại thật**. Không đổi Gradle, không chạy máy ảo hoặc thu tiền thử trên dữ liệu đang dùng.
+- Các phần còn chờ: QR Takeaway cần duyệt Backend contract (`TAKEAWAY_QR_CONTRACT_REVIEW.md`); ngân hàng thật NOT RUN; 3 BLOCKED của suite là gross/net/refund/Manager, Identity đa role SERVER+CASHIER thật và global Bill counts. Item Transfer V2/printing/refund không mở lại, không commit/push/deploy.
+
+## 2026-11-17 — Bill Detail và trang thanh toán Cash/QR
+
+- Tái sử dụng màn Bill phiên, thêm `BillPageHeader`, `BillItemsCard` và `BillPaymentScreen`. Tách trạng thái bàn/thanh toán; giữ nhiều Order, customization, ghi chú, giá từ quote và các khoản chưa xác minh. Chỉ Cash/QR, không thẻ ngân hàng.
+- Dine-in thu Bill/session; Takeaway vẫn dùng Order settlement. `CashCollectionForm` dùng chung, gợi ý tiền động, giới hạn số nguyên 100 triệu, checkbox nhận đủ và khóa xác nhận lặp. Đã bỏ dialog Session Bill không còn caller.
+- Cash Precheck trước form, điều hướng mở ca/recheck hiện có, loading/error/retry; đối chiếu quote/phiên trước thu. Giữ idempotency/uncertain retry, QR PENDING/Backend confirmation, PAID không tự đóng phiên. Split mặc định ẩn; không kích hoạt transfer/group payment.
+- Files: `lib/screens/{bill_payment_screen,session_bill_detail_screen,main_order_detail_screen}.dart`, `lib/widgets/billing/{bill_page_header,bill_items_card,cash_collection_form,session_bill_content,session_bill_payment_details}.dart`, public `OrderItemImage`; cập nhật widget/live test callers theo route mới. Giữ nguyên các sửa CupV1/V2 có sẵn trước task.
+- Kiểm tra ban đầu: 50 test liên quan PASS, analyzer 0 issues. Full regression cần `--dart-define=AICOS_MAIN_API=false` vì test login/Demo mặc định mong dữ liệu Demo; lần chạy thiếu flag đã FAIL các kỳ vọng Demo và nhãn header cũ, đã sửa caller của nhãn mới. Kết quả regression/E2E cuối được bổ sung bên dưới.
+- Không đổi Backend contract/code nghiệp vụ, không migration/ghi database vận hành, không bật feature production, không commit/push. Tham khảo `CASHIER_BILL_PAYMENT_UI.md`.
+
+### Kết quả cuối 17/11 — Bill UI
+
+- Formatter PASS, `flutter analyze`: **0 issues**; diff whitespace check PASS.
+- Full regression `flutter test --dart-define=AICOS_MAIN_API=false`: **368 PASS, 7 SKIP**. Targeted suite sau khi đổi nút Thanh toán toàn hàng: **58 PASS** (có chồng lặp với regression, không cộng dồn).
+- PostgreSQL/Redis/Gateway cô lập: **57 nhóm PASS, 3 BLOCKED**, exit 0. Cluster test **7708822047128227881**, PostgreSQL không publish host port, credentials/fixtures riêng; snapshot container hiện có giữ nguyên. Runner đã dọn toàn bộ container/network của lần test, không đụng volume vận hành.
+- Flutter HTTP thật PASS: Cash Precheck thiếu ca → mở màn ca hiện có → recheck → form; phiên Bill nhập 50.000đ/thối 15.000đ → một PAID Bill/receipt; Takeaway qua precheck → một Order payment/receipt. Dashboard đúng khi Reporting offline rồi phục hồi ở 360/393/430px. Thu xác nhận cuối: Cash **245.000đ** + QR Mock **70.000đ**, tổng **315.000đ** trong fixture test, không phải doanh thu vận hành.
+- API thật PASS: một Bill/nhiều Order, mất HTTP response + cùng-key retry, hai thu ngân race, gọi món/thu tiền đồng thời, PAID/chưa phục vụ đủ không đóng phiên, duplicate signed callback, Redis/service restart, outbox replay, Payment/Reporting/Dashboard đối soát, backup/restore dữ liệu test và từ chối rollback tài chính không rỗng.
+- 3 BLOCKED kế thừa: chính sách gross/net/refund/Manager; tài khoản Identity thực tế đồng thời SERVER+CASHIER (request hiện lưu một role chuẩn, chỉ có Mobile unit contract đa role); tổng số Bill toàn chi nhánh chưa có contract. Không tự bổ sung role/JWT hoặc doanh thu giả để biến BLOCKED thành PASS.
+- Chẩn đoán minh bạch: lần E2E đầu FAIL ở live UI timer/FakeAsync; đã sửa harness để post-frame HTTP precheck được khởi chạy ngoài FakeAsync. Lần hai FAIL health HTTP timeout 10s khi chạy cùng regression. Lần cuối chạy riêng đã qua health và UI thật. Không sửa timeout/contract Backend để che lỗi.
+- QR ngân hàng thật, Flutter QR end-to-end và QR Takeaway mới: **NOT RUN/BLOCKED theo contract**. QR Mock chỉ chứng minh callback/state Backend. Không kiểm tra máy in hoặc điện thoại thật trong task này. Chưa phê duyệt/bật feature thanh toán phiên ở môi trường vận hành.
+- Evidence máy đọc: Backend reviewed worktree `docs/CASH_PRECHECK_E2E_EVIDENCE.json` (57 PASS/3 BLOCKED, unchanged=true). Chỉ sinh test evidence, không đổi Backend code/API.
+
 ## 2026-11-16 — Khôi phục runtime Backend đầy đủ, giữ phạm vi Backend-only
 
 - Người dùng yêu cầu bật runtime còn lại, sau đó chọn chỉ kiểm tra Backend. Đã start chín container hiện có theo phụ thuộc, không recreate/đổi image/config; PostgreSQL/Redis/Payments/Reporting đang chạy giữ nguyên start time. **13 container running**, health runtime PASS, không restart.
@@ -9,6 +64,7 @@
 - CashierShifts ON cho Payments/Reporting; dispatcher/RequireOpenForCash/SessionBilling và worker/feature khác đang OFF giữ nguyên. Phần Bill phiên vẫn có thể báo chưa bật; chưa xác minh Dashboard có token thật hoặc RBAC/branch bằng API nghiệp vụ.
 - Theo lựa chọn Backend-only, không chạy app/máy ảo/ADB reverse hay thay UI/Dart/test. Một test tùy chọn đang chuẩn bị đã được rút lại về đúng bản gốc; chỉ hủy shell formatter/test của lượt này, không dừng Dart process có sẵn. Không báo Flutter test/analyzer PASS khi chưa chạy; source V2 trước đó giữ nguyên.
 - Báo cáo Backend docs/CASHIER_DASHBOARD_RUNTIME_RESTORED.md và docs/CASHIER_DASHBOARD_RUNTIME_RESTORE_RESULT.json. Tiếp theo kiểm thử API Dashboard có tài khoản hợp lệ trong phạm vi được duyệt; không tự bật worker, thu tiền hoặc SessionBilling.
+
 
 ## 2026-11-16 — Gate B đồng bộ hai khoản Cash lịch sử PASS
 
@@ -20,6 +76,7 @@
 - Gateway/Identity/Menu/Table/Ordering/Kitchen/Workforce/Customer/AI vẫn dừng nên Mobile chưa dùng được toàn luồng. SessionBilling và các worker khác OFF, phiên legacy OPEN chưa chuyển đổi; hai khoản cũ giữ ngày 04/11 và 06/11, không cộng vào hôm nay.
 - Mobile chỉ cập nhật Markdown, không đổi UI/Dart hoặc chạy Flutter suite. Không đọc/rotate secrets mới, không sửa PostgreSQL Windows, không deploy feature khác; giữ riêng source V2 đang dở.
 
+
 ## 2026-11-16 — Chuẩn bị one-shot Cash recovery Gate B
 
 - Backend thêm ApprovedCollectionRecovery/CollectionRecoveryProbe trong test StackTools, hai dòng phân luồng mode và runner test scratch. Không sửa source service, API công khai, EF migration hoặc image/container vận hành. Không viết Backend trong Mobile.
@@ -30,6 +87,7 @@
 - Báo cáo Backend docs/CASHIER_COLLECTION_RECOVERY_READINESS.md và docs/CASHIER_COLLECTION_RECOVERY_TEST_RESULT.json. Gate A giữ nguyên CashierShifts ON, dispatcher OFF, SessionBilling/worker khác OFF. Phiên legacy OPEN chưa được chuyển đổi hoặc tự đóng.
 - Mobile chỉ cập nhật Markdown, không đổi UI/Dart hoặc chạy lại Flutter analyzer/test trong bước test tooling Backend này; source V2 đang dở giữ nguyên.
 
+
 ## 2026-11-16 — Gate A cấu hình CashierShifts PASS
 
 - Người dùng duyệt tạo key Collections riêng và chỉ recreate Payments/Reporting. Preflight đúng Docker cluster 7703616372368646182, image đã kiểm thử, không thấy writer/request nghiệp vụ gần đây; không kết nối PostgreSQL Windows.
@@ -38,6 +96,7 @@
 - CashierShifts **ON** cho hai service, dispatcher **OFF**, RequireOpenForCash=false. Theo dõi thêm 12 giây: outbox/Reporting facts/ca vẫn **0**, hai nguồn Cash lịch sử giữ nguyên **258.000đ**. Không thu tiền, mở ca, tạo JWT hoặc ghi historical recovery.
 - SessionBilling, expiry/recovery/print và feature khác tiếp tục OFF. Chưa kiểm thử đọc dữ liệu bằng token hợp lệ hoặc E2E Mobile; vùng Bill phiên có thể vẫn chưa khả dụng. Không xem 401 hoặc dữ liệu rỗng là Dashboard E2E PASS.
 - Backend báo cáo docs/CASHIER_DASHBOARD_GATE_A_EXECUTION.md và docs/CASHIER_DASHBOARD_GATE_A_RESULT.json. Tiếp theo chuẩn bị/test cô lập one-shot recovery, rồi cần duyệt Gate B riêng trước ghi đối soát. Mobile chỉ cập nhật Markdown, không đổi Dart/UI hoặc chạy lại Flutter suite; V2 đang dở giữ riêng.
+
 
 ## 2026-11-16 — Preview đối soát Dashboard, chưa activation tài chính
 
@@ -48,6 +107,7 @@
 - Regression mới CashierShiftTests/CashPrecheckTests **18 PASS, 0 FAIL, 0 SKIP**, HTTP harness/in-memory và test doubles, không phải PostgreSQL/Redis E2E. Không chạy Flutter analyzer/test vì chỉ sửa Markdown, không đổi Dart/UI; giữ nguyên source V2 đang dở.
 - Chưa tạo machine key hoặc bật feature/dispatcher. Gate A cấu hình riêng Payments/Reporting đang chờ người dùng duyệt; SessionBilling, expiry/recovery/print và các feature khác vẫn OFF. Chưa tuyên bố Dashboard nghiệp vụ đã hoàn thành.
 
+
 ## 2026-11-16 — Hoàn tất migration bổ sung và Backend smoke feature OFF
 
 - Người dùng duyệt riêng ba SQL Menu/Customer/GRANT sau preflight. Backup mới tám DB và restore cô lập **11/11 PASS**, **22 checksum PASS**, đúng cluster Docker 7703616372368646182, không có writers; PostgreSQL Windows không kết nối/thay đổi.
@@ -56,6 +116,7 @@
 - Tiếp tục gate runtime đã duyệt: **11/11 ứng dụng PASS**, PostgreSQL/Redis hiện có healthy, không recreate; Gateway metadata/DNS/TCP tới mười downstream PASS; chín protected GET routes đều 401 khi thiếu/sai token. Schema/ACL/data/history mười DB không đổi trong smoke, không tạo tài khoản/JWT hoặc gọi API ghi dữ liệu.
 - Feature/worker tài chính, expiry, recovery, print và migration/seed giữ OFF. **Dashboard nghiệp vụ chưa bật**, hai khoản thu lịch sử và machine keys tài chính vẫn cần gate activation riêng. Không tuyên bố Mobile thanh toán/E2E hoặc production-ready từ runtime smoke.
 - Báo cáo Backend: docs/RUNTIME_COMPATIBILITY_EXECUTION.md và docs/CASHIER_DASHBOARD_RUNTIME_SMOKE_EXECUTION.md cùng JSON bằng chứng. Mobile chỉ cập nhật Markdown; không đổi Dart/UI hoặc chạy lại Flutter/business regression; giữ riêng V2 đang dở.
+
 
 ## 2026-11-16 — Runtime smoke được duyệt, dừng trước ứng dụng do thiếu schema
 
@@ -152,6 +213,16 @@
 - Chạy runner hiện có `scripts/run-local.ps1 -DeviceId 506e58f8 -PrepareOnly -WaitSeconds 0`: Gateway/Identity PASS, thiết lập `tcp:8081 → tcp:8081`, HTTP từ Android thật PASS. Không cài lại app, không đăng nhập, không restart/recreate container hoặc thay đổi dữ liệu/schema/feature flags.
 - Khi chạy từ terminal, dùng `scripts/run-local.ps1 -DeviceId 506e58f8` để có watcher khôi phục mapping trong phiên Flutter; `flutter run` trực tiếp không kích hoạt watcher. Chưa chứng nhận thao tác đăng nhập/thanh toán trong UI của phiên app đang mở.
 - Kiểm tra cuối `scripts/check-local.ps1`: Gateway/Identity Ready, mapping PASS, Android HTTP 200. Formatter cấu hình 0 thay đổi, Flutter analyzer 0 issues, 13 test đăng nhập/chi nhánh PASS (HTTP doubles; không phải đăng nhập thật trên điện thoại). Diff whitespace PASS; không commit/push.
+
+## 2026-11-16 — Cup transfer V2: route, guard và kiểm thử cô lập
+
+- Người dùng duyệt chặn trộn phiên Staff V2 với đơn legacy/QR PayFirst; không tự chuyển dữ liệu cũ. Backend xử lý trong `AICOS-BE`, không đặt logic Backend vào Mobile.
+- Mobile đọc route/bàn đích/reservation từng ly, khóa thao tác khi đang chuyển và gửi `expectedRouteVersion`. Giữ nguyên intent khi retry sau lỗi mạng; stale 409 không tự gửi lại bằng version mới. Nút chuyển món vẫn ghi rõ chưa bật.
+- Files: `lib/models/main_cup_serving.dart`, `lib/repositories/main_cup_serving_repository.dart`, `lib/widgets/serving/main_cup_card.dart`, `lib/screens/main_table_detail_screen.dart`, `lib/services/main_backend_client.dart`, `test/main_cup_serving_test.dart`. Không đổi Demo Mode hoặc thiết kế Cashier Dashboard.
+- Full Flutter regression 360 PASS/7 SKIP; lượt cuối formatter 6 file không đổi, analyzer 0 issues và 9 test Cup PASS. Có kiểm tra 360/393/430px. Đây là widget/repository tests; live test SKIP không tính PASS.
+- Backend có saga/reservation/lease/fencing, exact unit Quote/Freeze/PAID, durable receipt và fulfillment theo owner hiện tại; ba migration additive/sáu bảng chỉ rehearsal trên PostgreSQL cô lập. Kết quả cuối, SQL/ACL và bằng chứng Gateway ghi trong `AICOS-BE/docs/ITEM_TRANSFER_V2_IMPLEMENTATION.md`.
+- Kết quả Backend cuối: regression 866 PASS/52 SKIP/0 FAIL; V2 suite 25/25 PASS (24 host doubles + 1 PostgreSQL thật), Gateway stack 25 nhóm PASS/1 BLOCKED. SQL guarded expand/empty rollback/reapply và quyền service-role được kiểm chứng trên scratch/restored clones. Không cộng các lượt chạy trùng thành test mới; QR trong E2E là Mock.
+- Mobile command UI, settlement coverage/list theo owner hiện tại, Web FE thực tế và Manager/tem in còn chưa hoàn tất. Xem [ITEM_TRANSFER_V2_INTEGRATION.md](ITEM_TRANSFER_V2_INTEGRATION.md). Chưa đủ điều kiện bật vận hành; không thay database chính, deploy hoặc commit/push.
 
 ## 2026-11-15 — Chốt Cash Precheck và kiểm tra điều kiện chạy local
 

@@ -1,5 +1,11 @@
 # Cashier Order Detail và Session Bill — 2026-11-14
 
+## Cập nhật UI 17/11/2026
+
+Tiếp tục QR: `SessionQrPaymentScreen` chỉ đọc/poll proof, không xác nhận tiền hoặc đóng phiên; có action xem lại QR trên Bill. Flutter QR E2E cô lập PASS trong runner 58 PASS/3 BLOCKED, giữ Mock-only và khóa QR Mang về. Xem `SESSION_QR_PAYMENT_PROGRESS.md` và đề xuất `TAKEAWAY_QR_CONTRACT_REVIEW.md`.
+
+Session Bill giữ route/repository hiện có, dùng header AICOS nâu và một card dòng món theo quote Backend. Trạng thái bàn tách khỏi thanh toán. Trang `BillPaymentScreen` dùng chung Dine-in/Mang về, chỉ Cash/QR, không thẻ ngân hàng. Cash Precheck trước form; retry giữ key cũ; không tự PAID/đóng phiên. Split mặc định ẩn khi chưa có capability; không mở Item Transfer V2. Xem [chi tiết thay đổi và giới hạn QR](CASHIER_BILL_PAYMENT_UI.md) và kết quả cuối tại `IMPLEMENTATION_LOG.md`. Các blocker/lịch sử bên dưới thuộc checkpoint cũ.
+
 ## Phạm vi
 
 Giữ màn hình và theme AICOS, Demo Mode, luồng Barista/Staff. Không deploy, bật SessionBilling ở runtime, apply migration vận hành hoặc commit/push trong task này.

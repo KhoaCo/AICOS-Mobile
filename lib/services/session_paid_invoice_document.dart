@@ -1,43 +1,61 @@
-import 'dart:convert';
-
+import '../models/customer_receipt.dart';
 import '../models/session_backend_bill.dart';
+import '../models/table_model.dart';
 import '../utils/display_formatters.dart';
 
-/// Builds only from the verified Payments invoice endpoint, never an Ordering sum.
+/// Builds from verified Payments invoice proof, never an Ordering sum.
 class SessionPaidInvoiceDocument {
-  SessionPaidInvoiceDocument(SessionBackendBill bill, {String? cashierName}) {
-    if (!bill.paid) {
+  SessionPaidInvoiceDocument(
+    SessionBackendBill bill, {
+    String? cashierName,
+    ReceiptStore store = const ReceiptStore(),
+    TableModel? table,
+    DateTime? printedAt,
+  }) {
+    if (!bill.paid || bill.payment!.reference.trim().isEmpty) {
       throw const FormatException('Chưa có hóa đơn đã thanh toán hợp lệ.');
     }
-    String text(String value) => const HtmlEscape().convert(value);
-    final rows = bill.lines
-        .map(
-          (line) =>
-              '<tr><td>${text(line.name)}'
-              '<div>${text(line.options)}</div>'
-              '${line.note == null ? '' : '<div>${text(line.note!)}</div>'}</td>'
-              '<td>${line.quantity}</td><td>${text(formatVnd(line.unitPrice))}</td>'
-              '<td>${text(formatVnd(line.total))}</td></tr>',
-        )
-        .join();
-    final method = bill.payment!.method == 'Cash' ? 'Tiền mặt' : 'QR';
-    html =
-        '''<!doctype html><html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AICOS – Hóa đơn đã thanh toán</title>
-<style>@page{margin:10mm}body{font-family:sans-serif}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}
-td,th{padding:7px 3px;border-bottom:1px solid #bbb;text-align:right;overflow-wrap:anywhere;vertical-align:top}
-td:first-child,th:first-child{width:46%;text-align:left}p{overflow-wrap:anywhere}tr{break-inside:avoid}</style>
-</head><body><h2>AICOS Coffee</h2><h3>HÓA ĐƠN ĐÃ THANH TOÁN</h3>
-${bill.testProvider ? '<p>GIAO DỊCH KIỂM THỬ — KHÔNG CÓ GIÁ TRỊ THU TIỀN THẬT</p>' : ''}
-<p>Mã hóa đơn: ${text(bill.id)}</p><p>Phiên: ${text(bill.sessionId)}</p>
-<p>Bàn: ${text(bill.quote['tableCode'] as String)}</p>
-<table><thead><tr><th>Món / Tùy chỉnh</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>$rows</tbody></table>
-<p>Tạm tính: ${text(formatVnd(bill.subtotal))}</p><p>Giảm giá: ${text(formatVnd(bill.discount))}</p>
-<p>Thuế: ${text(formatVnd(bill.tax))}</p><p>Phí dịch vụ: ${text(formatVnd(bill.serviceFee))}</p>
-<p>Tổng thanh toán: ${text(formatVnd(bill.total))}</p>
-<p>Phương thức: $method</p><p>Thanh toán lúc: ${text(mainTime(bill.payment!.paidAt!))}</p>
-<p>Mã giao dịch: ${text(bill.payment!.reference)}</p><p>Thu ngân: ${text(cashierName ?? 'Chưa xác minh tên')}</p><p>Cảm ơn quý khách!</p></body></html>''';
+    final payment = bill.payment!;
+    receipt = CustomerReceipt(
+      paid: true,
+      testOutput: bill.testProvider,
+      store: store,
+      printedAt: printedAt ?? DateTime.now(),
+      amounts: bill.amounts,
+      details: {
+        'Mã hóa đơn': bill.id,
+        'Bàn': '${bill.quote['tableCode']}',
+        if (table?.activeSessionId == bill.sessionId &&
+            table?.code == bill.quote['tableCode'])
+          'Khu vực': table!.areaName ?? table.area.label,
+        'Phiên': bill.sessionId,
+        'Thu ngân': cashierName ?? 'Chưa xác minh tên',
+      },
+      lines: [
+        for (final line in bill.lines)
+          OrderItem(
+            name: line.name,
+            options: line.options,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            note: line.note,
+            status: OrderItemStatus.waiting,
+            statusKnown: false,
+          ),
+      ],
+      paymentDetails: {
+        'Phương thức': payment.method == 'Cash' ? 'Tiền mặt (Cash)' : 'QR Pay',
+        'Thời gian xác nhận': mainTime(payment.paidAt!),
+        'Mã giao dịch': payment.reference,
+        if (payment.method == 'Cash' &&
+            payment.tendered != null &&
+            payment.change != null) ...{
+          'Tiền khách đưa': formatVnd(payment.tendered),
+          'Tiền thối': formatVnd(payment.change),
+        },
+      },
+    );
   }
-  late final String html;
+  late final CustomerReceipt receipt;
+  String get html => receipt.html;
 }

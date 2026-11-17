@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/session_bill_view.dart';
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
-import '../table_detail/order_item_tile.dart';
+import 'bill_items_card.dart';
 import '../table_detail/table_information_card.dart';
 import 'payment_method_sheet.dart' show PaymentMethod;
 import 'session_bill_orders.dart';
@@ -25,6 +25,7 @@ class SessionBillContent extends StatelessWidget {
     this.backendMessage,
     this.billLines,
     this.paid = false,
+    this.qrAvailable = false,
     super.key,
   });
   final TableModel table;
@@ -34,6 +35,7 @@ class SessionBillContent extends StatelessWidget {
   final ValueChanged<PaymentMethod>? onMethodChanged;
   final bool canManageBill, isDemo;
   final bool paid;
+  final bool qrAvailable;
   final Widget? footer;
   final VoidCallback? onDemoTools;
   final Widget? paymentReview;
@@ -47,11 +49,23 @@ class SessionBillContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TableInformationCard(
-          table: table,
-          statusLabel:
-              paymentStatusLabel ?? (isDemo ? 'Dữ liệu Demo' : 'Chưa xác minh'),
-          unassignedLabel: 'Chưa có dữ liệu',
+        TableInformationCard(table: table, unassignedLabel: 'Chưa có dữ liệu'),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(
+            spacing: 4,
+            children: [
+              const Text('Thanh toán:'),
+              Text(
+                paymentStatusLabel ??
+                    (isDemo ? 'Dữ liệu Demo' : 'Chưa xác minh'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         Text(
@@ -77,20 +91,7 @@ class SessionBillContent extends StatelessWidget {
         if (lines.isEmpty)
           const Text('Chưa có món trong hóa đơn phiên.')
         else
-          Column(
-            children: [
-              for (var index = 0; index < lines.length; index++) ...[
-                if (index > 0) const SizedBox(height: 10),
-                OrderItemTile(
-                  item: lines[index].item,
-                  orderCode: lines[index].order.code,
-                  showStatus: false,
-                  nameMaxLines: null,
-                  lineNumber: index + 1,
-                ),
-              ],
-            ],
-          ),
+          BillItemsCard(lines: lines),
         const _Heading('Chi tiết thanh toán'),
         SessionBillPaymentDetails(
           amounts: amounts,
@@ -105,16 +106,17 @@ class SessionBillContent extends StatelessWidget {
             child: SegmentedButton<PaymentMethod>(
               showSelectedIcon: false,
               selected: {method},
-              segments: const [
-                ButtonSegment(
+              segments: [
+                const ButtonSegment(
                   value: PaymentMethod.cash,
                   icon: Icon(Icons.payments_outlined, size: 21),
                   label: Text('Tiền mặt'),
                 ),
                 ButtonSegment(
                   value: PaymentMethod.qr,
-                  icon: Icon(Icons.qr_code_2, size: 21),
-                  label: Text('Thanh toán QR'),
+                  enabled: qrAvailable || isDemo,
+                  icon: const Icon(Icons.qr_code_2, size: 21),
+                  label: const Text('Thanh toán QR'),
                 ),
               ],
               onSelectionChanged: onMethodChanged == null

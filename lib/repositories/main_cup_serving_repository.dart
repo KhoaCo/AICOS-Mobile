@@ -50,6 +50,7 @@ class MainCupIntent {
       body = Map.unmodifiable({
         'expectedVersion': cup.version,
         'expectedCycle': cup.cycle,
+        if (cup.routeVersion != null) 'expectedRouteVersion': cup.routeVersion,
         'claimId': cup.claim?['id'],
         'fence': cup.claim?['fence'],
         'confirmedAtBar': action == 'release',

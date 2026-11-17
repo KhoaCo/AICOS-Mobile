@@ -21,36 +21,39 @@ class SessionBillActionBar extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
       color: AppColors.surface,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: _Action(
-              icon: Icons.print_outlined,
-              label: 'In bill tạm tính',
-              hint: 'Xem trước tạm tính, chưa gửi máy in',
-              onPressed: onEstimatePreview,
-            ),
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: _Action(
-              icon: Icons.receipt_long_outlined,
-              label: 'In hóa đơn',
-              hint: 'Xem hóa đơn đã thanh toán được Backend xác minh',
-              onPressed: onInvoice,
-            ),
-          ),
-          if (!paid) const SizedBox(width: 7),
-          if (!paid)
-            Expanded(
-              child: _Action(
-                icon: Icons.payments_outlined,
-                label: 'Thanh toán',
-                hint: 'Thanh toán hóa đơn tổng hợp của phiên bàn',
-                primary: true,
-                onPressed: onPay,
+          Row(
+            children: [
+              Expanded(
+                child: _Action(
+                  icon: Icons.print_outlined,
+                  label: 'In bill tạm tính',
+                  hint: 'Xem trước tạm tính, chưa gửi máy in',
+                  onPressed: onEstimatePreview,
+                ),
               ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _Action(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'In hóa đơn',
+                  hint: 'Xem hóa đơn đã thanh toán được Backend xác minh',
+                  onPressed: onInvoice,
+                ),
+              ),
+            ],
+          ),
+          if (!paid) const SizedBox(height: 8),
+          if (!paid)
+            _Action(
+              icon: Icons.payments_outlined,
+              label: 'Thanh toán',
+              hint: 'Thanh toán hóa đơn tổng hợp của phiên bàn',
+              primary: true,
+              onPressed: onPay,
             ),
         ],
       ),
@@ -74,7 +77,7 @@ class _Action extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: hint,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 68),
+      constraints: BoxConstraints(minHeight: primary ? 56 : 48),
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
@@ -87,19 +90,40 @@ class _Action extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
+        child: primary
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 24),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
       ),
     ),
   );

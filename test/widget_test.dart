@@ -559,7 +559,7 @@ void main() {
 
     await tester.tap(find.text('Xem hóa đơn'));
     await tester.pumpAndSettle();
-    expect(find.text('Hóa đơn phiên bàn'), findsOneWidget);
+    expect(find.text('Chi tiết hóa đơn'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Công cụ bill Demo'),
       220,
