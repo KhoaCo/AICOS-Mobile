@@ -30,6 +30,7 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
     setState(() {
       _busy = true;
       _error = null;
+      _message = null;
     });
     try {
       final data = await widget.loadReceipt();
@@ -52,12 +53,14 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
 
   Future<void> _export({required bool print}) async {
     if (_busy) return;
+    var revalidated = false;
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
       final fresh = await widget.loadReceipt();
+      revalidated = true;
       final logo = await aicosLogoDataUri();
       if (!mounted) return;
       setState(() => _receipt = fresh);
@@ -94,10 +97,15 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _message =
-              'Chưa in/xuất được hóa đơn. Kiểm tra kết nối, dữ liệu hoặc máy in rồi thử lại.',
-        );
+        setState(() {
+          if (!revalidated) {
+            _receipt = null;
+            _error = 'Chưa xác minh lại được hóa đơn. Vui lòng tải lại.';
+          } else {
+            _message =
+                'Chưa in/xuất được hóa đơn. Kiểm tra kết nối, dữ liệu hoặc máy in rồi thử lại.';
+          }
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);

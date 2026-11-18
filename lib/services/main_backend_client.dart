@@ -6,9 +6,10 @@ import 'package:http/http.dart' as http;
 import '../models/authentication_models.dart';
 
 class MainBackendException extends AuthenticationException {
-  const MainBackendException(super.message, {this.statusCode});
+  const MainBackendException(super.message, {this.statusCode, this.errorCode});
 
   final int? statusCode;
+  final String? errorCode;
 }
 
 /// No automatic retries: even some Backend GET handlers have side effects.
@@ -63,6 +64,7 @@ class MainBackendClient {
         throw MainBackendException(
           _message(response.statusCode, code),
           statusCode: response.statusCode,
+          errorCode: code,
         );
       }
       if (response.statusCode == 204) return <String, dynamic>{};
@@ -83,6 +85,21 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
+    'discount.review_required' => 'Bill đã đổi món. Thu ngân cần kiểm tra và lưu lại giảm giá trước khi thu tiền.',
+    'discount.stale' =>
+      'Nội dung Bill hoặc giảm giá đã thay đổi. Tải lại trước khi lưu.',
+    'discount.locked' || 'discount.order_locked' =>
+      'Bill đang thu tiền, đã thanh toán hoặc không còn hợp lệ để giảm giá.',
+    'discount.promotion_exists' =>
+      'Phiên đã có khuyến mãi. Không cộng dồn giảm giá thủ công.',
+    'discount.zero_total' =>
+      'Tổng Bill sau giảm phải lớn hơn 0đ. Chưa hỗ trợ giảm 100%.',
+    'discount.actor_changed' =>
+      'Quyền hoặc chi nhánh đã thay đổi. Vui lòng đăng nhập lại.',
+    'discount.transfer_pending' =>
+      'Chuyển bàn chưa đồng bộ xong. Kiểm tra lại sau.',
+    'discount.key_conflict' || 'discount.reconciliation' =>
+      'Dữ liệu giảm giá cần đối soát. Không gửi yêu cầu mới; liên hệ quản lý.',
     'transfer.legacy_session' =>
       'Không trộn đơn cũ hoặc QR PayFirst với phiên phục vụ từng ly. Hãy hoàn tất phiên hiện tại rồi mở phiên mới.',
     'transfer.protocol_required' =>
@@ -115,6 +132,7 @@ class MainBackendClient {
       'Hóa đơn đã thu tiền hoặc cần đối soát. Không thu thêm; kiểm tra tiền khách vừa đưa.',
     'billing.legacy_payment' =>
       'Có giao dịch hoặc đơn cũ cần đối soát. Liên hệ quản lý trước khi thu tiền.',
+    'billing.empty' => 'Phiên chưa có món hợp lệ để lập hóa đơn.',
     'billing.session_required' =>
       'Cần phiên bàn đã được xác minh để gọi món và thanh toán tổng hợp.',
     'ticket.stale' =>

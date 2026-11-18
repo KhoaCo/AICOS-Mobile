@@ -392,7 +392,7 @@ void main() {
       expect(find.text('Cà phê thử nghiệm'), findsOneWidget);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Xem hóa đơn'));
       await tester.pumpAndSettle();
-      expect(find.text('Thanh toán QR'), findsWidgets);
+      expect(find.text('Thanh toán QR'), findsNothing);
       final payment = tester.widget<OutlinedButton>(
         find.widgetWithText(OutlinedButton, 'Thanh toán').last,
       );

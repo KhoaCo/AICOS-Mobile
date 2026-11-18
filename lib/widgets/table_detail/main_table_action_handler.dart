@@ -4,6 +4,12 @@ import '../../models/main_operations.dart';
 import '../../repositories/main_operations_repository.dart';
 import '../../repositories/main_table_detail_repository.dart';
 import '../../services/main_backend_client.dart';
+import '../../repositories/main_session_bill_repository.dart';
+import '../../repositories/main_split_bill_repository.dart';
+import '../../repositories/main_session_discount_repository.dart';
+import '../../screens/main_split_bill_screen.dart';
+import '../../screens/main_session_discount_screen.dart';
+import 'main_table_action_notice.dart';
 import 'table_detail_app_bar.dart';
 import 'table_target_sheet.dart';
 import 'table_transfer_pending_dialog.dart';
@@ -54,6 +60,81 @@ class MainTableActionHandler {
         );
       }
       final session = details.sessionId!;
+      if (action == TableDetailMenuAction.mergeTable) {
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (_) => const MainTableActionNotice(),
+        );
+        return;
+      }
+      if (action == TableDetailMenuAction.adjustBill) {
+        await details.refresh();
+        if (details.sessionId != session ||
+            !details.sessionVerified ||
+            details.loadError != null) {
+          throw const AuthenticationException(
+            'Phiên bàn đã thay đổi. Tải lại trước khi giảm giá.',
+          );
+        }
+        if (!context.mounted) return;
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MainSessionDiscountScreen(
+              repository: MainSessionDiscountRepository(
+                source,
+                session,
+                details.diningTable.branchId,
+              ),
+            ),
+          ),
+        );
+        await details.refresh();
+        return;
+      }
+      if (action == TableDetailMenuAction.splitBill) {
+        await details.refresh();
+        if (details.sessionId != session ||
+            !details.sessionVerified ||
+            details.loadError != null) {
+          throw const AuthenticationException(
+            'Phiên bàn đã thay đổi. Tải lại trước khi xem nhóm thanh toán.',
+          );
+        }
+        final payments = MainSessionBillRepository(
+          source,
+          session,
+          details.diningTable.branchId,
+        );
+        try {
+          await payments.refresh();
+          final bill = payments.bill;
+          if (bill == null) {
+            throw AuthenticationException(
+              payments.error ?? 'Chưa xác minh được hóa đơn phiên bàn.',
+            );
+          }
+          if (!context.mounted) return;
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MainSplitBillScreen(
+                repository: MainSplitBillRepository(
+                  source.identity,
+                  bill.id,
+                  session,
+                  details.diningTable.branchId,
+                ),
+              ),
+            ),
+          );
+          await details.refresh();
+        } finally {
+          payments.dispose();
+        }
+        return;
+      }
       if (action == TableDetailMenuAction.operationHistory) {
         final rows = await source.tableTransfers.history(session);
         final names = await source.actors.names(

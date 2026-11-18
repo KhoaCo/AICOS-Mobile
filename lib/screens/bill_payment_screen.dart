@@ -146,7 +146,7 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                   method == PaymentMethod.cash ? 'Tiền mặt (Cash)' : 'QR Pay',
                 ),
                 subtitle: method == PaymentMethod.qr && !widget.qrAvailable
-                    ? const Text('Backend chưa cung cấp phương thức này')
+                    ? const Text('QR chưa được bật cho hóa đơn này')
                     : null,
                 trailing: Icon(
                   _method == method

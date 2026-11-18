@@ -1,5 +1,93 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-18 — Rà soát gói thay đổi để commit/push theo yêu cầu
+
+- Người dùng yêu cầu commit và push phần đã ổn. Mobile giữ nhánh main; Backend dùng nhánh reviewed `be/cashier-dashboard-main-sync`, chưa merge Backend main. Remote đã fetch, không phân kỳ ở thời điểm kiểm tra.
+- Gói Mobile gồm QR Takeaway test/recovery, receipt revalidation, Bill checkout/menu/Dashboard và giảm giá phiên bàn. Backend gồm QR recovery, local runtime helper/evidence, manual discount + migration/SQL proposal và tests. Không đưa hai thư mục dashboard export/tạm vào Git; không thêm secrets DPAPI/backup/private files.
+- Dùng kết quả gần nhất của đúng code: Flutter 413 PASS/9 SKIP, analyzer 0 issues; Backend 620 PASS/57 SKIP và focused compatibility 31 PASS (chồng lặp), PostgreSQL scratch 13 PASS. Diff check và rà soát literal credential/private key trên file dự kiến PASS; không coi đây là audit bảo mật đầy đủ.
+- Commit/push source không apply migration hoặc triển khai runtime. Giảm giá vẫn OFF, schema/GRANT/activation còn cần duyệt; CRUD món/ghép phiên/group payment chưa được báo là đã xong. Chưa xác minh CI của commit mới trên GitHub.
+
+## 2026-11-18 — Triển khai giảm giá phiên bàn Backend/Mobile, dừng trước deployment
+
+- Người dùng duyệt Cashier nhập %/VND kèm lý do, không cộng dồn khuyến mãi/không Bill 0đ; gọi thêm/hủy thì thu ngân kiểm tra và lưu lại mức giảm, không tự áp thêm.
+- Backend worktree `be/cashier-dashboard-main-sync`: thêm GET/PUT manual-discount, Identity live authorization (cả role Cashier bổ sung), scope tenant/branch, khóa PostgreSQL cùng Add Order/Transfer/Freeze, fingerprint/revision/idempotency, phân bổ VND nguyên chính xác bằng BigInteger và append-only audit. Reuse discount_amount; không sửa giá/quantity/Cup/Claim/Sticker hoặc tạo Ledger mới.
+- Sinh migration additive `20261118143317_OrderingSessionManualDiscount`: một bảng audit 13 cột, không thêm cột Order/không sửa migration cũ. Proposal gồm SQL expand, GRANT, READ ONLY preflight/verify, rollback chặn audit không rỗng, guard đúng database/cluster, timeout, SQL/EF checksum. Chưa apply vận hành. Cả SessionDiscount Enabled/GuardEnabled mặc định OFF; sau dùng phải giữ guard/image mới khi tạm tắt mutation.
+- Mobile thêm `session_discount.dart`, `main_session_discount_repository.dart`, `main_session_discount_screen.dart`, `session_discount_form.dart`; menu Main mở form/API thật, 503/404 không giả lưu. Có xác nhận, lý do, thay thế/gỡ bằng 0, loading/retry; mất ACK giữ body/key, ACK xong GET lại current state để không sửa từ receipt cũ sau PAID.
+- Shared Bill Quote thêm flag review additive, **chỉ serialize khi true**. `SessionBackendBill.canCollect` chặn trước form Cash khi cần duyệt lại; Bill panel có nút Kiểm tra giảm giá. Ordering Freeze kiểm tra lại; Payments chỉ allowlist mã lỗi review, không đổi Ledger. Giữ UI/theme/Demo.
+- Backend regression **620 PASS / 57 SKIP / 0 FAIL**; focused actor/client/discount **31 PASS** sau annotation compatibility cuối (chồng lặp, không cộng). PostgreSQL riêng **13 PASS** (7 Bill + 6 discount), cluster **7709530390205382691**, loopback port 54201, aicos_billflow_test/tmpfs/network riêng; scratch dọn đúng ID/label. Kiểm tra concurrency/replay, Cash race/review, rollback/ACL. Identity/JWT/Menu/transport trong harness có doubles; không gọi đây là Gateway/device E2E. EF offline: model không còn thay đổi chưa có migration.
+- Flutter targeted **36 PASS**, full **413 PASS / 9 SKIP / 0 FAIL**, analyzer **0 issues**, formatter/diff check PASS. Full stack real Identity/Gateway, Web FE và thiết bị thật cho tính năng này **NOT RUN**.
+- Chi tiết: `docs/SESSION_MANUAL_DISCOUNT.md`; Backend `docs/SESSION_MANUAL_DISCOUNT_IMPLEMENTATION.md`, `docs/proposals/session-discount/`. Backend local vẫn image cũ, chưa bật giảm giá; cần gate migration/quyền và activation riêng. Sửa/hủy món sau submit, ghép phiên có khách và group payment vẫn BLOCKED contract; không tuyên bố toàn bộ CRUD đã xong.
+- Không thay đổi database/quyền/credentials/flags vận hành, không restart/recreate app container, deploy, commit/push trong task này. Chưa cài bản mới lên điện thoại.
+
+## 2026-11-18 — Menu thao tác Chi tiết bàn và đối chiếu CRUD/giảm giá
+
+- Audit source Mobile và Backend worktree main-sync: Main chỉ cho menu Chuyển bàn/Lịch sử; chưa có API sửa/hủy riêng món sau submit, ghép phiên có khách hoặc giảm giá thủ công theo phiên. API hủy Order legacy không phải luồng an toàn theo trạng thái/Cup mới; không dùng để bypass Bar/Claim. Split API chỉ lưu phân bổ nháp, chưa thu từng nhóm.
+- `main_table_detail_screen.dart`, `table_detail_screen.dart`, `table_detail_app_bar.dart`: thêm các lối vào menu và ghi nhãn trạng thái rõ ràng, giữ Demo. Kết thúc phiên mở Session Bill hiện có để Backend xác minh và user xác nhận, không tự đóng.
+- `main_table_action_handler.dart`: nối menu tách bill tới Bill thật đúng phiên/chi nhánh và `MainSplitBillScreen`/repository có sẵn; session thay đổi thì chặn, 503 thì hiện lỗi và không giả phân bổ. Chưa bật SplitBill runtime. Chuyển bàn giữ guard/idempotency/đồng bộ Kitchen hiện có.
+- `main_table_action_notice.dart`: thông báo chính xác phần Backend thiếu cho ghép bàn/giảm giá, không chạy mutation Demo hoặc trừ tiền cục bộ. `order_round_card.dart` đổi nhãn unavailable đúng nguyên nhân. **Chưa hoàn thành CRUD món/ghép bàn/giảm giá thật.**
+- Người dùng chọn Cashier nhập % hoặc VND kèm lý do, chưa tự giảm theo hạng khách. Ghi đề xuất column/audit/idempotency/khóa quote trong Backend `docs/TABLE_OPERATIONS_AND_MANUAL_DISCOUNT_PROPOSAL.md`; đây là proposal, chưa tạo/apply migration, chưa code hoặc kích hoạt mutation. Còn cần chốt cộng dồn với promotion và Bill về 0đ.
+- Thêm `test/main_table_menu_test.dart`: 7 test với MockClient, responsive 360/393/430px, role, không phát sinh ghi khi đọc notice/điều hướng đóng phiên, split 200/503. Targeted đầu 14 PASS; regression 6 file Main/Demo/transfer/split **72 PASS**, analyzer **0 issues**, formatter và `git diff --check` PASS. Không tính MockClient thành PostgreSQL/Gateway E2E; không chạy lại toàn bộ suite trong task UI này.
+- Chi tiết: `docs/TABLE_DETAIL_OPERATIONS_STATUS.md`. Không thay database, credentials hoặc flags, deploy, commit/push. Chưa cài/chạy bản thay đổi này trên điện thoại.
+
+## 2026-11-18 — Khôi phục USB Backend trên điện thoại thật
+
+- Docker có đủ 13 container đang chạy, PostgreSQL/Redis healthy; Identity qua Gateway 8081 trả HTTP 200. Điện thoại 506e58f8 authorized nhưng `adb reverse --list` trống, khiến địa chỉ localhost của app không tới được Backend trên máy tính.
+- Chạy helper sẵn có `scripts/run-local.ps1 -PrepareOnly -DeviceId 506e58f8 -WaitSeconds 0`: khôi phục reverse, xác minh Android HTTP PASS. Không restart/recreate container, đổi flags/credentials, migration hoặc gọi API ghi dữ liệu.
+- Không sửa code ứng dụng nên không chạy lại analyzer/test suite; đây là kiểm tra đường kết nối thực tế, chưa kiểm thử đăng nhập hoặc thanh toán. Khi chạy app nên dùng `scripts/run-local.ps1 -DeviceId 506e58f8` để helper chuẩn bị và theo dõi USB thay vì chỉ `flutter run`. Chưa commit/push.
+
+## 2026-11-17 — Bật Bill/Cash local theo phê duyệt và sửa checkout tại bàn
+
+- Xác minh cuối: toàn bộ Flutter **392 PASS, 9 SKIP, 0 FAIL**, analyzer **0 issues**, `git diff --check` PASS. Lượt regression đầu 4 FAIL vì test tìm selector cũ; đã cập nhật test responsive/QR theo checkout mới, targeted hai file 25 PASS rồi full suite PASS. Không coi các live tests bị SKIP là E2E đã chạy.
+- Build APK debug Main API thành công (`build/app/outputs/flutter-apk/app-debug.apk`, Gateway USB 8081). Chưa cài/chạy bản mới trên máy thật: ADB không thấy thiết bị ở hai lần kiểm tra cuối. Helper readiness ban đầu timeout Identity; kiểm tra lại Identity HTTP 200 và 13 container vẫn chạy, không restart thêm. Chưa thử thu tiền thật hoặc đóng phiên; QR local vẫn OFF, Collections dispatcher vẫn OFF.
+- Người dùng xác nhận duyệt bật Bill/Cash local sau preflight/backup. Đã xác minh cluster 7703616372368646182, năm bảng Bill rỗng/quyền theo cột đủ, 6 phiên mở; giữ chặn riêng S01 có Order đã thanh toán legacy, không reset tiền hoặc đóng phiên.
+- Backend worktree main-sync thêm one-shot `Enable-LocalBillCash.mjs`: backup bốn database private/ACL/SHA256 trước activation, machine key DPAPI riêng, thay đúng bốn container cùng image/credentials/JWT/ports; SessionBilling/Cash ON, QR và migration OFF, Barista API ON/worker in OFF. Machine auth/health/Gateway PASS, mọi fingerprint bảng và container khác không đổi. Không payment POST hoặc login smoke; không migration/GRANT/seed.
+- Mobile sửa `paymentRequested` bị bỏ quên: vào thẳng `BillPaymentScreen` dùng chung Takeaway sau khi xác minh, xử lý một lần; PENDING QR chỉ mở status, Bill lỗi/PAID/thiếu quyền không mở thu mới. Ẩn selector cũ trong Bill Main, Demo giữ nguyên.
+- Client/repository/controller giữ mã lỗi nghiệp vụ và thông báo đối soát đúng bàn, bỏ phiên rỗng nhưng không giả Bill 0đ hay giấu các Bill hợp lệ khác; QR OFF được mô tả đúng trạng thái.
+- Targeted tests 46 PASS rồi 35 PASS (chồng lặp), analyzer 0 issues; giữ minh bạch lượt đầu compile fail do thiếu import PaymentMethod, đã sửa và chạy lại. Chi tiết: `BILL_CHECKOUT_LOCAL_FIX.md`. Không commit/push.
+
+## 2026-11-17 — Khôi phục API Barista local cho điện thoại thật
+
+- Phát hiện `/api/v1/kitchen/barista/tickets` trả 503 vì runtime `BaristaWorkflow__Enabled=false`; Gateway/queue API vẫn kết nối được. Schema `aicos_kitchen.kitchen` trên cluster 7703616372368646182 đã có migration Barista từ lần triển khai được duyệt trước.
+- Theo yêu cầu xử lý Barista, chỉ recreate Kitchen trên cùng image/credentials/JWT/ports, đổi Barista API ON; giữ worker in OFF, migration OFF, Admission/CupV1/Billing OFF. Không build image, migration, GRANT, seed hoặc API ghi dữ liệu.
+- Script `AICOS-BE/scripts/Restore-LocalBaristaApi.mjs` (worktree main-sync) preflight/health/auth/snapshot PASS. Kitchen/Gateway 200, GET thiếu/sai JWT 401; fingerprint mọi bảng Kitchen và container khác giữ nguyên. Bỏ container Kitchen cũ đã dừng/không có mounts sau xác minh, không xóa volume.
+- Lưu local runtime overlay Barista ON/worker OFF và Markdown/evidence Backend. Không tạo JWT/tài khoản, tự đăng nhập hoặc nhận/hoàn thành phiếu trên dữ liệu thật; user cần refresh Barista để kiểm tra phiên đăng nhập hiện có. Chưa bật máy in thật hoặc tính năng tài chính Bill, chưa commit/push.
+
+## 2026-11-17 — Chẩn đoán thông báo Bill chưa khả dụng trên điện thoại
+
+- Kết nối USB/Gateway đã hoạt động. Logs Payments ghi GET `/api/v1/payments/bills` trả **503**; Ordering/Payments đều cấu hình `SessionBilling__Enabled=false`, dispatcher OFF. Source `SessionBillEndpoints` cố ý trả 503 ở feature gate; không phải thiếu toàn bộ API hoặc lỗi mạng.
+- Kiểm tra Docker PostgreSQL bằng transaction **READ ONLY**: `aicos_payment.payment` đã có bốn bảng Session Bill; `aicos_ordering.ordering` có `session_checkouts` và `table_sessions`. SELECT/INSERT có sẵn; UPDATE theo cột lần lượt attempts=4, events=5, bills=7, checkouts=2, khớp proposal quyền hiện tại. Không suy ra thiếu UPDATE từ kết quả table-level vì quyền được cấp theo cột.
+- Environment của Ordering/Payments/Kitchen chưa có `SessionBilling__MachineKey`; không hiển thị, tạo hoặc thay secrets. Chưa xác minh mọi nguồn cấu hình ngoài environment.
+- Bước cần chuẩn bị riêng: preflight dữ liệu/schema đầy đủ, backup và cấu hình machine key liên service, sau đó duyệt bật Bill/Cash local. Không chỉ bật flag mù; chưa cho phép migration, GRANT, recreate hoặc mở tính năng tài chính ở môi trường đang dùng trong lần chẩn đoán này.
+- Chỉ truy vấn metadata/config và đọc logs, không gọi API ghi, đăng nhập, thu tiền, sửa code nghiệp vụ, commit/push.
+
+## 2026-11-17 — Khôi phục kết nối OPPO thật sau khi mất reverse
+
+- CPH2333/506e58f8 được ADB nhận và authorized; Docker Engine 29.7.2, 13 container Backend main đang chạy. Gateway publish loopback 8081; cấu hình Main API của Mobile vẫn `http://127.0.0.1:8081`.
+- Phát hiện `adb reverse --list` trống. Chạy helper có sẵn `scripts/run-local.ps1 -PrepareOnly -DeviceId 506e58f8 -WaitSeconds 0`; khôi phục USB 8081 → 8081, HTTP từ Android đến Gateway PASS.
+- Khi chạy app, ưu tiên `scripts/run-local.ps1 -DeviceId 506e58f8` để kiểm tra Backend, chuẩn bị reverse và theo dõi kết nối. `flutter run` trực tiếp không gọi watcher của helper này.
+- Không sửa code/config/credentials, restart/recreate container, gọi login hoặc ghi dữ liệu, bật feature QR vận hành, commit/push. Đây là connectivity check, không phải E2E đăng nhập/thanh toán trên điện thoại.
+
+## 2026-11-17 — Takeaway QR contract và tích hợp thử nghiệm
+
+- Đọc lại audit QR, Payment/Settlement, khóa/idempotency, callback, Reporting và source Mobile. Triển khai contract additive test-only theo orderId trong Payments worktree riêng; không tạo Bill mang về, migration hoặc sửa SessionBilling/Item Transfer V2.
+- Mobile thêm `MainTakeawayQrRepository`, `TakeawayQrPaymentScreen`, entry QR theo capability thật trong Order Detail/ActionBar. Giữ Cash precheck/QR không yêu cầu ca, trạng thái Creating/Pending/Confirmed/Failed/Unknown, GET phục hồi trước create và key ổn định theo actor/Order. Không tự PAID hoặc đóng phiên.
+- Thêm `qr_flutter`/`qr` để render token Mock từ Backend; luôn ghi rõ thử nghiệm, không phải QR ngân hàng. Kiểm tra scope/amount/proof/payload trước hiển thị.
+- Backend contract bước đầu 3 PASS; Flutter QR doubles 5 PASS. Đang hoàn tất E2E PostgreSQL/Redis/Gateway và live Flutter, không dùng doubles để tuyên bố E2E PASS. Chi tiết và blocker chính sách FAILED/Manager tại `TAKEAWAY_QR_INTEGRATION.md`.
+- Không đổi database vận hành/production secrets, không bật feature vận hành, deploy hoặc commit/push. Giữ nguyên sửa preview K80 đang có trước task.
+
+### Kết quả cuối — Takeaway QR
+
+- Flutter regression tuần tự **389 PASS, 9 SKIP**, analyzer **0 issues**. 5 QR doubles nằm trong regression; live QR chạy riêng qua Gateway thật, không cộng chồng thành test count mới.
+- Backend Services integration regression **589 PASS, 51 SKIP**, gồm 4 case contract QR; các test PostgreSQL không có env vẫn SKIP. E2E mới **27 nhóm PASS, 0 FAIL**, cluster **7709126715418345513**, dữ liệu/credentials riêng, không publish port database. Ledger/Reporting khớp +70.000đ, QR không vào két; backup/restore Payment/audit/outbox khớp, container vận hành giữ nguyên và stack test đã dọn.
+- Fix harness gồm HTTP post-frame chạy ngoài FakeAsync và cold-reopen sau callback; không coi các lượt FAIL/timeout trước là PASS. Combined legacy SessionBilling đã có một lượt durable-sync timeout; không thay code/timeout tài chính để che lỗi. Chi tiết tại `TAKEAWAY_QR_INTEGRATION.md`.
+- BLOCKED: cho thu lại sau FAILED/Manager/finality; provider ngân hàng và rollout production. SIGKILL mọi commit boundary và điện thoại thật chưa chạy. Không cần migration mới. Backend được sửa trong worktree `be/cashier-dashboard-main-sync` của AICOS-BE, không đặt trong Mobile hoặc ghi đè nhánh V2 đang dở.
+
+## 2026-11-17 — Không giữ preview hóa đơn cũ sau revalidation lỗi
+
+- Tiếp tục phần Bill: sửa shared `customer_receipt_preview.dart` cho cả Dine-in/Takeaway. Nếu Backend không xác minh lại được dữ liệu trước in/export, gỡ preview cũ và khóa thao tác đến khi tải lại thành công. Lỗi printer sau khi xác minh thành công vẫn cho retry, không phát sinh Payment.
+- Mở rộng `customer_receipt_k80_test.dart`: kiểm tra giữ preview khi printer lỗi; gỡ preview/khóa in khi proof lỗi; retry chưa phục hồi; đọc thành công rồi in lại. Tải lại cũng xóa thông báo in cũ.
+- K80/API/Session Bill screen **22 PASS, 0 FAIL** sau khi sửa import test; không phải PostgreSQL/device E2E. Formatter PASS, analyzer **0 issues**, diff check PASS. Không đổi Backend, schema, dữ liệu vận hành, feature flags hoặc Payment/Bill ledger. Tham khảo `CUSTOMER_RECEIPT_K80.md`.
+
 ## 2026-11-17 — Chuẩn bị commit/push theo yêu cầu
 
 - Người dùng cho phép commit/push phần Mobile đã hoàn thiện. Rà soát nhánh `main` đồng bộ `origin/main`, không cần merge/rebase; không đưa build APK, credentials hoặc file môi trường vào commit.

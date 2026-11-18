@@ -84,6 +84,8 @@ class CashierDashboardController extends ChangeNotifier {
         ? 'Backend chưa cung cấp hoặc chưa bật tính năng này.'
         : e is MainBackendException && e.statusCode == 403
         ? 'Tài khoản không đủ quyền xem dữ liệu này.'
+        : e is MainBackendException
+        ? e.message
         : 'Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại.';
   }
 
@@ -165,7 +167,14 @@ class CashierDashboardController extends ChangeNotifier {
         rethrow;
       } catch (e) {
         if (_disposed || generation != _generation) return;
-        billsError = _error(e);
+        if (e is MainBackendException && e.errorCode == 'billing.empty') {
+          _checked++;
+          continue;
+        }
+        billsError =
+            e is MainBackendException && e.errorCode == 'billing.legacy_payment'
+            ? 'Bàn ${session.tableCode}: ${_error(e)}'
+            : _error(e);
         if (e is MainBackendException && {404, 503}.contains(e.statusCode)) {
           break;
         }

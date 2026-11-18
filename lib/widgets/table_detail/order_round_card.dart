@@ -147,7 +147,7 @@ class OrderRoundCard extends StatelessWidget {
                     child: _MenuLabel(
                       icon: Icons.edit_note_outlined,
                       label: readOnly
-                          ? 'Yêu cầu sửa món · Chưa kết nối'
+                          ? 'Sửa món · Backend chưa hỗ trợ'
                           : _editLabel(order.itemChangeMode),
                     ),
                   ),
@@ -159,7 +159,7 @@ class OrderRoundCard extends StatelessWidget {
                     child: _MenuLabel(
                       icon: Icons.remove_circle_outline,
                       label: readOnly
-                          ? 'Yêu cầu hủy món · Chưa kết nối'
+                          ? 'Hủy món · Backend chưa hỗ trợ'
                           : _cancelItemLabel(order.itemChangeMode),
                       destructive: true,
                     ),
@@ -172,7 +172,7 @@ class OrderRoundCard extends StatelessWidget {
                     child: _MenuLabel(
                       icon: Icons.cancel_outlined,
                       label: readOnly
-                          ? 'Hủy order · Chưa kết nối'
+                          ? 'Hủy order · Chưa có luồng an toàn'
                           : _cancelOrderLabel(order),
                       destructive: true,
                     ),

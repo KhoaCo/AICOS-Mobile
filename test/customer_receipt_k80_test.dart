@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:aicos_mobile/widgets/billing/customer_receipt_paper.dart';
 import 'package:aicos_mobile/models/customer_receipt.dart';
 import 'package:aicos_mobile/models/session_bill_view.dart';
 import 'package:aicos_mobile/models/table_model.dart';
@@ -233,10 +234,32 @@ void main() {
       await tester.tap(find.text('In hóa đơn'));
       await tester.pumpAndSettle();
       expect(calls, 1);
+      expect(find.byType(CustomerReceiptPaper), findsOneWidget);
       allowed = false;
       await tester.tap(find.text('In hóa đơn'));
       await tester.pumpAndSettle();
       expect(calls, 1);
+      expect(find.byType(CustomerReceiptPaper), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'In hóa đơn'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(find.text('Thử lại'), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerReceiptPaper), findsNothing);
+      expect(calls, 1);
+      allowed = true;
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerReceiptPaper), findsOneWidget);
+      await tester.tap(find.text('In hóa đơn'));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
       expect(tester.takeException(), isNull);
     },
   );

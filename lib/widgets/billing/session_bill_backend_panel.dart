@@ -10,12 +10,14 @@ class SessionBillBackendPanel extends StatelessWidget {
     required this.onRefresh,
     required this.onClose,
     this.onViewQr,
+    this.onReviewDiscount,
     this.showClose = true,
     super.key,
   });
   final MainSessionBillRepository repository;
   final VoidCallback? onRetry, onRefresh, onClose;
   final VoidCallback? onViewQr;
+  final VoidCallback? onReviewDiscount;
   final bool showClose;
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,16 @@ class SessionBillBackendPanel extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (bill != null) SelectableText('Mã Bill: ${bill.id}'),
+            if (bill?.discountReviewRequired == true) ...[
+              const Text(
+                'Bill đã đổi món. Kiểm tra và lưu lại giảm giá trước khi thu tiền.',
+              ),
+              TextButton.icon(
+                onPressed: onReviewDiscount,
+                icon: const Icon(Icons.percent),
+                label: const Text('Kiểm tra giảm giá'),
+              ),
+            ],
             if (bill?.paid == true) ...[
               Text(
                 'Thu ngân xác nhận: ${repository.cashierName ?? 'Chưa xác minh tên'}',

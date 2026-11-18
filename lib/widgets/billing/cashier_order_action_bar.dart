@@ -9,12 +9,13 @@ class CashierOrderActionBar extends StatelessWidget {
     this.onEstimate,
     this.onPay,
     this.onInvoice,
+    this.onQr,
     this.cashPending = false,
     super.key,
   });
   final bool dineIn;
   final bool cashPending;
-  final VoidCallback? onBill, onHistory, onEstimate, onPay, onInvoice;
+  final VoidCallback? onBill, onHistory, onEstimate, onPay, onInvoice, onQr;
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -31,6 +32,12 @@ class CashierOrderActionBar extends StatelessWidget {
               label: const Text('Xem hóa đơn phiên bàn'),
             )
           else ...[
+            if (onQr != null)
+              OutlinedButton.icon(
+                onPressed: onQr,
+                icon: const Icon(Icons.qr_code_2),
+                label: const Text('QR Pay'),
+              ),
             OutlinedButton(
               onPressed: onEstimate,
               child: const Text('In tạm tính'),

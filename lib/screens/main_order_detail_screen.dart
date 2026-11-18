@@ -14,6 +14,8 @@ import '../services/main_backend_client.dart';
 import '../widgets/billing/main_cash_payment_dialog.dart';
 import '../widgets/billing/payment_method_sheet.dart' show PaymentSelection;
 import 'bill_payment_screen.dart';
+import 'takeaway_qr_payment_screen.dart';
+import '../repositories/main_takeaway_qr_repository.dart';
 import '../navigation/order_session_bill_navigation.dart';
 import '../repositories/main_session_bill_repository.dart';
 import '../widgets/billing/cashier_order_action_bar.dart';
@@ -49,9 +51,15 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   MainCashAttempt? _cashAttempt;
   MainCashReceipt? _cashReceipt;
   MainSessionBillRepository? _sessionBill;
+  late final _qr = MainTakeawayQrRepository(
+    widget.repository.identity,
+    widget.orderId,
+    widget.branchId,
+  );
   @override
   void dispose() {
     _sessionBill?.dispose();
+    _qr.dispose();
     super.dispose();
   }
 
@@ -117,6 +125,10 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
       if (mounted) setState(() {});
       return;
     }
+    if (widget.repository.identity.user?.canOperateCounter == true) {
+      await _qr.refresh();
+      if (mounted) setState(() {});
+    }
     try {
       final payments = await widget.repository.payments(
         widget.orderId,
@@ -159,6 +171,15 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
   }
 
   Future<void> _load() => _run(_read);
+  Future<void> _openQr() => _run(() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TakeawayQrPaymentScreen(repository: _qr),
+      ),
+    );
+    if (mounted) await _read();
+  });
   Future<void> _openBill() => _run(() async {
     final fresh = await widget.repository.order(widget.orderId);
     if (!mounted) return;
@@ -437,6 +458,17 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
     bottomNavigationBar: _order == null
         ? null
         : CashierOrderActionBar(
+            onQr:
+                !_busy &&
+                    _cashAttempt == null &&
+                    _cashReceipt == null &&
+                    _order!.type == 'Takeaway' &&
+                    widget.repository.identity.user?.canOperateCounter ==
+                        true &&
+                    _qr.available &&
+                    _qr.state != 'Confirmed'
+                ? _openQr
+                : null,
             cashPending: _cashAttempt != null,
             dineIn: _order!.type == 'DineIn',
             onHistory: _busy ? null : _history,

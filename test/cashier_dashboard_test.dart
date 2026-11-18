@@ -111,6 +111,7 @@ dashboard({
   bool unavailable = false,
   bool multiRole = false,
   Object Function(JsonObject)? changeCollection,
+  Map<String, String> billErrors = const {},
 }) async {
   final reads = <http.Request>[];
   final identity = MainIdentityRepository(
@@ -164,6 +165,8 @@ dashboard({
           ]);
         }
         if (r.url.path.endsWith('/bills')) {
+          final code = billErrors[r.url.queryParameters['sessionId']];
+          if (code != null) return answer({'errorCode': code}, 409);
           return unavailable
               ? answer({}, 503)
               : answer(billData(r.url.queryParameters['sessionId']!));
@@ -259,6 +262,25 @@ void main() {
     expect(h.controller.billsError, isNotNull);
     expect(h.reads.every((r) => r.method == 'GET'), isTrue);
   });
+
+  test(
+    'empty and legacy sessions do not hide other payable session bills',
+    () async {
+      final h = await dashboard(
+        sessions: 3,
+        billErrors: {'S0': 'billing.empty', 'S1': 'billing.legacy_payment'},
+      );
+      addTearDown(h.controller.dispose);
+      await h.controller.load();
+      expect(h.controller.bills, hasLength(1));
+      expect(h.controller.bills.single.bill.sessionId, 'S2');
+      expect(h.controller.checkedSessions, 3);
+      expect(h.controller.billsError, contains('Bàn S1'));
+      expect(h.controller.billsError, contains('đối soát'));
+      expect(h.controller.billsError, isNot(contains('chưa cung cấp')));
+      expect(h.reads.every((r) => r.method == 'GET'), isTrue);
+    },
+  );
 
   for (final width in [360.0, 393.0, 430.0]) {
     testWidgets(

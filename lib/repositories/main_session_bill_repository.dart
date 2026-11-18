@@ -89,6 +89,8 @@ class MainSessionBillRepository extends ChangeNotifier {
           e is MainBackendException && {404, 503}.contains(e.statusCode);
       error = unavailable
           ? 'Backend chưa mở thanh toán theo hóa đơn phiên bàn.'
+          : e is MainBackendException
+          ? e.message
           : 'Chưa xác minh được hóa đơn. Vui lòng tải lại trước khi thu tiền.';
     } finally {
       loading = false;

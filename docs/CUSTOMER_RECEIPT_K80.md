@@ -16,6 +16,7 @@
 
 - Các preview dùng chung `CustomerReceiptPreview` / `CustomerReceiptPaper`: loading, lỗi/retry, In hóa đơn, Quay lại, sao chép HTML.
 - Trước mỗi lần in/in lại/export, đọc lại bằng chứng và thông tin cửa hàng. Lỗi mạng hoặc proof không hợp lệ chặn in; không tiếp tục dùng snapshot cũ như đã được xác minh.
+- Nếu đọc lại thất bại: gỡ bản preview cũ, vô hiệu hóa in/export và hiển thị nút tải lại; chỉ khôi phục preview khi đọc dữ liệu thành công. Nếu chỉ adapter/máy in lỗi sau khi đã xác minh dữ liệu, giữ preview và cho in lại. Tải lại xóa thông báo in cũ.
 - HTML nhúng logo thật, escape dữ liệu, không phụ thuộc network/script; chỉ chấp nhận data URI ảnh hợp lệ.
 - Android adapter `CustomerReceiptPrinter.kt` dùng PrintManager/WebView, media K80 80mm, đơn sắc, chiều dài theo nội dung, chặn mạng/JavaScript/file access và request trùng.
 - “Đã mở hộp thoại in Android” chỉ xác nhận mở dialog, chưa xác nhận máy in đã in. Không đổi Payment, Session hoặc print count Backend.
@@ -37,3 +38,9 @@
 - `flutter analyze`: **0 issues**; `flutter build apk --debug`: **PASS** (bản build cuối 31,3 giây); `git diff --check`: **PASS**.
 - Không chạy Backend regression/E2E mới vì không sửa Backend API hoặc nghiệp vụ. Các live test SKIP không được tính PASS.
 - Máy in thật, offline thực tế trên điện thoại và iOS/macOS: **NOT RUN**. Không thay đổi database, migration, secrets, feature flags; không commit/push.
+
+## Kiểm tra bổ sung — revalidation 17/11/2026
+
+- Sửa `customer_receipt_preview.dart`, mở rộng test `customer_receipt_k80_test.dart` để xác minh gỡ snapshot cũ, chặn in, retry vẫn lỗi, phục hồi và thử in lại.
+- Suite K80 + receipt API + Session Bill screen: **22 PASS, 0 FAIL**; HTTP/printer dùng test doubles, không phải E2E PostgreSQL hoặc thiết bị thật. Không cộng số này vào regression 382 PASS ở trên.
+- Lần chạy ban đầu không compile do thiếu/sai vị trí import trong test mới; đã sửa và chạy lại toàn bộ nhóm thành công.

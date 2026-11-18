@@ -64,6 +64,10 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
 
   Future<void> _tableAction(TableDetailMenuAction action) async {
     if (_tableActionBusy) return;
+    if (action == TableDetailMenuAction.endSession) {
+      _showBill();
+      return;
+    }
     setState(() => _tableActionBusy = true);
     try {
       await _actions.run(context, action, _transferred);
@@ -275,6 +279,15 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
         availableTableActions: {
           TableDetailMenuAction.moveTable,
           TableDetailMenuAction.operationHistory,
+          TableDetailMenuAction.mergeTable,
+          TableDetailMenuAction.splitBill,
+          TableDetailMenuAction.adjustBill,
+          TableDetailMenuAction.endSession,
+        },
+        tableActionNotes: const {
+          TableDetailMenuAction.mergeTable: 'Chưa khả dụng',
+          TableDetailMenuAction.splitBill: 'Nhóm nháp',
+          TableDetailMenuAction.adjustBill: 'Theo phiên',
         },
         onTableAction: (_, action) => _tableAction(action),
         allowAddItems:

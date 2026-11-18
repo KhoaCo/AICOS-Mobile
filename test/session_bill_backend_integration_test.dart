@@ -5,9 +5,12 @@ import 'package:aicos_mobile/models/authentication_models.dart';
 import 'package:aicos_mobile/models/session_backend_bill.dart';
 import 'package:aicos_mobile/repositories/main_session_bill_repository.dart';
 import 'package:aicos_mobile/screens/session_bill_detail_screen.dart';
+import 'package:aicos_mobile/screens/bill_payment_screen.dart';
 import 'package:aicos_mobile/services/session_paid_invoice_document.dart';
 import 'package:aicos_mobile/theme/app_theme.dart';
 import 'package:aicos_mobile/widgets/billing/cash_collection_form.dart';
+import 'package:aicos_mobile/widgets/billing/payment_method_sheet.dart'
+    show PaymentMethod;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -150,6 +153,88 @@ class SessionBillApi extends TableApi {
 }
 
 void main() {
+  test(
+    'review-required quote blocks collection and malformed flag fails closed',
+    () {
+      final data = backendBill();
+      expect(SessionBackendBill.fromJson(data).canCollect, isTrue);
+      (data['quote'] as Map)['manualDiscountReviewRequired'] = true;
+      expect(SessionBackendBill.fromJson(data).canCollect, isFalse);
+      (data['quote'] as Map)['manualDiscountReviewRequired'] = 'true';
+      expect(() => SessionBackendBill.fromJson(data), throwsFormatException);
+    },
+  );
+
+  testWidgets(
+    'unreviewed discount never opens cash form from table payment intent',
+    (tester) async {
+      final api = SessionBillApi();
+      (api.current['quote'] as Map)['manualDiscountReviewRequired'] = true;
+      final repo = await api.billRepository();
+      addTearDown(repo.dispose);
+      final source = BillSource(billTable());
+      addTearDown(source.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: SessionBillDetailScreen(
+            repository: source,
+            payments: repo,
+            canManageBill: true,
+            paymentRequested: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CashCollectionForm), findsNothing);
+      expect(find.byType(BillPaymentScreen), findsNothing);
+      expect(
+        find.textContaining('Bill đã đổi món. Kiểm tra và lưu lại giảm giá'),
+        findsOneWidget,
+      );
+      expect(find.text('Kiểm tra giảm giá'), findsOneWidget);
+      expect(api.commands, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  for (final status in [200, 503]) {
+    testWidgets(
+      'table payment intent uses shared checkout only after verified Bill $status',
+      (tester) async {
+        final api = SessionBillApi()..billStatus = status;
+        final payments = await api.billRepository();
+        final details = BillSource(billTable());
+        addTearDown(payments.dispose);
+        addTearDown(details.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: SessionBillDetailScreen(
+              repository: details,
+              payments: payments,
+              canManageBill: true,
+              paymentRequested: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (status == 200) {
+          expect(find.byType(BillPaymentScreen), findsOneWidget);
+          expect(find.byType(CashCollectionForm), findsOneWidget);
+          expect(find.byType(SegmentedButton<PaymentMethod>), findsNothing);
+        } else {
+          expect(find.byType(BillPaymentScreen), findsNothing);
+          expect(
+            find.text('Backend chưa mở thanh toán theo hóa đơn phiên bàn.'),
+            findsOneWidget,
+          );
+        }
+        expect(api.commands, isEmpty);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   test(
     'PAID without receipt, wrong scope and inconsistent totals are not trusted',
     () {

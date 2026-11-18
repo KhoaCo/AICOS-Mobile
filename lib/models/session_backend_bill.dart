@@ -95,6 +95,10 @@ class SessionBackendBill {
     if (subtotal - discount + tax + serviceFee != total) {
       throw const FormatException('Các khoản tiền chưa khớp.');
     }
+    if (quote.containsKey('manualDiscountReviewRequired') &&
+        quote['manualDiscountReviewRequired'] is! bool) {
+      throw const FormatException('Chưa xác minh được điều kiện giảm giá.');
+    }
     lines = List.unmodifiable(
       jsonObjects(quote['lines']).map(SessionBillReceiptLine.fromJson),
     );
@@ -122,7 +126,14 @@ class SessionBackendBill {
   bool get paid =>
       (status == 'PAID' || status == 'CLOSED') && !needsReconciliation;
   bool get pending => payment?.status == 'PENDING';
-  bool get canCollect => !paid && !pending && !needsReconciliation && total > 0;
+  bool get discountReviewRequired =>
+      quote['manualDiscountReviewRequired'] == true;
+  bool get canCollect =>
+      !paid &&
+      !pending &&
+      !needsReconciliation &&
+      !discountReviewRequired &&
+      total > 0;
   bool get canAdd => status == 'DRAFT';
   bool matchesRounds(TableModel table) {
     final active = {

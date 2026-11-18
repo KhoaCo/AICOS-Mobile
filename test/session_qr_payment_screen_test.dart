@@ -107,9 +107,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Thanh toán QR'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Thanh toán QR'));
       await tester.tap(
         find.descendant(
           of: find.byType(SessionBillActionBar),
@@ -118,6 +115,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(BillPaymentScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('QR Pay'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QR Pay'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Tạo giao dịch QR'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tạo giao dịch QR'));

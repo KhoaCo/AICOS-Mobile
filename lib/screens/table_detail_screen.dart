@@ -48,6 +48,7 @@ class TableDetailScreen extends StatefulWidget {
     this.billActionLabel,
     this.onTableAction,
     this.availableTableActions,
+    this.tableActionNotes = const {},
     this.onViewBill,
     this.canAddItems,
     this.roundFooterBuilder,
@@ -68,6 +69,7 @@ class TableDetailScreen extends StatefulWidget {
   final String? billActionLabel;
   final Future<void> Function(TableModel, TableDetailMenuAction)? onTableAction;
   final Set<TableDetailMenuAction>? availableTableActions;
+  final Map<TableDetailMenuAction, String> tableActionNotes;
   final VoidCallback? onViewBill;
   final bool Function()? canAddItems;
   final Widget? Function(TableOrderRound)? roundFooterBuilder;
@@ -147,6 +149,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
         showActions:
             _controller.supportsMutations || widget.onTableAction != null,
         availableActions: widget.availableTableActions,
+        actionNotes: widget.tableActionNotes,
         onBack: () => Navigator.pop(context),
         onSelected: (action) => _handleTableAction(table, action),
       ),

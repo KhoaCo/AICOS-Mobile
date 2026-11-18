@@ -20,6 +20,7 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onSelected,
     this.showActions = true,
     this.availableActions,
+    this.actionNotes = const {},
     this.branchLabel = 'AICOS Coffee · Chi nhánh Q.1',
     super.key,
   });
@@ -31,10 +32,13 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showActions;
   final String branchLabel;
   final Set<TableDetailMenuAction>? availableActions;
+  final Map<TableDetailMenuAction, String> actionNotes;
   bool _enabled(TableDetailMenuAction action) =>
       canManageOperations && (availableActions?.contains(action) ?? true);
   String _label(TableDetailMenuAction action, String text) =>
-      availableActions != null && !availableActions!.contains(action)
+      actionNotes.containsKey(action)
+      ? '$text · ${actionNotes[action]}'
+      : availableActions != null && !availableActions!.contains(action)
       ? '$text · Chưa kết nối'
       : text;
 
@@ -126,7 +130,11 @@ class TableDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
                           icon: Icons.edit_document,
                           label: _label(
                             TableDetailMenuAction.adjustBill,
-                            'Điều chỉnh bill',
+                            actionNotes.containsKey(
+                                  TableDetailMenuAction.adjustBill,
+                                )
+                                ? 'Giảm giá / điều chỉnh bill'
+                                : 'Điều chỉnh bill',
                           ),
                         ),
                       ),

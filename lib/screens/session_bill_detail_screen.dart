@@ -7,6 +7,8 @@ import '../models/session_payment_review.dart';
 import '../models/table_model.dart';
 import '../repositories/table_detail_repository.dart';
 import '../repositories/main_session_bill_repository.dart';
+import '../repositories/main_session_discount_repository.dart';
+import 'main_session_discount_screen.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
 import '../widgets/billing/bill_page_header.dart';
 import '../repositories/customer_receipt_repository.dart';
@@ -69,9 +71,12 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
   String? _reviewError;
   bool _paying = false, _viewingInvoice = false;
   bool _viewingQr = false;
+  bool _initialPaymentHandled = false;
+  bool _editingDiscount = false;
   TableModel? _lastTable;
   bool get _closed => widget.payments?.closedConfirmed == true;
   bool get _busy =>
+      _editingDiscount ||
       _previewing ||
       _openingOrder ||
       _reviewing ||
@@ -105,6 +110,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
       await widget.repository.refresh();
       await widget.payments?.refresh();
       if (mounted && _refreshFailed) setState(() => _refreshFailed = false);
+      _openRequestedPayment();
     } on SessionExpiredException {
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
@@ -112,6 +118,44 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
     } catch (_) {
       if (mounted) setState(() => _refreshFailed = true);
     }
+  }
+
+  Future<void> _reviewDiscount() async {
+    final payments = widget.payments;
+    if (_busy || payments == null || !widget.canManageBill) return;
+    setState(() => _editingDiscount = true);
+    try {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MainSessionDiscountScreen(
+            repository: MainSessionDiscountRepository(
+              payments.operations,
+              payments.sessionId,
+              payments.branchId,
+            ),
+          ),
+        ),
+      );
+      if (mounted) await _refresh();
+    } finally {
+      if (mounted) setState(() => _editingDiscount = false);
+    }
+  }
+
+  void _openRequestedPayment() {
+    if (!mounted || _initialPaymentHandled || !widget.paymentRequested) return;
+    _initialPaymentHandled = true;
+    final bill = widget.payments?.bill;
+    if (!_ready || !widget.canManageBill || bill == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (bill.pending && bill.payment?.method == 'QR') {
+        _viewQr();
+      } else if (bill.canCollect) {
+        _pay();
+      }
+    });
   }
 
   @override
@@ -544,6 +588,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                         ? 'Danh sách đơn đang đồng bộ. Vui lòng tải lại trước khi thu tiền.'
                         : 'Hóa đơn tổng hợp từ Backend. Thanh toán và hoàn tất phục vụ là hai bước độc lập.',
                     canManageBill: widget.canManageBill,
+                    showPaymentMethods: widget.payments == null,
                     isDemo: widget.onDemoTools != null,
                     method: _method,
                     qrAvailable: widget.payments?.bill?.qrAvailable == true,
@@ -576,6 +621,10 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                             children: [
                               SessionBillBackendPanel(
                                 repository: widget.payments!,
+                                onReviewDiscount:
+                                    !_busy && _ready && widget.canManageBill
+                                    ? _reviewDiscount
+                                    : null,
                                 onViewQr:
                                     !_busy &&
                                         widget

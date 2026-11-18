@@ -26,6 +26,7 @@ class SessionBillContent extends StatelessWidget {
     this.billLines,
     this.paid = false,
     this.qrAvailable = false,
+    this.showPaymentMethods = true,
     super.key,
   });
   final TableModel table;
@@ -36,6 +37,7 @@ class SessionBillContent extends StatelessWidget {
   final bool canManageBill, isDemo;
   final bool paid;
   final bool qrAvailable;
+  final bool showPaymentMethods;
   final Widget? footer;
   final VoidCallback? onDemoTools;
   final Widget? paymentReview;
@@ -99,7 +101,7 @@ class SessionBillContent extends StatelessWidget {
           showCollected: canManageBill,
         ),
         ?paymentReview,
-        if (canManageBill && !paid) ...[
+        if (canManageBill && !paid && showPaymentMethods) ...[
           const _Heading('Thanh toán'),
           SizedBox(
             width: double.infinity,

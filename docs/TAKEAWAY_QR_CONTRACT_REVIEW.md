@@ -1,5 +1,7 @@
 # QR Mang về — đối chiếu source và phần cần duyệt (17/11/2026)
 
+Checkpoint tiếp theo: người dùng đã duyệt triển khai Mock/test cô lập. Phần admission/recovery và UI đang được triển khai theo [TAKEAWAY_QR_INTEGRATION.md](TAKEAWAY_QR_INTEGRATION.md). Báo cáo bên dưới là audit trước triển khai, không còn có nghĩa chưa có endpoint Staff mới. Provider thật và chính sách thu lại sau FAILED vẫn BLOCKED.
+
 Trạng thái **BLOCKED phần tích hợp mới**, không bật lựa chọn QR Mang về. Báo cáo này sửa rõ cách hiểu: Backend có online-payment API, nhưng chưa có contract staff capability/idempotency đủ để nối an toàn theo yêu cầu hiện tại. Không cần tạo Bill/Session giả cho Takeaway.
 
 ## Đã có và nên giữ
