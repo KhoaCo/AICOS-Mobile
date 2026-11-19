@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../config/main_backend_config.dart';
+import '../screens/customer/customer_forgot_password_screen.dart';
+import '../screens/customer/customer_register_screen.dart';
+import '../screens/customer/customer_shell_screen.dart';
+import '../screens/customer/guest_entry_screen.dart';
 import '../screens/main_staff_screen.dart';
 import '../screens/main_barista_screen.dart';
 import '../screens/main_backend_account_screen.dart';
@@ -23,6 +27,12 @@ abstract final class AppRoutes {
   static const profile = '/profile';
 
   static const protected = {home, tables, orders, notifications, profile};
+
+  /// Customer side: members land on [customer]; guests on [guest] (table QR or browsing the menu).
+  static const customer = '/customer';
+  static const guest = '/guest';
+  static const customerRegister = '/customer/register';
+  static const customerForgotPassword = '/customer/forgot-password';
 }
 
 abstract final class AppRouter {
@@ -36,6 +46,10 @@ abstract final class AppRouter {
   }
 
   static String _guardedRoute(String route) {
+    if (route == AppRoutes.customer &&
+        !AppDependencies.customerSession.isMember) {
+      return AppRoutes.login;
+    }
     if (MainBackendConfig.enabled && AppRoutes.protected.contains(route)) {
       return AppDependencies.mainIdentity.user == null
           ? AppRoutes.login
@@ -49,6 +63,18 @@ abstract final class AppRouter {
   }
 
   static Widget _screenFor(String route, String requestedRoute) {
+    switch (route) {
+      case AppRoutes.customer:
+        return CustomerShellScreen(session: AppDependencies.customerSession);
+      case AppRoutes.guest:
+        return GuestEntryScreen(session: AppDependencies.customerSession);
+      case AppRoutes.customerRegister:
+        return CustomerRegisterScreen(session: AppDependencies.customerSession);
+      case AppRoutes.customerForgotPassword:
+        return CustomerForgotPasswordScreen(
+          repository: AppDependencies.customers,
+        );
+    }
     if (MainBackendConfig.enabled && AppRoutes.protected.contains(route)) {
       final identity = AppDependencies.mainIdentity.user;
       if (identity?.hasRole('Barista') == true &&

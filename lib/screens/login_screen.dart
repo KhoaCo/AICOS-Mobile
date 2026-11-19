@@ -4,7 +4,11 @@ import '../config/main_backend_config.dart';
 import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
 import '../models/main_branch.dart';
+import '../navigation/app_router.dart';
 import '../repositories/authentication_repository.dart';
+import '../repositories/customer_repository.dart';
+import '../repositories/demo_customer_repository.dart';
+import '../widgets/login/login_customer_entry.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/main_identity_repository.dart';
 import '../services/app_dependencies.dart';
@@ -100,9 +104,39 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// A customer account typed in the staff form goes to the customer side (one app, the account decides the role).
+  /// With the Backend this becomes the role in the login answer; the demo recognises the demo customer email.
+  bool get _looksLikeCustomer =>
+      _accountController.text.trim().toLowerCase() ==
+      DemoCustomerRepository.demoEmail;
+
+  Future<void> _signInCustomer(String login, String password) async {
+    setState(() {
+      _isLoading = true;
+      _showError = false;
+    });
+    try {
+      await AppDependencies.customerSession.signIn(login, password);
+      _passwordController.clear();
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, AppRoutes.customer);
+    } on CustomerException catch (error) {
+      _showLoginError(error.message);
+    }
+  }
+
+  void _enterAsGuest() {
+    AppDependencies.customerSession.enterAsGuest();
+    Navigator.pushNamed(context, AppRoutes.guest);
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate() || _isLoading) return;
+    if (_looksLikeCustomer) {
+      await _signInCustomer(_accountController.text, _passwordController.text);
+      return;
+    }
     if (_online && (_branchesLoading || _branchError != null)) return;
 
     setState(() {
@@ -278,6 +312,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     onDismissError: () => setState(() => _showError = false),
                     onForgotPassword: _showForgotPasswordDialog,
                     onSubmit: _submit,
+                  ),
+                  LoginCustomerEntry(
+                    busy: _isLoading,
+                    onGuest: _enterAsGuest,
+                    onDemoMember: () => _signInCustomer(
+                      DemoCustomerRepository.demoEmail,
+                      DemoCustomerRepository.demoPassword,
+                    ),
+                    onRegister: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.customerRegister,
+                    ),
                   ),
                   const LoginFooter(),
                 ],

@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-19 — Giao diện Khách hàng / Khách vãng lai (nhánh feature/mobile-customer-guest)
+
+- Chỉ làm UI + dữ liệu demo, chưa gọi Backend. Một app chung: màn đăng nhập có khung "Dành cho khách" (vào khách vãng lai, vào thử thành viên demo, đăng ký); tài khoản khách sang `/customer`, nhân viên giữ luồng cũ.
+- Khách vãng lai: quét QR bàn (demo chọn mã bàn), thực đơn tại bàn, giỏ, thanh toán giả lập hoặc gọi nhân viên thu tiền, hóa đơn, món đã gọi; chế độ chỉ xem thực đơn có nút mời đăng ký để đặt mang đi.
+- Thành viên: chọn quán, đặt mang đi theo khung giờ, voucher, đơn hàng (hủy, nhập tài khoản hoàn tiền khi đã trả, đánh giá), tích điểm/săn voucher, thông báo, tài khoản.
+- Dữ liệu qua interface `CustomerRepository` (ghi endpoint web/BE tương ứng), bản demo `DemoCustomerRepository`; nối API chỉ cần thay một dòng trong `AppDependencies`. Thanh toán trả `PaymentReceipt` giả lập (`simulated = true`).
+- Sửa test `main_login_branch_widget_test.dart`: cuộn tới dropdown trước khi bấm vì trang đăng nhập dài hơn. Thêm `test/customer_guest_test.dart` (9 test).
+- Kiểm tra: analyzer 0 issues; test khách 9 PASS + login 4 PASS; full suite so với `main` gốc: cùng 22 test đang fail sẵn trên main, không có fail mới. Chụp màn hình bản web demo khổ 400x860 (`docs/screenshots/customer-guest/`). Chưa chạy trên điện thoại thật.
+- Không đổi Gradle, port 8081, tenant code, theme; không thêm package. Chi tiết: `docs/CUSTOMER_GUEST_UI.md`. Chưa commit/push.
+
 ## 2026-11-18 — Rà soát gói thay đổi để commit/push theo yêu cầu
 
 - Người dùng yêu cầu commit và push phần đã ổn. Mobile giữ nhánh main; Backend dùng nhánh reviewed `be/cashier-dashboard-main-sync`, chưa merge Backend main. Remote đã fetch, không phân kỳ ở thời điểm kiểm tra.

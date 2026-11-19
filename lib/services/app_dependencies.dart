@@ -1,7 +1,10 @@
 import 'package:http/http.dart' as http;
 
 import '../config/main_backend_config.dart';
+import '../controllers/customer_session_controller.dart';
 import '../controllers/main_staff_controller.dart';
+import '../repositories/customer_repository.dart';
+import '../repositories/demo_customer_repository.dart';
 import '../repositories/main_operations_repository.dart';
 import '../models/demo_table_repository.dart';
 import '../repositories/authentication_repository.dart';
@@ -39,4 +42,8 @@ abstract final class AppDependencies {
 
   static final StaffOperationsRepository staffOperations =
       DemoStaffOperationsRepository.instance;
+
+  /// Guest and member screens. Demo data until the Backend adapter for customers exists (see docs/CUSTOMER_GUEST_UI.md).
+  static final CustomerRepository customers = DemoCustomerRepository();
+  static final customerSession = CustomerSessionController(customers);
 }
