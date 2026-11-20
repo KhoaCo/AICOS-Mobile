@@ -1,5 +1,11 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-20 — Commit/push đã xác minh và hoàn tất dọn cache
+
+- Source Mobile commit `71adebe6ca102ed562d6dd3c891aaa4da296e9e4` đã push fast-forward lên `origin/main`; remote SHA khớp. Source Backend merge commit `427335de5d6d2a2bbf37839729422c00929d7686` đã push lên `origin/be/payment-main-integration-20261119`; remote SHA khớp. Không merge/push Backend main. Hai worktree được chốt sạch sau source commit; worktree BE gốc còn WIP được giữ nguyên.
+- Dọn thêm 32 bin/obj của worktree tích hợp sau tests/push, khoảng 554,7 MiB; tổng artifact đã xóa khoảng **3.231,6 MiB (~3,16 GiB)**. Đều Git-ignored, không có tracked file/reparse và nằm trong root đã xác minh. Tests tạo lại một phần cache; con số không phải cam kết tăng đúng dung lượng trống của host. Giữ source/Git/worktree/DB/volume/backup/rollback image và cache Docker dùng chung.
+- Runtime Payments local mới PASS, 10 DB fingerprint không đổi; 16 container khác giữ nguyên. Backend 1.030 PASS/69 SKIP, Mobile focused 40 PASS/analyzer0; public tunnel/ngân hàng thật/remote GitHub CI chưa kiểm thử. payOS vẫn OFF, không nhập keys hoặc thu tiền. Cập nhật Markdown này để ghi kết quả thực tế sau source push.
+
 ## 2026-11-20 — Payments local mới, chuẩn bị commit/push và dọn build/cache
 
 - Người dùng yêu cầu tiếp tục, xử lý Git và dọn dung lượng; ưu tiên main nếu an toàn, còn rủi ro thì nhánh riêng. Mobile local/origin main khớp `4b77d34`, Backend giữ branch `be/payment-main-integration-20261119`, không merge main hoặc chạm Item Transfer WIP của worktree Backend gốc.
