@@ -1,6 +1,7 @@
 import 'main_operations.dart';
 import 'session_bill_view.dart';
 import 'table_model.dart';
+import '../utils/payment_checkout_urls.dart';
 
 int _vnd(Object? value) {
   if (value is! num || !value.isFinite || value < 0 || value != value.round()) {
@@ -15,6 +16,7 @@ class SessionBillPayment {
       method = json['method'] as String,
       status = json['status'] as String,
       reference = json['transactionRef'] as String,
+      providerCode = json['providerCode'] as String?,
       cashierId = json['cashierUserId'] as String?,
       checkoutUrl = json['checkoutUrl'] as String?,
       amount = _vnd(json['amount']),
@@ -29,6 +31,16 @@ class SessionBillPayment {
         !{'PENDING', 'SUCCEEDED', 'FAILED'}.contains(status)) {
       throw const FormatException('Trạng thái giao dịch chưa được hỗ trợ.');
     }
+    if (method == 'QR' &&
+        providerCode != null &&
+        !{'Mock', 'PayOS'}.contains(providerCode)) {
+      throw const FormatException('Nhà cung cấp Bill QR chưa được hỗ trợ.');
+    }
+    if (providerCode == 'PayOS' &&
+        checkoutUrl != null &&
+        !isPayOsCheckoutUrl(checkoutUrl!)) {
+      throw const FormatException('Địa chỉ thanh toán payOS không hợp lệ.');
+    }
     if (method == 'Cash' &&
         tendered != null &&
         change != null &&
@@ -39,7 +51,7 @@ class SessionBillPayment {
     }
   }
   final String id, method, status, reference;
-  final String? cashierId;
+  final String? cashierId, providerCode;
   final String? checkoutUrl;
   final int amount;
   final int? tendered, change;
@@ -76,6 +88,7 @@ class SessionBackendBill {
       orderingAcknowledged = json['orderingAcknowledged'] as bool,
       testProvider = json['providerIsTest'] as bool? ?? false,
       qrAvailable = json['qrAvailable'] as bool? ?? false,
+      qrProviderCode = json['qrProviderCode'] as String?,
       payment = json['payment'] == null
           ? null
           : SessionBillPayment.fromJson(jsonObject(json['payment'])),
@@ -88,6 +101,9 @@ class SessionBackendBill {
       throw const FormatException('Hóa đơn không khớp phiên hoặc chi nhánh.');
     }
     total = _vnd(quote['total']);
+    if (qrProviderCode != null && !{'Mock', 'PayOS'}.contains(qrProviderCode)) {
+      throw const FormatException('Chưa xác minh nhà cung cấp QR của Bill.');
+    }
     subtotal = _vnd(quote['subtotal']);
     discount = _vnd(quote['discount']);
     tax = _vnd(quote['tax']);
@@ -98,6 +114,10 @@ class SessionBackendBill {
     if (quote.containsKey('manualDiscountReviewRequired') &&
         quote['manualDiscountReviewRequired'] is! bool) {
       throw const FormatException('Chưa xác minh được điều kiện giảm giá.');
+    }
+    if (quote.containsKey('orderCancellationPending') &&
+        quote['orderCancellationPending'] is! bool) {
+      throw const FormatException('Chưa xác minh được yêu cầu hủy đơn.');
     }
     lines = List.unmodifiable(
       jsonObjects(quote['lines']).map(SessionBillReceiptLine.fromJson),
@@ -115,6 +135,13 @@ class SessionBackendBill {
     }
   }
   final String id, sessionId, branchId, status, fingerprint;
+  final String? qrProviderCode;
+  String get effectiveQrProvider =>
+      payment?.providerCode ?? qrProviderCode ?? 'Mock';
+  bool get qrIsTest =>
+      testProvider ||
+      (effectiveQrProvider == 'Mock' &&
+          (qrAvailable || payment?.method == 'QR'));
   final bool needsReconciliation,
       orderingAcknowledged,
       testProvider,
@@ -133,6 +160,8 @@ class SessionBackendBill {
       !pending &&
       !needsReconciliation &&
       !discountReviewRequired &&
+      payment?.providerCode != 'PayOS' &&
+      quote['orderCancellationPending'] != true &&
       total > 0;
   bool get canAdd => status == 'DRAFT';
   bool matchesRounds(TableModel table) {

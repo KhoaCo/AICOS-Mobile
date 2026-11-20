@@ -22,6 +22,8 @@ import 'create_order_screen.dart';
 import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
 import 'session_bill_detail_screen.dart';
+import 'main_order_cancellation_screen.dart';
+import '../repositories/main_order_cancellation_repository.dart';
 
 /// Only coordinates the main adapter with the existing Table Detail UI.
 class MainTableDetailScreen extends StatefulWidget {
@@ -275,6 +277,28 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
             _details.diningTable.canOrder &&
             !_details.checkoutLocked,
         roundFooterBuilder: _roundFooter,
+        onCancelOrder:
+            widget.repository.identity.user?.canOperateCounter == true
+            ? (order) async {
+                final id = _details.orderIds[order.code];
+                final session = _details.sessionId;
+                if (id == null || session == null) return;
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MainOrderCancellationScreen(
+                      repository: MainOrderCancellationRepository(
+                        widget.repository,
+                        id,
+                        session,
+                        widget.table.branchId,
+                      ),
+                    ),
+                  ),
+                );
+                await _refresh();
+              }
+            : null,
         repository: _details,
         availableTableActions: {
           TableDetailMenuAction.moveTable,

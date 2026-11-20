@@ -1,5 +1,11 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [payOS Bill tại bàn/Mang về: API, retry, kiểm thử và điều kiện cấu hình thật](PAYOS_STAFF_INTEGRATION.md)
+
+- [QR mang về ZaloPay sandbox: API V2, retry/recovery và điều kiện chưa bật runtime](TAKEAWAY_ZALOPAY_SANDBOX.md)
+
+- [Hủy cả đơn an toàn trước-Bar: API, retry, UI và migration cần duyệt](SAFE_ORDER_CANCELLATION.md)
+
 - [Barista: UI, tiếp nhận, in phiếu/tem, API và giới hạn kiểm thử](BARISTA_WORKFLOW_INTEGRATION.md)
 
 - [Serving/Claim: conditional approval, schema 4+2, phần đã code/test và blocker](../../AICOS-BE/docs/CUP_SERVING_CONDITIONAL_APPROVAL_REVIEW.md)

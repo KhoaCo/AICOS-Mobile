@@ -67,6 +67,7 @@ class TableOrderRound {
     this.bill,
     this.sentToBar = true,
     this.recordStatus = OrderRecordStatus.active,
+    this.cancellationPending = false,
     this.sourceLabel,
     this.servingLabel,
     this.fulfillmentMode = 'WholeOrder',
@@ -87,6 +88,7 @@ class TableOrderRound {
   final TableBill? bill;
   final bool sentToBar;
   final OrderRecordStatus recordStatus;
+  final bool cancellationPending;
   final String? sourceLabel, servingLabel;
   final String fulfillmentMode;
   final DateTime? createdAt, readyAt, deliveredAt;

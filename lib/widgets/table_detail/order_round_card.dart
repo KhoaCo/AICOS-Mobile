@@ -12,6 +12,7 @@ class OrderRoundCard extends StatelessWidget {
     required this.order,
     required this.onAction,
     this.readOnly = false,
+    this.allowCancellationReview = false,
     this.expanded = true,
     this.onToggle,
     this.footer,
@@ -22,6 +23,7 @@ class OrderRoundCard extends StatelessWidget {
   final TableOrderRound order;
   final ValueChanged<OrderRoundAction> onAction;
   final bool readOnly;
+  final bool allowCancellationReview;
   final bool expanded;
   final VoidCallback? onToggle;
   final Widget? footer;
@@ -104,7 +106,7 @@ class OrderRoundCard extends StatelessWidget {
                     size: 19,
                   ),
                 ),
-              if (isCancelled) ...[
+              if (isCancelled && !order.cancellationPending) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
@@ -167,11 +169,14 @@ class OrderRoundCard extends StatelessWidget {
                   PopupMenuItem(
                     value: OrderRoundAction.cancelOrder,
                     enabled:
-                        !readOnly &&
-                        order.cancelOrderMode != OrderChangeMode.locked,
+                        allowCancellationReview ||
+                        (!readOnly &&
+                            order.cancelOrderMode != OrderChangeMode.locked),
                     child: _MenuLabel(
                       icon: Icons.cancel_outlined,
-                      label: readOnly
+                      label: allowCancellationReview
+                          ? 'Hủy / kiểm tra hủy đơn'
+                          : readOnly
                           ? 'Hủy order · Chưa có luồng an toàn'
                           : _cancelOrderLabel(order),
                       destructive: true,
@@ -182,6 +187,17 @@ class OrderRoundCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          if (order.cancellationPending)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Đang xác minh hủy với Bar · Chưa hoàn tất',
+                style: TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           if (order.orderedBy != null) ...[
             Text(
               'Người gọi: ${order.orderedBy}',

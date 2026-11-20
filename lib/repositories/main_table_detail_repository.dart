@@ -147,6 +147,7 @@ class MainTableDetailRepository extends ChangeNotifier
         final delivered = round['deliveredAtUtc'] != null;
         final items = jsonObjects(round['items']);
         return TableOrderRound(
+          cancellationPending: round['cancellationPending'] == true,
           createdAt: DateTime.tryParse(round['createdAtUtc']?.toString() ?? ''),
           readyAt: DateTime.tryParse(round['readyAtUtc']?.toString() ?? ''),
           deliveredAt: DateTime.tryParse(

@@ -41,6 +41,7 @@ class _TicketState extends State<BaristaTicketScreen> {
       repo.sending ||
       repo.uncertain ||
       repo.error != null ||
+      repo.ticket?.cancellationPending == true ||
       _cupIntent != null;
   @override
   void initState() {
@@ -223,6 +224,10 @@ class _TicketState extends State<BaristaTicketScreen> {
                   ticket.label,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                if (ticket.cancellationPending)
+                  const Text(
+                    'Đơn đang được xác minh hủy. Không nhận, pha hoặc in phiếu cho đến khi Backend xác nhận kết quả.',
+                  ),
                 if (ticket.hold != null)
                   const Text(
                     'Phiếu cần quản lý kiểm tra phục hồi. Đã khóa pha chế và in.',

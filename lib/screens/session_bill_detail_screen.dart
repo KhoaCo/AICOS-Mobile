@@ -210,8 +210,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
               reference: 'Phiên: ${payments.sessionId}',
               initialMethod: _method,
               qrAvailable: bill.qrAvailable,
-              // The current Bill QR contract can create only Mock payments.
-              testProvider: bill.testProvider || bill.qrAvailable,
+              testProvider: bill.qrIsTest,
               statusLabel: bill.label,
               precheck: () async {
                 if (!await ensureCashPrecheck(

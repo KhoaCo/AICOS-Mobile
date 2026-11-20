@@ -12,6 +12,7 @@ class TableOrdersSection extends StatefulWidget {
     required this.table,
     required this.onAction,
     this.readOnly = false,
+    this.allowCancellationReview = false,
     this.roundFooterBuilder,
     super.key,
   });
@@ -19,6 +20,7 @@ class TableOrdersSection extends StatefulWidget {
   final TableModel table;
   final OrderRoundActionCallback onAction;
   final bool readOnly;
+  final bool allowCancellationReview;
   final Widget? Function(TableOrderRound)? roundFooterBuilder;
 
   @override
@@ -75,6 +77,7 @@ class _TableOrdersSectionState extends State<TableOrdersSection> {
             index: index,
             order: table.orders[index],
             readOnly: readOnly,
+            allowCancellationReview: widget.allowCancellationReview,
             expanded: !_collapsed.contains(table.orders[index].code),
             onToggle: () => setState(() {
               final code = table.orders[index].code;

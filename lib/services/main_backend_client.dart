@@ -85,7 +85,16 @@ class MainBackendClient {
   }
 
   String _message(int status, String? code) => switch (code) {
-    'discount.review_required' => 'Bill đã đổi món. Thu ngân cần kiểm tra và lưu lại giảm giá trước khi thu tiền.',
+    'order.cancel_pending' =>
+      'Đang xác minh hủy đơn với Bar. Chưa thể đổi Bill, thu tiền hoặc chuyển/đóng phiên.',
+    'order.cancel_protocol_required' =>
+      'Dùng mục Hủy / kiểm tra hủy đơn để Bar xác minh an toàn.',
+    'order.cancel_stale' || 'order.cancel_key_conflict' =>
+      'Đơn hoặc yêu cầu đã thay đổi. Tải lại trạng thái trước khi tiếp tục.',
+    'order.cancel_bar_review_required' || 'order.cup_cancellation_required' =>
+      'Đơn cần Bar hoặc quản lý kiểm tra; chưa được hủy trực tiếp.',
+    'discount.review_required' =>
+      'Bill đã đổi món. Thu ngân cần kiểm tra và lưu lại giảm giá trước khi thu tiền.',
     'discount.stale' =>
       'Nội dung Bill hoặc giảm giá đã thay đổi. Tải lại trước khi lưu.',
     'discount.locked' || 'discount.order_locked' =>

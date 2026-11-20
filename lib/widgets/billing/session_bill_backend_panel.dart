@@ -47,10 +47,10 @@ class SessionBillBackendPanel extends StatelessWidget {
             ],
             if (bill?.paid == true) ...[
               Text(
-                'Thu ngân xác nhận: ${repository.cashierName ?? 'Chưa xác minh tên'}',
+                '${bill!.payment!.method == 'Cash' ? 'Thu ngân xác nhận' : 'Nhân viên tạo giao dịch'}: ${repository.cashierName ?? 'Chưa xác minh tên'}',
               ),
               Text(
-                'Phương thức: ${bill!.payment!.method == 'Cash' ? 'Tiền mặt' : 'QR'}',
+                'Phương thức: ${bill.payment!.method == 'Cash' ? 'Tiền mặt' : 'QR'}',
               ),
               SelectableText('Mã giao dịch: ${bill.payment!.reference}'),
             ],
@@ -60,7 +60,7 @@ class SessionBillBackendPanel extends StatelessWidget {
                 repository.error!,
                 style: const TextStyle(color: AppColors.error),
               ),
-            if (bill?.testProvider == true || bill?.qrAvailable == true)
+            if (bill?.qrIsTest == true)
               const Text(
                 'QR KIỂM THỬ — không sử dụng để thu tiền thật.',
                 style: TextStyle(fontSize: 12, color: AppColors.error),
@@ -82,8 +82,10 @@ class SessionBillBackendPanel extends StatelessWidget {
                 'Có giao dịch cần đối soát. Liên hệ quản lý; không thu thêm hoặc đóng phiên.',
               ),
             if (bill?.payment?.status == 'FAILED')
-              const Text(
-                'Backend đã xác minh giao dịch không thành công. Có thể chọn phương thức và xác nhận lại.',
+              Text(
+                bill?.effectiveQrProvider == 'PayOS'
+                    ? 'Giao dịch payOS cần được kiểm tra trước khi thu lại tiền. Chưa tạo QR khác hoặc chuyển sang Cash.'
+                    : 'Backend đã xác minh giao dịch không thành công. Có thể chọn phương thức và xác nhận lại.',
               ),
             for (final reason in repository.eligibility?.labels ?? <String>[])
               Text(reason, style: const TextStyle(fontSize: 11)),

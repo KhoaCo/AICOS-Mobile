@@ -7,11 +7,13 @@ class BaristaTicket {
           ? null
           : jsonObject(row['acceptance']),
       mode = row['fulfillmentMode'] as String,
-      hold = row['recoveryHoldReason'] as String?;
+      hold = row['recoveryHoldReason'] as String?,
+      cancellationPending = row['cancellationPending'] as bool? ?? false;
   final JsonObject data;
   final JsonObject? acceptance;
   final String mode;
   final String? hold;
+  final bool cancellationPending;
   String get id => data['id'] as String;
   String get orderId => data['orderId'] as String;
   String get code => data['orderCode'] as String;
@@ -19,15 +21,17 @@ class BaristaTicket {
   int get cycle => data['remakeCount'] as int? ?? 0;
   String get location =>
       data['tableNumber'] == null ? 'Mang về' : 'Bàn ${data['tableNumber']}';
-  String get label => switch (status) {
-    'Pending' => acceptance == null ? 'Chờ tiếp nhận' : 'Đã tiếp nhận',
-    'Brewing' =>
-      acceptance == null ? 'Chờ tiếp nhận lượt pha lại' : 'Đang pha chế',
-    'ReadyForPickup' => 'Sẵn sàng',
-    'Completed' => 'Đã phục vụ',
-    'Cancelled' => 'Đã hủy',
-    _ => 'Cần kiểm tra',
-  };
+  String get label => cancellationPending
+      ? 'Đang xác minh hủy đơn; chưa được pha'
+      : switch (status) {
+          'Pending' => acceptance == null ? 'Chờ tiếp nhận' : 'Đã tiếp nhận',
+          'Brewing' =>
+            acceptance == null ? 'Chờ tiếp nhận lượt pha lại' : 'Đang pha chế',
+          'ReadyForPickup' => 'Sẵn sàng',
+          'Completed' => 'Đã phục vụ',
+          'Cancelled' => 'Đã hủy',
+          _ => 'Cần kiểm tra',
+        };
 }
 
 String baristaTime(Object? value) {

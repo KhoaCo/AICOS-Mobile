@@ -3,10 +3,23 @@ import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
 import '../repositories/main_identity_repository.dart';
 import '../services/main_backend_client.dart';
+import '../utils/payment_checkout_urls.dart';
 
 /// One order obligation; cold start recovers by orderId before permitting create.
 class MainTakeawayQrRepository extends ChangeNotifier {
-  MainTakeawayQrRepository(this.identity, this.orderId, this.branchId);
+  MainTakeawayQrRepository(
+    this.identity,
+    this.orderId,
+    this.branchId, {
+    this.providerCode = 'Mock',
+  }) {
+    if (!{'Mock', 'ZaloPay', 'PayOS'}.contains(providerCode)) {
+      throw ArgumentError('Unsupported QR provider');
+    }
+  }
+  final String providerCode;
+  bool get sandbox => providerCode == 'ZaloPay';
+  bool get production => providerCode == 'PayOS';
   final MainIdentityRepository identity;
   final String orderId, branchId;
   JsonObject? snapshot;
@@ -17,24 +30,34 @@ class MainTakeawayQrRepository extends ChangeNotifier {
       : error != null
       ? 'Unknown'
       : snapshot?['state'] as String? ?? 'Unknown';
-  bool get available => snapshot?['available'] == true;
+  bool get available =>
+      snapshot?['available'] == true || snapshot?['attempt'] != null;
   bool get canCreate =>
       !busy && error == null && available && snapshot?['canCreate'] == true;
   String? get payload =>
       state == 'Pending' ? (snapshot?['qrPayload'] as String?) : null;
   String get path =>
-      '/api/v1/payments/staff/takeaway/${Uri.encodeComponent(orderId)}/qr';
+      '/api/v1/payments/staff/takeaway/${Uri.encodeComponent(orderId)}/${production
+          ? 'payos'
+          : sandbox
+          ? 'online'
+          : 'qr'}';
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
   JsonObject _parse(Object? raw) {
     final value = jsonObject(raw);
-    if (value['version'] != 1 ||
+    if (value['version'] !=
+            (production
+                ? 3
+                : sandbox
+                ? 2
+                : 1) ||
         value['orderId'] != orderId ||
         value['branchId'] != branchId ||
-        value['providerCode'] != 'Mock' ||
-        value['providerIsTest'] != true ||
+        value['providerCode'] != providerCode ||
+        value['providerIsTest'] != !production ||
         !{
           'None',
           'Pending',
@@ -63,12 +86,13 @@ class MainTakeawayQrRepository extends ChangeNotifier {
     if (attempt != null &&
         (attempt['orderId'] != orderId ||
             attempt['branchId'] != branchId ||
+            attempt['method'] != providerCode ||
             attempt['amount'] != amount)) {
       throw const FormatException('Giao dịch QR không khớp đơn.');
     }
     if (value['state'] == 'Confirmed' &&
         (attempt?['status'] != 'Succeeded' ||
-            attempt?['method'] != 'Mock' ||
+            attempt?['method'] != providerCode ||
             DateTime.tryParse('${attempt?['paidAtUtc']}') == null ||
             (attempt?['transactionRef'] as String? ?? '').trim().isEmpty ||
             (attempt?['refundedAmount'] as num? ?? 0) != 0 ||
@@ -77,18 +101,63 @@ class MainTakeawayQrRepository extends ChangeNotifier {
     }
     if (value['qrPayload'] != null) {
       final uri = Uri.tryParse(value['qrPayload'] as String);
+      final validSandbox =
+          uri?.scheme == 'https' &&
+          uri?.host == 'qcgateway.zalopay.vn' &&
+          uri?.port == 443 &&
+          uri?.userInfo == '' &&
+          value['qrPayload'] == attempt?['checkoutUrl'];
+      final mockPayload =
+          uri?.scheme == 'aicos-mock' &&
+          uri?.host == 'payment' &&
+          uri?.path == '/${attempt?['transactionRef']}' &&
+          uri?.queryParameters['amount'] == '${amount.toInt()}';
+      final validPayOs =
+          isPayOsCheckoutUrl(value['qrPayload'] as String) &&
+          value['qrPayload'] == attempt?['checkoutUrl'];
       if (value['state'] != 'Pending' ||
-          attempt?['method'] != 'Mock' ||
-          uri?.scheme != 'aicos-mock' ||
-          uri?.host != 'payment' ||
-          uri?.path != '/${attempt?['transactionRef']}' ||
-          uri?.queryParameters['amount'] != '${amount.toInt()}') {
+          attempt?['method'] != providerCode ||
+          !(production
+              ? validPayOs
+              : sandbox
+              ? validSandbox
+              : mockPayload)) {
         throw const FormatException(
           'Payload QR không khớp giao dịch thử nghiệm.',
         );
       }
     }
     return value;
+  }
+
+  Future<void> queryProvider() async {
+    if ((!sandbox && !production) ||
+        busy ||
+        _disposed ||
+        snapshot?['attempt'] == null) {
+      return;
+    }
+    final id = jsonObject(snapshot!['attempt'])['id'] as String;
+    busy = true;
+    error = null;
+    _notify();
+    try {
+      snapshot = _parse(
+        await identity.request(
+          'POST',
+          '$path/${Uri.encodeComponent(id)}/query?branchId=${Uri.encodeQueryComponent(branchId)}',
+        ),
+      );
+    } on SessionExpiredException {
+      rethrow;
+    } catch (_) {
+      snapshot = null;
+      error =
+          'Chưa xác minh được kết quả từ $providerCode. Không thu lại tiền; tải lại giao dịch cũ.';
+    } finally {
+      busy = false;
+      _notify();
+    }
   }
 
   Future<void> refresh() async {

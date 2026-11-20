@@ -55,6 +55,7 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
     widget.repository.identity,
     widget.orderId,
     widget.branchId,
+    providerCode: 'PayOS',
   );
   @override
   void dispose() {
@@ -465,7 +466,6 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
                     _order!.type == 'Takeaway' &&
                     widget.repository.identity.user?.canOperateCounter ==
                         true &&
-                    _qr.available &&
                     _qr.state != 'Confirmed'
                 ? _openQr
                 : null,

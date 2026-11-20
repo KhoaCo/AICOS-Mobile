@@ -5,6 +5,7 @@ import '../repositories/main_session_bill_repository.dart';
 import '../utils/display_formatters.dart';
 import '../widgets/billing/bill_page_header.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
+import '../widgets/billing/payment_checkout_qr.dart';
 import '../widgets/serving/operational_refresh_scope.dart';
 
 /// Polls financial truth; it never confirms QR or closes a table session.
@@ -27,9 +28,10 @@ class _SessionQrPaymentState extends State<SessionQrPaymentScreen> {
     });
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh() => _run(widget.repository.refresh);
+  Future<void> _run(Future<void> Function() action) async {
     try {
-      await widget.repository.refresh();
+      await action();
     } on SessionExpiredException {
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
@@ -85,6 +87,26 @@ class _SessionQrPaymentState extends State<SessionQrPaymentScreen> {
                   onClose: null,
                   showClose: false,
                 ),
+                if (bill?.effectiveQrProvider == 'PayOS' &&
+                    bill?.pending == true &&
+                    bill?.needsReconciliation == false &&
+                    bill?.payment?.checkoutUrl != null) ...[
+                  PaymentCheckoutQr(
+                    data: bill!.payment!.checkoutUrl!,
+                    semanticsLabel: 'Quét để mở trang thanh toán payOS',
+                  ),
+                  const Text(
+                    'QR mở trang thanh toán payOS. Kiểm tra tài khoản nhận và số tiền trước khi chuyển.',
+                  ),
+                ],
+                if (bill?.payment?.providerCode == 'PayOS' &&
+                    bill?.paid != true)
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _run(widget.repository.queryQrProvider),
+                    child: const Text('Đối soát với payOS'),
+                  ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _busy ? null : () => Navigator.pop(context),

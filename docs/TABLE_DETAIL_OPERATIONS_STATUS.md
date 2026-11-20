@@ -1,4 +1,8 @@
-# Thao tác ba chấm Chi tiết bàn — 18/11/2026
+# Thao tác ba chấm Chi tiết bàn — 19/11/2026
+
+## Mới: hủy cả đơn an toàn trước-Bar
+
+Source Backend/Mobile đã triển khai hủy có xác minh Kitchen, audit và retry; xem [SAFE_ORDER_CANCELLATION.md](SAFE_ORDER_CANCELLATION.md). Menu mở màn kiểm tra, chưa tự hủy khi nhấn. Đã nhận/pha/giao, CupV1 và voucher/promo không được hủy trực tiếp. Runtime chưa bật: hai migration/ACL cần duyệt riêng. Phần ghi “chưa có luồng an toàn” bên dưới là trạng thái lịch sử trước thay đổi này.
 
 ## Phạm vi đã sửa
 

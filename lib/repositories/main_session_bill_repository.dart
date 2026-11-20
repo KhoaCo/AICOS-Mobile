@@ -128,7 +128,7 @@ class MainSessionBillRepository extends ChangeNotifier {
       {
         'sessionId': sessionId,
         'fingerprint': current.fingerprint,
-        'providerCode': 'Mock',
+        'providerCode': current.effectiveQrProvider,
       },
       operations.identity.user!.id,
     );
@@ -188,6 +188,38 @@ class MainSessionBillRepository extends ChangeNotifier {
           ? e.message
           : 'Giao dịch chưa được xác minh.';
       rethrow;
+    } finally {
+      sending = false;
+      _notify();
+    }
+  }
+
+  Future<void> queryQrProvider() async {
+    final current = bill;
+    if (sending ||
+        loading ||
+        current?.payment?.providerCode != 'PayOS' ||
+        operations.identity.user?.canOperateCounter != true) {
+      return;
+    }
+    sending = true;
+    error = null;
+    _notify();
+    try {
+      bill = _parse(
+        await operations.identity.request(
+          'POST',
+          '/api/v1/payments/bills/${current!.id}/payments/${current.payment!.id}/query',
+        ),
+      );
+      if (bill!.paid || bill!.pending) _pending = null;
+      eligibility = null;
+    } on SessionExpiredException {
+      rethrow;
+    } catch (_) {
+      bill = null;
+      error =
+          'Chưa xác minh được kết quả payOS. Không thu lại tiền; tải lại giao dịch cũ.';
     } finally {
       sending = false;
       _notify();

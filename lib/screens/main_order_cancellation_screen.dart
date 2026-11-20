@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import '../models/authentication_models.dart';
+import '../repositories/main_order_cancellation_repository.dart';
+import '../services/main_backend_client.dart';
+
+class MainOrderCancellationScreen extends StatefulWidget {
+  const MainOrderCancellationScreen({required this.repository, super.key});
+  final MainOrderCancellationRepository repository;
+  @override
+  State<MainOrderCancellationScreen> createState() => _CancellationState();
+}
+
+class _CancellationState extends State<MainOrderCancellationScreen> {
+  final _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  MainOrderCancellationRepository get repo => widget.repository;
+  @override
+  void initState() {
+    super.initState();
+    _run(repo.refresh);
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on SessionExpiredException {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = repo.uncertain
+              ? 'Chưa rõ kết quả. Kiểm tra lại đúng yêu cầu cũ; không gửi yêu cầu hủy mới.'
+              : error is MainBackendException &&
+                    {404, 503}.contains(error.statusCode)
+              ? 'Backend chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
+              : error is AuthenticationException
+              ? error.message
+              : 'Chưa xác minh được kết quả hủy. Vui lòng kiểm tra lại.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirm() async {
+    final reason = _reason.text.trim();
+    if (reason.length < 5 || reason.length > 250) {
+      setState(() => _error = 'Nhập lý do từ 5–250 ký tự.');
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yêu cầu hủy cả đơn?'),
+        content: const Text(
+          'Chỉ hủy khi Bar chưa nhận, chưa pha và chưa có ly được nhận phục vụ. Chờ Backend xác nhận; thao tác không xóa lịch sử.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Quay lại'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Yêu cầu hủy'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await _run(() => repo.cancel(reason));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = repo.view;
+    final op = view?.operation;
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Hủy / kiểm tra hủy đơn')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (_busy) const LinearProgressIndicator(),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (view != null) ...[
+              Text(
+                'Đơn ${view.code}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              if (op != null)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          op.label,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Lý do: ${op.reason}'),
+                        if (op.active)
+                          const Text(
+                            'Không tự bỏ giữ phiếu khi mất mạng. Dùng kiểm tra lại để tiếp tục đối soát.',
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (view.canRequest && !repo.uncertain) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _reason,
+                  enabled: !_busy,
+                  maxLength: 250,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Lý do hủy cả đơn',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _confirm,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Yêu cầu hủy đơn'),
+                ),
+              ] else if (op == null)
+                const Text(
+                  'Đơn không đủ điều kiện hủy trực tiếp. Đơn đã pha, đã giao hoặc CupV1 cần quy trình được Bar/quản lý phê duyệt.',
+                ),
+            ],
+            const SizedBox(height: 12),
+            if (repo.uncertain || op?.active == true)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _run(repo.retry),
+                icon: const Icon(Icons.sync),
+                label: const Text('Kiểm tra / tiếp tục yêu cầu cũ'),
+              ),
+            TextButton.icon(
+              onPressed: _busy ? null : () => _run(repo.refresh),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tải lại trạng thái'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

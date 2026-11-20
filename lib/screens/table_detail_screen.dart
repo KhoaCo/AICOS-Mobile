@@ -41,6 +41,7 @@ class TableDetailScreen extends StatefulWidget {
     this.repository,
     this.onAddItems,
     this.onViewOrder,
+    this.onCancelOrder,
     this.totalsBuilder,
     this.allowAddItems = true,
     this.branchLabel,
@@ -62,6 +63,7 @@ class TableDetailScreen extends StatefulWidget {
   final TableDetailRepository? repository;
   final Future<void> Function()? onAddItems;
   final Future<void> Function(TableOrderRound)? onViewOrder;
+  final Future<void> Function(TableOrderRound)? onCancelOrder;
   final Widget Function(TableModel)? totalsBuilder;
   final bool allowAddItems;
   final String? branchLabel;
@@ -197,6 +199,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
                 TableOrdersSection(
                   table: table,
                   readOnly: !_controller.supportsMutations,
+                  allowCancellationReview: widget.onCancelOrder != null,
                   roundFooterBuilder: widget.roundFooterBuilder,
                   onAction: (index, order, action) => _handleOrderAction(
                     index: index,
@@ -612,6 +615,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
       return;
     }
     if (action == OrderRoundAction.cancelOrder) {
+      if (widget.onCancelOrder != null) {
+        await widget.onCancelOrder!(order);
+        await _loadDetails();
+        return;
+      }
       final reason = await showDialog<String>(
         context: context,
         builder: (_) => OrderCancelDialog(order: order),

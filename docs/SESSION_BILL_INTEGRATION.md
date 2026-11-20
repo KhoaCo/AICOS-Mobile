@@ -1,5 +1,9 @@
 # Hóa đơn phiên bàn — Backend Bill và Mobile
 
+## Cập nhật payOS 20/11/2026
+
+Đã tích hợp source provider PayOS theo Bill và query xác minh riêng; xem [contract, kết quả test và gate bật tiền thật](PAYOS_STAFF_INTEGRATION.md). Backend mặc định OFF, chưa có URL webhook công khai/khóa thật hoặc ngân hàng E2E. Các mục Mock và kết quả cũ bên dưới là lịch sử, không phải cấu hình runtime hiện tại.
+
 ## Cashier Order Detail — kết quả mới nhất 2026-11-14
 
 - Đơn Dine-in mở đúng Bill theo `tableSessionId` gốc, không thu riêng từng order; UI Bill có mở rộng món và lịch sử thu tiền qua API history mới. Form Cash dùng chung, retry gắn actor/key/body, PAID giữ nguyên khi close eligibility lỗi.

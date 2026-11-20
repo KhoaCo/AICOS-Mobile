@@ -88,6 +88,7 @@ class SessionBillApi extends TableApi {
   bool commitThenLose = false, closeAllowed = false, orderingClosed = false;
   bool paymentsSealedOnly = false;
   int billStatus = 200;
+  String? billErrorCode;
   Completer<void>? delay;
   @override
   Future<http.Response> handle(http.Request request) async {
@@ -117,7 +118,12 @@ class SessionBillApi extends TableApi {
       return jsonResponse({'sessionId': 'session-1', 'status': 'Closed'});
     }
     if (path.startsWith('/api/v1/payments/bills')) {
-      if (request.method == 'GET') return jsonResponse(current, billStatus);
+      if (request.method == 'GET') {
+        return jsonResponse(
+          billErrorCode == null ? current : {'errorCode': billErrorCode},
+          billStatus,
+        );
+      }
       commands.add((
         path: path,
         key: request.headers['Idempotency-Key'],
@@ -153,6 +159,41 @@ class SessionBillApi extends TableApi {
 }
 
 void main() {
+  for (final entry in {
+    'billing.legacy_payment': 'Có giao dịch hoặc đơn cũ cần đối soát',
+    'billing.stale': 'Nội dung hóa đơn đã thay đổi',
+  }.entries) {
+    testWidgets('Bill conflict ${entry.key} explains cause without Cash form', (
+      tester,
+    ) async {
+      final api = SessionBillApi()
+        ..billStatus = 409
+        ..billErrorCode = entry.key;
+      final payments = await api.billRepository();
+      final details = BillSource(billTable());
+      addTearDown(payments.dispose);
+      addTearDown(details.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: SessionBillDetailScreen(
+            repository: details,
+            payments: payments,
+            canManageBill: true,
+            paymentRequested: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsWidgets);
+      expect(find.byType(CashCollectionForm), findsNothing);
+      expect(find.byType(BillPaymentScreen), findsNothing);
+      expect(payments.bill, isNull);
+      expect(api.commands, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   test(
     'review-required quote blocks collection and malformed flag fails closed',
     () {
