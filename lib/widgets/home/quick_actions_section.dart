@@ -156,12 +156,14 @@ class _SectionTitle extends StatelessWidget {
     children: [
       Icon(icon, color: AppColors.primary, size: 20),
       const SizedBox(width: 6),
-      Text(
-        title,
-        style: const TextStyle(
-          color: AppColors.primary,
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
+      Expanded(
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     ],

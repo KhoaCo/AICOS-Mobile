@@ -1,5 +1,7 @@
 # Chuyển bàn và phân nhóm Bill
 
+Tiếp tục 22/11/2026: [khôi phục chuyển bàn và bảo vệ CRUD nhóm nháp](TABLE_CRUD_RECOVERY.md).
+
 ## Đã triển khai trong source
 
 - Chi tiết bàn có Chuyển bàn, Lịch sử chuyển và mục Chuyển món đang chờ duyệt.
@@ -18,6 +20,7 @@
 | --- | --- |
 | POST `/orders/qr/sessions/{id}/transfer` | Chuyển bàn với `expectedTableId`, key; 200 hoàn tất hoặc 202 chờ đồng bộ |
 | GET `/orders/qr/transfers/{id}` | Kiểm tra ACK của đúng tác vụ |
+| GET `/orders/qr/transfers?branchId=…&tableId=…` | Lịch sử theo bàn, phục hồi khi nguồn không còn session |
 | GET `/orders/qr/sessions/{id}/transfers` | Lịch sử phiên, bàn nguồn/đích, người thực hiện, thời gian |
 | GET/PUT `/payments/bills/{id}/split-plan` | Đọc/lưu bản phân bổ với version và fingerprint |
 | GET `/payments/bills/{id}/split-plan/history` | Audit phân bổ; không phải lịch sử thu tiền nhóm |

@@ -22,7 +22,17 @@ class CashierQuickActions extends StatelessWidget {
         const SizedBox(height: 14),
         LayoutBuilder(
           builder: (context, box) {
-            final columns = box.maxWidth >= 350 ? 3 : 2;
+            final width = box.hasBoundedWidth
+                ? box.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            if (!width.isFinite || width <= 0) {
+              return const SizedBox.shrink();
+            }
+            final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+            final columns = ((width + 10) / (110 * scale + 10)).floor().clamp(
+              1,
+              3,
+            );
             final actions = <(String, IconData, VoidCallback?, String?)>[
               ('Thanh toán bàn', Icons.qr_code, onTables, null),
               ('Đơn mang về', Icons.takeout_dining_outlined, onTakeaway, null),
@@ -49,7 +59,7 @@ class CashierQuickActions extends StatelessWidget {
               children: [
                 for (final a in actions)
                   SizedBox(
-                    width: (box.maxWidth - (columns - 1) * 10) / columns,
+                    width: (width - (columns - 1) * 10) / columns,
                     child: Tooltip(
                       message: a.$4 ?? a.$1,
                       child: OutlinedButton(

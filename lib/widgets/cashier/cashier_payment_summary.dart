@@ -3,6 +3,7 @@ import '../../models/cashier_dashboard_data.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
 import 'cashier_dashboard_card.dart';
+import '../home/responsive_two_column_wrap.dart';
 
 class CashierPaymentSummary extends StatelessWidget {
   const CashierPaymentSummary({
@@ -44,32 +45,27 @@ class CashierPaymentSummary extends StatelessWidget {
           Text(error!, style: const TextStyle(color: AppColors.error)),
         const SizedBox(height: 12),
         if (data case final value?) ...[
-          LayoutBuilder(
-            builder: (context, box) => Wrap(
-              spacing: 16,
-              runSpacing: 14,
-              children: [
-                for (final entry in [
-                  CashierMetric(
-                    'Cash · Chi nhánh',
-                    formatVnd(value.cash),
-                    icon: Icons.payments_outlined,
-                  ),
-                  CashierMetric(
-                    'QR · Chi nhánh',
-                    formatVnd(value.qr),
-                    icon: Icons.qr_code,
-                  ),
-                  if (value.other > 0)
-                    CashierMetric(
-                      'Phương thức khác',
-                      formatVnd(value.other),
-                      icon: Icons.credit_card,
-                    ),
-                ])
-                  SizedBox(width: (box.maxWidth - 16) / 2, child: entry),
-              ],
-            ),
+          ResponsiveTwoColumnWrap(
+            spacing: 16,
+            twoColumnBreakpoint: 260,
+            children: [
+              CashierMetric(
+                'Cash · Chi nhánh',
+                formatVnd(value.cash),
+                icon: Icons.payments_outlined,
+              ),
+              CashierMetric(
+                'QR · Chi nhánh',
+                formatVnd(value.qr),
+                icon: Icons.qr_code,
+              ),
+              if (value.other > 0)
+                CashierMetric(
+                  'Phương thức khác',
+                  formatVnd(value.other),
+                  icon: Icons.credit_card,
+                ),
+            ],
           ),
           const SizedBox(height: 10),
           Text(

@@ -102,6 +102,7 @@ class _CashierOverviewState extends State<CashierOverviewScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _method,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Lọc hoạt động (không đổi tổng thu)',
                 ),

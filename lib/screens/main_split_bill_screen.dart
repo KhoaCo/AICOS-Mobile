@@ -6,6 +6,8 @@ import '../services/main_backend_client.dart';
 import '../utils/display_formatters.dart';
 import '../widgets/billing/split_group_card.dart';
 import '../widgets/billing/split_group_items_sheet.dart';
+import '../widgets/billing/split_plan_leave_dialog.dart';
+import '../models/authentication_models.dart';
 
 class MainSplitBillScreen extends StatefulWidget {
   const MainSplitBillScreen({required this.repository, super.key});
@@ -19,6 +21,7 @@ class _SplitState extends State<MainSplitBillScreen> {
   List<JsonObject> _groups = [];
   JsonObject? _plan;
   bool _busy = false, _dirty = false;
+  bool _allowPop = false, _leaving = false;
   String? _error;
   List<JsonObject> get _lines => jsonObjects(_plan?['lines'] ?? []);
   bool get _canEdit =>
@@ -58,6 +61,10 @@ class _SplitState extends State<MainSplitBillScreen> {
     });
     try {
       await action();
+    } on SessionExpiredException {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -71,6 +78,37 @@ class _SplitState extends State<MainSplitBillScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _leave() async {
+    if (_busy || _leaving) return;
+    _leaving = true;
+    try {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (_) => SplitPlanLeaveDialog(uncertain: repo.uncertain),
+      );
+      if (leave != true || !mounted) return;
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  Future<void> _reload() async {
+    if (_busy || repo.uncertain) return;
+    if (_dirty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) =>
+            const SplitPlanLeaveDialog(uncertain: false, reloading: true),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    await _run(() async => _accept(await repo.refresh()));
   }
 
   Future<String?> _name(String initial) async {
@@ -219,7 +257,10 @@ class _SplitState extends State<MainSplitBillScreen> {
   });
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_busy,
+    canPop: _allowPop || !_busy && !_dirty && !repo.uncertain,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave();
+    },
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Nhóm thanh toán'),
@@ -231,9 +272,7 @@ class _SplitState extends State<MainSplitBillScreen> {
           ),
           IconButton(
             tooltip: 'Tải lại phân bổ',
-            onPressed: _busy || _dirty
-                ? null
-                : () => _run(() async => _accept(await repo.refresh())),
+            onPressed: _busy || repo.uncertain ? null : _reload,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -246,6 +285,13 @@ class _SplitState extends State<MainSplitBillScreen> {
             Text(
               _error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (_dirty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Có thay đổi chưa lưu. Nhấn Lưu phân bổ để cập nhật Backend.',
+              ),
             ),
           if (_plan != null) ...[
             if (_plan!['tableCode'] case final String code when code.isNotEmpty)

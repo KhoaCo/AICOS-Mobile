@@ -112,7 +112,7 @@ class _MainTableMapState extends State<MainTableMapView> {
               {'Pending', 'Confirmed', 'Preparing', 'Ready'}.contains(o.status),
         )
         .toList();
-    return Column(
+    return ListView(
       children: [
         TableScreenHeader(
           tableCount: all.length,
@@ -142,9 +142,10 @@ class _MainTableMapState extends State<MainTableMapView> {
           }),
           onStatus: (status) => setState(() => _status = status),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_takeawaySelected)
                 TableSummaryLine(

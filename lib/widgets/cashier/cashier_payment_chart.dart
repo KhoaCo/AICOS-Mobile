@@ -22,6 +22,11 @@ class CashierPaymentChart extends StatelessWidget {
           else
             LayoutBuilder(
               builder: (context, constraints) {
+                final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+                final diameter = math.min(
+                  constraints.maxWidth,
+                  166.0 * math.max(1.0, scale),
+                );
                 final legend = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -55,8 +60,8 @@ class CashierPaymentChart extends StatelessWidget {
                 final chart = Semantics(
                   label: 'Tổng khoản thu ${formatVnd(value.total)}',
                   child: SizedBox(
-                    width: 166,
-                    height: 166,
+                    width: diameter,
+                    height: diameter,
                     child: CustomPaint(
                       painter: _PaymentPainter([
                         value.cash,
@@ -89,7 +94,7 @@ class CashierPaymentChart extends StatelessWidget {
                     ),
                   ),
                 );
-                return constraints.maxWidth < 330
+                return constraints.maxWidth < diameter + 18 + 160 * scale
                     ? Column(
                         children: [chart, const SizedBox(height: 12), legend],
                       )

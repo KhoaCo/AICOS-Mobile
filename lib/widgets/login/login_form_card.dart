@@ -237,11 +237,13 @@ class _LoginOptions extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Ghi nhớ ca này',
-                style: TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 12,
+              const Flexible(
+                child: Text(
+                  'Ghi nhớ ca này',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],

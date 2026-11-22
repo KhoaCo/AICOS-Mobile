@@ -262,7 +262,10 @@ class OrderRoundCard extends StatelessWidget {
           ],
           ?footer,
           const SizedBox(height: 9),
-          Row(
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            overflowSpacing: 6,
             children: [
               Text(
                 '${order.itemCount} món',
@@ -271,7 +274,6 @@ class OrderRoundCard extends StatelessWidget {
                   fontSize: 10,
                 ),
               ),
-              const Spacer(),
               Text(
                 _formatCurrency(order.amount),
                 style: const TextStyle(

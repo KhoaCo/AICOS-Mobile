@@ -13,6 +13,7 @@ import 'main_table_action_notice.dart';
 import 'table_detail_app_bar.dart';
 import 'table_target_sheet.dart';
 import 'table_transfer_pending_dialog.dart';
+import 'table_transfer_history_sheet.dart';
 
 /// Main mutations never fall through to Demo controllers.
 class MainTableActionHandler {
@@ -54,7 +55,44 @@ class MainTableActionHandler {
     _busy = true;
     try {
       if (source.identity.user?.canOperateCounter != true ||
-          details.sessionId == null) {
+          source.identity.user?.mustChangePassword != false) {
+        throw const AuthenticationException(
+          'Tài khoản chưa đủ quyền thao tác.',
+        );
+      }
+      if (action == TableDetailMenuAction.operationHistory) {
+        await _history(context, onTransferred);
+        return;
+      }
+      final pending = source.tableTransfers.pendingForTable(
+        details.diningTable.id,
+      );
+      if (pending != null && action == TableDetailMenuAction.moveTable) {
+        final completed = await showDialog<bool>(
+          context: context,
+          builder: (_) => TableTransferPendingDialog(
+            check: () => source.tableTransfers.resume(pending),
+            sessionId: pending.sessionId,
+            targetId: pending.target.id,
+            branchId: pending.target.branchId,
+            operationId: pending.operationId,
+            acknowledged: pending.operationId != null,
+          ),
+        );
+        if (!context.mounted) return;
+        if (completed == true) {
+          await onTransferred(pending.target);
+        } else {
+          await details.refresh();
+        }
+        return;
+      }
+      if (pending != null) {
+        throw const AuthenticationException(
+          'Xác minh chuyển bàn cũ trước khi thay đổi phiên.',
+        );
+      }
+      if (details.sessionId == null) {
         throw const AuthenticationException(
           'Chưa có phiên đang mở hoặc chưa đủ quyền thao tác.',
         );
@@ -135,40 +173,6 @@ class MainTableActionHandler {
         }
         return;
       }
-      if (action == TableDetailMenuAction.operationHistory) {
-        final rows = await source.tableTransfers.history(session);
-        final names = await source.actors.names(
-          rows.map((r) => r['actorId']).whereType<String>(),
-        );
-        if (!context.mounted) return;
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => FractionallySizedBox(
-            heightFactor: .75,
-            child: SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    'Lịch sử chuyển bàn',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  for (final row in rows)
-                    ListTile(
-                      title: Text('${row['sourceCode']} → ${row['tableCode']}'),
-                      subtitle: Text(
-                        '${row['syncStatus'] == 'COMPLETED' ? 'Đã đồng bộ' : 'Đang chờ đồng bộ Kitchen'}\n${row['createdAtUtc']} · ${names[row['actorId']] ?? 'Chưa xác minh tên'}',
-                      ),
-                    ),
-                  if (rows.isEmpty) const Text('Chưa có lịch sử chuyển bàn.'),
-                ],
-              ),
-            ),
-          ),
-        );
-        return;
-      }
       if (action == TableDetailMenuAction.moveTable) {
         await details.refresh();
         if (details.sessionId != session ||
@@ -227,6 +231,8 @@ class MainTableActionHandler {
                   source.tableTransfers.status(result['operationId'] as String),
               sessionId: session,
               targetId: target.id,
+              branchId: target.branchId,
+              operationId: result['operationId'] as String,
             ),
           );
           if (!context.mounted) return;
@@ -287,5 +293,48 @@ class MainTableActionHandler {
     } finally {
       _busy = false;
     }
+  }
+
+  Future<void> _history(
+    BuildContext context,
+    Future<void> Function(MainDiningTable) onTransferred,
+  ) async {
+    final rows = await source.tableTransfers.historyForTable(
+      details.diningTable,
+    );
+    final names = await source.actors.names(
+      rows.map((r) => r['actorId']).whereType<String>(),
+    );
+    if (!context.mounted) return;
+    final selected = await showModalBottomSheet<JsonObject>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => TableTransferHistorySheet(rows: rows, names: names),
+    );
+    if (selected == null || !context.mounted) return;
+    final completed = await showDialog<bool>(
+      context: context,
+      builder: (_) => TableTransferPendingDialog(
+        check: () => source.tableTransfers.status(selected['id'] as String),
+        sessionId: selected['sessionId'] as String,
+        targetId: selected['tableId'] as String,
+        branchId: details.diningTable.branchId,
+        operationId: selected['id'] as String,
+      ),
+    );
+    if (completed != true || !context.mounted) return;
+    final sessions = await source.sessions(details.diningTable.branchId);
+    if (!sessions.any(
+      (s) => s.id == selected['sessionId'] && s.tableId == selected['tableId'],
+    )) {
+      throw const AuthenticationException(
+        'Phiên đã đóng hoặc đã chuyển tiếp sang bàn khác. Tải lại lịch sử để đối chiếu.',
+      );
+    }
+    final target = await source.table(
+      selected['tableId'] as String,
+      details.diningTable.branchId,
+    );
+    if (context.mounted) await onTransferred(target);
   }
 }

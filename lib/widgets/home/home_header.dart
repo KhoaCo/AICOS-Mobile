@@ -122,23 +122,24 @@ class HomeHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: AppColors.primary.withValues(alpha: .05),
-              child: const Row(
+              child: const Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   CircleAvatar(radius: 4, backgroundColor: AppColors.tertiary),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Ca Chiều: ',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          TextSpan(text: '14:00 – 22:00'),
-                        ],
-                      ),
-                      style: TextStyle(color: AppColors.primary, fontSize: 12),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Ca Chiều: ',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: '14:00 – 22:00'),
+                      ],
                     ),
+                    style: TextStyle(color: AppColors.primary, fontSize: 12),
                   ),
                   _ShiftTime(),
                 ],
@@ -163,16 +164,19 @@ class _ShiftTime extends StatelessWidget {
         border: Border.all(color: AppColors.primary.withValues(alpha: .15)),
       ),
       child: const Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.schedule, size: 14, color: AppColors.secondary),
           SizedBox(width: 5),
-          Text(
-            '5h 20m còn lại',
-            style: TextStyle(
-              color: AppColors.secondary,
-              fontFamily: 'SpaceGrotesk',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              '5h 20m còn lại',
+              style: TextStyle(
+                color: AppColors.secondary,
+                fontFamily: 'SpaceGrotesk',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

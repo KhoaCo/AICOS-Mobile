@@ -106,9 +106,14 @@ class SupportRequestCard extends StatelessWidget {
           color: AppColors.outlineVariant.withValues(alpha: .6),
         ),
       ),
-      child: Row(
+      child: Flex(
+        mainAxisSize: MainAxisSize.min,
+        direction: MediaQuery.textScalerOf(context).scale(12) > 18
+            ? Axis.vertical
+            : Axis.horizontal,
         children: [
-          Expanded(
+          Flexible(
+            fit: FlexFit.loose,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,7 +171,7 @@ class SupportRequestCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 8, height: 8),
           SizedBox(
             height: 38,
             child: FilledButton(

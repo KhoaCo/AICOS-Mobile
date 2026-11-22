@@ -34,76 +34,86 @@ class FloatingCartBar extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 48,
-              height: 46,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.shopping_bag_outlined,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: -5,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.primary, width: 2),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final summary = Row(
+              children: [
+                SizedBox(
+                  width: 48,
+                  height: 46,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.shopping_bag_outlined,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
-                      child: Text(
-                        '$quantity',
+                      Positioned(
+                        right: 0,
+                        top: -5,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.secondary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.primary,
+                              width: 2,
+                            ),
+                          ),
+                          child: Text(
+                            '$quantity',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tạm tính ($quantity món)',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 9,
+                        ),
+                      ),
+                      Text(
+                        _money(total),
                         style: const TextStyle(
                           color: Colors.white,
                           fontFamily: 'SpaceGrotesk',
-                          fontSize: 10,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Tạm tính ($quantity món)',
-                    style: const TextStyle(color: Colors.white70, fontSize: 9),
-                  ),
-                  Text(
-                    _money(total),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            FilledButton.icon(
+                ),
+              ],
+            );
+            final button = FilledButton.icon(
               onPressed: onTap,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.secondary,
@@ -117,8 +127,23 @@ class FloatingCartBar extends StatelessWidget {
                 'Xem giỏ hàng',
                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
               ),
-            ),
-          ],
+            );
+            if (constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(280)) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [summary, const SizedBox(height: 8), button],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: summary),
+                const SizedBox(width: 8),
+                button,
+              ],
+            );
+          },
         ),
       ),
     ),

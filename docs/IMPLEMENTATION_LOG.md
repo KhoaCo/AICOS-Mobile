@@ -1,5 +1,48 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-23 — Chuẩn bị commit/push Mobile và PR Backend vào main
+
+- Người dùng duyệt thực hiện sau báo cáo Git. Fetch mới: Mobile `main`/`origin/main` cùng `631f494`; giữ đúng 46 thay đổi responsive/CRUD và tài liệu đã rà soát, không lấy file secrets/build. Bằng chứng gần nhất: Flutter **742 PASS, 9 SKIP**, analyzer **0 issues**; task Git không đổi code nghiệp vụ.
+- Backend `origin/main` ở `de7e011`, nhánh tích hợp đã push `1f7de16` hơn 25 commit và chứa cả main. `merge-tree` exit 0, tree kết quả khớp tree đã commit. Đã mở [PR #50](https://github.com/KushinoAkira/AICOS-BE/pull/50), chờ CI trước khi merge; chưa coi kiểm tra Git là bằng chứng runtime an toàn.
+- Giữ riêng 57 thay đổi BE gốc và 4 file chuẩn bị payOS chưa commit ở worktree tích hợp. Không apply migration/GRANT, bật feature, mở tunnel, ghi dữ liệu hoặc triển khai runtime trong task Git này.
+- SHA commit/push và trạng thái PR sau thực thi được xác minh từ Git/GitHub, không suy ra từ kế hoạch này.
+
+## 2026-11-22 — Tiếp tục CRUD: khôi phục chuyển bàn và bảo vệ nhóm tách nháp
+
+- Đọc tiến độ CRUD và đối chiếu contract Ordering/Payments trong worktree BE tích hợp; không viết lại phần DONE. API hiện có đủ cho task này, không sửa Backend hoặc schema. Giữ WIP responsive và ghi chú payOS trước đó.
+- `main_table_transfer_repository.dart` giữ nguồn/đích/key/body/actor, thêm pending metadata và resume: chưa ACK replay đúng POST, có operation ID chỉ GET. Single flight, kiểm tra branch/session/source/target/code/status, không xóa intent khi replay 409 chưa rõ kết quả. Người khác đăng nhập không được replay intent cũ.
+- `MainTableDetailScreen` và action handler thêm card xác minh khi bàn nguồn đã trống, cho xem lịch sử theo bàn không cần session hiện tại. Chọn lịch sử kiểm tra GET/ACK rồi xác minh phiên vẫn ở đúng bàn đích trước điều hướng. `PendingTableTransfer`, card, history sheet tách file; dialog phân biệt chưa biết đã commit với đã commit/chờ Kitchen, chặn double tap và cuộn nội dung khi thiếu chiều cao.
+- `MainSplitBillScreen` thêm cảnh báo bản nháp chưa lưu, xác nhận trước khi thoát hoặc thay bản nháp bằng GET mới sau 409; khi timeout vẫn khóa chỉnh sửa mới và cho retry đúng yêu cầu cũ. Không thanh toán theo nhóm. Repository hủy snapshot editable sau lỗi GET/PUT, GET mới nhất sau receipt ACK để không mở sửa từ receipt cũ khi Bill đã bị khóa/PAID.
+- File chính: `lib/models/pending_table_transfer.dart`; repositories table-transfer/split-bill; screens main-table-detail/main-split-bill; `main_table_action_handler.dart`, `table_transfer_pending_dialog.dart`, `table_transfer_recovery_card.dart`, `table_transfer_history_sheet.dart`, `split_plan_leave_dialog.dart`. Test mới: `table_transfer_recovery_test.dart`, `split_bill_crud_safety_test.dart`; cập nhật fixture `table_transfer_split_test.dart` để GET phản ánh dữ liệu đã lưu.
+- Targeted CRUD/menu/hủy đơn **47 PASS**. Full `flutter test --dart-define=AICOS_MAIN_API=false` **742 PASS, 9 SKIP, 0 FAIL**; analyzer cuối **0 issues**; formatter/diff check PASS. Có 23 test mới; targeted trùng regression nên không cộng dồn. Các lỗi test harness đầu (exception được bọc, cần cuộn đến nút) và 5 góp ý dấu ngoặc đã sửa; không tính lượt lỗi là PASS.
+- Tests mới dùng MockClient; cold-start là tạo lại adapter và đọc journal mô phỏng, không phải kill/restart stack thật. Chưa PostgreSQL/Redis/Gateway/điện thoại E2E trong task này; 9 live tests SKIP. Không tự bật runtime, chạy migration, ghi dữ liệu vận hành, thay credentials, deploy, commit hoặc push.
+- Thêm [TABLE_CRUD_RECOVERY.md](TABLE_CRUD_RECOVERY.md), cập nhật trạng thái thao tác/mục lục. Hủy cả đơn an toàn và giảm giá giữ source có sẵn, chưa mở deployment gate. Sửa/hủy riêng món sau submit/CupV1, ghép hai phiên có khách, thu tiền theo nhóm vẫn cần contract/quyết định/triển khai riêng; không dùng Demo hoặc hủy legacy để giả hoàn tất.
+
+## 2026-11-22 — Responsive Mobile theo viewport, cỡ chữ và bàn phím
+
+- Rà source Demo/Main và bổ sung `test/mobile_responsive_test.dart`: 28 nhóm UI × 10 cấu hình = **280 trường hợp**, viewport 320–1280 logical px, xoay ngang, chữ 100/130/200%, safe-area trên/dưới và bàn phím. Dùng fixtures/MockClient cho UI API, không gọi Backend/database thật. Thêm 3 test hành vi: đổi cột theo chữ, constraint 0/hẹp và xoay màn hình giữ số lượng món rồi lưu.
+- Sửa `quick_actions_section.dart`, `responsive_two_column_wrap.dart`, `home_header.dart`, `support_requests_section.dart`, các widget `cashier/`, `cashier_overview_screen.dart`: tiêu đề/action xuống dòng, chia cột theo không gian/chữ, chart đủ chỗ, dropdown không tràn. `order_round_card.dart` giữ tổng tiền đầy đủ khi chữ lớn.
+- `TableScreen` và `MainTableMapView` cho header/bộ lọc cuộn cùng nội dung; `CreateOrderScreen`/`ProductCatalog` dùng chung một CustomScrollView/SliverList, giữ loading/error/retry và lọc món. Bàn phím/màn hình thấp không làm phần cố định lấn hết viewport.
+- Tách `AdaptiveSheetBody`, `ProductOptionsLayout`, `CartSheetHeader`, `CartSheetFooter`; tái sử dụng cho tùy chỉnh món Demo/API và giỏ hàng. Giữ controller kéo giỏ ổn định theo kích thước tối thiểu, không đổi Scrollable giữa gesture. Footer tùy chỉnh và thanh giỏ hàng xếp dọc khi cần; giữ đầy đủ thao tác và dữ liệu khi xoay màn hình.
+- `login_input_field.dart`/`login_form_card.dart`: label/ví dụ/ghi nhớ ca tự xuống dòng ở chữ lớn. Không đổi auth/API hoặc chính sách tài chính.
+- Kiểm thử cuối `flutter test --dart-define=AICOS_MAIN_API=false`: **719 PASS, 9 SKIP, 0 FAIL**. Analyzer **0 issues**; formatter 27 Dart file thay đổi/0 đổi; diff check PASS. 10 API-login viewport được kiểm tra lại riêng với fixture chi nhánh `Active`: PASS, không cộng dồn. 9 live-stack tests vẫn SKIP vì chưa bật môi trường tương ứng.
+- Sau bước rút gọn danh sách widget Cash/QR: Dashboard + responsive behaviour **17 PASS**, analyzer cuối **0 issues**; có chồng lặp regression, không cộng dồn.
+- Lượt regression sai mode ban đầu có 22 lỗi kỳ vọng Demo; lượt tiếp theo tìm thêm 2 lỗi layout Demo và một thao tác test chạm ngoài viewport. Đã sửa và chạy toàn bộ lại PASS. Scan formatter cả repo bằng `--output=none` còn một file cũ ngoài diff (`cashier_shift_summary.dart`), không tự sửa.
+- Thêm [RESPONSIVE_MOBILE.md](RESPONSIVE_MOBILE.md), cập nhật mục lục. Chưa kiểm tra trên tất cả thiết bị vật lý/iOS/notch ngang, máy in hoặc Backend E2E trong lượt này. Giữ nguyên WIP payOS trong log; không sửa Backend/DB/Gradle, không mở tunnel, nhập khóa, deploy, commit hoặc push.
+
+## 2026-11-20 — Mở lại console nhập khóa payOS
+
+- Người dùng chưa nhập xong; kiểm tra chỉ metadata thấy chưa có file DPAPI và console cũ đã đóng. Mở lại một console prompt ẩn PID 24104; không đọc/hiển thị khóa, không tạo trùng console hoặc cấu hình provider/tunnel. Không đổi code Flutter nên không chạy lại tests/analyzer. Chờ người dùng nhập đủ bốn trường.
+
+## 2026-11-20 — Tiếp tục payOS thật, giới hạn Nguyễn Huệ Q.1
+
+- Người dùng yêu cầu tiếp tục và chọn chi nhánh Nguyễn Huệ Q.1; hai chi nhánh khác chưa bật QR thật. Đọc tenant/branch bằng transaction READ ONLY, không đọc mật khẩu/ghi dữ liệu.
+- Xác minh Payments local đúng image/container đã rollout, migration OFF, creation chưa bật; Gateway return không orderCode 302/read-only/no-store, port proxy 18081 trống. Tải cloudflared portable chính thức 2026.11.1 ngoài Git, SHA256 khớp GitHub release, version PASS; không cài service/đổi Firewall.
+- Backend thêm `scripts/Start-PayOsLocalTunnel.ps1`: mặc định plan, `-Check` chỉ đọc PASS, `-Run` có guard image/flags/network/port/route, tạo riêng proxy và hidden cloudflared, ghi PID/URL ngoài Git. 18 container cũ chưa thay đổi. Parser PASS.
+- Helper nhập khóa thêm số tài khoản nhận tiền dạng prompt ẩn/DPAPI. Sentinel self-test PASS; đã mở console tương tác PID 9268, chưa đọc khóa hoặc cấu hình provider. Không gửi credentials qua chat/args/log.
+- **Auto-review chặn lệnh mở public HTTPS**, lý do cần phê duyệt rõ ingress Internet thay vì chỉ chuẩn bị. Lệnh chưa chạy, không đi đường vòng; tiếp tục phần preflight/input độc lập. Backend `docs/PAYOS_LIVE_SETUP_PROGRESS.md` ghi chính xác command/tác động/kiểm tra/cách dừng để xin duyệt.
+- Chưa mở URL, gọi API payOS/register webhook, bật provider, tạo link/Order, thử tiền hoặc migration. Không commit/push. Mobile chỉ Markdown; không đổi Dart nên không chạy lại tests/analyzer, 40 focused PASS/analyzer0 và full 436 PASS/9 SKIP là các kết quả trước đó.
+
 ## 2026-11-20 — Commit/push đã xác minh và hoàn tất dọn cache
 
 - Source Mobile commit `71adebe6ca102ed562d6dd3c891aaa4da296e9e4` đã push fast-forward lên `origin/main`; remote SHA khớp. Source Backend merge commit `427335de5d6d2a2bbf37839729422c00929d7686` đã push lên `origin/be/payment-main-integration-20261119`; remote SHA khớp. Không merge/push Backend main. Hai worktree được chốt sạch sau source commit; worktree BE gốc còn WIP được giữ nguyên.

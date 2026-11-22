@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/order_creation_models.dart';
 import '../../theme/app_theme.dart';
 import 'customization_footer.dart';
+import 'product_options_layout.dart';
 import 'customization_header.dart';
 import 'customization_options.dart';
 import 'topping_selector.dart';
@@ -164,141 +165,117 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
           (topping) => !widget.product.suggestedToppingIds.contains(topping.id),
         )
         .toList();
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+    return ProductOptionsLayout(
+      header: ProductCustomizationHeader(product: widget.product),
+      footer: ProductCustomizationFooter(
+        quantity: _quantity,
+        total: _unitPrice * _quantity,
+        editing: widget.initialItem != null,
+        onDecrease: _quantity > 1 ? () => setState(() => _quantity--) : null,
+        onIncrease: () => setState(() => _quantity++),
+        onSave: _save,
+      ),
+      children: [
+        ProductSizeSelector(
+          product: widget.product,
+          selected: _size,
+          onSelected: (value) => setState(() => _size = value),
         ),
-        child: FractionallySizedBox(
-          heightFactor: .88,
-          child: Column(
-            children: [
-              ProductCustomizationHeader(product: widget.product),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-                  children: [
-                    ProductSizeSelector(
-                      product: widget.product,
-                      selected: _size,
-                      onSelected: (value) => setState(() => _size = value),
-                    ),
-                    if (widget.product.supportsSugar) ...[
-                      const SizedBox(height: 12),
-                      CustomizationOptionAccordion(
-                        icon: Icons.cookie_outlined,
-                        title: 'Lượng đường',
-                        description: 'Tùy chọn độ ngọt',
-                        badge: _availableSugarOptions[_sugar] ?? _sugar!,
-                        expanded: _sugarExpanded,
-                        onToggle: () =>
-                            setState(() => _sugarExpanded = !_sugarExpanded),
-                        child: Column(
-                          children: [
-                            for (final option in _availableSugarOptions.entries)
-                              CustomizationSelectionRow(
-                                label: option.value,
-                                selected: _sugar == option.key,
-                                onTap: () => setState(() {
-                                  _sugar = option.key;
-                                  _sugarExpanded = false;
-                                }),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (widget.product.supportsIce) ...[
-                      const SizedBox(height: 10),
-                      CustomizationOptionAccordion(
-                        icon: Icons.ac_unit,
-                        title: 'Lượng đá',
-                        description: 'Tùy chọn độ lạnh',
-                        badge: _availableIceOptions[_ice] ?? _ice!,
-                        expanded: _iceExpanded,
-                        onToggle: () =>
-                            setState(() => _iceExpanded = !_iceExpanded),
-                        child: Column(
-                          children: [
-                            for (final option in _availableIceOptions.entries)
-                              CustomizationSelectionRow(
-                                label: option.value,
-                                selected: _ice == option.key,
-                                onTap: () => setState(() {
-                                  _ice = option.key;
-                                  _iceExpanded = false;
-                                }),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (widget.allowedToppings.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      CustomizationOptionAccordion(
-                        icon: Icons.local_florist_outlined,
-                        title: 'Topping & Thêm món',
-                        description: 'Tùy biến hương vị & số lượng',
-                        badge: _toppingQuantity == 0
-                            ? 'Chưa chọn topping'
-                            : '$_toppingQuantity topping (+${formatOrderMoney(_toppingPrice)})',
-                        badgeActive: _toppingQuantity > 0,
-                        expanded: _toppingExpanded,
-                        onToggle: () => setState(
-                          () => _toppingExpanded = !_toppingExpanded,
-                        ),
-                        child: ProductToppingSelector(
-                          searchController: _toppingSearchController,
-                          query: _toppingQuery,
-                          recommended: recommended,
-                          others: others,
-                          quantities: _toppingQuantities,
-                          onSearch: (value) =>
-                              setState(() => _toppingQuery = value),
-                          onClearSearch: () {
-                            _toppingSearchController.clear();
-                            setState(() => _toppingQuery = '');
-                          },
-                          onChanged: _changeTopping,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 13),
-                    const Text(
-                      'Ghi chú cho Bar pha chế',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _noteController,
-                      textInputAction: TextInputAction.done,
-                      decoration: const InputDecoration(
-                        hintText: 'Ví dụ: Kem để riêng, làm nóng, ít sữa...',
-                        isDense: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ProductCustomizationFooter(
-                quantity: _quantity,
-                total: _unitPrice * _quantity,
-                editing: widget.initialItem != null,
-                onDecrease: _quantity > 1
-                    ? () => setState(() => _quantity--)
-                    : null,
-                onIncrease: () => setState(() => _quantity++),
-                onSave: _save,
-              ),
-            ],
+        if (widget.product.supportsSugar) ...[
+          const SizedBox(height: 12),
+          CustomizationOptionAccordion(
+            icon: Icons.cookie_outlined,
+            title: 'Lượng đường',
+            description: 'Tùy chọn độ ngọt',
+            badge: _availableSugarOptions[_sugar] ?? _sugar!,
+            expanded: _sugarExpanded,
+            onToggle: () => setState(() => _sugarExpanded = !_sugarExpanded),
+            child: Column(
+              children: [
+                for (final option in _availableSugarOptions.entries)
+                  CustomizationSelectionRow(
+                    label: option.value,
+                    selected: _sugar == option.key,
+                    onTap: () => setState(() {
+                      _sugar = option.key;
+                      _sugarExpanded = false;
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (widget.product.supportsIce) ...[
+          const SizedBox(height: 10),
+          CustomizationOptionAccordion(
+            icon: Icons.ac_unit,
+            title: 'Lượng đá',
+            description: 'Tùy chọn độ lạnh',
+            badge: _availableIceOptions[_ice] ?? _ice!,
+            expanded: _iceExpanded,
+            onToggle: () => setState(() => _iceExpanded = !_iceExpanded),
+            child: Column(
+              children: [
+                for (final option in _availableIceOptions.entries)
+                  CustomizationSelectionRow(
+                    label: option.value,
+                    selected: _ice == option.key,
+                    onTap: () => setState(() {
+                      _ice = option.key;
+                      _iceExpanded = false;
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (widget.allowedToppings.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          CustomizationOptionAccordion(
+            icon: Icons.local_florist_outlined,
+            title: 'Topping & Thêm món',
+            description: 'Tùy biến hương vị & số lượng',
+            badge: _toppingQuantity == 0
+                ? 'Chưa chọn topping'
+                : '$_toppingQuantity topping (+${formatOrderMoney(_toppingPrice)})',
+            badgeActive: _toppingQuantity > 0,
+            expanded: _toppingExpanded,
+            onToggle: () =>
+                setState(() => _toppingExpanded = !_toppingExpanded),
+            child: ProductToppingSelector(
+              searchController: _toppingSearchController,
+              query: _toppingQuery,
+              recommended: recommended,
+              others: others,
+              quantities: _toppingQuantities,
+              onSearch: (value) => setState(() => _toppingQuery = value),
+              onClearSearch: () {
+                _toppingSearchController.clear();
+                setState(() => _toppingQuery = '');
+              },
+              onChanged: _changeTopping,
+            ),
+          ),
+        ],
+        const SizedBox(height: 13),
+        const Text(
+          'Ghi chú cho Bar pha chế',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
           ),
         ),
-      ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _noteController,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            hintText: 'Ví dụ: Kem để riêng, làm nóng, ít sữa...',
+            isDense: true,
+          ),
+        ),
+      ],
     );
   }
 }

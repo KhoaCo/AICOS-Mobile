@@ -258,51 +258,55 @@ class _TableScreenState extends State<TableScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            TableScreenHeader(
-              tableCount: _repository.tables.length,
-              takeawayCount: _takeawayRepository.orders.length,
-              showTakeaway: _supportsOrderWorkflows,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: TableScreenHeader(
+                tableCount: _repository.tables.length,
+                takeawayCount: _takeawayRepository.orders.length,
+                showTakeaway: _supportsOrderWorkflows,
+              ),
             ),
-            TableFilters(
-              searchController: _searchController,
-              selectedArea: _selectedArea,
-              selectedStatus: _selectedStatus,
-              selectedOperationalStatus: _selectedOperationalStatus,
-              areaCounts: _areaCounts,
-              statusCounts: _statusCounts,
-              operationalStatusCounts: _operationalStatusCounts,
-              takeawayCount: _takeawayRepository.orders.length,
-              takeawaySelected: _takeawaySelected,
-              showTakeaway: _supportsOrderWorkflows,
-              onSearchChanged: (value) => setState(() => _query = value),
-              onAreaChanged: (value) => setState(() {
-                _takeawaySelected = false;
-                _selectedArea = value;
-              }),
-              onTakeawaySelected: () => setState(() {
-                _takeawaySelected = true;
-                _selectedArea = null;
-                _selectedStatus = null;
-                _selectedOperationalStatus = null;
-              }),
-              onStatusChanged: (value) => setState(() {
-                _selectedStatus = value;
-                if (value != TableStatus.occupied) {
+            SliverToBoxAdapter(
+              child: TableFilters(
+                searchController: _searchController,
+                selectedArea: _selectedArea,
+                selectedStatus: _selectedStatus,
+                selectedOperationalStatus: _selectedOperationalStatus,
+                areaCounts: _areaCounts,
+                statusCounts: _statusCounts,
+                operationalStatusCounts: _operationalStatusCounts,
+                takeawayCount: _takeawayRepository.orders.length,
+                takeawaySelected: _takeawaySelected,
+                showTakeaway: _supportsOrderWorkflows,
+                onSearchChanged: (value) => setState(() => _query = value),
+                onAreaChanged: (value) => setState(() {
+                  _takeawaySelected = false;
+                  _selectedArea = value;
+                }),
+                onTakeawaySelected: () => setState(() {
+                  _takeawaySelected = true;
+                  _selectedArea = null;
+                  _selectedStatus = null;
                   _selectedOperationalStatus = null;
-                }
-              }),
-              onOperationalStatusChanged: (value) => setState(() {
-                _selectedOperationalStatus = value;
-                if (value != null) _selectedStatus = TableStatus.occupied;
-              }),
-              onClearSearch: () {
-                _searchController.clear();
-                setState(() => _query = '');
-              },
+                }),
+                onStatusChanged: (value) => setState(() {
+                  _selectedStatus = value;
+                  if (value != TableStatus.occupied) {
+                    _selectedOperationalStatus = null;
+                  }
+                }),
+                onOperationalStatusChanged: (value) => setState(() {
+                  _selectedOperationalStatus = value;
+                  if (value != null) _selectedStatus = TableStatus.occupied;
+                }),
+                onClearSearch: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              ),
             ),
-            Expanded(
+            SliverToBoxAdapter(
               child: _repository.isLoading && _repository.tables.isEmpty
                   ? const TableLoadingState()
                   : _repository.loadError != null && _repository.tables.isEmpty
@@ -312,7 +316,7 @@ class _TableScreenState extends State<TableScreen> {
                     )
                   : (!_takeawaySelected && filteredTables.isEmpty)
                   ? TableEmptyState(takeaway: _takeawaySelected)
-                  : SingleChildScrollView(
+                  : Padding(
                       padding: EdgeInsets.fromLTRB(
                         16,
                         10,

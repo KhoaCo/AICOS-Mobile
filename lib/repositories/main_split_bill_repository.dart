@@ -21,7 +21,9 @@ class MainSplitBillRepository {
   bool get uncertain => _pending != null;
   String get _path => '/api/v1/payments/bills/$billId/split-plan';
   void _authorize() {
-    if (identity.user?.canOperateCounter != true) {
+    if (identity.user?.canOperateCounter != true ||
+        identity.user?.branchId != null &&
+            identity.user?.branchId != branchId) {
       throw const AuthenticationException(
         'Tài khoản chưa có quyền quản lý nhóm thanh toán.',
       );
@@ -43,6 +45,7 @@ class MainSplitBillRepository {
 
   Future<JsonObject> refresh() async {
     _authorize();
+    plan = null;
     return plan = _read(
       await identity.request(
         'GET',
@@ -88,8 +91,9 @@ class MainSplitBillRepository {
       );
     }
     sending = true;
+    plan = null;
     try {
-      final result = _read(
+      _read(
         await identity.request(
           'PUT',
           _path,
@@ -98,7 +102,8 @@ class MainSplitBillRepository {
         ),
       );
       _pending = null;
-      return plan = result;
+      // A replay receipt can predate another cashier's edit or Bill lock.
+      return await refresh();
     } on MainBackendException catch (e) {
       if ({400, 403, 404, 409, 422}.contains(e.statusCode)) _pending = null;
       rethrow;

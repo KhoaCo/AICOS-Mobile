@@ -23,7 +23,10 @@ class ResponsiveTwoColumnWrap extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final useTwoColumns = availableWidth >= twoColumnBreakpoint;
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final useTwoColumns =
+            availableWidth >= twoColumnBreakpoint * textScale &&
+            availableWidth > spacing;
         final itemWidth = useTwoColumns
             ? (availableWidth - spacing) / 2
             : availableWidth;

@@ -546,27 +546,21 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        body: Column(
-          children: [
-            CreateOrderHeader(
-              table: table,
-              guestCount: _guestCount,
-              onBack: _handleBackAttempt,
-              onGuestChanged: (value) {
-                setState(() => _guestCount = value);
-                _persistDraft();
-              },
-              isTakeaway: _isTakeaway,
-            ),
-            Expanded(
-              child: ProductCatalog(
-                controller: _controller,
-                searchController: _searchController,
-                onProductSelected: _openCustomization,
-                onRetry: _loadCatalog,
-              ),
-            ),
-          ],
+        body: ProductCatalog(
+          header: CreateOrderHeader(
+            table: table,
+            guestCount: _guestCount,
+            onBack: _handleBackAttempt,
+            onGuestChanged: (value) {
+              setState(() => _guestCount = value);
+              _persistDraft();
+            },
+            isTakeaway: _isTakeaway,
+          ),
+          controller: _controller,
+          searchController: _searchController,
+          onProductSelected: _openCustomization,
+          onRetry: _loadCatalog,
         ),
         bottomNavigationBar: _controller.cart.isEmpty
             ? null

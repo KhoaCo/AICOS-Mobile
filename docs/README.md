@@ -1,5 +1,9 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [CRUD Chi tiết bàn: phục hồi chuyển bàn, nhóm nháp, retry và những phần còn chặn](TABLE_CRUD_RECOVERY.md)
+
+- [Responsive điện thoại/tablet, xoay ngang, chữ lớn và bàn phím](RESPONSIVE_MOBILE.md)
+
 - [payOS Bill tại bàn/Mang về: API, retry, kiểm thử và điều kiện cấu hình thật](PAYOS_STAFF_INTEGRATION.md)
 
 - [QR mang về ZaloPay sandbox: API V2, retry/recovery và điều kiện chưa bật runtime](TAKEAWAY_ZALOPAY_SANDBOX.md)

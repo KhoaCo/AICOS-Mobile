@@ -118,22 +118,22 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isShiftLabel = trailingLabel == 'Ca Sáng';
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: 8,
+      overflowSpacing: 4,
       children: [
-        Flexible(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 12,
-              height: 16 / 12,
-              fontWeight: FontWeight.w600,
-            ),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 12,
+            height: 16 / 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (trailingLabel != null) ...[
-          const SizedBox(width: 8),
           Text(
             trailingLabel!,
             style: TextStyle(

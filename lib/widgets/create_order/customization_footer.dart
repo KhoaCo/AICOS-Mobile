@@ -36,44 +36,61 @@ class ProductCustomizationFooter extends StatelessWidget {
         ),
       ],
     ),
-    child: Row(
-      children: [
-        _QuantityControl(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final quantityControl = _QuantityControl(
           value: quantity,
           onDecrease: onDecrease,
           onIncrease: onIncrease,
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: SizedBox(
-            height: 48,
-            child: FilledButton(
-              onPressed: enabled ? onSave : null,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      editing ? 'Lưu thay đổi' : 'Thêm vào giỏ',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+        );
+        final save = ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: FilledButton(
+            onPressed: enabled ? onSave : null,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
+              overflowSpacing: 6,
+              children: [
+                Text(
+                  editing ? 'Lưu thay đổi' : 'Thêm vào giỏ',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
-                  Text(
-                    formatOrderMoney(total),
-                    style: const TextStyle(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                ),
+                Text(
+                  formatOrderMoney(total),
+                  style: const TextStyle(
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+        );
+        if (constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(260)) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(alignment: Alignment.centerLeft, child: quantityControl),
+              const SizedBox(height: 8),
+              save,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            quantityControl,
+            const SizedBox(width: 11),
+            Expanded(child: save),
+          ],
+        );
+      },
     ),
   );
 }

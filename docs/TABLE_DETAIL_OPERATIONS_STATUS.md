@@ -1,5 +1,13 @@
 # Thao tác ba chấm Chi tiết bàn — 19/11/2026
 
+## Tiếp tục 22/11/2026: chuyển bàn và CRUD nhóm nháp
+
+Đã bổ sung lối khôi phục chuyển bàn timeout/ACK muộn khi bàn nguồn không còn
+session, đọc lịch sử theo bàn để phục hồi sau mở lại và kiểm tra session đích
+trước điều hướng. Nhóm tách bill nháp thêm bảo vệ thay đổi chưa lưu, tải lại sau
+409 và GET mới nhất sau receipt PUT. Không mở thanh toán nhóm hoặc bật runtime.
+Chi tiết và giới hạn: [TABLE_CRUD_RECOVERY.md](TABLE_CRUD_RECOVERY.md).
+
 ## Mới: hủy cả đơn an toàn trước-Bar
 
 Source Backend/Mobile đã triển khai hủy có xác minh Kitchen, audit và retry; xem [SAFE_ORDER_CANCELLATION.md](SAFE_ORDER_CANCELLATION.md). Menu mở màn kiểm tra, chưa tự hủy khi nhấn. Đã nhận/pha/giao, CupV1 và voucher/promo không được hủy trực tiếp. Runtime chưa bật: hai migration/ACL cần duyệt riêng. Phần ghi “chưa có luồng an toàn” bên dưới là trạng thái lịch sử trước thay đổi này.

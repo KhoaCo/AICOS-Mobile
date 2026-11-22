@@ -24,6 +24,8 @@ import 'table_detail_screen.dart';
 import 'session_bill_detail_screen.dart';
 import 'main_order_cancellation_screen.dart';
 import '../repositories/main_order_cancellation_repository.dart';
+import '../models/pending_table_transfer.dart';
+import '../widgets/table_detail/table_transfer_recovery_card.dart';
 
 /// Only coordinates the main adapter with the existing Table Detail UI.
 class MainTableDetailScreen extends StatefulWidget {
@@ -49,6 +51,8 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
   late final _paymentReview = MainSessionPaymentReviewRepository(_details);
   bool _openingBill = false;
   bool _tableActionBusy = false;
+  PendingTableTransfer? get _pendingTransfer =>
+      widget.repository.tableTransfers.pendingForTable(widget.table.id);
   Future<void> _transferred(MainDiningTable target) async {
     final fresh = await widget.repository.table(target.id, target.branchId);
     if (!mounted) return;
@@ -222,6 +226,14 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
         onPayment: () => _showBill(paymentRequested: true),
         progressBuilder: (table) => Column(
           children: [
+            if (_pendingTransfer case final pending?)
+              TableTransferRecoveryCard(
+                pending: pending,
+                busy: _tableActionBusy,
+                onVerify: () => _tableAction(TableDetailMenuAction.moveTable),
+                onHistory: () =>
+                    _tableAction(TableDetailMenuAction.operationHistory),
+              ),
             TableSessionProgress(
               table: table,
               paid: _details.loadError == null && _details.sessionVerified
@@ -231,25 +243,26 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                   ? _details.due
                   : null,
             ),
-            if (widget.repository.identity.user?.canOperateCounter == true &&
-                _details.sessionId != null)
+            if (widget.repository.identity.user?.canOperateCounter == true)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed:
-                          _tableActionBusy ||
-                              _details.isLoading ||
-                              _details.checkoutLocked ||
-                              !_details.sessionVerified
-                          ? null
-                          : () => _tableAction(TableDetailMenuAction.moveTable),
-                      icon: const Icon(Icons.swap_horiz),
-                      label: const Text('Chuyển bàn'),
-                    ),
+                    if (_details.sessionId != null)
+                      OutlinedButton.icon(
+                        onPressed:
+                            _tableActionBusy ||
+                                _details.isLoading ||
+                                _details.checkoutLocked ||
+                                !_details.sessionVerified
+                            ? null
+                            : () =>
+                                  _tableAction(TableDetailMenuAction.moveTable),
+                        icon: const Icon(Icons.swap_horiz),
+                        label: const Text('Chuyển bàn'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: _tableActionBusy
                           ? null
@@ -259,20 +272,22 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                       icon: const Icon(Icons.history),
                       label: const Text('Lịch sử chuyển'),
                     ),
-                    const Tooltip(
-                      message:
-                          'Backend chuyển món V2 đang được kiểm thử cô lập. Chưa bật trên dữ liệu đang dùng.',
-                      child: OutlinedButton(
-                        onPressed: null,
-                        child: Text('Chuyển món · Chưa bật'),
+                    if (_details.sessionId != null)
+                      const Tooltip(
+                        message:
+                            'Backend chuyển món V2 đang được kiểm thử cô lập. Chưa bật trên dữ liệu đang dùng.',
+                        child: OutlinedButton(
+                          onPressed: null,
+                          child: Text('Chuyển món · Chưa bật'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
           ],
         ),
         canAddItems: () =>
+            _pendingTransfer == null &&
             _details.sessionId != null &&
             _details.diningTable.canOrder &&
             !_details.checkoutLocked,

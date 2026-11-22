@@ -160,14 +160,14 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final writes = <http.Request>[];
+        var stored = splitPlan();
         final auth = await identity((r) async {
-          if (r.method == 'GET') return reply(splitPlan());
+          if (r.method == 'GET') return reply(stored);
           expect(r.method, 'PUT');
           writes.add(r);
           final body = jsonDecode(r.body) as JsonObject;
-          return reply(
-            splitPlan(version: 1, groups: jsonObjects(body['groups'])),
-          );
+          stored = splitPlan(version: 1, groups: jsonObjects(body['groups']));
+          return reply(stored);
         });
         final repo = MainSplitBillRepository(
           auth,
