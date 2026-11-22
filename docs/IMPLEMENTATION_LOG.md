@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-23 — Mobile đã push main; Backend giữ PR #50 mở
+
+- Mobile source/docs responsive + CRUD đã commit `c42874d1b778cf7934000ccd593237fce2587bd5` và push fast-forward `631f494 → c42874d` lên `origin/main`. Đọc lại remote SHA khớp, working tree sạch sau source push. Formatter 40 file Dart/0 đổi, staged diff check PASS; dùng kết quả đã chạy **742 PASS, 9 SKIP**, analyzer **0 issues** vì task Git không đổi Dart.
+- [Backend PR #50](https://github.com/KushinoAkira/AICOS-BE/pull/50) đã mở từ nhánh remote `be/payment-main-integration-20261119` (`1f7de16`) vào `main` (`de7e011`). GitHub xác nhận mergeable và mô phỏng merge không xung đột; chưa thực hiện merge.
+- Checkpoint CI: build-test PASS; build 10 service images .NET và AI PASS; NuGet audit, gitleaks, CodeQL Python, Trivy filesystem PASS. Compose smoke và CodeQL C# còn đang chạy tại thời điểm ghi. Check Dependency Review FAIL với annotation: repository chưa hỗ trợ/bật Dependency graph; không phải kết luận đã phát hiện dependency nguy hiểm. Tài khoản API có push=true, admin=false nên không tự sửa Settings hoặc bỏ qua check.
+- Người dùng đã chọn **“Giữ PR mở, chưa merge”** sau khi được báo lỗi Dependency graph. Không bật auto-merge, không push trực tiếp/force Backend main, không sửa workflow để giấu lỗi. Source Backend `main` vẫn `de7e011` tại thời điểm xác minh; các thay đổi payOS và BE gốc đang dở giữ riêng.
+- Task chỉ xuất bản Git/PR: không migration/GRANT, deploy runtime, thay secrets, bật payOS/tunnel hoặc thu tiền. Commit tài liệu tiếp theo chỉ ghi kết quả thực thi này, không đổi code đã kiểm thử.
+
 ## 2026-11-23 — Chuẩn bị commit/push Mobile và PR Backend vào main
 
 - Người dùng duyệt thực hiện sau báo cáo Git. Fetch mới: Mobile `main`/`origin/main` cùng `631f494`; giữ đúng 46 thay đổi responsive/CRUD và tài liệu đã rà soát, không lấy file secrets/build. Bằng chứng gần nhất: Flutter **742 PASS, 9 SKIP**, analyzer **0 issues**; task Git không đổi code nghiệp vụ.
