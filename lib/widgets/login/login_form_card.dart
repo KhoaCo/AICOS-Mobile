@@ -65,18 +65,20 @@ class LoginFormCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          AnimatedSwitcher(
+          // AnimatedSize has no keyed children, so dismissing and showing the
+          // same error again within the animation cannot create duplicate keys.
+          AnimatedSize(
             duration: const Duration(milliseconds: 300),
+            alignment: Alignment.topCenter,
             child: showError
                 ? Padding(
-                    key: const ValueKey('error'),
                     padding: const EdgeInsets.only(bottom: 12),
                     child: LoginErrorAlert(
                       onDismiss: onDismissError,
                       message: errorMessage,
                     ),
                   )
-                : const SizedBox.shrink(key: ValueKey('no-error')),
+                : const SizedBox(width: double.infinity),
           ),
           Form(
             key: formKey,
