@@ -1,5 +1,21 @@
 # Thao tác ba chấm Chi tiết bàn — 19/11/2026
 
+## Cập nhật Mobile 24/11/2026
+
+Giữ cảnh báo lý do hủy chưa gửi khi GET thất bại, xóa bản nháp sau kết quả thành công và phân biệt lỗi 503 có cấu trúc. Responsive chữ lớn/bàn phím đã kiểm tra bằng widget tests, chưa phải điện thoại thật. Docker đang tắt và người dùng chọn task Mobile trước, nên runtime 23/11 bên dưới là lịch sử. [Chi tiết UX](TABLE_CRUD_MOBILE_UX_VALIDATION.md).
+
+## Runtime mới nhất 23/11/2026
+
+Đã duyệt và bật API hủy cả đơn an toàn/giảm giá trên Docker local. **13 nhóm smoke chỉ đọc PASS**; schema/dữ liệu 31 bảng Ordering/Kitchen giữ nguyên xuyên startup. Không thử giao dịch thật, chưa kiểm tra UI điện thoại vì ADB không thấy thiết bị. [Biên bản runtime](TABLE_CRUD_LOCAL_RUNTIME.md). Các checkpoint “ứng dụng dừng” bên dưới là lịch sử trước activation. Các chức năng BLOCKED về từng ly, ghép phiên, thu tiền nhóm vẫn chưa được bật.
+
+## Tiếp tục 23/11/2026
+
+Checkpoint sau Gate SQL: **8/8 stage PASS**, thêm 6 bảng rỗng/79 cột trên Ordering/Kitchen; 208 dòng nghiệp vụ cũ không đổi. Đã đủ schema/ACL local nhưng ứng dụng vẫn dừng, chưa bật hủy/giảm giá. E2E CRUD Gateway cô lập mới **26 PASS/1 nhóm chính sách BLOCKED**, có live Flutter HTTP; Flutter full **752 PASS/10 SKIP**, analyzer 0, Backend focused **51 PASS**. [Biên bản hiện tại](TABLE_CRUD_LOCAL_SQL_GATE.md). Hai đoạn tiếp theo là checkpoint lịch sử trước gate.
+
+Đã hoàn thiện phục hồi hủy đơn/giảm giá khi mở lại, xác nhận bỏ nội dung chưa lưu và kiểm tra scope. Flutter **752 PASS/9 SKIP**, analyzer 0; BE **1.030 PASS/69 SKIP**, PostgreSQL cô lập **25 PASS**. Read-only runtime xác nhận còn thiếu ba bảng audit/receipt và baseline cần review, chưa bật mutation. Xem [TABLE_CRUD_COMPLETION.md](TABLE_CRUD_COMPLETION.md) để phân biệt source đã làm với tính năng đang dùng thật và gate còn phải duyệt.
+
+Gateway E2E cô lập mới: **44 nhóm PASS, 2 BLOCKED**; chuyển bàn, journal/restart/race và CRUD nhóm nháp đã được kiểm tra API thật. Không coi đây là E2E hủy đơn/giảm giá hoặc thanh toán nhóm; các phần đó vẫn theo gate riêng.
+
 ## Tiếp tục 22/11/2026: chuyển bàn và CRUD nhóm nháp
 
 Đã bổ sung lối khôi phục chuyển bàn timeout/ACK muộn khi bàn nguồn không còn

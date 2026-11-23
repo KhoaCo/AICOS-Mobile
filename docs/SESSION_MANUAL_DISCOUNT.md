@@ -1,8 +1,12 @@
 # Giảm giá thủ công hóa đơn phiên bàn — 18/11/2026
 
+Runtime local mới nhất: **API giảm giá và guard đã bật, smoke chỉ đọc PASS**, không thử thay đổi Bill thật. [Biên bản runtime](TABLE_CRUD_LOCAL_RUNTIME.md). Các đoạn “chưa bật/cần activation” bên dưới là checkpoint lịch sử trước gate runtime được duyệt; quy tắc giảm giá giữ nguyên.
+
+Checkpoint 23/11/2026: hai đường vào form dùng chung yêu cầu chưa xác minh theo tenant/actor/branch/session. Thoát/tải lại cần xác nhận bỏ nội dung; sau tải lại dựng lại form từ dữ liệu Backend. Không thay chính sách giảm giá. **Bảng audit/quyền local đã áp dụng theo Gate SQL; API chưa bật.** E2E cô lập đã xác minh giảm giá 7.000 trên 70.000, retry sau mất ACK không tạo audit trùng. Xem [kết quả Gate SQL](TABLE_CRUD_LOCAL_SQL_GATE.md).
+
 ## Trạng thái
 
-Đã code Backend và Mobile; **chưa triển khai/bật trên Backend local đang dùng**. Cần duyệt migration một bảng audit, quyền database và activation riêng. Không có migration hoặc thay đổi dữ liệu vận hành trong task này. Không tự commit/push.
+Đã code Backend và Mobile; **schema/ACL local đã đủ, chưa triển khai/bật API trên Backend local**. Gate SQL không tạo giảm giá hoặc thay đổi dòng nghiệp vụ. Cần duyệt activation riêng; không tự commit/push.
 
 ## Quy tắc người dùng đã chọn
 

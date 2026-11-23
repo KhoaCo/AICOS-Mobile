@@ -1,5 +1,7 @@
 # CRUD Chi tiết bàn — tiếp tục 22/11/2026
 
+Cập nhật tiếp theo 23/11: [TABLE_CRUD_COMPLETION.md](TABLE_CRUD_COMPLETION.md) bổ sung phục hồi hủy đơn/giảm giá, kiểm thử mới và bằng chứng các schema runtime còn thiếu. Các số test bên dưới là checkpoint 22/11.
+
 ## Phạm vi hoàn thành trong lượt này
 
 Tái sử dụng contract Backend đã có, đối chiếu source Ordering/Payments tại

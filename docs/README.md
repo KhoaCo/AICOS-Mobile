@@ -1,5 +1,19 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Bàn giao Claude: kế hoạch phần chưa hoàn chỉnh, thứ tự làm và các gate cần duyệt](CLAUDE_COMPLETION_HANDOFF_PLAN.md)
+- [T0 baseline đã xác minh: source, flag, trạng thái module](CLAUDE_T0_BASELINE_20261124.md)
+- [T1 đồng bộ source Mobile và phụ thuộc E2E liên repo](CLAUDE_T1_SOURCE_SYNC_20261124.md)
+- [T2 nghiệm thu CRUD trên máy thật: bảng ca thử và gate](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md)
+- [Audit Manual Discount MVP theo 9 yêu cầu: trạng thái, bằng chứng, blocker](CLAUDE_MANUAL_DISCOUNT_AUDIT_20261124.md)
+- [T3 khôi phục lệnh hủy/giảm giá khi app bị tắt: kết luận và test](CLAUDE_T3_APP_KILL_RECOVERY_20261124.md)
+- [Bàn giao Codex: danh sách commit/push Mobile và Backend, phần phải loại ra](CODEX_COMMIT_PUSH_HANDOFF_20261124.md)
+
+- [CRUD Mobile: giữ lý do khi mất mạng, phân biệt lỗi 503 và kiểm tra chữ lớn](TABLE_CRUD_MOBILE_UX_VALIDATION.md)
+
+- [CRUD: Backend local đã bật hủy đơn/giảm giá, runtime smoke PASS](TABLE_CRUD_LOCAL_RUNTIME.md)
+- [CRUD: biên bản Gate SQL local đã PASS trước khi bật runtime](TABLE_CRUD_LOCAL_SQL_GATE.md)
+- [CRUD Chi tiết bàn: triển khai, kết quả test và phần còn BLOCKED](TABLE_CRUD_COMPLETION.md)
+
 - [CRUD Chi tiết bàn: phục hồi chuyển bàn, nhóm nháp, retry và những phần còn chặn](TABLE_CRUD_RECOVERY.md)
 
 - [Responsive điện thoại/tablet, xoay ngang, chữ lớn và bàn phím](RESPONSIVE_MOBILE.md)
@@ -81,7 +95,8 @@ Tài liệu được chia theo từng màn hình để dễ theo dõi:
 Mỗi tài liệu nêu phạm vi UI, file liên quan, dữ liệu demo, điểm chờ tích hợp và
 kết quả kiểm tra gần nhất của hạng mục.
 
-Mặc định Mobile chạy UI với dữ liệu demo cục bộ. Chế độ Backend main mới đã có
+Mặc định Mobile chạy Backend main (`AICOS_MAIN_API=true`); dùng
+`--dart-define=AICOS_MAIN_API=false` để vào Demo Mode. Backend main mới đã có
 adapter Identity/bàn/menu/order/Kitchen, xem [trạng thái hiện tại](MAIN_BACKEND_SYNC_STATUS.md)
 và [cách chạy](MAIN_BACKEND_INTEGRATION.md).
 Phần kết nối Backend cũ đã được gỡ; xem

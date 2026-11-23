@@ -1,5 +1,124 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-24 — Kiểm tra và đóng gói commit theo bàn giao Codex
+
+- Phạm vi đã duyệt: Mobile 3 commit (login, CRUD/giảm giá, tài liệu), push `main`; worktree Backend tích hợp 2 commit, push nhánh mới `be/e2e-device-hold-20261124`. Không push Backend `main` hoặc nhánh PR #50, không tạo/merge PR. Không thao tác BE gốc, Docker, database, credentials hoặc feature flags.
+- Mobile: login `807f7a6d5a96051ea20ac8707361f721ad585d42`; CRUD/giảm giá `6370eba5e8b0bae9a6ae830a0e5a88b47fafedfe`. Formatter 17 file Dart **0 thay đổi**, `flutter analyze` **0 issues**, full `flutter test --dart-define=AICOS_MAIN_API=false` **771 PASS / 10 SKIP / 0 FAIL**. Đây là regression Flutter; không chứng nhận full-stack hoặc thiết bị thật.
+- Backend: runner E2E `c4b7b374da5ef22fef478ea431feddaaa804b378`; smoke CI `a378d19f8653631a970d309008360f38c1f4cb44`. Người dùng duyệt thêm `scripts/tests/smoke-docker-test.sh` vào commit smoke: mock `change-password` trả 204 đúng contract. Trước sửa mock, bộ offline FAIL; sau sửa **8/8 ca PASS**. `node --check` 3 module và `bash -n` hai script PASS; preflight workspace không tồn tại trả **exit 2** trước tạo network/container/database.
+- Quét phạm vi stage và dấu hiệu private key/token/artifact PASS. Bốn file payOS bị loại khỏi commit; giữ fingerprint để xác minh không đổi sau push. Không chạy migration, không đổi checksum SQL. Backend regression .NET, Docker/Compose E2E và kiểm thử lại trên điện thoại **NOT RUN** trong bước Git này; Docker Engine đang tắt.
+- Nhánh Mobile: https://github.com/KhoaCo/AICOS-Mobile/tree/main ; nhánh Backend: https://github.com/KushinoAkira/AICOS-BE/tree/be/e2e-device-hold-20261124 . Workflow Compose smoke hiện chạy khi push `main` hoặc có PR; push riêng nhánh Backend mới không tự kích hoạt check này. Chưa tuyên bố CI Compose PASS. Sau push, đối chiếu `git ls-remote` và báo đủ 5 SHA trong kết quả bàn giao; không tạo thêm commit chỉ để ghi SHA của chính commit tài liệu.
+
+## 2026-11-24 — Claude T0 → T1 → T2 theo kế hoạch bàn giao
+
+- **T0 (chỉ đọc):** xác minh source/flag bằng Git và env container. Worktree tích hợp BE `ba68a28` khớp remote và `refs/pull/50/head`; BE gốc còn 58 mục WIP (bàn giao ghi 84). Chốt bảng DONE/PARTIAL/BLOCKED/NOT RUN, flag runtime (dispatcher chuyển bàn/Kitchen/Cup OFF; `CashierShifts` bật ở payment, tắt ở order; Reporting/Workforce/Customer/AI đang Exited). Ghi nhận S01 đã được gỡ chặn theo yêu cầu người dùng trước bàn giao. [CLAUDE_T0_BASELINE_20261124.md](CLAUDE_T0_BASELINE_20261124.md).
+- **T1:** WIP Mobile CRUD giữ nguyên, không đổi Dart. Formatter 13 file 0 đổi, analyzer **0 issues**, 20 test CRUD PASS (mock, không phải E2E). Quét tên file/nội dung không thấy secret/APK/log/dump. Backend: thêm preflight vào `scripts/tests/session-billing-stack.mjs` (worktree tích hợp, chưa commit): thiếu workspace/fixture Mobile hoặc Flutter SDK thì exit 2 trước khi tạo temp/network/container. Hai ca thử PASS, 0 network test được tạo; chạy `--crud` đầy đủ **NOT RUN**. Ghi dependency `AICOS_MOBILE_WORKSPACE` và `table_crud_live_stack_test.dart` chưa publish; danh sách commit chọn lọc đã lập, chưa commit/push. [CLAUDE_T1_SOURCE_SYNC_20261124.md](CLAUDE_T1_SOURCE_SYNC_20261124.md).
+- **T2:** `check-local.ps1` chỉ đọc: Gateway/Identity Ready, USB reverse PASS, Android HTTP 200; logcat process AICOS 0 lỗi Flutter. App game đang ở foreground nên **dừng chạm màn hình**; ca A (chỉ xem) NOT RUN, ca B (ghi) BLOCKED chờ fixture TEST và duyệt. Không mutation, không sửa dữ liệu, không bật Reporting. [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+- Không đổi database/flag/container, không commit/push/merge, PR #50 giữ mở. Không chạy lại full Flutter/Backend (không đổi Dart; Backend chỉ đổi script test).
+- **T2 tiếp (người dùng chọn stack TEST riêng):** thêm `--device-hold` cho runner Backend (chưa commit), dựng stack disposable với 5 bàn TEST và nối điện thoại bằng `adb reverse` cổng riêng; Docker local thật không đổi. Đăng nhập trên máy thật gặp **lỗi Flutter thật**: `Duplicate keys` ở `login_form_card.dart:68` (AnimatedSwitcher trùng key `'error'` khi lỗi hiện lại < 300 ms) rồi màn đỏ. Sửa bằng `AnimatedSize` + `test/login_error_toggle_test.dart` (FAIL trên code cũ, PASS sau sửa); analyzer **0 issues**, 32 test đăng nhập PASS (không chạy full suite). Đăng nhập lại thành công trên máy thật, log 0 exception. Khóa tài khoản do bàn phím Telex đổi chữ trong mật khẩu: đã mở khóa và đặt mật khẩu TEST ngắn trong DB của stack giả (không đổi dữ liệu thật, không đổi cài đặt điện thoại). Ca A/B của T2 vẫn NOT RUN. Chi tiết [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+
+## 2026-11-24 — Chẩn đoán check "Compose stack smoke test" của PR #50
+
+- Đọc trạng thái PR #50 qua API công khai (chỉ đọc): mở, không draft, mergeable sạch (27 commit trước, 0 sau `main`), 265 file; 2 check fail: Dependency review (repo chưa bật Dependency graph) và Compose stack smoke test. Không merge.
+- Từ log người dùng dán: smoke dừng ở "paying the wrong amount is refused" (mong 422, nhận 403). Nguyên nhân: `CashActorFilter` (commit `694aca0`, chỉ có trong PR) đòi thu ngân đã đổi mật khẩu lần đầu; `scripts/smoke-docker.sh` không đổi mật khẩu nên mọi lần thu tiền mặt bị 403 trước khi kiểm số tiền. Đây là script lỗi thời, không phải lỗi sản phẩm.
+- Sửa trong worktree Backend (chưa commit): sau đăng nhập thu ngân thêm `change-password` (204) rồi đăng nhập lại. `bash -n` OK; chưa chạy được vì cần stack compose của CI, các bước sau có thể còn lệch. Cập nhật danh sách commit của Codex. Không commit/push/merge.
+
+## 2026-11-24 — Bật dispatcher Payments → Reporting (người dùng duyệt kế hoạch)
+
+- Backup `aicos_payment` + `aicos_reporting` ra `D:\ki9\sep490\backups\dispatcher-20261124-033950\`. Tạo lại **chỉ** `aicos-main-payment` (cùng image/mạng/alias/cổng/nhãn/user/restart, env giữ nguyên) với `CashierShifts__DispatcherEnabled=true`; script kiểm tương đương cấu hình trước khi start, có rollback tự động (không dùng đến). Container cũ giữ lại dừng: `aicos-main-payment-before-dispatcher-f63b6864`. Payments ngừng ~7 giây.
+- Kết quả: outbox 0 chưa giao/12 (trước 10/12); Reporting `collection_facts` 12 dòng, **794.000đ** (258.000 + 536.000); bảng Reporting khác không đổi; 0 cảnh báo/lỗi, 0 restart; Gateway 401 không token cho payments/reporting; 8 container còn lại không restart. Không migration, không sửa dữ liệu thủ công. Dashboard kỳ 17–23/11 trên điện thoại chưa kiểm. Không commit/push. Chi tiết [T2 mục 8](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+
+## 2026-11-24 — T3 (kill app) và đối soát Reporting ↔ Payments
+
+- **T3:** chưa cần journal cục bộ: sau kill, GET của Backend trả operation (hủy) hoặc revision/operationId (giảm giá) và Backend chặn lệnh trùng (một operation/đơn; `expectedRevision`+fingerprint). App chưa có thư viện lưu trữ; Backend không có lookup theo key. Thêm nhóm test `app kill` (4 ca, repository mới trên cùng trạng thái máy chủ giả): `table_crud_command_recovery_test.dart` **14 PASS**, analyzer 0 issues; không đổi code sản phẩm, không chạy full suite, kill thật trên máy NOT RUN. Journal bền vững (cần thêm dependency, lookup contract) ghi thành gate chưa làm. [CLAUDE_T3_APP_KILL_RECOVERY_20261124.md](CLAUDE_T3_APP_KILL_RECOVERY_20261124.md).
+- **Đối soát (chỉ đọc):** Payments `collection_outbox` 12 sự kiện, 2 đã giao, **10 chưa giao, 536.000đ** (17–23/11); `collection_facts` 2 dòng khớp 2 sự kiện đã giao. Nguyên nhân: dispatcher Payments tắt có chủ đích. Nhận lại ở Reporting an toàn (khóa `id`, so nội dung). Không ghi/phát lại dữ liệu; gate bật dispatcher (backup, tạo lại container Payments, rollback) chờ duyệt, ghi ở T2 mục 8. Không commit/push.
+
+## 2026-11-24 — Bật Reporting cho Dashboard thu ngân
+
+- Người dùng duyệt bật `aicos-main-reporting`. Chỉ `docker start` container có sẵn (không recreate, `MigrateOnStartup=false`, không sửa env/DB). Log: đăng ký 5 sự kiện, 0 lỗi; Gateway `/reporting/collections` không token trả **401** (trước đó 503); số dòng 3 bảng `aicos_reporting` không đổi (2/16/2); 9 container còn lại không restart. Workforce/Customer/AI vẫn tắt.
+- Dashboard "Khoản thu đã xác nhận" trên điện thoại: **hiển thị được** sau khi bật Reporting (người dùng xác nhận và ảnh chụp: kỳ 24/11 hiện 0đ, 0 giao dịch; hết 503). Chưa kiểm kỳ có giao dịch. Không ghi/sửa ledger hay fact để khớp số liệu; lệch giữa `collection_facts` (2 dòng) và Payments (4 giao dịch tiền mặt) chưa đối soát. Tắt lại bằng `docker stop aicos-main-reporting`. Không commit/push. Chi tiết: [T2 mục 8](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+
+## 2026-11-24 — T2: hủy sau Bar bị chặn, dọn stack TEST, đưa app về stack local
+
+- Hủy sau khi Bar nhận (`TEST-SAU-BAR`): màn hủy hiện "Đơn không đủ điều kiện hủy trực tiếp..." và không có nút gửi; DB giữ đơn `Preparing`, không thêm operation/receipt. **PASS** trên máy thật.
+- Kết thúc đợt thử: tạo file `STOP`, runner xóa 11 container + network TEST (0 còn lại); 22 container ban đầu giữ nguyên ID/tên, 9 container chính chạy liên tục. Xóa thư mục thông tin đăng nhập TEST, gỡ `adb reverse` cổng stack TEST (còn 8081), cài lại app trỏ `run-local.ps1` mặc định (Gateway local 8081). Người dùng phải tự đăng nhập tài khoản thật.
+- Tổng kết, các ca NOT RUN và gate tiếp theo: [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md) mục 6–7. Mọi thay đổi Mobile/Backend vẫn chưa commit/push.
+
+## 2026-11-24 — T2: hủy đơn trước Bar trên máy thật (stack TEST)
+
+- Người dùng hủy một đơn của `TEST-HUY-DON-1` từ menu ba chấm của thẻ lượt order (mục "Hủy / kiểm tra hủy đơn"; menu ba chấm của cả bàn không có mục này). DB stack TEST: đơn `Cancelled`, 1 operation `COMPLETED`, 1 receipt Kitchen `CANCELLED`, ticket `Cancelled`; đơn còn lại và phiên bàn giữ nguyên, 0 Payment. Ca B3 trước Bar: **PASS**.
+- Chưa chạy: hủy sau khi Bar nhận (`TEST-SAU-BAR`), mất ACK/retry, sai quyền/chi nhánh, background. Điểm dùng khó đã ghi: mục hủy nằm trong menu từng lượt order nên dễ bị bỏ sót. Không đổi code, không commit/push.
+
+## 2026-11-24 — Chọn nhanh mức giảm và lý do
+
+- Theo "dùng mặc định": `session_discount_form.dart` thêm nút chọn nhanh (5/10/15/20%; 5.000/10.000/20.000/50.000đ ẩn khi ≥ tạm tính; lý do Khách thân thiết / Món lỗi / phục vụ chậm / Khuyến mãi tại quầy / Khác). Chỉ điền vào hai ô nhập cũ, cùng API, vẫn bắt lý do ≥ 5 ký tự và xác nhận; Backend không đổi, không thêm giới hạn theo vai trò (cần quyết định riêng).
+- Test mới 2 ca; sửa 1 test cũ sang `scrollUntilVisible` vì form cao hơn. Analyzer 0 issues; 48 test PASS; không chạy full suite.
+- Máy thật + stack TEST: DB ghi phiên bản 9 = `PERCENT 20`, lý do "Khách thân thiết" ⇒ nút chọn nhanh hoạt động. Ca vượt tổng/100%, PAID, đổi món, hủy đơn vẫn NOT RUN trên máy. Không commit/push.
+
+## 2026-11-24 — Audit Manual Discount MVP và nút Gỡ giảm giá
+
+- Yêu cầu "Triển khai Manual Discount MVP" trùng với tính năng đã DONE nên không viết lại: audit 9 yêu cầu với code/test/doc ([CLAUDE_MANUAL_DISCOUNT_AUDIT_20261124.md](CLAUDE_MANUAL_DISCOUNT_AUDIT_20261124.md)). Dine-in DONE (E2E cô lập, PostgreSQL scratch); Takeaway và Reporting gross/net BLOCKED chờ contract/chính sách.
+- Mobile: thêm nút **Gỡ giảm giá** trong `session_discount_form.dart` (chỉ khi đang có giảm giá; kiểm lý do, gọi cùng lệnh giá trị 0, vẫn xác nhận). Test `remove button needs a reason and confirmation, then removes`. Thêm test K80 phiếu tạm tính hiển thị "Giảm giá" và tổng sau giảm. Analyzer 0 issues; 34 test giảm giá/CRUD/login PASS và `session_estimate_document_test.dart` 5 PASS; không chạy full suite, không đổi Backend/DB.
+- Máy thật + stack TEST: giảm %/VND, thay thế và gỡ bằng nhập 0 xác nhận bằng DB (revision 1–6). Ca vượt tổng/100%, PAID, thêm-hủy món, nút Gỡ mới trên máy vẫn NOT RUN. Không commit/push.
+
+## 2026-11-24 — Smoke máy thật và bàn giao kế hoạch cho Claude
+
+- Người dùng cắm OPPO CPH2333/Android 13 và bật Docker. `run-local.ps1 -PrepareOnly` xác minh USB reverse 8081 và Android HTTP PASS; build debug 76,5 giây, cài 8 giây, chạy Main API thành công. Người dùng xác nhận đăng nhập Cashier. Tại mẫu log PID app đang chạy: 0 Flutter error, 0 fatal crash, 0 lỗi layout/assertion. Không coi đây là full CRUD E2E.
+- Quan sát hóa đơn PAID nhưng chưa đủ phục vụ: đóng phiên bị khóa; danh sách hóa đơn hiển thị bàn S01 cần đối soát dữ liệu cũ. Không sửa/xóa legacy data hoặc tự xác nhận giao món, giảm giá, hủy hay thu tiền. Một chạm điều hướng theo ảnh cũ gặp màn đã đổi; đã dừng chạm tự động và hướng dẫn người dùng Quay lại, không bấm xác nhận. Ảnh/log thiết bị giữ ngoài Git, không công khai dữ liệu màn hình.
+- Sau đó người dùng chuyển sang yêu cầu lập plan để Claude làm phần còn dở. Đọc checkpoint CRUD, Billing, Cup/Recovery, payOS và WIP V2 ở đúng worktree; không làm lại Phase 1 hoặc nhận phần DONE thành task mới.
+- Tạo [CLAUDE_COMPLETION_HANDOFF_PLAN.md](CLAUDE_COMPLETION_HANDOFF_PLAN.md): repo/branch/database chuẩn, test baseline, T0–T12 với dependency/acceptance, các chính sách đã duyệt và gate chưa duyệt. Ghi rõ Mobile WIP chưa publish, BE `ba68a28`/PR #50 chưa merge, V2/payOS giữ riêng, real-provider và máy in không được báo PASS từ Mock.
+- Sửa README để khớp source: Main API mặc định true; Demo dùng `AICOS_MAIN_API=false`. Lượt lập plan chỉ sửa Markdown; không đổi Dart/Backend/DB/flags, không chạy lại suite cho docs-only. Giữ checkpoint gần nhất Flutter 762 PASS/10 SKIP/analyzer 0 và Backend 1.031 PASS/69 SKIP; không cộng bằng chứng máy thật thành số test tự động. Không commit/push trong lượt này.
+
+## 2026-11-24 — Máy thật: gỡ chặn Bill bàn S01 (legacy payment)
+
+- Điện thoại 506e58f8 và Docker stack chính đã chạy. `scripts/run-local.ps1 -PrepareOnly` PASS (adb reverse 8081, Android HTTP Pass), sau đó cài và chạy debug app Main API trên máy thật.
+- Tab Hóa đơn báo "Bàn S01: Có giao dịch hoặc đơn cũ cần đối soát". Không phải lỗi code: guard `billing.legacy_payment` (Ordering `SessionBillQuotes`, Payments `BillLedgerService`) chặn vì phiên S01 (mở từ 04/11) có đơn `ORD-20261104-E5137B` đã trả tiền mặt 208.000đ theo luồng cũ (payment `3d40949e-…`, 04/11 16:38). Hai đơn còn lại chưa trả.
+- Người dùng duyệt tách đơn đã trả khỏi phiên. Backup `pg_dump -Fc` của `aicos_ordering` và `aicos_payment` ra `D:\ki9\sep490\backups\s01-legacy-20261124-013726\` (ngoài Git, header PGDMP hợp lệ). Một transaction `UPDATE ordering.orders SET table_session_id = NULL` có điều kiện đúng order_code/session/payment_id/Paid/Completed: 1 dòng, kiểm tra phiên còn đúng 2 đơn.
+- Bản ghi `payment.payments` (208.000đ Cash, Succeeded) giữ nguyên, không thêm Payment/Bill, không đổi code, schema, migration hoặc cấu hình container. Rollback: restore backup hoặc gán lại `table_session_id` = `56c92d69-9a12-4a8a-811f-eeeeb7593fcd` cho đơn đó.
+- Kiểm tra: DB xác nhận trạng thái sau cập nhật; người dùng tải lại Bill trên điện thoại và xác nhận thẻ lỗi S01 đã biến mất. Chưa thu tiền thử và chưa chạy lại test Flutter (không đổi Dart). Một lần chạm adb của tôi rơi vào cửa sổ game đang nổi trên máy, không ảnh hưởng app AICOS. Không commit/push.
+
+## 2026-11-24 — Tiếp tục Mobile khi tạm hoãn Docker/điện thoại
+
+- Người dùng chọn làm phần độc lập trước. Docker Engine đang tắt, ADB không có thiết bị; không khởi động lại runtime hoặc thử API trên đơn thật. Giữ kết quả runtime 23/11 như checkpoint lịch sử.
+- Sửa `main_order_cancellation_screen.dart`: cảnh báo bản nháp dựa trên lý do đang nhập thay vì `view.canRequest` có thể mất khi GET lỗi. Sau khi gửi/retry và đọc lại thành công mới xóa bản nháp, kiểm tra mounted. GET lỗi không cho gửi theo view cũ, không tự xóa lý do.
+- Hai màn hủy/giảm giá chỉ dùng thông báo tính năng chưa sẵn sàng cho 404/503 không có error code. Lỗi có cấu trúc dùng thông báo an toàn của `MainBackendClient`; ví dụ `dependency_unavailable` không còn báo nhầm chưa bật tính năng. Unknown outcome vẫn giữ key và hướng dẫn xác minh yêu cầu cũ.
+- Thêm `test/table_crud_ui_safety_test.dart`: 10 widget tests PASS, dùng fixtures/MockClient, không phải live E2E. Bao gồm GET timeout giữ bản nháp, thoát sau ACK thành công, hai màn 503 và responsive 360/393/430px, chữ 200%, bàn phím 280px. Đã kiểm tra control hit-testable, không bỏ qua cảnh báo tap ngoài màn. Các lỗi finder/lazy list và pump trong lượt test đầu đã sửa trước PASS cuối.
+- Formatter PASS, analyzer **0 issues**. Full regression `flutter test --dart-define=AICOS_MAIN_API=false --reporter expanded`: **762 PASS / 10 SKIP / 0 FAIL**, exit 0; log ngoài Git `%TEMP%/aicos-crud-ui-20261124-flutter-full.log`. 10 live-stack tests không chạy vì không có stack test tương ứng; không coi SKIP là PASS, không cộng dồn 10 focused vào full. Không sửa Backend/DTO/DB/quy tắc tài chính hoặc mở các contract BLOCKED. Không commit/push. Báo cáo [TABLE_CRUD_MOBILE_UX_VALIDATION.md](TABLE_CRUD_MOBILE_UX_VALIDATION.md).
+
+## 2026-11-23 — Gate runtime CRUD local được duyệt: smoke PASS
+
+- Người dùng duyệt bật runtime sau Gate SQL và bật Docker. Xác minh lại đúng PostgreSQL cluster `7703616372368646182`, tám SQL checksum và 31 bảng sau khi Docker khởi động lại. Không chạy lại migration/GRANT.
+- Build ba image Ordering/Kitchen/Payments từ worktree BE tích hợp; bật guard Kitchen, guard-only Ordering, image Payments tương thích, rồi mới bật API hủy/giảm giá trên Ordering. Giữ container cũ dừng; khởi động đúng Identity/Menu/Table/Gateway/Redis hiện có, không tự bật Reporting/Workforce/Customer/AI.
+- Key hủy riêng lưu DPAPI/private ACL ngoài Git. DB credentials/JWT và các cờ tài chính khác giữ nguyên; migration/seed/expiry/print worker OFF, Apriori background OFF. Không thêm feature QR/provider, CupV1 hoặc Item Transfer.
+- **13 nhóm runtime smoke PASS**: sáu service live/ready, metadata qua Gateway, OpenAPI CRUD, thiếu/sai JWT trả 401 và Billing machine GET 200/401. Gateway chỉ có `/health/live`; probe `/health/ready` ban đầu 404 được sửa theo source, không đổi Gateway. Các guard runner lỗi stdin/Redis của Gateway/event đã ACK đều dừng trước startup và đã được hiệu chỉnh, không xóa dữ liệu để bỏ qua.
+- Schema/data **31 bảng Ordering/Kitchen khớp snapshot trước startup**; sáu DB giữ fingerprint trong cửa sổ GET smoke đã hiệu chỉnh. Không có snapshot đủ bốn DB còn lại xuyên startup nên không báo quá phạm vi. 18 Bill event cũ đều ACK, ba audit/journal mới vẫn rỗng. Không gọi mutation/login, tạo JWT hoặc thao tác đơn thật.
+- Không sửa code Flutter trong gate này; giữ kết quả trước rollout 752 PASS/10 SKIP, analyzer 0. ADB không thấy điện thoại, UI thực tế NOT RUN. Báo cáo [TABLE_CRUD_LOCAL_RUNTIME.md](TABLE_CRUD_LOCAL_RUNTIME.md); BE `TABLE_CRUD_LOCAL_RUNTIME_RESULT.json`. Không commit/push, không merge PR #50.
+
+## 2026-11-23 — CRUD E2E và Gate SQL local đã duyệt: PASS
+
+- Gateway E2E cô lập mới: **26 nhóm PASS / 1 nhóm BLOCKED**, gồm Flutter dùng HTTP thật qua Identity/Gateway/PostgreSQL/Redis. Test `test/table_crud_live_stack_test.dart` kiểm tra giảm giá và hủy đơn sau mất ACK; client chỉ làm mất response đã commit, không tạo response Backend giả. Nhóm BLOCKED tổng hợp các chính sách CRUD còn chưa duyệt, không tính là PASS.
+- Sửa quyền thiếu ở Backend: hủy đơn luôn đọc journal chuyển bàn, nên proposal phải cấp SELECT `ordering.table_transfer_operations` cho `ordering_svc`. Đã cập nhật đúng checksum grant và kiểm thử PostgreSQL. Thêm tùy chọn dừng Apriori background; mặc định vẫn giữ hành vi main, runtime CRUD tiếp theo phải đặt `Apriori__BackgroundEnabled=false`.
+- Kiểm thử mới: Flutter full **752 PASS / 10 SKIP / 0 FAIL**, analyzer **0 issues**; live Flutter trong runner **1 PASS** riêng, không cộng dồn. Backend focused **51 PASS / 0 SKIP**; exact cancellation SQL PostgreSQL **1 PASS**. Backend full 1.030/69 là checkpoint trước, không tuyên bố đã chạy lại toàn bộ sau thay đổi này.
+- Theo phê duyệt riêng, đã chạy đủ **8 stage SQL/GRANT**, đúng Docker cluster **7703616372368646182**, chỉ trên `aicos_ordering`/`aicos_kitchen`, sau backup DPAPI và restore drill PASS. Thêm **6 bảng rỗng / 79 cột**, giữ nguyên **23 bảng nghiệp vụ / 208 dòng** và metadata 25 bảng cũ; chỉ thêm 4 marker EF history. Không sửa EF migration đã chốt hoặc chạy rollback tự động.
+- Chỉ PostgreSQL được bật. **14 container còn lại vẫn dừng**, giữ ID/image/thời điểm khởi động. Không bật API/feature, không thử hủy/giảm giá/thanh toán trên đơn thật; không đổi credentials hoặc PostgreSQL Windows. Gate SQL không bao gồm gate runtime.
+- Tài liệu: [TABLE_CRUD_LOCAL_SQL_GATE.md](TABLE_CRUD_LOCAL_SQL_GATE.md), [TABLE_CRUD_COMPLETION.md](TABLE_CRUD_COMPLETION.md); Backend `docs/TABLE_CRUD_LOCAL_GATE_RESULT_20261123.md`, `TABLE_CRUD_E2E_EVIDENCE.json` và `TABLE_CRUD_REMAINING_CONTRACTS_FOR_APPROVAL.md` trong worktree tích hợp. Không commit/push, không merge PR #50.
+
+## 2026-11-23 — Tiếp tục hoàn thiện CRUD và xác minh schema runtime
+
+- Sửa recovery hủy đơn: GET không xóa key/body POST mất ACK; giữ operation ID nếu đã ACK nhưng đọc lỗi, chặn operation/version/trạng thái không khớp. Giữ repository pending theo tenant/actor/branch/session/order khi quay lại màn hủy hoặc hai đường vào giảm giá.
+- Thêm `CrudOperationPopScope` dùng chung; xác nhận bỏ nội dung/đóng màn chưa rõ kết quả, giảm giá xác nhận trước reload và dựng lại form từ Backend. Kiểm tra chi nhánh/actor ở repository trước request; không thay theme, Demo hoặc chính sách tài chính.
+- File: operations/cancellation/discount repositories; hai màn hủy/giảm giá; caller Chi tiết bàn/Hóa đơn/action handler; discount form; common pop scope; `test/table_crud_command_recovery_test.dart` (10 tests mới).
+- Full Flutter **752 PASS, 9 SKIP, 0 FAIL**, analyzer **0 issues**. Lượt focused ban đầu có hai lỗi test do chưa pump frame và viewport chưa dựng nút cuối; đã sửa, focused 32 PASS, full cuối bao gồm thêm test đổi actor và toàn bộ 10 case mới. Ba góp ý dấu ngoặc analyzer đã sửa trước kết quả 0 issues.
+- BE bốn project **1.030 PASS/69 SKIP**; PostgreSQL scratch **25 PASS** (cluster 7711065178352738339), kiểm tra SQL/ACL/rollback và concurrency/lost ACK; có doubles Identity/JWT/transport, không coi là Gateway E2E. Lần no-restore đầu thiếu assets ba project đã restore/test đủ sau đó.
+- Chỉ đọc cluster local 7703616372368646182: thiếu audit discount/cancellation và Kitchen receipt; history Apriori cũng thiếu. Preflight discount/Kitchen PASS, cancellation Ordering BLOCKED do prerequisite; không migration/GRANT/activation. Giữ các blocker sửa/hủy từng ly, ghép hai phiên, thu tiền nhóm và đóng phiên không thu tiền. Báo cáo [TABLE_CRUD_COMPLETION.md](TABLE_CRUD_COMPLETION.md).
+- BE test harness: sửa LF attributes/manifest sau kiểm tra 8 SQL canonical giống HEAD và baseline exporter thiếu Apriori sau merge main. Gateway E2E cuối **44 nhóm PASS, 2 BLOCKED**, cluster 7711069510606344233; chuyển bàn Kitchen offline/restart, race hai Staff, nhóm nháp và Flutter real-HTTP/Bill test PASS. Hai blocker là gross/net/refund/Manager allocation và Item Transfer/Cup routing/group-payment policy. Không tính các lượt guard FAIL ban đầu là PASS; không coi là E2E hủy/giảm giá hoặc điện thoại thật. Runner giữ nguyên container có trước, đã dọn đúng stack test.
+- Không commit/push, merge PR, thay secrets hoặc database vận hành. Giữ riêng WIP payOS/BE gốc. BE báo cáo `docs/TABLE_CRUD_VALIDATION_20261123.md`, evidence `docs/TABLE_TRANSFER_SPLIT_E2E_EVIDENCE.json` trong worktree tích hợp.
+
+## 2026-11-23 — Dọn output build/test Backend
+
+- Theo yêu cầu dọn file test nặng: đã xóa 68 thư mục `bin/obj` được Git ignore trong `AICOS-BE` và `AICOS-BE-local`, tổng 1.761.047.858 byte (khoảng 1,64 GiB). Không xóa source test, fixture, migration hoặc dữ liệu.
+- SHA-256 của 1.706 file còn lại trước/sau khớp; Git status trước khi thêm báo cáo không đổi: BE gốc giữ 57 mục WIP, BE-local sạch. Worktree BE tích hợp PR và thư mục backup giữ nguyên.
+- Báo cáo: `../AICOS-BE/docs/GENERATED_FILES_CLEANUP.md`. Chỉ bổ sung Markdown trong Mobile, không đổi Dart. Không chạy lại build/test/analyzer cho việc xóa output và ghi tài liệu; lần build sau sẽ tạo lại output. Không đụng database/container, không commit/push hoặc merge PR.
+
 ## 2026-11-23 — Mobile đã push main; Backend giữ PR #50 mở
 
 - Mobile source/docs responsive + CRUD đã commit `c42874d1b778cf7934000ccd593237fce2587bd5` và push fast-forward `631f494 → c42874d` lên `origin/main`. Đọc lại remote SHA khớp, working tree sạch sau source push. Formatter 40 file Dart/0 đổi, staged diff check PASS; dùng kết quả đã chạy **742 PASS, 9 SKIP**, analyzer **0 issues** vì task Git không đổi Dart.

@@ -1,5 +1,9 @@
 # Hủy đơn an toàn trước khi Bar tiếp nhận
 
+Runtime local mới nhất: **API hủy cả đơn đã bật, smoke chỉ đọc PASS**, guard Kitchen trước Ordering, key riêng DPAPI; không thử hủy đơn thật. [Biên bản runtime](TABLE_CRUD_LOCAL_RUNTIME.md). Checkpoint SQL bên dưới là lịch sử trước activation. Hủy từng ly/CupV1 vẫn chưa mở.
+
+Checkpoint 23/11/2026: đã giữ POST key/body sau GET mất ACK, giữ operation ID sau ACK nhưng GET lỗi, dùng lại lệnh khi mở màn và kiểm tra actor/branch. Thoát có cảnh báo khi đang nhập hoặc chưa rõ kết quả. **Schema/ACL local đã áp dụng theo Gate SQL được duyệt; API vẫn chưa bật, ứng dụng vẫn dừng.** CRUD E2E cô lập 26 nhóm PASS/1 nhóm chính sách BLOCKED, gồm hủy đơn thật qua Gateway sau mất ACK. Xem [kết quả Gate SQL](TABLE_CRUD_LOCAL_SQL_GATE.md) và [tiến độ](TABLE_CRUD_COMPLETION.md).
+
 Ngày cập nhật: 19/11/2026. Người dùng duyệt hủy cả đơn trước-Bar; chưa duyệt hủy riêng món/CupV1 hoặc override sau pha/giao.
 
 ## Mobile
