@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/authentication_models.dart';
 import '../repositories/main_order_cancellation_repository.dart';
 import '../services/main_backend_client.dart';
+import '../widgets/common/crud_operation_pop_scope.dart';
 
 class MainOrderCancellationScreen extends StatefulWidget {
   const MainOrderCancellationScreen({required this.repository, super.key});
@@ -18,8 +19,11 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
   @override
   void initState() {
     super.initState();
+    _reason.addListener(_changed);
     _run(repo.refresh);
   }
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
@@ -45,7 +49,8 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
           () => _error = repo.uncertain
               ? 'Chưa rõ kết quả. Kiểm tra lại đúng yêu cầu cũ; không gửi yêu cầu hủy mới.'
               : error is MainBackendException &&
-                    {404, 503}.contains(error.statusCode)
+                    {404, 503}.contains(error.statusCode) &&
+                    error.errorCode == null
               ? 'Backend chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
               : error is AuthenticationException
               ? error.message
@@ -82,15 +87,22 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
         ],
       ),
     );
-    if (yes == true && mounted) await _run(() => repo.cancel(reason));
+    if (yes == true && mounted) {
+      await _run(() async {
+        await repo.cancel(reason);
+        if (mounted) _reason.clear();
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final view = repo.view;
     final op = view?.operation;
-    return PopScope(
-      canPop: !_busy,
+    return CrudOperationPopScope(
+      busy: _busy,
+      uncertain: repo.uncertain,
+      dirty: _reason.text.trim().isNotEmpty,
       child: Scaffold(
         appBar: AppBar(title: const Text('Hủy / kiểm tra hủy đơn')),
         body: ListView(
@@ -156,9 +168,14 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
                 ),
             ],
             const SizedBox(height: 12),
-            if (repo.uncertain || op?.active == true)
+            if (repo.canRetry)
               OutlinedButton.icon(
-                onPressed: _busy ? null : () => _run(repo.retry),
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                        await repo.retry();
+                        if (mounted) _reason.clear();
+                      }),
                 icon: const Icon(Icons.sync),
                 label: const Text('Kiểm tra / tiếp tục yêu cầu cũ'),
               ),

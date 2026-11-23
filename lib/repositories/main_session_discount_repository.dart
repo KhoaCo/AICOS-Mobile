@@ -18,7 +18,10 @@ class MainSessionDiscountRepository {
 
   void _authorize() {
     final user = operations.identity.user;
-    if (user?.canOperateCounter != true || user?.mustChangePassword != false) {
+    if (user?.canOperateCounter != true ||
+        user?.mustChangePassword != false ||
+        user?.branchId != null && user?.branchId != branchId ||
+        uncertain && _actor != user?.id) {
       throw const AuthenticationException(
         'Chỉ thu ngân hoặc quản lý đã đổi mật khẩu được điều chỉnh giảm giá.',
       );

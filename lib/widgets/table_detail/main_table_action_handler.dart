@@ -6,7 +6,6 @@ import '../../repositories/main_table_detail_repository.dart';
 import '../../services/main_backend_client.dart';
 import '../../repositories/main_session_bill_repository.dart';
 import '../../repositories/main_split_bill_repository.dart';
-import '../../repositories/main_session_discount_repository.dart';
 import '../../screens/main_split_bill_screen.dart';
 import '../../screens/main_session_discount_screen.dart';
 import 'main_table_action_notice.dart';
@@ -120,8 +119,7 @@ class MainTableActionHandler {
           context,
           MaterialPageRoute(
             builder: (_) => MainSessionDiscountScreen(
-              repository: MainSessionDiscountRepository(
-                source,
+              repository: source.sessionDiscount(
                 session,
                 details.diningTable.branchId,
               ),

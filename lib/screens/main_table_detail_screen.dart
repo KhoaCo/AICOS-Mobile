@@ -23,7 +23,6 @@ import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
 import 'session_bill_detail_screen.dart';
 import 'main_order_cancellation_screen.dart';
-import '../repositories/main_order_cancellation_repository.dart';
 import '../models/pending_table_transfer.dart';
 import '../widgets/table_detail/table_transfer_recovery_card.dart';
 
@@ -302,8 +301,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => MainOrderCancellationScreen(
-                      repository: MainOrderCancellationRepository(
-                        widget.repository,
+                      repository: widget.repository.orderCancellation(
                         id,
                         session,
                         widget.table.branchId,

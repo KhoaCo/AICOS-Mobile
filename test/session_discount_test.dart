@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:aicos_mobile/models/session_discount.dart';
 import 'package:aicos_mobile/repositories/main_operations_repository.dart';
 import 'package:aicos_mobile/repositories/main_session_discount_repository.dart';
 import 'package:aicos_mobile/screens/main_session_discount_screen.dart';
 import 'package:aicos_mobile/services/main_backend_client.dart';
 import 'package:aicos_mobile/theme/app_theme.dart';
+import 'package:aicos_mobile/widgets/billing/session_discount_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -224,6 +226,159 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('remove button needs a reason and confirmation, then removes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = DiscountApi();
+    final repo = await api.repository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MainSessionDiscountScreen(repository: repo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Gỡ giảm giá'), findsNothing);
+
+    await tester.enterText(find.byType(TextFormField).first, '10000');
+    await tester.enterText(find.byType(TextFormField).last, 'Khách thân thiết');
+    await tester.ensureVisible(find.text('Lưu giảm giá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lưu giảm giá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(api.writes, hasLength(1));
+    expect(repo.view!.discount, 10000);
+
+    await tester.ensureVisible(find.text('Gỡ giảm giá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gỡ giảm giá'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nhập lý do tối thiểu 5 ký tự.'), findsOneWidget);
+    expect(find.text('Gỡ giảm giá?'), findsNothing);
+    expect(api.writes, hasLength(1));
+
+    await tester.enterText(find.byType(TextFormField).last, 'Khách đổi ý');
+    await tester.tap(find.text('Gỡ giảm giá'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gỡ giảm giá?'), findsOneWidget);
+    await tester.tap(find.text('Quay lại'));
+    await tester.pumpAndSettle();
+    expect(api.writes, hasLength(1));
+
+    await tester.tap(find.text('Gỡ giảm giá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(api.writes, hasLength(2));
+    expect(
+      (jsonDecode(api.writes.last.body) as Map<String, dynamic>)['value'],
+      0,
+    );
+    expect(repo.view!.discount, 0);
+    expect(repo.view!.total, 100000);
+    expect(find.text('Gỡ giảm giá'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick picks fill amount and reason and save the same command', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = DiscountApi();
+    final repo = await api.repository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: MainSessionDiscountScreen(repository: repo),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    String field(int index) => tester
+        .widget<TextFormField>(find.byType(TextFormField).at(index))
+        .controller!
+        .text;
+
+    await tester.ensureVisible(find.text('20.000đ'));
+    await tester.tap(find.text('20.000đ'));
+    await tester.pumpAndSettle();
+    expect(field(0), '20000');
+    await tester.ensureVisible(find.text('Khách thân thiết'));
+    await tester.tap(find.text('Khách thân thiết'));
+    await tester.pumpAndSettle();
+    expect(field(1), 'Khách thân thiết');
+
+    await tester.ensureVisible(find.text('Lưu giảm giá'));
+    await tester.tap(find.text('Lưu giảm giá'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(api.writes, hasLength(1));
+    final body = jsonDecode(api.writes.single.body) as Map<String, dynamic>;
+    expect(body['mode'], 'AMOUNT');
+    expect(body['value'], 20000);
+    expect(body['reason'], 'Khách thân thiết');
+    expect(repo.view!.discount, 20000);
+
+    await tester.ensureVisible(find.text('Phần trăm (%)'));
+    await tester.tap(find.text('Phần trăm (%)'));
+    await tester.pumpAndSettle();
+    expect(find.text('5.000đ'), findsNothing);
+    for (final label in ['5%', '10%', '15%', '20%']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.text('15%'));
+    await tester.pumpAndSettle();
+    expect(field(0), '15');
+    await tester.ensureVisible(find.text('Khác'));
+    await tester.tap(find.text('Khác'));
+    await tester.pumpAndSettle();
+    expect(field(1), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('amount quick picks hide values not below the subtotal', (
+    tester,
+  ) async {
+    final view = SessionDiscount.fromJson({
+      'sessionId': 's',
+      'branchId': 'b',
+      'tableCode': 'S01',
+      'fingerprint': 'a' * 64,
+      'revision': 0,
+      'subtotal': 30000,
+      'discount': 0,
+      'total': 30000,
+      'canEdit': true,
+      'reviewRequired': false,
+      'reasonCode': null,
+      'mode': null,
+      'value': null,
+      'operationId': null,
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SessionDiscountForm(
+              view: view,
+              onSubmit: (_, _, _) async {},
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final label in ['5.000đ', '10.000đ', '20.000đ']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('50.000đ'), findsNothing);
+  });
 
   testWidgets(
     'disabled backend and promotion guard do not show editable form',

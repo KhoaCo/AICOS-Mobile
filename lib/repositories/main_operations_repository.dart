@@ -9,6 +9,8 @@ import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
 import '../services/main_backend_client.dart';
 import 'main_order_actor_repository.dart';
+import 'main_order_cancellation_repository.dart';
+import 'main_session_discount_repository.dart';
 
 /// Only this adapter knows main paths/DTOs. No demo repositories or direct DB.
 class MainOperationsRepository {
@@ -16,6 +18,58 @@ class MainOperationsRepository {
   final MainIdentityRepository identity;
   late final actors = MainOrderActorRepository(identity);
   late final tableTransfers = MainTableTransferRepository(identity);
+  final _cancellations =
+      <
+        (String?, String?, String, String, String),
+        MainOrderCancellationRepository
+      >{};
+  final _discounts =
+      <(String?, String?, String, String), MainSessionDiscountRepository>{};
+
+  MainOrderCancellationRepository orderCancellation(
+    String orderId,
+    String sessionId,
+    String branchId,
+  ) {
+    final key = (
+      identity.user?.tenantId,
+      identity.user?.id,
+      branchId,
+      sessionId,
+      orderId,
+    );
+    final previous = _cancellations[key];
+    if (previous != null && (previous.sending || previous.canRetry)) {
+      return previous;
+    }
+    return _cancellations[key] = MainOrderCancellationRepository(
+      this,
+      orderId,
+      sessionId,
+      branchId,
+    );
+  }
+
+  MainSessionDiscountRepository sessionDiscount(
+    String sessionId,
+    String branchId,
+  ) {
+    final key = (
+      identity.user?.tenantId,
+      identity.user?.id,
+      branchId,
+      sessionId,
+    );
+    final previous = _discounts[key];
+    if (previous != null && (previous.sending || previous.uncertain)) {
+      return previous;
+    }
+    return _discounts[key] = MainSessionDiscountRepository(
+      this,
+      sessionId,
+      branchId,
+    );
+  }
 
   Future<MainOrder> submitCart({
     required String branchId,

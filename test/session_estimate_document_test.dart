@@ -46,6 +46,25 @@ void main() {
     },
   );
 
+  test('estimate shows the Backend manual discount and the net total', () {
+    final table = billTable();
+    final html = SessionEstimateDocument(
+      table: table,
+      lines: sessionBillLines(table),
+      amounts: const SessionBillAmounts(
+        subtotal: 235000,
+        discount: 10000,
+        total: 225000,
+      ),
+      preparedAt: DateTime(2026, 11, 24, 10),
+    ).html;
+    expect(html, contains('Giảm giá'));
+    expect(html, contains('10.000đ'));
+    expect(html, contains('235.000đ')); // subtotal
+    expect(html, contains('225.000đ')); // net total after discount
+    expect(html, isNot(contains('Còn phải thu')));
+  });
+
   test(
     'receipt escapes injected text and has no scripts or network assets',
     () {

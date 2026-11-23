@@ -7,7 +7,6 @@ import '../models/session_payment_review.dart';
 import '../models/table_model.dart';
 import '../repositories/table_detail_repository.dart';
 import '../repositories/main_session_bill_repository.dart';
-import '../repositories/main_session_discount_repository.dart';
 import 'main_session_discount_screen.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
 import '../widgets/billing/bill_page_header.dart';
@@ -129,8 +128,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         context,
         MaterialPageRoute(
           builder: (_) => MainSessionDiscountScreen(
-            repository: MainSessionDiscountRepository(
-              payments.operations,
+            repository: payments.operations.sessionDiscount(
               payments.sessionId,
               payments.branchId,
             ),

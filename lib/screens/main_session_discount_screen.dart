@@ -5,6 +5,7 @@ import '../repositories/main_session_discount_repository.dart';
 import '../services/main_backend_client.dart';
 import '../utils/display_formatters.dart';
 import '../widgets/billing/session_discount_form.dart';
+import '../widgets/common/crud_operation_pop_scope.dart';
 
 class MainSessionDiscountScreen extends StatefulWidget {
   const MainSessionDiscountScreen({required this.repository, super.key});
@@ -16,14 +17,32 @@ class MainSessionDiscountScreen extends StatefulWidget {
 class _DiscountState extends State<MainSessionDiscountScreen> {
   MainSessionDiscountRepository get repo => widget.repository;
   bool _busy = false;
+  bool _dirty = false;
+  int _formVersion = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _run(() async {
-      await repo.refresh();
-    });
+    _run(_read);
+  }
+
+  Future<void> _read() async {
+    await repo.refresh();
+    _dirty = false;
+    _formVersion++;
+  }
+
+  Future<void> _reload() async {
+    if (_busy) return;
+    if (_dirty && !repo.uncertain) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => const CrudDiscardDialog(reloading: true),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    await _run(_read);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -44,7 +63,8 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
           () => _error = repo.uncertain
               ? 'Chưa rõ kết quả lưu. Không tạo yêu cầu mới; xác minh lại đúng yêu cầu cũ.'
               : error is MainBackendException &&
-                    {404, 503}.contains(error.statusCode)
+                    {404, 503}.contains(error.statusCode) &&
+                    error.errorCode == null
               ? 'Backend đang chạy chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.'
               : error is AuthenticationException
               ? error.message
@@ -80,6 +100,8 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
     await _run(() async {
       await repo.save(mode, value, reason);
       if (mounted) {
+        setState(() => _dirty = false);
+        _formVersion++;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Backend đã lưu giảm giá.')),
         );
@@ -90,8 +112,10 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
   @override
   Widget build(BuildContext context) {
     final view = repo.view;
-    return PopScope(
-      canPop: !_busy,
+    return CrudOperationPopScope(
+      busy: _busy,
+      dirty: _dirty,
+      uncertain: repo.uncertain,
       child: Scaffold(
         appBar: AppBar(title: const Text('Giảm giá hóa đơn')),
         body: ListView(
@@ -138,9 +162,12 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
               if (!view.canEdit) Text(view.blockedMessage),
               if (view.canEdit && !repo.uncertain && _error == null)
                 SessionDiscountForm(
-                  key: ValueKey(view.revision),
+                  key: ValueKey((view.revision, _formVersion)),
                   view: view,
                   enabled: !_busy,
+                  onChanged: () {
+                    if (!_dirty) setState(() => _dirty = true);
+                  },
                   onSubmit: _save,
                 ),
             ],
@@ -151,15 +178,13 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
                     ? null
                     : () => _run(() async {
                         await repo.retry();
+                        _dirty = false;
+                        _formVersion++;
                       }),
                 child: const Text('Xác minh yêu cầu cũ'),
               ),
             OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _run(() async {
-                      await repo.refresh();
-                    }),
+              onPressed: _busy ? null : _reload,
               icon: const Icon(Icons.refresh),
               label: const Text('Tải lại từ Backend'),
             ),
