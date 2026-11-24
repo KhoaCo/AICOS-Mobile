@@ -11,10 +11,12 @@ class OrderCancellationOperation {
       reasonCode = json['reasonCode'] as String?,
       version = json['version'] as int,
       active = json['active'] as bool,
+      scope = json['scope'] as String? ?? 'ORDER',
       completedAt = DateTime.tryParse(
         json['completedAtUtc']?.toString() ?? '',
       ) {
-    if (!{
+    if (!{'ORDER', 'LINES'}.contains(scope) ||
+        !{
           'QUEUED',
           'RESERVED',
           'APPLIED',
@@ -35,15 +37,30 @@ class OrderCancellationOperation {
   final String? reasonCode;
   final int version;
   final bool active;
+
+  /// ORDER cancels the whole order; LINES reduces some lines and keeps the order alive.
+  final String scope;
   final DateTime? completedAt;
-  String get label => switch (state) {
-    'COMPLETED' => 'Đã hủy đơn và phiếu Bar',
-    'REJECTED' => 'Không được hủy trực tiếp; cần Bar hoặc quản lý kiểm tra',
-    'ABORTED' => 'Đã dừng yêu cầu hủy; tải lại đơn để kiểm tra',
-    'APPLIED' => 'Đang chờ Bar xác nhận hủy',
-    'ABORTING' => 'Đang đối soát yêu cầu; chưa hoàn tất',
-    _ => 'Đang kiểm tra và giữ phiếu tại Bar',
-  };
+  bool get reducesLines => scope == 'LINES';
+  String get label => reducesLines
+      ? switch (state) {
+          'COMPLETED' => 'Đã hủy bớt món và cập nhật phiếu Bar',
+          'REJECTED' =>
+            'Không hủy bớt được; Bar đã nhận hoặc phiếu đã đổi, cần Bar hoặc quản lý kiểm tra',
+          'ABORTED' => 'Đã dừng yêu cầu hủy bớt; tải lại đơn để kiểm tra',
+          'APPLIED' => 'Đang chờ Bar xác nhận cập nhật phiếu',
+          'ABORTING' => 'Đang đối soát yêu cầu; chưa hoàn tất',
+          _ => 'Đang kiểm tra và giữ phiếu tại Bar',
+        }
+      : switch (state) {
+          'COMPLETED' => 'Đã hủy đơn và phiếu Bar',
+          'REJECTED' =>
+            'Không được hủy trực tiếp; cần Bar hoặc quản lý kiểm tra',
+          'ABORTED' => 'Đã dừng yêu cầu hủy; tải lại đơn để kiểm tra',
+          'APPLIED' => 'Đang chờ Bar xác nhận hủy',
+          'ABORTING' => 'Đang đối soát yêu cầu; chưa hoàn tất',
+          _ => 'Đang kiểm tra và giữ phiếu tại Bar',
+        };
 }
 
 class OrderCancellationView {
@@ -58,12 +75,14 @@ class OrderCancellationView {
       operation = json['operation'] == null
           ? null
           : OrderCancellationOperation.fromJson(jsonObject(json['operation'])) {
+    // A finished line reduction does not cancel the order, so the order can still be requested again.
     if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(fingerprint) ||
         canRequest &&
             (sessionId == null ||
                 reasonCode != null ||
                 operation?.active == true ||
-                operation?.state == 'COMPLETED')) {
+                operation?.state == 'COMPLETED' &&
+                    operation?.reducesLines != true)) {
       throw const FormatException('Chưa xác minh được điều kiện hủy đơn.');
     }
   }

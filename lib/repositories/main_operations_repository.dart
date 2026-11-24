@@ -12,6 +12,7 @@ import 'main_identity_repository.dart';
 import '../services/main_backend_client.dart';
 import 'main_order_actor_repository.dart';
 import 'main_order_cancellation_repository.dart';
+import 'main_order_line_cancellation_repository.dart';
 import 'main_session_discount_repository.dart';
 
 /// Only this adapter knows main paths/DTOs. No demo repositories or direct DB.
@@ -45,6 +46,36 @@ class MainOperationsRepository {
       return previous;
     }
     return _cancellations[key] = MainOrderCancellationRepository(
+      this,
+      orderId,
+      sessionId,
+      branchId,
+    );
+  }
+
+  final _lineCancellations =
+      <
+        (String?, String?, String, String, String),
+        MainOrderLineCancellationRepository
+      >{};
+
+  MainOrderLineCancellationRepository orderLineCancellation(
+    String orderId,
+    String sessionId,
+    String branchId,
+  ) {
+    final key = (
+      identity.user?.tenantId,
+      identity.user?.id,
+      branchId,
+      sessionId,
+      orderId,
+    );
+    final previous = _lineCancellations[key];
+    if (previous != null && (previous.sending || previous.canRetry)) {
+      return previous;
+    }
+    return _lineCancellations[key] = MainOrderLineCancellationRepository(
       this,
       orderId,
       sessionId,

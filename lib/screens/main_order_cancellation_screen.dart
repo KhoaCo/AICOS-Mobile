@@ -3,6 +3,7 @@ import '../models/authentication_models.dart';
 import '../repositories/main_order_cancellation_repository.dart';
 import '../services/main_backend_client.dart';
 import '../widgets/common/crud_operation_pop_scope.dart';
+import 'main_order_line_cancellation_screen.dart';
 
 class MainOrderCancellationScreen extends StatefulWidget {
   const MainOrderCancellationScreen({required this.repository, super.key});
@@ -60,6 +61,22 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _openLineCancellation() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MainOrderLineCancellationScreen(
+          repository: repo.operations.orderLineCancellation(
+            repo.orderId,
+            repo.sessionId,
+            repo.branchId,
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _run(repo.refresh);
   }
 
   Future<void> _confirm() async {
@@ -161,6 +178,13 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
                   onPressed: _busy ? null : _confirm,
                   icon: const Icon(Icons.cancel_outlined),
                   label: const Text('Yêu cầu hủy đơn'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('open-line-cancellation'),
+                  onPressed: _busy ? null : _openLineCancellation,
+                  icon: const Icon(Icons.remove_shopping_cart_outlined),
+                  label: const Text('Hủy bớt món (giữ lại đơn)'),
                 ),
               ] else if (op == null)
                 const Text(
