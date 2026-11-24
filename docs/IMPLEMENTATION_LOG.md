@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-24 — Codex đóng gói phần còn lại D+D2 / E / F+G
+
+- Đọc lại mục “Còn lại” trong `CODEX_COMMIT_PUSH_HANDOFF_20261124.md`; chỉ stage 12 file Mobile D+D2, 8 file tài liệu E và 15 file Backend F+G. Mobile feature: `74524279ea9098f099799b0f0d5f74b753a27970`; Backend feature: `0f52ff856e486c18bc639090dfda8e7cc94b0a0c`. Commit tài liệu E và SHA remote được báo trong kết quả sau push, không tạo thêm commit chỉ để ghi SHA của chính tài liệu.
+- Kiểm tra thực tế trong lượt này: `flutter analyze` **0 issues**; full `flutter test --dart-define=AICOS_MAIN_API=false` **788 PASS / 10 SKIP / 0 FAIL**; `dotnet test tests/AICOS.Services.IntegrationTests` **774 PASS / 69 SKIP / 0 FAIL**. Các ca hạ tầng cần PostgreSQL/Redis test riêng bị SKIP; đây không phải chứng nhận Gateway/PostgreSQL E2E hoặc khóa đồng thời trên database thật.
+- Formatter chỉ chỉnh cách xuống dòng ở `lib/models/seating_link.dart` và `test/seating_link_test.dart`; không đổi logic. Giữ nguyên ba file migration/Designer/EF snapshot đã sinh, kiểm fingerprint trước commit; không sửa snapshot bằng tay và không apply migration vào database nào. Hai cờ `SessionNoChargeClose:Enabled` và `TableSeatingLink:Enabled` trong source vẫn mặc định `false`; không thay đổi runtime local đã được ghi ở các mục trước.
+- Đích: Mobile [main](https://github.com/KhoaCo/AICOS-Mobile/tree/main), Backend [be/e2e-device-hold-20261124](https://github.com/KushinoAkira/AICOS-BE/tree/be/e2e-device-hold-20261124). `git ls-remote` trước bước này xác nhận nhánh BE đã tồn tại tại `a378d19` từ lần push trước, dù phần bàn giao cũ ghi chưa có remote; commit F+G nối tiếp đúng nhánh đó. Không push Backend `main` hoặc nhánh PR #50, không tạo/merge PR.
+- Bốn file payOS tiếp tục bị loại khỏi stage/commit và được ghi SHA256 để đối chiếu sau push. Không thao tác BE gốc, Docker, database, credentials hoặc flags. Workflow “Compose stack smoke test” chỉ kích hoạt khi push `main` hoặc có PR; trạng thái check trên SHA mới sẽ được truy vấn read-only sau push, không coi regression PASS là Compose E2E PASS.
+
 ## 2026-11-24 — Kiểm tra và đóng gói commit theo bàn giao Codex
 
 - Phạm vi đã duyệt: Mobile 3 commit (login, CRUD/giảm giá, tài liệu), push `main`; worktree Backend tích hợp 2 commit, push nhánh mới `be/e2e-device-hold-20261124`. Không push Backend `main` hoặc nhánh PR #50, không tạo/merge PR. Không thao tác BE gốc, Docker, database, credentials hoặc feature flags.
@@ -15,6 +23,69 @@
 - **T2:** `check-local.ps1` chỉ đọc: Gateway/Identity Ready, USB reverse PASS, Android HTTP 200; logcat process AICOS 0 lỗi Flutter. App game đang ở foreground nên **dừng chạm màn hình**; ca A (chỉ xem) NOT RUN, ca B (ghi) BLOCKED chờ fixture TEST và duyệt. Không mutation, không sửa dữ liệu, không bật Reporting. [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
 - Không đổi database/flag/container, không commit/push/merge, PR #50 giữ mở. Không chạy lại full Flutter/Backend (không đổi Dart; Backend chỉ đổi script test).
 - **T2 tiếp (người dùng chọn stack TEST riêng):** thêm `--device-hold` cho runner Backend (chưa commit), dựng stack disposable với 5 bàn TEST và nối điện thoại bằng `adb reverse` cổng riêng; Docker local thật không đổi. Đăng nhập trên máy thật gặp **lỗi Flutter thật**: `Duplicate keys` ở `login_form_card.dart:68` (AnimatedSwitcher trùng key `'error'` khi lỗi hiện lại < 300 ms) rồi màn đỏ. Sửa bằng `AnimatedSize` + `test/login_error_toggle_test.dart` (FAIL trên code cũ, PASS sau sửa); analyzer **0 issues**, 32 test đăng nhập PASS (không chạy full suite). Đăng nhập lại thành công trên máy thật, log 0 exception. Khóa tài khoản do bàn phím Telex đổi chữ trong mật khẩu: đã mở khóa và đặt mật khẩu TEST ngắn trong DB của stack giả (không đổi dữ liệu thật, không đổi cài đặt điện thoại). Ca A/B của T2 vẫn NOT RUN. Chi tiết [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+
+## 2026-11-24 — T8-A: triển khai (backup, migration, ảnh, cờ bật) và thử máy thật
+
+- Người dùng duyệt kế hoạch. Backup `aicos_ordering` (`backups\seatinglink-20261124-185738`), áp migration `OrderingSeatingLink` (cột nullable + chỉ mục lọc), build ảnh Ordering `seating-20261124-55b06d45`, đổi ảnh rồi bật `TableSeatingLink__Enabled=true` (container cũ giữ lại), cài lại app. Người dùng thử liên kết S03↔S01 rồi gỡ: log ghi POST/DELETE 200; sau khi gỡ 0 phiên có nhóm; Payments không đổi (8 Bill/4 Payment). Chưa đọc DB giữa lúc liên kết; chưa thử nhóm 3+ bàn/đồng thời. Đơn thử S01 (`6c817957…`, Pending, Unpaid) còn lại. Chi tiết [T8 mục 7](CLAUDE_T8_TABLE_MERGE_OPTIONS_20261124.md).
+
+## 2026-11-24 — T8: liên kết chỗ ngồi (phương án A), source + test, cờ tắt
+
+- Người dùng chọn "A trước, B sau". Backend: `TableSession.SeatingGroupId`, migration `OrderingSeatingLink` (chưa áp), API GET/POST/DELETE `/qr/sessions/{id}/seating-link` sau cờ `TableSeatingLink:Enabled` (mặc định tắt), không đụng order/Bill/Payments/Kitchen. Mobile: menu "Ghép bàn" mở bảng liên kết/gỡ liên kết. Test: Backend tích hợp 774 PASS / 69 SKIP / 0 FAIL (+10), Mobile 788 PASS / 10 SKIP / 0 FAIL, analyzer 0. Chưa áp migration, chưa build ảnh, chưa bật cờ, chưa thử máy thật; B (gộp hóa đơn) vẫn BLOCKED. Không commit/push. Chi tiết [T8 mục 6](CLAUDE_T8_TABLE_MERGE_OPTIONS_20261124.md).
+
+## 2026-11-24 — T12 (phần không cần duyệt): full suite Mobile + K80
+
+- `flutter analyze` 0 issues; **toàn bộ test Mobile 779 PASS / 10 SKIP / 0 FAIL** sau các thay đổi trong ngày; nhóm K80/hóa đơn/giảm giá/đóng phiên 39 PASS. Máy in thật, Web E2E: NOT RUN. CI theo SHA mới chưa kiểm được vì nhánh Backend chưa push và máy không có `gh`. Không đổi DB/flag/source nghiệp vụ, không commit/push. Chi tiết [T12](CLAUDE_T12_CLOSEOUT_20261124.md).
+
+## 2026-11-24 — T10: bật cờ, cài app, đóng phiên S01 không thu tiền (PASS trên dữ liệu thật)
+
+- Người dùng chọn "Bật và cài app": tạo lại Ordering với `SessionNoChargeClose__Enabled=true` (container trước giữ lại), 0 cảnh báo, bộ đếm DB không đổi; cài lại app bản có thẻ mới, người dùng đăng nhập lại.
+- Người dùng bấm "Đóng phiên không thu tiền" (lý do "Khách rời đi") ở bàn S01: phiên `Closed` lúc 04:43:13 UTC, `close_reason=Staff`, log ghi người đóng và lý do; **0 Bill/Payment mới**, tổng bộ đếm giống trước; chỉ còn phiên S03 mở. Đây là ca "đóng phiên sau khi hủy hết, không còn tiền thu" của T10, không cần Payment 0đ. Lý do chỉ lưu ở log (chưa có cột/bảng). Chưa xem bằng mắt giao diện sau đóng. Không commit/push. Chi tiết [T10 mục 5c](CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md).
+
+## 2026-11-24 — T10: đã triển khai ảnh Payments + Ordering mới (cờ T10 tắt)
+
+- Người dùng chọn "Triển khai cả hai". Backup 4 DB; build `aicos-main/payment:nocharge-20261124-2401be4d` và `aicos-main/order:nocharge-20261124-2401be4d`; tạo lại Payments rồi Ordering với cấu hình giữ nguyên (script kiểm tương đương, chỉ đổi ảnh; Ordering thêm `SessionNoChargeClose__Enabled=false`). Container cũ giữ lại: `aicos-main-payment-before-nocharge-image-69deb8f4`, `aicos-main-order-before-nocharge-image-ed64baf8`.
+- Kiểm: 0 cảnh báo ở Ordering/Payments/Kitchen/Reporting; Gateway live 200 và 401 đúng chỗ; lệnh `no-money` có mặt; **mọi bộ đếm DB giống hệt trước**; 16 dòng `NEEDS_REVIEW` đứng yên. Hành vi mới kéo theo: kiểm tra thu ngân trước khi thu tiền mặt (4 Thu ngân thật không bị chặn; 1 BrandAdmin còn phải đổi mật khẩu). Chưa thử thu tiền thật.
+- Tính năng T10 vẫn tắt; bật cần tạo lại Ordering với `SessionNoChargeClose__Enabled=true` và cài lại Mobile (chờ người dùng). Không commit/push. Chi tiết [T10 mục 5b](CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md).
+
+## 2026-11-24 — T10: đóng phiên không thu tiền (code + test xong, chưa triển khai)
+
+- Người dùng chọn làm và cho cả Thu ngân đóng được. Backend: lệnh đọc mới `POST /internal/session-billing/sessions/{id}/no-money` ở Payments; `GET/POST /api/v1/orders/qr/sessions/{id}/no-charge-close` ở Ordering (cờ `SessionNoChargeClose:Enabled=false`, fail closed khi Payments không trả lời); không tạo Payment/Bill, không giả PAID. Mobile: thẻ "Đóng phiên không thu tiền" trong màn hóa đơn, chỉ hiện khi Backend báo đủ điều kiện, lý do chọn nhanh.
+- Test: Backend `SessionNoChargeCloseTests` 8 PASS; `AICOS.Services.IntegrationTests` đầy đủ **764 PASS / 69 SKIP / 0 FAIL** (+8); Mobile 8 test mới + 45 test liên quan PASS, analyzer 0 issues. PostgreSQL/Gateway/máy thật NOT RUN.
+- **Chưa triển khai:** build lại Payments từ mã hiện tại sẽ kéo theo 28 file / +753 dòng khác so với ảnh đang chạy (gồm kiểm tra thu ngân đổi mật khẩu, chặn mở ca, phục hồi QR). Ordering chỉ lệch 2 file. Chờ người dùng chọn: triển khai cả hai / chưa / cherry-pick riêng lệnh `no-money`. Lý do đóng phiên chỉ lưu trong log (chưa có cột/bảng). Chi tiết [CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md](CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md). Không commit/push.
+
+## 2026-11-24 — Dọn đơn thử: hủy S01 đạt, đóng phiên bị chặn, đơn mang về giữ lại
+
+- Người dùng hủy đơn `ORD-20261124-9BBCC9` (bàn S01) lúc 04:13 UTC: đơn `Cancelled`, 1 operation `COMPLETED`, Kitchen receipt `CANCELLED`, phiếu `Cancelled`, 0 Payment. **PASS trên dữ liệu thật.** Phiên S01 vẫn `Open`; app đòi thanh toán trước khi đóng phiên: đúng chặn đã biết (T10, chưa có chính sách đóng phiên không thu tiền), không tạo Payment 0đ.
+- Đơn mang về `ORD-20261124-6619D9` không hủy được từ Mobile theo thiết kế (chỉ Dine-in có phiên) nên giữ nguyên `Pending`, chưa thanh toán (người dùng chọn giữ lại). Không xóa/sửa tay trong DB. Không commit/push.
+
+## 2026-11-24 — T4: chuyển bàn thật bằng giao thức mới (PASS trên DB thật)
+
+- Phiên mở duy nhất (S03) đã PAID nên không dùng được; người dùng tạo đơn 1 món ở L01 (phiên mới) rồi chuyển cả phiên sang S01. DB: 1 dòng `table_transfer_operations` (`version=1`, L01→S01, đã đồng bộ sau 0,16 giây), phiên và đơn sang S01, Kitchen 1 phiếu `table_number=S01` `table_transfer_version=1` không hold, không phiên/phiếu trùng, không Bill mới, Bill PAID của S03 không đổi, 0 cảnh báo. Đơn/phiếu/outbox 19→20, biên nhận 4→6.
+- Chưa chạy trên DB thật: Kitchen offline/mất ACK lúc chuyển, hai người chuyển cùng lúc, thêm món/thanh toán đúng lúc. Hai đơn thử (mang về và L01→S01) nằm trong dữ liệu thật, chưa thanh toán. Không commit/push.
+
+## 2026-11-24 — T4: đơn thử đi qua đường admission mới (PASS trên DB thật)
+
+- Người dùng tạo đơn mang về 1 món (`ORD-20261124-6619D9`) từ app sau khi mình nối lại cổng USB 8081 (cắm lại cáp làm mất `adb reverse`). DB: outbox +1 (`CAPTURE`, `ACKED`, 1 lần thử), Kitchen **đúng 1 phiếu** `Pending` không hold, 1 món khớp, 2 biên nhận `APPLIED` cùng trỏ một phiếu; đơn/phiếu/outbox 18→19, biên nhận 2→4; 16 dòng `NEEDS_REVIEW` cũ không đổi; 0 cảnh báo. Chưa xác nhận bằng mắt tab Quầy Bar; chuyển bàn thật vẫn NOT RUN. Đơn thử nằm trong dữ liệu thật (chưa thanh toán). Không commit/push.
+- Dashboard kỳ 24/11 sau khi bật dispatcher: 114.000đ, 2 giao dịch, khớp Payments (32.000 + 82.000).
+
+## 2026-11-24 — T4: bật Kitchen admission và chuyển bàn (người dùng duyệt kế hoạch)
+
+- Backup 3 DB (`D:\ki9\sep490\backups\admission-transfer-20261124-104306\`). `GRANT SELECT, INSERT ON kitchen.order_admission_receipts TO kitchen_svc` (guard, kiểm sau; hoàn tác bằng REVOKE). Sinh hai khóa máy 64 ký tự (admission, chuyển bàn), lưu DPAPI ở `D:\ki9\sep490\secrets\`, không in/đưa vào Git. Chuyển bàn cần thêm `TableTransfer__MachineKey`.
+- Tạo lại Kitchen, Payments, Ordering (script có kiểm tương đương cấu hình và rollback; container cũ giữ lại dừng). Cờ cuối: Ordering Capture + Dispatcher ON, **Reconciliation OFF**, TableTransfer Enabled + Dispatcher ON; Kitchen Receiver ON + TableTransfer ON; Payments TableTransfer ON.
+- **Sự cố:** mình dự đoán sai là Reconciliation không đụng đơn cũ. Khi bật, nó tạo 18 dòng admission cho đơn cũ (2 ACKED, 16 NEEDS_REVIEW `admission.invalid_or_conflicting`), **đổi 1 phiếu từ ReadyForPickup sang Completed** (đơn `6cbd5103…` đã giao), và rơi vào vòng lặp thử lại không trần (44 → 58 lần/30s). Đã rollback cờ Reconciliation: số lần thử đứng yên (74), hết cảnh báo. Không xóa/sửa tay outbox. 16 dòng cần quyết định xử lý trước khi bật lại.
+- Chưa kiểm: đơn mới đi trọn đường admission, chuyển bàn thật, Kitchen offline trên DB thật. Chi tiết [T4 mục 0b](CLAUDE_T4_RUNTIME_PARITY_20261124.md). Không commit/push.
+
+## 2026-11-24 — T4: kết quả đọc DB thật sau khi bật Docker
+
+- Người dùng duyệt bật Docker Desktop; 10 container chính chạy lại, Postgres/Redis healthy. Chỉ đọc (SELECT/catalog), không ghi.
+- **Migration chuyển bàn và Kitchen admission đã áp đủ** trong DB thật (ghi chú Backend cũ "chưa áp" đã lỗi thời); các bảng có đủ, chuyển bàn/admission/cup claim **rỗng** (chưa từng chạy). Quyền `ordering_svc` đủ (theo cột, khớp proposal). **Thiếu quyền `kitchen_svc` trên `order_admission_receipts`** (không có quyền nào; code chỉ cần SELECT, INSERT). **`KitchenAdmission__MachineKey` để trống** ở Order và Kitchen. Cờ vẫn OFF.
+- Chặn bật còn lại: GRANT Kitchen và khóa máy; gate chi tiết ở [T4 mục 0](CLAUDE_T4_RUNTIME_PARITY_20261124.md). Không bật cờ, không áp SQL, không tạo khóa, không đổi container. Không commit/push.
+
+## 2026-11-24 — T4: đối chiếu chuyển bàn / Kitchen recovery / Dashboard (chỉ đọc)
+
+- Docker Desktop tắt trong lúc làm nên **không đọc được DB thật** (history/bảng/ACL/machine key: NOT RUN); không tự bật vì sẽ khởi động lại stack. Ghi lệnh chỉ đọc để chạy khi Docker bật.
+- Source (worktree `ba68a28`): đối chiếu migration chuyển bàn/admission/hủy/giảm giá, mặc định cờ đều tắt. Test source: `TableTransferAndSplitTests`, `KitchenAdmissionRecoveryTests`, `KitchenTests`, `CupServingPersistenceTests`, `MergeCupCompatibilityTests` **38 PASS / 0 FAIL / 18 SKIP** (HTTP/EF InMemory; 18 SKIP là bộ Kitchen admission cần PostgreSQL + Redis, không tính đạt).
+- Gate bật chuyển bàn và Kitchen admission (backup/restore, SQL có checksum, ACL, machine key, thứ tự cờ Receiver → Capture → Dispatcher → Reconciliation, rollback) ghi sẵn, **chưa bật gì**. Dashboard/Reporting đã xong trong ngày. Không đổi code/schema/flag/container. [CLAUDE_T4_RUNTIME_PARITY_20261124.md](CLAUDE_T4_RUNTIME_PARITY_20261124.md).
 
 ## 2026-11-24 — Chẩn đoán check "Compose stack smoke test" của PR #50
 

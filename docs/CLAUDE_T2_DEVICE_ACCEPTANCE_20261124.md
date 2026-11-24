@@ -126,7 +126,7 @@ Thẻ "Khoản thu đã xác nhận" gọi `/api/v1/reporting/collections`; trư
 | Hành động | Chỉ `docker start aicos-main-reporting` (cùng image `dashboard-396b7e85...`, không recreate, không sửa env/DB/migration) |
 | Sau khi bật | Container `running`, 0 restart; log: đăng ký nhận 5 sự kiện (`OrderCreated`, `PaymentSucceeded`, `PaymentRefunded`, `OrderCancelled`, `OrderCompleted`), 0 dòng lỗi; Gateway `GET /reporting/collections` không token → **401** (trước là 503), `/health/live` 200 |
 | Dữ liệu | Số dòng 3 bảng Reporting **không đổi**. 9 container còn lại giữ nguyên, 0 restart |
-| Dashboard trên điện thoại | **PASS (hiển thị)**: người dùng đăng nhập tài khoản thật; thẻ "Khoản thu đã xác nhận · Chi nhánh" kỳ 24/11–24/11 hiện **0đ**, Cash 0đ, QR 0đ, "0 giao dịch đã xác nhận" (hôm nay chưa có thu tiền); lỗi 503 đã hết. Thẻ "Tiền mặt dự kiến trong két" hiện 381.000đ (số của ca thu ngân, không phải của Reporting). **Chưa kiểm** số liệu khi chọn kỳ có giao dịch (04–17/11) và đối soát với Payments |
+| Dashboard trên điện thoại | **PASS (hiển thị)**: người dùng đăng nhập tài khoản thật; thẻ "Khoản thu đã xác nhận · Chi nhánh" kỳ 24/11–24/11 hiện **0đ**, Cash 0đ, QR 0đ, "0 giao dịch đã xác nhận" (hôm nay chưa có thu tiền); lỗi 503 đã hết. Thẻ "Tiền mặt dự kiến trong két" hiện 381.000đ (số của ca thu ngân, không phải của Reporting). **Chưa kiểm** số liệu khi chọn kỳ có giao dịch (04–17/11) và đối soát với Payments. **Cập nhật sau khi bật dispatcher Payments → Reporting:** thẻ kỳ 24/11 hiện **114.000đ** (Cash 114.000đ, QR 0đ), "2 giao dịch đã xác nhận" (ảnh chụp 10:59); khớp Payments: hai khoản 32.000đ (01:10) và 82.000đ (01:39) giờ địa phương = 114.000đ. Dashboard khớp dữ liệu thật cho kỳ này |
 
 Lưu ý: Reporting hiện nhận sự kiện mới từ Redis; không phát lại sự kiện cũ. Số tiền thực thu hiện có trong Payments (4 giao dịch tiền mặt, 330.000đ, 04–17/11) có thể chưa khớp `collection_facts` (2 dòng): đối soát này chưa làm và không được ghi lại ledger cho khớp. Muốn tắt lại: `docker stop aicos-main-reporting`.
 
@@ -154,6 +154,16 @@ Nhận sự kiện ở Reporting an toàn khi gửi lại: `POST /internal/colle
 Hoàn tác: dừng và xóa `aicos-main-payment` rồi `docker rename aicos-main-payment-before-dispatcher-f63b6864 aicos-main-payment` và `docker start`. Dữ liệu Reporting đã nhận là sự kiện đúng nguồn, không cần xóa.
 
 *(Nội dung bên dưới là gate đề xuất trước khi được duyệt, giữ để truy vết.)* **Gate đề xuất:** bật dispatcher ở Payments (đổi env `CashierShifts__DispatcherEnabled=true` nghĩa là tạo lại container Payments với cùng image/volume, giữ machine key và các flag khác); backup `aicos_payment` + `aicos_reporting` trước; kiểm `collection_facts` tăng đúng 10 dòng và tổng 536.000đ; rollback bằng đặt lại cờ `false`. Không tự POST thủ công, không ghi tay `collection_facts`.
+
+### Hủy đơn thử ở bàn S01 trên dữ liệu thật + đóng phiên bị chặn (xác nhận T10)
+
+Người dùng hủy đơn `ORD-20261124-9BBCC9` (ăn tại bàn, bàn S01, chưa thanh toán) lúc 04:13 UTC. DB: đơn `Cancelled`; `order_cancellation_operations` 1 dòng `COMPLETED` (version 3, hoàn tất sau 0,4 giây); Kitchen `order_cancellation_receipts` `CANCELLED`, phiếu `Cancelled`, không hold; 0 Payment; phiên `Open`. **Hủy cả đơn trước Bar trên dữ liệu thật: PASS** (lần thứ hai; lần đầu ở stack TEST).
+
+Sau khi hủy, phiên S01 vẫn `Open` và app **đòi thanh toán trước khi đóng phiên**. Đây là chặn đã biết: phiên không còn khoản phải thu nhưng chưa có chứng từ thanh toán, nên guard đóng phiên từ chối; "đóng phiên không thu tiền sau khi hủy hết" (T10) **BLOCKED chờ chính sách** (không tạo Payment 0đ, không giả PAID). Không phải lỗi hủy đơn.
+
+### Phát hiện thêm khi dọn đơn thử: đơn mang về không hủy được từ Mobile (theo thiết kế)
+
+Người dùng không thấy mục hủy trong chi tiết đơn mang về. Đúng thiết kế: `OrderCancellationRules` chỉ nhận `OrderType.DineIn` có `TableSessionId`/`TableId`, đơn mang về trả `order.cancel_session_required`; tài liệu ghi "Chỉ Dine-in/WholeOrder". Mobile không hiện mục hủy cho đơn mang về. **Hủy đơn mang về chưa có luồng an toàn: BLOCKED chờ chính sách/contract riêng** (tương tự giảm giá Takeaway). Đơn thử mang về `ORD-20261124-6619D9` vì vậy vẫn `Pending`, chưa thanh toán, nằm trong hàng đợi Bar; không xóa trực tiếp trong DB.
 
 ## 7. Gate cần duyệt tiếp
 

@@ -7,6 +7,10 @@
 - [Audit Manual Discount MVP theo 9 yêu cầu: trạng thái, bằng chứng, blocker](CLAUDE_MANUAL_DISCOUNT_AUDIT_20261124.md)
 - [T3 khôi phục lệnh hủy/giảm giá khi app bị tắt: kết luận và test](CLAUDE_T3_APP_KILL_RECOVERY_20261124.md)
 - [Bàn giao Codex: danh sách commit/push Mobile và Backend, phần phải loại ra](CODEX_COMMIT_PUSH_HANDOFF_20261124.md)
+- [T4 chuyển bàn, Kitchen recovery và Dashboard runtime: đối chiếu source/flag, gate bật](CLAUDE_T4_RUNTIME_PARITY_20261124.md)
+- [T10 đóng phiên không thu tiền: thiết kế, code, test, lựa chọn triển khai](CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md)
+- [T12 đóng việc: full suite Mobile, K80, CI/Git, task còn chờ quyết định](CLAUDE_T12_CLOSEOUT_20261124.md)
+- [T8 ghép bàn: hai phương án, A (liên kết chỗ ngồi) đã làm source + test, B còn chờ](CLAUDE_T8_TABLE_MERGE_OPTIONS_20261124.md)
 
 - [CRUD Mobile: giữ lý do khi mất mạng, phân biệt lỗi 503 và kiểm tra chữ lớn](TABLE_CRUD_MOBILE_UX_VALIDATION.md)
 
