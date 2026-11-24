@@ -1,5 +1,7 @@
 # Bàn giao cho Codex: commit và push phần còn lại (cập nhật 24/11/2026, sau T10)
 
+> **HOÀN TẤT (24/11/2026, Claude đối chiếu bằng `git`/GitHub API chỉ đọc).** Mobile `main` = `caa42bd` (`7452427` no-charge close + seating link, `caa42bd` docs), đã push. Backend: nhánh `be/e2e-device-hold-20261124` `0f52ff8` (gồm `c4b7b37`, `a378d19`, và commit T10 + seating link) → PR #51 và PR #50 đều **đã merge vào `main`** lúc 13:47 UTC (`514ef53`), theo yêu cầu của người dùng. Nội dung bên dưới là bản bàn giao gốc, giữ để tra cứu.
+
 Người dùng muốn **Codex** commit và push; Claude không commit/push. File này liệt kê chính xác phần còn lại, đọc từ `git status` lúc 24/11 sau khi T10 đã triển khai và chạy thật.
 
 Quy tắc chung: chỉ stage đúng file trong danh sách; không `git add -A`; không `reset --hard`/`clean`/stash; không merge PR #50; không đưa `.env`, APK, log, dump, khóa, file DPAPI vào Git; không sửa checksum/migration. Cảnh báo `LF will be replaced by CRLF` là bình thường, đừng format lại cả file.
@@ -74,6 +76,29 @@ Sau đó push nhánh `be/e2e-device-hold-20261124` (gồm 3 commit: runner, smok
 ### Phải LOẠI RA (WIP payOS có từ trước, người dùng muốn giữ riêng)
 
 `docs/PAYOS_STAFF_PAYMENTS.md`, `scripts/Save-PayOsLocalCredentials.ps1`, `docs/PAYOS_LIVE_SETUP_PROGRESS.md`, `scripts/Start-PayOsLocalTunnel.ps1`. Không stage, không commit, không stash.
+
+## Codex — kết quả kiểm tra trước khi push T7 (24/11)
+
+- Mobile: formatter 0 thay đổi, analyzer 0 issues; full suite **810 PASS / 10 SKIP / 0 FAIL**. Source đã tách thành `fe5de46` (H), `d45f44a` (menu/số khách), `e2d8993` (refresh scope); tài liệu là commit riêng cuối đợt, push fast-forward lên `main`.
+- Backend: I = `c20a77e34665a5cd451c92f7abe0a64e98655422`, nhánh mới **`be/line-cancel-publish-20261124`** từ `origin/main` `514ef53`. Regression build/test trên worktree riêng: **796 PASS / 69 SKIP / 0 FAIL**. Worktree riêng tránh trộn T5 đang sửa đồng thời, chỉ chứa 22 file T7; không sửa tay snapshot hoặc apply migration.
+- Không đưa payOS/T5 vào đợt T7; các file và hunk ngoài phạm vi được giữ nguyên local. Không push nhánh đã merge, không push Backend main, không tạo PR. Kết quả push và SHA remote được đối chiếu bằng `git ls-remote` sau commit tài liệu.
+
+## Đợt bổ sung 24/11: T7 hủy bớt món (bàn giao gốc)
+
+Mobile (`main`, sau `caa42bd`) — Commit H:
+- Mới: `lib/models/order_line_cancellation.dart`, `lib/repositories/main_order_line_cancellation_repository.dart`, `lib/screens/main_order_line_cancellation_screen.dart`, `test/order_line_cancellation_test.dart`, `docs/CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md`
+- Sửa: `lib/models/order_cancellation.dart`, `lib/repositories/main_operations_repository.dart`, `lib/screens/main_order_cancellation_screen.dart`, và docs `README.md`, `IMPLEMENTATION_LOG.md`, `CODEX_COMMIT_PUSH_HANDOFF_20261124.md`
+- Bổ sung sau khi thử máy thật (nối menu "Hủy bớt món" + sửa "Gọi thêm món" báo 0 khách): sửa `lib/models/main_operations.dart`, `lib/screens/create_order_screen.dart`, `lib/screens/main_table_detail_screen.dart`, `lib/screens/table_detail_screen.dart`, `lib/widgets/table_detail/order_round_card.dart`, `lib/widgets/table_detail/table_orders_section.dart`; mới `test/order_menu_wiring_test.dart`. Toàn bộ test Mobile đã biết: **809 PASS / 10 SKIP / 0 FAIL**. Có thể tách thành commit riêng: `fix(mobile): reuse the open session's guest count when adding a round`.
+- Sửa màn đỏ `_dependents.isEmpty` khi cài đè app: sửa `lib/widgets/serving/operational_refresh_scope.dart`, mới `test/operational_refresh_scope_deactivated_test.dart` (file test cũ `operational_refresh_scope_test.dart` không đổi). Toàn bộ test Mobile đã biết: **810 PASS / 10 SKIP / 0 FAIL**. Có thể tách commit: `fix(mobile): ignore operational refresh requests while the scope is deactivated`.
+- **KHÔNG thuộc T7, không stage cùng:** `docs/CLAUDE_REAL_PAYOS_PAYMENT_PLAN.md` (có sẵn từ lượt khác).
+- Kiểm tra: `flutter analyze` (0 issue), `flutter test --dart-define=AICOS_MAIN_API=false` (đã biết 806 PASS / 10 SKIP / 0 FAIL). Gợi ý: `feat(mobile): cancel part of an order before the Bar accepts it`.
+
+Backend — Commit I. Nhánh `be/e2e-device-hold-20261124` **đã merge vào `main`** (PR #51/#50) nên hãy tạo nhánh mới từ `origin/main` (ví dụ `be/line-cancel-20261124`) và mang các thay đổi chưa commit sang; không push thêm vào nhánh đã merge; không tạo/merge PR nếu người dùng chưa bảo.
+- Mới: `src/Services/Ordering/AICOS.Ordering.Api/Features/OrderCancellation/LineCancellationEndpoints.cs`, `src/Services/Ordering/AICOS.Ordering.Api/Persistence/Migrations/20261124140123_OrderingLineCancellation.cs` + `.Designer.cs`, `src/Services/KitchenOperations/AICOS.KitchenOperations.Api/Persistence/Migrations/20261124140131_KitchenLineCancellation.cs` + `.Designer.cs`, `tests/AICOS.Services.IntegrationTests/LineCancellationTests.cs`
+- Sửa: `src/BuildingBlocks/AICOS.Contracts/Orders/OrderCancellation.cs`, Kitchen `Domain/Entities/KitchenTicket.cs`, `Features/OrderCancellation/KitchenCancellationEndpoints.cs`, `KitchenCancellationReceipt.cs`, `Persistence/Migrations/KitchenOperationsDbContextModelSnapshot.cs`; Ordering `Domain/Entities/Order.cs`, `OrderItem.cs`, `Features/OrderCancellation/OrderCancellationDispatcher.cs`, `OrderCancellationEndpoints.cs`, `OrderCancellationOperation.cs`, `OrderCancellationRules.cs`, `Features/Orders/OrderSupport.cs`, `Persistence/Migrations/OrderingDbContextModelSnapshot.cs`, `Program.cs`, `appsettings.json`; `tests/AICOS.Services.IntegrationTests/SessionBillHarness.cs`
+- Vẫn loại ra 4 file payOS. Không sửa snapshot EF bằng tay, không áp migration vào DB nào.
+- Hai bản sửa sau khi thử máy thật cũng nằm trong các file trên: `KitchenTicket.cs` (`NoteKey`, so khớp ghi chú không phụ thuộc thứ tự), `OrderCancellationRules.cs` + hai file endpoint (`RejectionBlocks`), và test trong `LineCancellationTests.cs`.
+- Trước khi commit: `dotnet test tests/AICOS.Services.IntegrationTests` (đã biết **796 PASS / 69 SKIP / 0 FAIL**). Gợi ý: `feat(ordering): cancel lines of an unaccepted order through the durable cancellation protocol, behind a default-off flag`.
 
 ## Trạng thái chạy thật (ngoài Git, chỉ để biết)
 

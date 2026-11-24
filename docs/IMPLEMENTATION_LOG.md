@@ -1,5 +1,31 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-24 — Codex: kiểm thử và tách commit T7 để xuất bản
+
+- Phạm vi: hủy bớt món trước Bar, nối menu/số khách của lượt gọi thêm và sửa refresh scope khi deactivated. Ba commit source Mobile: `fe5de462e3551f0192355280ba697c8ad5308db2`, `d45f44ad96d6faecf171b58c70a0800dc28035d6`, `e2d8993d5ea1a11cbb3e9a62181caf18a0d5795b`; commit tài liệu chốt sau cùng, đích push là `main`.
+- Kiểm tra trước commit: formatter 16 file, 0 thay đổi; `flutter analyze` 0 issues; `flutter test --dart-define=AICOS_MAIN_API=false`: **810 PASS / 10 SKIP / 0 FAIL**. Hash các file source T7 vẫn khớp bản đã kiểm thử.
+- Backend T7 được tách sang worktree riêng từ `origin/main` (`514ef53212191b67faf1e08094f57ac6117ae5af`) để không lấy các thay đổi T5 đang được sửa đồng thời. Commit I: `c20a77e34665a5cd451c92f7abe0a64e98655422`, nhánh đích `be/line-cancel-publish-20261124`; 22 file đúng bàn giao, giữ nguyên bytes migration/snapshot EF, cờ mặc định tắt.
+- Build và regression trên worktree riêng: **796 PASS / 69 SKIP / 0 FAIL**, exit 0, TRX trong thư mục tạm ngoài Git. Các test PostgreSQL/Redis cần cấu hình riêng bị SKIP, không phải E2E PASS. Lượt chạy đầu ở worktree dùng chung bị testhost abort (613 PASS / 13 SKIP, chưa hoàn tất); không dùng lượt đó làm bằng chứng nghiệm thu. Runner cũ được dừng trước khi kiểm thử lại bản T7 cô lập.
+- Chỉ stage từng danh sách file. Giữ payOS và T5 ngoài commit, kể cả các mục tài liệu dùng chung; không sửa worktree Backend đang làm dở. Không chạy migration, đổi runtime, tạo PR hoặc push Backend main/nhánh đã merge. SHA commit tài liệu và đối chiếu `git ls-remote` được báo trong kết quả xuất bản.
+
+## 2026-11-24 — Mobile: sửa màn đỏ `_dependents.isEmpty` khi cài đè app
+
+- Nguyên nhân: `_OperationalRefreshState._refresh` gọi `ModalRoute.of(context)` khi element đang bị hủy kích hoạt ("Looking up a deactivated widget's ancestor is unsafe"). Tái hiện bằng test (chuyển widget có khóa giữa hai nơi trong cùng khung hình rồi kích hoạt làm mới): đỏ trên code cũ, xanh sau khi `deactivate/activate` đặt cờ `_active` và `_refresh` bỏ qua khi chưa active. Test mới `operational_refresh_scope_deactivated_test.dart`; toàn bộ test Mobile **810 PASS / 10 SKIP / 0 FAIL**, analyzer 0. Sai sót đã sửa: lúc đầu mình ghi đè nhầm file test cũ `operational_refresh_scope_test.dart`, đã khôi phục từ Git trước khi kết luận. Chưa xem lại trên điện thoại. Không commit/push.
+
+## 2026-11-24 — Mobile: nối menu "Hủy bớt món" và sửa "Gọi thêm món" báo 0 khách
+
+- Menu đơn nối vào màn "Hủy bớt món" (`onCancelItems`). "Gọi thêm món" ở bàn đã có phiên không còn báo 0 khách: `presentation({guestCount})` + `CreateOrderScreen.main(knownGuestCount)`, chi tiết bàn truyền số khách đã đọc từ đơn (chỉ khi > 0). Test `order_menu_wiring_test.dart` (3, đã kiểm đỏ khi bỏ bản sửa); toàn bộ test Mobile **809 PASS / 10 SKIP / 0 FAIL**, analyzer 0. Ghi nhận chưa sửa: màn đỏ `_dependents.isEmpty` một lần khi cài đè app đang chạy (bộ đếm giờ trong `operational_refresh_scope.dart`). Chưa xem lại trên điện thoại (cần đăng nhập). Không commit/push. Chi tiết [T7 mục 3e](CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md).
+
+## 2026-11-24 — T7: triển khai, thử máy thật, hai lỗi thật đã sửa
+
+- Người dùng duyệt kế hoạch và nhờ Claude thao tác điện thoại. Backup `aicos_ordering` + `aicos_kitchen` (`backups\linecancel-20261124-211744`), áp hai migration cộng thêm, đổi ảnh Ordering + Kitchen, bật `OrderLineCancellation__Enabled`, cài lại app. Tạo đơn thử `ORD-20261124-0F09F3` ở **S02** (2 Americano + 1 Bạc xỉu); hủy bớt 1 Americano → COMPLETED: Americano 2→1 (`original_quantity=2`), ticket Bar giảm theo, tổng 96.000→64.000đ, Payments không đổi (8 Bill/4 Payment), không lỗi log.
+- Lần đầu bị từ chối an toàn `order.cancel_lines_stale`: ghi chú dòng khác **thứ tự tùy chọn** giữa Ordering và ticket Bar (lỗi chỉ lộ với dữ liệu thật) → Kitchen so khớp ghi chú không phụ thuộc thứ tự (`NoteKey`). Sau đó màn hình không cho thử lại vì mọi `REJECTED` bị coi vĩnh viễn → `RejectionBlocks`: `lines_stale` không chặn yêu cầu mới. Cả hai có test.
+- Test sau sửa: Backend tích hợp **796 PASS / 69 SKIP / 0 FAIL**; Mobile không đổi (806 PASS / 10 SKIP / 0 FAIL). Ghi nhận chưa sửa: "Gọi thêm món" ở bàn đã có phiên báo 0 khách và bị Backend từ chối; mục "Hủy món · Backend chưa hỗ trợ" chưa nối vào màn mới. Không commit/push. Chi tiết [T7 mục 3d](CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md).
+
+## 2026-11-24 — T7: hủy bớt món trước Bar (Hướng 2), source + test, cờ tắt
+
+- Người dùng chọn Hướng 2, duyệt thiết kế, đồng ý cách sửa món = hủy bớt dòng cũ + gọi lại ở lượt mới giá menu hiện tại. Backend: `CancelLine`/`Lines` tùy chọn trong hợp đồng hủy (mã băm hủy cả đơn không đổi), `OrderItem.OriginalQuantity`, `Order.CancelLines`, `scope/lines_json` ở operation và biên nhận Kitchen, API `GET/POST /orders/{id}/line-cancellation` sau cờ `OrderLineCancellation:Enabled` (mặc định tắt), Kitchen giảm dòng ticket khi commit, hai migration cộng thêm (chưa áp). Mobile: màn "Hủy bớt món". Test: Backend tích hợp 788 PASS / 69 SKIP / 0 FAIL (+14), Mobile 806 PASS / 10 SKIP / 0 FAIL (+18), analyzer 0. Chưa áp migration, chưa build ảnh, chưa bật cờ, chưa thử máy thật. Không commit/push. Chi tiết [T7 mục 3c](CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md).
+
 ## 2026-11-24 — Codex đóng gói phần còn lại D+D2 / E / F+G
 
 - Đọc lại mục “Còn lại” trong `CODEX_COMMIT_PUSH_HANDOFF_20261124.md`; chỉ stage 12 file Mobile D+D2, 8 file tài liệu E và 15 file Backend F+G. Mobile feature: `74524279ea9098f099799b0f0d5f74b753a27970`; Backend feature: `0f52ff856e486c18bc639090dfda8e7cc94b0a0c`. Commit tài liệu E và SHA remote được báo trong kết quả sau push, không tạo thêm commit chỉ để ghi SHA của chính tài liệu.
@@ -23,6 +49,10 @@
 - **T2:** `check-local.ps1` chỉ đọc: Gateway/Identity Ready, USB reverse PASS, Android HTTP 200; logcat process AICOS 0 lỗi Flutter. App game đang ở foreground nên **dừng chạm màn hình**; ca A (chỉ xem) NOT RUN, ca B (ghi) BLOCKED chờ fixture TEST và duyệt. Không mutation, không sửa dữ liệu, không bật Reporting. [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
 - Không đổi database/flag/container, không commit/push/merge, PR #50 giữ mở. Không chạy lại full Flutter/Backend (không đổi Dart; Backend chỉ đổi script test).
 - **T2 tiếp (người dùng chọn stack TEST riêng):** thêm `--device-hold` cho runner Backend (chưa commit), dựng stack disposable với 5 bàn TEST và nối điện thoại bằng `adb reverse` cổng riêng; Docker local thật không đổi. Đăng nhập trên máy thật gặp **lỗi Flutter thật**: `Duplicate keys` ở `login_form_card.dart:68` (AnimatedSwitcher trùng key `'error'` khi lỗi hiện lại < 300 ms) rồi màn đỏ. Sửa bằng `AnimatedSize` + `test/login_error_toggle_test.dart` (FAIL trên code cũ, PASS sau sửa); analyzer **0 issues**, 32 test đăng nhập PASS (không chạy full suite). Đăng nhập lại thành công trên máy thật, log 0 exception. Khóa tài khoản do bàn phím Telex đổi chữ trong mật khẩu: đã mở khóa và đặt mật khẩu TEST ngắn trong DB của stack giả (không đổi dữ liệu thật, không đổi cài đặt điện thoại). Ca A/B của T2 vẫn NOT RUN. Chi tiết [CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md](CLAUDE_T2_DEVICE_ACCEPTANCE_20261124.md).
+
+## 2026-11-24 — Codex đã commit/push; Backend đã merge vào `main`
+
+- Mobile `main` = `caa42bd` (đã push; 2 commit: no-charge close + seating link, và docs). Backend: nhánh `be/e2e-device-hold-20261124` `0f52ff8` → PR #51 và PR #50 merge vào `main` lúc 13:47 UTC (merge commit `514ef53`) theo yêu cầu người dùng. CI của `0f52ff8` (GitHub API, chỉ đọc): **"Compose stack smoke test" success** (bản sửa `smoke-docker.sh` chạy được), build-test, CodeQL, gitleaks, Trivy, NuGet đều success; **"Dependency review (PR)" failure** (do repo chưa bật Dependency graph, đã biết, việc của chủ repo). Trên merge commit `514ef53`, lúc kiểm tra "Compose stack smoke test" và CodeQL (csharp) còn `in_progress`: chưa có kết luận. Worktree Backend còn 4 file payOS WIP chưa commit (đúng ý định giữ riêng). Docker local vẫn chạy ảnh build từ cây làm việc trước commit (các file payOS không nằm trong ảnh).
 
 ## 2026-11-24 — T8-A: triển khai (backup, migration, ảnh, cờ bật) và thử máy thật
 

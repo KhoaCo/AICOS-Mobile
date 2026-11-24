@@ -11,6 +11,7 @@
 - [T10 đóng phiên không thu tiền: thiết kế, code, test, lựa chọn triển khai](CLAUDE_T10_NO_CHARGE_CLOSE_20261124.md)
 - [T12 đóng việc: full suite Mobile, K80, CI/Git, task còn chờ quyết định](CLAUDE_T12_CLOSEOUT_20261124.md)
 - [T8 ghép bàn: hai phương án, A (liên kết chỗ ngồi) đã làm source + test, B còn chờ](CLAUDE_T8_TABLE_MERGE_OPTIONS_20261124.md)
+- [T7 hủy bớt món trước Bar: lựa chọn, thiết kế được duyệt, code + test (cờ tắt)](CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md)
 
 - [CRUD Mobile: giữ lý do khi mất mạng, phân biệt lỗi 503 và kiểm tra chữ lớn](TABLE_CRUD_MOBILE_UX_VALIDATION.md)
 
