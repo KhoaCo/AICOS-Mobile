@@ -28,6 +28,22 @@ class _OperationalRefreshState extends State<OperationalRefreshScope>
   Timer? _timer;
   bool _refreshing = false;
 
+  /// False while the element is deactivated (taken out of the tree, possibly to be re-attached in the same frame).
+  /// `mounted` stays true then, and looking up the route would throw, so a refresh request is simply ignored.
+  bool _active = true;
+
+  @override
+  void deactivate() {
+    _active = false;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +66,7 @@ class _OperationalRefreshState extends State<OperationalRefreshScope>
   Future<void> _refresh() async {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (!mounted ||
+        !_active ||
         _refreshing ||
         (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
         ModalRoute.of(context)?.isCurrent != true ||
