@@ -322,7 +322,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
           TableDetailMenuAction.endSession,
         },
         tableActionNotes: const {
-          TableDetailMenuAction.mergeTable: 'Chưa khả dụng',
+          TableDetailMenuAction.mergeTable: 'Giữ hóa đơn riêng',
           TableDetailMenuAction.splitBill: 'Nhóm nháp',
           TableDetailMenuAction.adjustBill: 'Theo phiên',
         },

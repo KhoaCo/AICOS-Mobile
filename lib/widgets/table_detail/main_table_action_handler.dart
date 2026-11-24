@@ -9,6 +9,8 @@ import '../../repositories/main_split_bill_repository.dart';
 import '../../screens/main_split_bill_screen.dart';
 import '../../screens/main_session_discount_screen.dart';
 import 'main_table_action_notice.dart';
+import 'seating_link_sheet.dart';
+import '../../models/seating_link.dart';
 import 'table_detail_app_bar.dart';
 import 'table_target_sheet.dart';
 import 'table_transfer_pending_dialog.dart';
@@ -98,11 +100,7 @@ class MainTableActionHandler {
       }
       final session = details.sessionId!;
       if (action == TableDetailMenuAction.mergeTable) {
-        if (!context.mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (_) => const MainTableActionNotice(),
-        );
+        await _seating(context, session);
         return;
       }
       if (action == TableDetailMenuAction.adjustBill) {
@@ -291,6 +289,77 @@ class MainTableActionHandler {
     } finally {
       _busy = false;
     }
+  }
+
+  /// "Ghép bàn" means seating together with separate bills. Nothing moves between sessions.
+  /// Backend answers null while the feature is off: the cashier then sees why nothing happened.
+  Future<void> _seating(BuildContext context, String session) async {
+    final link = await source.seatingLink(session);
+    if (!context.mounted) return;
+    if (link == null) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => const MainTableActionNotice(),
+      );
+      return;
+    }
+    final open = await source.sessions(details.diningTable.branchId);
+    if (!context.mounted) return;
+    if (!open.any((s) => s.id == session)) {
+      throw const AuthenticationException(
+        'Phiên bàn đã thay đổi. Tải lại trước khi liên kết bàn.',
+      );
+    }
+    final inGroup = {for (final m in link.members) m.sessionId};
+    final choice = await showModalBottomSheet<SeatingLinkChoice>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SeatingLinkSheet(
+        tableCode: details.diningTable.code,
+        current: link,
+        candidates: [
+          for (final s in open)
+            if (s.id != session && !inGroup.contains(s.id)) s,
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice.unlink) {
+      if (!await _confirm(
+            context,
+            'Gỡ liên kết bàn ${details.diningTable.code}?',
+            'Chỉ bỏ nhãn ngồi cùng nhau. Món, hóa đơn và tiền không thay đổi.',
+          ) ||
+          !context.mounted) {
+        return;
+      }
+      await source.unlinkSeating(session);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đã gỡ liên kết bàn ${details.diningTable.code}.'),
+        ),
+      );
+      return;
+    }
+    final target = open.firstWhere((s) => s.id == choice.targetSessionId);
+    if (!await _confirm(
+          context,
+          'Liên kết ${details.diningTable.code} với ${target.tableCode}?',
+          'Hai bàn ngồi cùng nhau nhưng vẫn thanh toán riêng. Không gộp món hoặc hóa đơn.',
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    final result = await source.linkSeating(session, target.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Đã liên kết: ${result.members.map((m) => m.tableCode).join(' + ')}. Mỗi bàn vẫn thanh toán riêng.',
+        ),
+      ),
+    );
   }
 
   Future<void> _history(

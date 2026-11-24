@@ -5,6 +5,8 @@ import '../models/main_takeaway_summary.dart';
 import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
 import '../models/session_close_eligibility.dart';
+import '../models/seating_link.dart';
+import '../models/session_no_charge_close.dart';
 import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
 import '../services/main_backend_client.dart';
@@ -200,6 +202,113 @@ class MainOperationsRepository {
       if (error.statusCode == 404) return null;
       rethrow;
     }
+  }
+
+  /// Null when Backend has not enabled closing a fully cancelled session without charge.
+  Future<SessionNoChargeClose?> noChargeClose(
+    String sessionId,
+    String branchId,
+  ) async {
+    try {
+      final result = SessionNoChargeClose.fromJson(
+        jsonObject(
+          await _get('/api/v1/orders/qr/sessions/$sessionId/no-charge-close'),
+        ),
+      );
+      if (result.sessionId != sessionId || result.branchId != branchId) {
+        throw const FormatException('Phiên hoặc chi nhánh không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if ({404, 503}.contains(error.statusCode) && error.errorCode == null) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Closes a session that never produced money. No payment is created; Backend rechecks everything.
+  Future<void> closeNoCharge(
+    String sessionId,
+    String branchId,
+    String reason,
+  ) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    final text = reason.trim();
+    if (text.length < 5 || text.length > 250) {
+      throw const AuthenticationException('Nhập lý do từ 5–250 ký tự.');
+    }
+    final verdict = await noChargeClose(sessionId, branchId);
+    if (verdict == null || !verdict.eligible) {
+      throw AuthenticationException(
+        verdict?.blockedMessage ??
+            'Backend chưa bật đóng phiên không thu tiền.',
+      );
+    }
+    await identity.request(
+      'POST',
+      '/api/v1/orders/qr/sessions/$sessionId/no-charge-close',
+      body: {'reason': text},
+    );
+  }
+
+  /// Null when Backend has not enabled seating links (404/503 without an error code).
+  Future<SeatingLink?> seatingLink(String sessionId) async {
+    try {
+      final result = SeatingLink.fromJson(
+        jsonObject(
+          await _get('/api/v1/orders/qr/sessions/$sessionId/seating-link'),
+        ),
+      );
+      if (result.sessionId != sessionId) {
+        throw const FormatException('Phiên không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if ({404, 503}.contains(error.statusCode) && error.errorCode == null) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Seats two tables together. Orders, bills and payments stay with their own session.
+  Future<SeatingLink> linkSeating(String sessionId, String targetSessionId) =>
+      _changeSeating('POST', sessionId, {'targetSessionId': targetSessionId});
+
+  /// Takes one table out of its group. Nothing about orders or money changes.
+  Future<SeatingLink> unlinkSeating(String sessionId) =>
+      _changeSeating('DELETE', sessionId, null);
+
+  Future<SeatingLink> _changeSeating(
+    String method,
+    String sessionId,
+    Map<String, dynamic>? body,
+  ) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    final result = SeatingLink.fromJson(
+      jsonObject(
+        await identity.request(
+          method,
+          '/api/v1/orders/qr/sessions/$sessionId/seating-link',
+          body: body,
+        ),
+      ),
+    );
+    if (result.sessionId != sessionId) {
+      throw const FormatException('Phiên không khớp.');
+    }
+    return result;
   }
 
   Future<List<MainOrder>> orders(

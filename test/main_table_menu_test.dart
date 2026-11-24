@@ -17,7 +17,8 @@ class TableMenuApi extends SessionBillApi {
   @override
   Future<http.Response> handle(http.Request request) async {
     requests.add(request);
-    if (request.url.path.endsWith('/manual-discount')) {
+    if (request.url.path.endsWith('/manual-discount') ||
+        request.url.path.endsWith('/seating-link')) {
       return jsonResponse({}, 503);
     }
     if (request.url.path.endsWith('/split-plan')) {
@@ -66,9 +67,9 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await menu(tester);
-      await tester.tap(find.text('Ghép bàn · Chưa khả dụng'));
+      await tester.tap(find.text('Ghép bàn · Giữ hóa đơn riêng'));
       await tester.pumpAndSettle();
-      expect(find.text('Ghép bàn đang có khách'), findsOneWidget);
+      expect(find.text('Ghép bàn chưa được bật'), findsOneWidget);
       expect(
         api.requests.where(
           (r) => r.method != 'GET' && !r.url.path.endsWith('/login'),

@@ -8,6 +8,7 @@ import '../models/table_model.dart';
 import '../repositories/table_detail_repository.dart';
 import '../repositories/main_session_bill_repository.dart';
 import 'main_session_discount_screen.dart';
+import '../widgets/billing/no_charge_close_card.dart';
 import '../widgets/billing/session_bill_backend_panel.dart';
 import '../widgets/billing/bill_page_header.dart';
 import '../repositories/customer_receipt_repository.dart';
@@ -563,6 +564,16 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                   ),
                 if (_sameSession && !_hasSession)
                   const Text('Bàn chưa có phiên đang hoạt động.'),
+                if (_sameSession &&
+                    _hasSession &&
+                    widget.payments != null &&
+                    widget.canManageBill)
+                  NoChargeCloseCard(
+                    payments: widget.payments!,
+                    onClosed: () {
+                      _refresh();
+                    },
+                  ),
                 if (_refreshFailed || widget.repository.loadError != null) ...[
                   const Text('Chưa tải được hóa đơn mới nhất.'),
                   TextButton(
