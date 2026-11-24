@@ -34,22 +34,25 @@ class MainDiningTable {
   };
 
   /// Rendering only; business rules always use the original status above.
-  TableModel presentation({MainTableSession? session}) => TableModel(
-    id: id,
-    code: code,
-    area: TableArea.groundFloor,
-    areaName: areaName,
-    status: !canOrder
-        ? TableStatus.cleaning
-        : session != null || status == 'Occupied'
-        ? TableStatus.occupied
-        : TableStatus.vacant,
-    seatCount: capacity,
-    description: areaName,
-    activeSessionId: session?.id,
-    startedAt: session?.openedAt,
-    hasActiveGuestSession: session != null,
-  );
+  /// `guestCount` is only the number read back from the session's own orders; it is never guessed from seats.
+  TableModel presentation({MainTableSession? session, int? guestCount}) =>
+      TableModel(
+        id: id,
+        code: code,
+        area: TableArea.groundFloor,
+        areaName: areaName,
+        status: !canOrder
+            ? TableStatus.cleaning
+            : session != null || status == 'Occupied'
+            ? TableStatus.occupied
+            : TableStatus.vacant,
+        seatCount: capacity,
+        description: areaName,
+        activeSessionId: session?.id,
+        startedAt: session?.openedAt,
+        hasActiveGuestSession: session != null,
+        guestCount: guestCount ?? 0,
+      );
 }
 
 class MainTableArea {

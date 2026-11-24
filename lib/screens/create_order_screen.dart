@@ -61,9 +61,10 @@ class CreateOrderScreen extends StatefulWidget {
     MainDiningTable? table,
     String? expectedSessionId,
     ValueChanged<MainOrder>? onOrderCreated,
+    int? knownGuestCount,
   }) => CreateOrderScreen(
     tableCode: table?.code,
-    initialTable: table?.presentation(),
+    initialTable: table?.presentation(guestCount: knownGuestCount),
     mainOperations: repository,
     mainTable: table,
     expectedSessionId: expectedSessionId,

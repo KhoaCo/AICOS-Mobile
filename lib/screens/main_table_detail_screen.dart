@@ -23,6 +23,7 @@ import 'main_order_detail_screen.dart';
 import 'table_detail_screen.dart';
 import 'session_bill_detail_screen.dart';
 import 'main_order_cancellation_screen.dart';
+import 'main_order_line_cancellation_screen.dart';
 import '../models/pending_table_transfer.dart';
 import '../widgets/table_detail/table_transfer_recovery_card.dart';
 
@@ -312,6 +313,27 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                 await _refresh();
               }
             : null,
+        onCancelItems:
+            widget.repository.identity.user?.canOperateCounter == true
+            ? (order) async {
+                final id = _details.orderIds[order.code];
+                final session = _details.sessionId;
+                if (id == null || session == null) return;
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MainOrderLineCancellationScreen(
+                      repository: widget.repository.orderLineCancellation(
+                        id,
+                        session,
+                        widget.table.branchId,
+                      ),
+                    ),
+                  ),
+                );
+                await _refresh();
+              }
+            : null,
         repository: _details,
         availableTableActions: {
           TableDetailMenuAction.moveTable,
@@ -353,6 +375,10 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                 branchId: widget.table.branchId,
                 table: _details.diningTable,
                 expectedSessionId: _details.sessionId,
+                // The open session already told Backend how many guests it has; reuse that, never invent one.
+                knownGuestCount: _details.table.guestCount > 0
+                    ? _details.table.guestCount
+                    : null,
               ),
             ),
           );

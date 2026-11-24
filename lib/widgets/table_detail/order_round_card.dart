@@ -13,6 +13,7 @@ class OrderRoundCard extends StatelessWidget {
     required this.onAction,
     this.readOnly = false,
     this.allowCancellationReview = false,
+    this.allowLineCancellation = false,
     this.expanded = true,
     this.onToggle,
     this.footer,
@@ -24,6 +25,7 @@ class OrderRoundCard extends StatelessWidget {
   final ValueChanged<OrderRoundAction> onAction;
   final bool readOnly;
   final bool allowCancellationReview;
+  final bool allowLineCancellation;
   final bool expanded;
   final VoidCallback? onToggle;
   final Widget? footer;
@@ -156,11 +158,14 @@ class OrderRoundCard extends StatelessWidget {
                   PopupMenuItem(
                     value: OrderRoundAction.cancelItems,
                     enabled:
-                        !readOnly &&
-                        order.itemChangeMode != OrderChangeMode.locked,
+                        allowLineCancellation ||
+                        (!readOnly &&
+                            order.itemChangeMode != OrderChangeMode.locked),
                     child: _MenuLabel(
                       icon: Icons.remove_circle_outline,
-                      label: readOnly
+                      label: allowLineCancellation
+                          ? 'Hủy bớt món (Bar chưa nhận)'
+                          : readOnly
                           ? 'Hủy món · Backend chưa hỗ trợ'
                           : _cancelItemLabel(order.itemChangeMode),
                       destructive: true,

@@ -42,6 +42,7 @@ class TableDetailScreen extends StatefulWidget {
     this.onAddItems,
     this.onViewOrder,
     this.onCancelOrder,
+    this.onCancelItems,
     this.totalsBuilder,
     this.allowAddItems = true,
     this.branchLabel,
@@ -64,6 +65,7 @@ class TableDetailScreen extends StatefulWidget {
   final Future<void> Function()? onAddItems;
   final Future<void> Function(TableOrderRound)? onViewOrder;
   final Future<void> Function(TableOrderRound)? onCancelOrder;
+  final Future<void> Function(TableOrderRound)? onCancelItems;
   final Widget Function(TableModel)? totalsBuilder;
   final bool allowAddItems;
   final String? branchLabel;
@@ -200,6 +202,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
                   table: table,
                   readOnly: !_controller.supportsMutations,
                   allowCancellationReview: widget.onCancelOrder != null,
+                  allowLineCancellation: widget.onCancelItems != null,
                   roundFooterBuilder: widget.roundFooterBuilder,
                   onAction: (index, order, action) => _handleOrderAction(
                     index: index,
@@ -632,6 +635,12 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
             ? 'Đã hủy trực tiếp ${order.code}.'
             : 'Đã gửi yêu cầu hủy ${order.code}. Chưa tự hủy order.',
       );
+      return;
+    }
+    if (action == OrderRoundAction.cancelItems &&
+        widget.onCancelItems != null) {
+      await widget.onCancelItems!(order);
+      await _loadDetails();
       return;
     }
     final isEdit = action == OrderRoundAction.editItems;
