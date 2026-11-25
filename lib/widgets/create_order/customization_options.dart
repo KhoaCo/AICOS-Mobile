@@ -43,23 +43,34 @@ class CustomizationSizeSelector extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Chọn Kích Cỡ (Size)',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+      LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Chọn Kích Cỡ (Size)',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-          Text(
-            isRequired ? '*Bắt buộc chọn 1' : 'Tùy chọn tối đa 1',
-            style: const TextStyle(color: AppColors.secondary, fontSize: 9),
-          ),
-        ],
+            // Same row as before while it fits; at large text the hint is capped and wraps instead of overflowing.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.hasBoundedWidth
+                    ? constraints.maxWidth * 0.6
+                    : double.infinity,
+              ),
+              child: Text(
+                isRequired ? '*Bắt buộc chọn 1' : 'Tùy chọn tối đa 1',
+                textAlign: TextAlign.end,
+                style: const TextStyle(color: AppColors.secondary, fontSize: 9),
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 8),
       LayoutBuilder(

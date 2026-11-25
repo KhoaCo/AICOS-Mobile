@@ -4,6 +4,9 @@ import '../../models/customer/customer_models.dart';
 import '../../theme/app_theme.dart';
 import 'customer_state_views.dart';
 
+/// Shown whenever the Backend has no value; contact details are never invented.
+const notUpdated = 'Chưa cập nhật';
+
 /// Information-only sheets. They show real fixture data and never pretend a message was sent to anyone.
 Future<void> showBranchInfoSheet(
   BuildContext context,
@@ -15,9 +18,9 @@ Future<void> showBranchInfoSheet(
     title: branch.name,
     icon: Icons.storefront_outlined,
     lines: [
-      ('Địa chỉ', branch.address),
-      ('Giờ mở cửa', branch.hours),
-      ('Điện thoại', branch.phone),
+      ('Địa chỉ', branch.address ?? notUpdated),
+      ('Giờ mở cửa', branch.hours ?? notUpdated),
+      ('Điện thoại', branch.phone ?? notUpdated),
       if (session != null)
         (
           'Bàn của bạn',
@@ -39,9 +42,9 @@ Future<void> showSupportSheet(
         'Đây là trang thông tin. Ứng dụng không gửi tin nhắn hay gọi điện thay bạn. '
         'Nếu cần gấp, hãy gọi hotline hoặc vẫy nhân viên tại quán.',
     lines: [
-      ('Hotline', '1900 8888'),
+      ('Hotline chi nhánh', branch?.phone ?? notUpdated),
       if (branch != null) ('Chi nhánh đang chọn', branch.name),
-      if (branch != null) ('Giờ hỗ trợ', branch.hours),
+      if (branch != null) ('Giờ mở cửa', branch.hours ?? notUpdated),
       ('Tại bàn', 'Vẫy nhân viên hoặc đến quầy thu ngân.'),
     ],
   ),

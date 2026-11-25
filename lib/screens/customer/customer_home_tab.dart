@@ -33,6 +33,7 @@ class CustomerHomeTab extends StatelessWidget {
       ]),
       builder: (context, _) {
         final ctx = hub.context;
+        final caps = hub.repository.capabilities;
         if (ctx.status == LoadStatus.error && ctx.branch == null) {
           return CustomerErrorView(
             message: ctx.error ?? 'Không tải được dữ liệu.',
@@ -50,7 +51,9 @@ class CustomerHomeTab extends StatelessWidget {
               const SizedBox(height: 14),
               _Hero(onExplore: () => scope.goToTab(CustomerTab.menu)),
               const SizedBox(height: 14),
-              if (ctx.session == null)
+              if (!caps.scan)
+                const _OrderingUnavailableCard()
+              else if (ctx.session == null)
                 _ScanCard(onTap: () => scope.goToTab(CustomerTab.scan))
               else
                 CustomerTableBanner(
@@ -61,14 +64,16 @@ class CustomerHomeTab extends StatelessWidget {
               const _Title('Tiện ích'),
               const SizedBox(height: 10),
               _Utilities(hub: hub, scope: scope),
-              const SizedBox(height: 18),
-              _Title(
-                'Món nổi bật',
-                action: 'Xem tất cả',
-                onAction: () => scope.goToTab(CustomerTab.menu),
-              ),
-              const SizedBox(height: 10),
-              _Featured(hub: hub),
+              if (caps.featured) ...[
+                const SizedBox(height: 18),
+                _Title(
+                  'Món nổi bật',
+                  action: 'Xem tất cả',
+                  onAction: () => scope.goToTab(CustomerTab.menu),
+                ),
+                const SizedBox(height: 10),
+                _Featured(hub: hub),
+              ],
             ],
           ),
         );
@@ -144,30 +149,32 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          key: const ValueKey('home-bell'),
-          tooltip: unread == 0 ? 'Thông báo' : 'Thông báo, $unread chưa đọc',
-          onPressed: () => scope.goToTab(CustomerTab.notifications),
-          icon: Badge(
-            isLabelVisible: unread > 0,
-            smallSize: 9,
-            child: const Icon(Icons.notifications_outlined, size: 26),
+        if (hub.repository.capabilities.notifications)
+          IconButton(
+            key: const ValueKey('home-bell'),
+            tooltip: unread == 0 ? 'Thông báo' : 'Thông báo, $unread chưa đọc',
+            onPressed: () => scope.goToTab(CustomerTab.notifications),
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              smallSize: 9,
+              child: const Icon(Icons.notifications_outlined, size: 26),
+            ),
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           ),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-        ),
-        IconButton(
-          key: const ValueKey('home-cart'),
-          tooltip: cart == 0 ? 'Giỏ hàng' : 'Giỏ hàng, $cart món',
-          onPressed: () => cart == 0
-              ? scope.goToTab(CustomerTab.menu)
-              : showCartSheet(context, hub),
-          icon: Badge(
-            isLabelVisible: cart > 0,
-            label: Text('$cart'),
-            child: const Icon(Icons.shopping_bag_outlined, size: 26),
+        if (hub.repository.capabilities.cart)
+          IconButton(
+            key: const ValueKey('home-cart'),
+            tooltip: cart == 0 ? 'Giỏ hàng' : 'Giỏ hàng, $cart món',
+            onPressed: () => cart == 0
+                ? scope.goToTab(CustomerTab.menu)
+                : showCartSheet(context, hub),
+            icon: Badge(
+              isLabelVisible: cart > 0,
+              label: Text('$cart'),
+              child: const Icon(Icons.shopping_bag_outlined, size: 26),
+            ),
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           ),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-        ),
       ],
     );
   }
@@ -318,13 +325,19 @@ class _Utilities extends StatelessWidget {
         'util-map',
         'Bản đồ quán',
         Icons.map_outlined,
-        () => openIndoorMap(context, hub),
+        () => hub.repository.capabilities.map
+            ? openIndoorMap(context, hub)
+            : showFeatureUnavailable(context, 'Bản đồ quán'),
       ),
       (
         'util-promo',
         'Ưu đãi',
         Icons.local_offer_outlined,
         () {
+          if (!hub.repository.capabilities.notifications) {
+            showFeatureUnavailable(context, 'Ưu đãi');
+            return;
+          }
           hub.notifications.setFilter(NotificationFilter.promo);
           scope.goToTab(CustomerTab.notifications);
         },
@@ -426,4 +439,33 @@ class _Featured extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Real-Backend R1: ordering by QR is not wired, so Home says so instead of inviting a scan that cannot work.
+class _OrderingUnavailableCard extends StatelessWidget {
+  const _OrderingUnavailableCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('home-ordering-unavailable'),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline, color: AppColors.primary),
+        SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Đặt món bằng QR chưa khả dụng ở bản này. Bạn vẫn xem được thực đơn và thông tin chi nhánh; '
+            'khi muốn gọi món, vui lòng báo nhân viên tại quán.',
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
 }

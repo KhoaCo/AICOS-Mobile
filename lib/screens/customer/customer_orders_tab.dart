@@ -30,6 +30,21 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    if (!hub.repository.capabilities.orders) {
+      return Column(
+        children: [
+          CustomerTabHeader(title: 'Đơn hàng'),
+          Expanded(
+            child: CustomerEmptyView(
+              icon: Icons.receipt_long_outlined,
+              title: 'Đơn hàng chưa khả dụng',
+              message:
+                  'Theo dõi đơn hàng chưa khả dụng ở bản này vì chưa đặt món được bằng ứng dụng.',
+            ),
+          ),
+        ],
+      );
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([hub.orders, hub.context, hub.account]),
       builder: (context, _) {

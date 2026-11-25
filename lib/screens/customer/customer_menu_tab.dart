@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../controllers/customer/customer_catalog_controller.dart';
 import '../../controllers/customer/customer_context_controller.dart';
 import '../../controllers/customer/customer_hub.dart';
-import '../../models/order_creation_models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/customer/customer_cart_panel.dart';
 import 'customer_order_success_screen.dart';
@@ -91,7 +91,9 @@ class _Catalog extends StatelessWidget {
         CustomerTabHeader(
           title: 'Menu',
           showDemo: hub.isDemo,
-          subtitle: session == null
+          subtitle: !hub.repository.capabilities.scan
+              ? 'Thực đơn của ${hub.context.branch?.name ?? 'chi nhánh'}'
+              : session == null
               ? 'Chưa quét QR · xem và chọn món, quét để đặt'
               : 'Bàn ${session.tableCode} · ${session.floorLabel}',
         ),
@@ -131,14 +133,20 @@ class _Catalog extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              for (final category in ProductCategory.values)
+              for (final category in [
+                const CatalogCategory(
+                  CustomerCatalogController.allKey,
+                  'Tất cả',
+                ),
+                ...catalog.categories,
+              ])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    key: ValueKey('category-${category.name}'),
+                    key: ValueKey('category-${category.key}'),
                     label: Text(category.label),
-                    selected: catalog.category == category,
-                    onSelected: (_) => catalog.setCategory(category),
+                    selected: catalog.selectedCategory == category.key,
+                    onSelected: (_) => catalog.selectCategory(category.key),
                   ),
                 ),
             ],
@@ -152,6 +160,19 @@ class _Catalog extends StatelessWidget {
 
   Widget _body(BuildContext context) {
     final catalog = hub.catalog;
+    final ctx = hub.context;
+    if (!hub.isDemo && ctx.branch == null) {
+      // The real menu needs a branch first: show why there is none instead of a spinner that never ends.
+      return SizedBox(
+        height: 320,
+        child: ctx.status == LoadStatus.error
+            ? CustomerErrorView(
+                message: ctx.error ?? 'Không tải được danh sách chi nhánh.',
+                onRetry: hub.reload,
+              )
+            : const CustomerLoadingView(label: 'Đang tải chi nhánh…'),
+      );
+    }
     if (catalog.status == LoadStatus.error) {
       return SizedBox(
         height: 320,
@@ -179,7 +200,7 @@ class _Catalog extends StatelessWidget {
           onAction: () {
             search.clear();
             catalog.setQuery('');
-            catalog.setCategory(ProductCategory.all);
+            catalog.selectCategory(CustomerCatalogController.allKey);
           },
         ),
       );

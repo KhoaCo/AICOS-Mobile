@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:http/http.dart' as http;
+
 import '../../config/main_backend_config.dart';
+import '../../services/main_backend_client.dart';
 import '../../repositories/customer/customer_repository.dart';
 import '../../repositories/customer/demo_customer_repository.dart';
+import '../../repositories/customer/main_customer_repository.dart';
 import 'customer_account_controller.dart';
 import 'customer_catalog_controller.dart';
 import 'customer_context_controller.dart';
@@ -13,7 +17,7 @@ import 'customer_order_controller.dart';
 class CustomerHub {
   CustomerHub({required this.repository, String Function()? newKey}) {
     context = CustomerContextController(repository);
-    catalog = CustomerCatalogController(repository);
+    catalog = CustomerCatalogController(repository, context);
     orders = CustomerOrderController(repository, context, newKey: newKey);
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
@@ -25,15 +29,32 @@ class CustomerHub {
   }
 
   /// Demo hub for the running app in Demo Mode; Main-API mode gets the honest "unavailable" repository.
-  factory CustomerHub.forApp() => CustomerHub(
-    repository: MainBackendConfig.enabled
-        ? const UnavailableCustomerRepository()
-        : DemoCustomerRepository(
-            scenario: DemoCustomerScenario(
-              latency: const Duration(milliseconds: 250),
-            ),
+  factory CustomerHub.forApp() {
+    if (!MainBackendConfig.enabled) {
+      return CustomerHub(
+        repository: DemoCustomerRepository(
+          scenario: DemoCustomerScenario(
+            latency: const Duration(milliseconds: 250),
           ),
-  );
+        ),
+      );
+    }
+    try {
+      // Real Backend, R1: public browse only. Its own transport; never the Staff credentials.
+      return CustomerHub(
+        repository: MainCustomerRepository(
+          MainBackendClient(
+            baseUrl: MainBackendConfig.endpoint,
+            client: http.Client(),
+          ),
+          tenantCode: MainBackendConfig.tenantCode,
+        ),
+      );
+    } on FormatException {
+      // A bad gateway URL must not silently fall back to Demo data.
+      return CustomerHub(repository: const UnavailableCustomerRepository());
+    }
+  }
 
   static CustomerHub? _shared;
 
@@ -63,7 +84,13 @@ class CustomerHub {
   }
 
   Future<void> reload() async {
-    await Future.wait([context.load(), catalog.load(), notifications.load()]);
+    final caps = repository.capabilities;
+    await context.load();
+    await Future.wait([
+      // The real menu loads itself once the first branch is known (context listener); Demo loads directly.
+      if (caps.browse) catalog.load(),
+      if (caps.notifications) notifications.load(),
+    ]);
   }
 
   void dispose() {

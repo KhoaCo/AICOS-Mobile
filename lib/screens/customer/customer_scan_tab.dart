@@ -130,6 +130,21 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    if (!hub.repository.capabilities.scan) {
+      return Column(
+        children: [
+          CustomerTabHeader(title: 'Quét QR bàn'),
+          Expanded(
+            child: CustomerEmptyView(
+              icon: Icons.qr_code_scanner,
+              title: 'Quét QR chưa khả dụng',
+              message:
+                  'Đặt món bằng QR chưa khả dụng ở bản này. Bạn vẫn xem được thực đơn; khi muốn gọi món, vui lòng báo nhân viên tại quán.',
+            ),
+          ),
+        ],
+      );
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([hub.context, hub.orders]),
       builder: (context, _) {

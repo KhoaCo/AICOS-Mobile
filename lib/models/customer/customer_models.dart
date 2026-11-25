@@ -38,11 +38,14 @@ class CustomerBranch {
   const CustomerBranch({
     required this.id,
     required this.name,
-    required this.address,
-    required this.hours,
-    required this.phone,
+    this.address,
+    this.hours,
+    this.phone,
   });
-  final String id, name, address, hours, phone;
+  final String id, name;
+
+  /// Null when the Backend has no value: the UI says "Chưa cập nhật" and never invents an address/hours/hotline.
+  final String? address, hours, phone;
 }
 
 enum TableSessionStatus { open, paid, closed }

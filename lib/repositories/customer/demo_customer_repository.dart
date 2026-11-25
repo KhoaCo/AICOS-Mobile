@@ -58,6 +58,8 @@ class DemoCustomerRepository implements CustomerRepository {
   @override
   bool get isDemo => true;
   @override
+  CustomerCapabilities get capabilities => const CustomerCapabilities.all();
+  @override
   Stream<CustomerEvent> get events => _events.stream;
 
   void dispose() => _events.close();
@@ -91,7 +93,7 @@ class DemoCustomerRepository implements CustomerRepository {
   }
 
   @override
-  Future<ProductCatalogData> catalog() async {
+  Future<ProductCatalogData> catalog({String? branchId}) async {
     await _gate();
     return ProductCatalogData(
       toppings: _catalog.toppings,

@@ -67,7 +67,15 @@ class CustomerProfileTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (identity == null)
-                      _GuestCard(onLogin: () => showCustomerLogin(context, hub))
+                      _GuestCard(
+                        ordering: hub.repository.capabilities.scan,
+                        onLogin: () => hub.repository.capabilities.login
+                            ? showCustomerLogin(context, hub)
+                            : showFeatureUnavailable(
+                                context,
+                                'Đăng nhập khách hàng',
+                              ),
+                      )
                     else ...[
                       _ProfileCard(
                         identity: identity,
@@ -156,8 +164,11 @@ class CustomerProfileTab extends StatelessWidget {
 }
 
 class _GuestCard extends StatelessWidget {
-  const _GuestCard({required this.onLogin});
+  const _GuestCard({required this.onLogin, required this.ordering});
   final VoidCallback onLogin;
+
+  /// False on the real Backend R1: only browsing is available, so the copy must not promise ordering or sign-in.
+  final bool ordering;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -193,9 +204,11 @@ class _GuestCard extends StatelessWidget {
           style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Khách vẫn xem menu, quét QR và gọi món bình thường. Đăng nhập để xem ưu đãi cá nhân, '
-          'lịch sử mua hàng và quà sinh nhật. Đăng nhập không làm mất giỏ hàng hay bàn hiện tại.',
+        Text(
+          ordering
+              ? 'Khách vẫn xem menu, quét QR và gọi món bình thường. Đăng nhập để xem ưu đãi cá nhân, '
+                    'lịch sử mua hàng và quà sinh nhật. Đăng nhập không làm mất giỏ hàng hay bàn hiện tại.'
+              : 'Hiện bạn xem được thực đơn và thông tin chi nhánh. Đặt món bằng QR và đăng nhập khách hàng chưa khả dụng ở bản này.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.onSurfaceVariant,

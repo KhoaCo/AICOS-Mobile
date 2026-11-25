@@ -29,16 +29,57 @@ class NotificationEvent extends CustomerEvent {
   final CustomerNotification notification;
 }
 
+/// What a repository can really do. The UI shows "chưa khả dụng" for the sections that are off instead of faking them.
+class CustomerCapabilities {
+  const CustomerCapabilities({
+    this.browse = false,
+    this.featured = false,
+    this.scan = false,
+    this.cart = false,
+    this.orders = false,
+    this.notifications = false,
+    this.login = false,
+    this.map = false,
+  });
+
+  /// Everything on: Demo Mode.
+  const CustomerCapabilities.all()
+    : browse = true,
+      featured = true,
+      scan = true,
+      cart = true,
+      orders = true,
+      notifications = true,
+      login = true,
+      map = true;
+
+  /// Public branches + menu only (R1 against the real Backend).
+  const CustomerCapabilities.browseOnly()
+    : browse = true,
+      featured = false,
+      scan = false,
+      cart = false,
+      orders = false,
+      notifications = false,
+      login = false,
+      map = false;
+
+  final bool browse, featured, scan, cart, orders, notifications, login, map;
+}
+
 /// Client contract for the Guest/Customer app. The Demo implementation is local fixtures only; the Main API
 /// adapter is attached only after the Backend contract is verified (see docs/GUEST_CUSTOMER_BACKEND_MAPPING.md).
 abstract interface class CustomerRepository {
   bool get isDemo;
+  CustomerCapabilities get capabilities;
 
   Stream<CustomerEvent> get events;
 
   Future<List<CustomerBranch>> branches();
   Future<List<PromoBanner>> banners();
-  Future<ProductCatalogData> catalog();
+
+  /// Menu of [branchId]. Demo ignores it (one fixture menu); the real Backend needs it.
+  Future<ProductCatalogData> catalog({String? branchId});
   Future<IndoorLayout?> indoorLayout(String branchId);
 
   Future<QrScanResult> resolveQr(String code);
@@ -78,13 +119,16 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   bool get isDemo => false;
   @override
+  CustomerCapabilities get capabilities => const CustomerCapabilities();
+  @override
   Stream<CustomerEvent> get events => const Stream.empty();
   @override
   Future<List<CustomerBranch>> branches() async => _unavailable();
   @override
   Future<List<PromoBanner>> banners() async => _unavailable();
   @override
-  Future<ProductCatalogData> catalog() async => _unavailable();
+  Future<ProductCatalogData> catalog({String? branchId}) async =>
+      _unavailable();
   @override
   Future<IndoorLayout?> indoorLayout(String branchId) async => _unavailable();
   @override

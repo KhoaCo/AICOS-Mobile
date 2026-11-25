@@ -18,6 +18,7 @@ Future<void> openProductSheet(
   bool restoringDraft = false,
 }) async {
   final scope = CustomerScope.of(context);
+  final canOrder = hub.repository.capabilities.cart;
   await showCustomerSheet<void>(
     context,
     builder: (sheetContext) => ProductCustomizationSheet(
@@ -27,6 +28,11 @@ Future<void> openProductSheet(
       restoringDraft: restoringDraft,
       onSave: (item) {
         Navigator.pop(sheetContext);
+        if (!canOrder) {
+          // Real-Backend R1 is browse-only: nothing is remembered, no QR prompt, no cart.
+          showFeatureUnavailable(context, 'Đặt món bằng QR');
+          return;
+        }
         if (initial != null && !restoringDraft) {
           final ok = hub.orders.updateItem(initial.id, item);
           showCustomerMessage(

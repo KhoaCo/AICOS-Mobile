@@ -175,3 +175,23 @@ void showCustomerMessage(
       ),
     );
 }
+
+/// Honest "not available yet" notice for a capability the current data source does not provide.
+Future<void> showFeatureUnavailable(BuildContext context, String feature) =>
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.cloud_off_outlined, color: AppColors.primary),
+        title: const Text('Chưa khả dụng'),
+        content: Text(
+          '$feature chưa khả dụng ở bản kết nối Backend thật. '
+          'Bạn vẫn xem được thực đơn và thông tin chi nhánh.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Đã hiểu'),
+          ),
+        ],
+      ),
+    );

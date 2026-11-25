@@ -53,6 +53,20 @@ class CustomerNotificationsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    if (!hub.repository.capabilities.notifications) {
+      return Column(
+        children: [
+          CustomerTabHeader(title: 'Thông báo'),
+          Expanded(
+            child: CustomerEmptyView(
+              icon: Icons.notifications_off_outlined,
+              title: 'Thông báo chưa khả dụng',
+              message: 'Thông báo cho khách chưa khả dụng ở bản này.',
+            ),
+          ),
+        ],
+      );
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([hub.notifications, hub.context]),
       builder: (context, _) {
