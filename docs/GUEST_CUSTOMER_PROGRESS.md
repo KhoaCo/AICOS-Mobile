@@ -60,5 +60,11 @@ Xem `docs/IMPLEMENTATION_LOG.md` (mục G4). Phần Manager layout/API là BLOCK
 | Task | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | R0 — Baseline/readiness | DONE (chỉ đọc) | [GUEST_CUSTOMER_R0_BASELINE_AND_R1_SCOPE.md](GUEST_CUSTOMER_R0_BASELINE_AND_R1_SCOPE.md): analyzer 0, 1056 PASS / 10 SKIP, Main-isolation 3 PASS; BE main `514ef53`; runtime NOT RUN (Docker tắt) |
-| R1 — Branch/menu thật (browse-only) | DONE (client, chưa E2E) | Gate A đã duyệt; `MainCustomerRepository`, capability, danh mục động, ảnh data URL; test contract + responsive; Gateway thật NOT RUN |
-| R2–R9 | Chưa bắt đầu | Phụ thuộc P0-A/B/C/D và các Gate B–F |
+| R1 — Branch/menu thật (browse-only) | DONE (client, chưa E2E) | Gate A đã duyệt; `MainCustomerRepository`, capability, danh mục động, ảnh data URL; test contract + responsive; đã kiểm payload + UI trên Gateway thật và điện thoại (chỉ đọc), ảnh `screenshots/guest-customer/r1-real/` |
+| Gate B | ĐÃ DUYỆT (25/11/2026) | B1-a: đơn Dine-in của khách vào Bar ngay, thu ngân thu theo Bill phiên (không giả `CashierId`); B2-a: giỏ chung theo bàn; B3-a: bàn đang có phiên nhân viên thì khách không đặt được, app báo gọi nhân viên theo mã lỗi rõ ràng. Chi tiết `GUEST_CUSTOMER_GATE_B_C_DECISION_PROPOSAL.md` |
+| Gate E | ĐÃ CHẠY (stack cô lập PostgreSQL + Redis thật, 5 dịch vụ trên máy) | 10/10 PASS ở cả hai chế độ công tắc: replay, 8 request song song, crash recovery trên Redis thật, cartVersion, by-key, upsert, Bar thấy đơn khách khi bật. Chưa có Gateway/Payments trong stack. Chi tiết `IMPLEMENTATION_LOG.md` |
+| Gate C | CODE + TEST XONG (InMemory 53 PASS; PostgreSQL/Redis thật 10/10; chưa commit) | Worktree BE `be/guest-qr-gate-c-20261125` từ `origin/main`: C0, C3, C4, C5, C6 (không đổi schema) và C1 (cột `Order.GuestBillLater` + migration chưa áp dụng, công tắc `QrOrdering:GuestBillLater` mặc định tắt). C2/B3 không áp dụng trên main; C7 đã có guard (cần bật cờ); C8 mapping lỗi ở Mobile. Chi tiết `IMPLEMENTATION_LOG.md` |
+| Gate D | ĐÃ DUYỆT + CHẠY (26/11/2026) | `mobile_scanner`, quyền camera, token phiên trong bộ nhớ, phân tích QR an toàn; camera quét thật trên OPPO |
+| R2 — Quét QR + phiên bàn | XONG phía client (stack cô lập, điện thoại thật) | Quét xong vào thẳng Menu, ghi rõ bàn/khu/chi nhánh; chưa chạy trên Backend triển khai thật |
+| R3 — Giỏ chung + đặt món idempotent | XONG phía client (stack cô lập) | Giỏ của bàn trên server, `cartVersion`, `Idempotency-Key`, khôi phục theo key; Payments/thu ngân chưa kiểm |
+| R4–R9 | Chưa bắt đầu | R4 theo dõi đơn thời gian thực (SignalR), thông báo, đăng nhập khách, bản đồ, nghiệm thu đầy đủ |
