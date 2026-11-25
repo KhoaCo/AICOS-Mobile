@@ -54,3 +54,11 @@ Xem `docs/IMPLEMENTATION_LOG.md`.
 ## 5. G4 — Indoor Map
 
 Xem `docs/IMPLEMENTATION_LOG.md` (mục G4). Phần Manager layout/API là BLOCKED chờ contract.
+
+## 6. Đồng bộ Backend (kế hoạch R0–R9)
+
+| Task | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| R0 — Baseline/readiness | DONE (chỉ đọc) | [GUEST_CUSTOMER_R0_BASELINE_AND_R1_SCOPE.md](GUEST_CUSTOMER_R0_BASELINE_AND_R1_SCOPE.md): analyzer 0, 1056 PASS / 10 SKIP, Main-isolation 3 PASS; BE main `514ef53`; runtime NOT RUN (Docker tắt) |
+| R1 — Branch/menu thật (browse-only) | DONE (client, chưa E2E) | Gate A đã duyệt; `MainCustomerRepository`, capability, danh mục động, ảnh data URL; test contract + responsive; Gateway thật NOT RUN |
+| R2–R9 | Chưa bắt đầu | Phụ thuộc P0-A/B/C/D và các Gate B–F |

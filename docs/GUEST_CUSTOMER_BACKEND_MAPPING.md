@@ -2,6 +2,20 @@
 
 Ngày: 25/11/2026. Phạm vi: đối chiếu **đọc source** giữa app Demo (G0–G8) và Backend `AICOS-BE`. **Không** gọi API, không chạm database/Docker, không sửa BE/schema, không bật runtime. Mọi kết luận dưới đây là *đọc code*, chưa kiểm chứng lúc chạy.
 
+## R1 đã nối (client) — 25/11/2026
+
+Main Guest đã đọc **chi nhánh công khai** và **menu công khai** qua `MainCustomerRepository` (browse-only); phần còn lại vẫn chưa nối. Xem `IMPLEMENTATION_LOG.md` và `GUEST_CUSTOMER_R0_BASELINE_AND_R1_SCOPE.md`. Phát hiện cho mapping: `imageUrl` có thể là data URL tới 400.000 ký tự; menu công khai không có món hết hàng; danh mục là động.
+
+## Cập nhật đối chiếu main 25/11/2026 — ưu tiên hơn bảng audit cũ bên dưới
+
+- Kế hoạch nối API và đồng bộ: [CLAUDE_GUEST_CUSTOMER_BACKEND_SYNC_PLAN.md](CLAUDE_GUEST_CUSTOMER_BACKEND_SYNC_PLAN.md). Đây là kế hoạch, chưa có Main Customer adapter hoặc E2E thật.
+- BE GitHub `main` được xác minh bằng `git ls-remote`: `514ef53212191b67faf1e08094f57ac6117ae5af`; worktree có HEAD này là `aicos-payment-main-integration-20261119`, còn WIP. Sáu file QR/cart/hub/order/public branch/menu đã đối chiếu khớp committed main; không coi BE gốc `98c2783` là phiên bản triển khai hiện tại.
+- Chi nhánh Guest đã có `GET /api/v1/identity/branches/active?tenantCode=...`, anonymous; DTO có địa chỉ, phone, giờ mở/đóng. Lịch sử Customer **đã có** `GET /api/v1/orders/mine`, role Customer, lọc tenant + user. Hai mục này không còn là GAP như audit giới hạn ban đầu.
+- P0 mới cần duyệt: QR checkout tạo Order không CashierId → `PayFirst` theo model; khác UI khách hiện không có thanh toán trên app. Không nối thẳng checkout trước khi chốt admission/thu tại quầy theo Bill phiên; không giả CashierId.
+- Shared Redis cart và checkout chưa có durable operation key/receipt vẫn là blocker. Atomic take không thay thế idempotency/recovery qua crash hoặc nhiều máy.
+- `GuestSessionTokens` hiện chưa có expiry claim trong token format; TTL cart không phải TTL token. Bill QR là projection từ Orders, phải đối soát ledger/checkout lock. Idle expiry trong source main chọn phiên không có Order; ghi chú cũ “everything paid” chưa phải bằng chứng auto-close mọi phiên.
+- UI mới **không có cả nút yêu cầu/hủy thanh toán**; chỉ nhắc báo nhân viên tại quán. Không tích hợp `bill-request`, `payment-access` hoặc tạo Cash/QR từ Guest trong đợt này. Những mục thanh toán trong bảng dưới là lịch sử audit, không phải yêu cầu bật lại UI.
+
 ## 1. Nguồn đã đọc và độ tin cậy
 
 - `D:\ki9\sep490\Sep490\AICOS-BE` đang ở nhánh `be/cashier-dashboard-migration-review` (commit `98c2783`). Plan nhắc thêm worktree tạm `aicos-payment-main-integration-20261119`; **chưa xác định** nhánh/worktree nào là bản có thẩm quyền cho Guest/Customer. Phải chốt trước khi tích hợp (kế hoạch mục 2).
