@@ -291,9 +291,9 @@ void main() {
     });
   });
 
-  group('everything else stays unwired in R1', () {
+  group('what is never wired, and what stays off until the server confirms', () {
     test(
-      'capabilities are browse-only and every other method fails without any request',
+      'capabilities start browse-only and payment, notifications, login and the map fail without any request',
       () async {
         final log = RequestLog();
         final repo = _repo(publicApi(log));
@@ -309,27 +309,13 @@ void main() {
             caps.notifications,
             caps.login,
             caps.map,
+            caps.sharedCart,
           ],
-          [true, false, false, false, false, false, false, false],
-        );
-        final session = const TableSession(
-          id: 's',
-          branchId: 'b',
-          tableCode: 'T1',
-          floorId: 'f',
-          floorLabel: 'F',
-          zoneLabel: 'Z',
+          [true, false, false, false, false, false, false, false, false],
+          reason:
+              'ordering is off until refreshCapabilities says the server can do it',
         );
         final calls = <Future<Object?> Function()>[
-          () => repo.resolveQr('AICOS-QR'),
-          () => repo.refreshSession('s'),
-          () => repo.submitOrder(
-            session: session,
-            operationKey: 'k',
-            lines: const [],
-          ),
-          () => repo.findOrderByKey('s', 'k'),
-          () => repo.bill('s'),
           () => repo.requestPayment(
             sessionId: 's',
             method: PaymentMethod.cash,
@@ -356,11 +342,15 @@ void main() {
           );
         }
         expect(await repo.banners(), isEmpty);
+        // A scan of something that is not a table QR code, and every table call before a scan, never reach the network.
+        final scan = await repo.resolveQr('AICOS-QR');
+        expect((scan as QrScanFailed).failure, QrFailure.invalidFormat);
+        await expectLater(repo.bill('s'), throwsA(isA<CustomerApiException>()));
         expect(
           log.requests,
           isEmpty,
           reason:
-              'no QR/cart/checkout/payment/bill/notification endpoint is ever called',
+              'no payment/notification endpoint is ever called, and nothing is sent before a valid scan',
         );
       },
     );

@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Dùng camera để quét mã QR trên bàn và gọi món.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Aicos Mobile</string>
 	<key>CFBundleExecutable</key>

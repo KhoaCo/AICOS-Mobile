@@ -69,6 +69,12 @@ class TableSession {
   bool get acceptsOrders =>
       status == TableSessionStatus.open && !checkoutLocked;
 
+  /// "Tầng trệt · Khu A": only the parts the server really gave (the real Backend gives the area name only, Demo gives floor and zone).
+  String get placeLabel => [
+    floorLabel,
+    zoneLabel,
+  ].where((part) => part.trim().isNotEmpty).join(' · ');
+
   TableSession copyWith({TableSessionStatus? status, bool? checkoutLocked}) =>
       TableSession(
         id: id,
@@ -88,6 +94,9 @@ enum QrFailure {
   sessionClosed,
   checkoutLocked,
   alreadyPaid,
+
+  /// The Backend knows the table but it cannot take orders right now (`qr.ordering_closed`).
+  orderingClosed,
 }
 
 sealed class QrScanResult {
@@ -114,7 +123,51 @@ class QrScanFailed extends QrScanResult {
       'Bàn đang trong bước thanh toán nên chưa nhận thêm món.',
     QrFailure.alreadyPaid =>
       'Bàn này đã thanh toán nên chưa thể gọi thêm món. Hãy nhờ nhân viên mở lại bàn.',
+    QrFailure.orderingClosed =>
+      'Bàn này tạm thời chưa nhận món qua QR. Vui lòng báo nhân viên.',
   };
+}
+
+/// One line of the cart of a table. In the real Backend the cart belongs to the table, not to a phone: everybody sitting there sees and edits
+/// the same lines. [lineId] is chosen by the server (same product, note and options = same line).
+class SharedCartLine {
+  const SharedCartLine({
+    required this.lineId,
+    required this.productId,
+    required this.productName,
+    required this.quantity,
+    required this.unitPrice,
+    required this.totalPrice,
+    this.note = '',
+    this.optionIds = const [],
+    this.optionLabels = const [],
+    this.problem,
+  });
+  final String lineId, productId, productName, note;
+  final int quantity, unitPrice, totalPrice;
+  final List<String> optionIds, optionLabels;
+
+  /// Set by the server when this line cannot be ordered right now (for example the product was sold out); such a line is not in the total.
+  final String? problem;
+}
+
+/// The cart of a table session as the server holds it. [version] identifies exactly this content: it is sent back at checkout to say
+/// "this is the cart I reviewed" and the server refuses the order when the cart changed in the meantime.
+class SharedCart {
+  const SharedCart({
+    required this.sessionId,
+    required this.lines,
+    required this.version,
+    required this.total,
+    this.hasProblems = false,
+  });
+  final String sessionId, version;
+  final List<SharedCartLine> lines;
+  final int total;
+  final bool hasProblems;
+
+  int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+  bool get isEmpty => lines.isEmpty;
 }
 
 /// Statuses only move forward; [rank] makes duplicate/out-of-order events harmless.
@@ -345,8 +398,15 @@ class PromoBanner {
 
 /// Raised by repositories when a call cannot be completed; the message is already Vietnamese UI text.
 class CustomerApiException implements Exception {
-  const CustomerApiException(this.message, {this.outcomeUnknown = false});
+  const CustomerApiException(
+    this.message, {
+    this.outcomeUnknown = false,
+    this.code,
+  });
   final String message;
+
+  /// The stable Backend error code (for example `qr.cart_changed`) when there is one: the app switches on it, never on the message.
+  final String? code;
 
   /// True when the request may have been applied (timeout / lost ACK): recover before sending anything new.
   final bool outcomeUnknown;

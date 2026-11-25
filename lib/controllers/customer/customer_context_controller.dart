@@ -66,6 +66,8 @@ class CustomerContextController extends ChangeNotifier {
     status = LoadStatus.loading;
     error = null;
     notifyListeners();
+    // Ordering at the table is only offered when the server says it can do it (never throws; Demo has nothing to ask).
+    await _repository.refreshCapabilities();
     try {
       branches = await _repository.branches();
       branch ??= branches.isEmpty ? null : branches.first;

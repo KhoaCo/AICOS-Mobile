@@ -60,6 +60,29 @@ class DemoCustomerRepository implements CustomerRepository {
   @override
   CustomerCapabilities get capabilities => const CustomerCapabilities.all();
   @override
+  Future<void> refreshCapabilities() async {}
+
+  // The Demo cart is a private list on the phone: the shared (server) cart does not exist here.
+  static const _noSharedCart = CustomerApiException(
+    'Demo dùng giỏ hàng trên máy, không có giỏ hàng chung của bàn.',
+  );
+  @override
+  Future<SharedCart> sharedCart(String sessionId) async => throw _noSharedCart;
+  @override
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  }) async => throw _noSharedCart;
+  @override
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  }) async => throw _noSharedCart;
+  @override
   Stream<CustomerEvent> get events => _events.stream;
 
   void dispose() => _events.close();
@@ -173,6 +196,7 @@ class DemoCustomerRepository implements CustomerRepository {
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   }) async {
     await _gate();
     final fault = scenario.nextSubmit;

@@ -26,7 +26,7 @@ Future<void> openProductSheet(
       allowedToppings: hub.catalog.allowedToppings(product),
       initialItem: initial,
       restoringDraft: restoringDraft,
-      onSave: (item) {
+      onSave: (item) async {
         Navigator.pop(sheetContext);
         if (!canOrder) {
           // Real-Backend R1 is browse-only: nothing is remembered, no QR prompt, no cart.
@@ -34,17 +34,20 @@ Future<void> openProductSheet(
           return;
         }
         if (initial != null && !restoringDraft) {
-          final ok = hub.orders.updateItem(initial.id, item);
+          final ok = await hub.orders.editItem(initial.id, item);
+          if (!context.mounted) return;
           showCustomerMessage(
             context,
             ok
                 ? 'Đã cập nhật món trong giỏ.'
-                : 'Không cập nhật được món lúc này.',
+                : (hub.orders.cartNotice ?? 'Không cập nhật được món lúc này.'),
             error: !ok,
           );
           return;
         }
-        switch (hub.orders.addToCart(item)) {
+        final result = await hub.orders.addItem(item);
+        if (!context.mounted) return;
+        switch (result) {
           case AddResult.added:
             showCustomerMessage(
               context,
@@ -59,6 +62,12 @@ Future<void> openProductSheet(
               hub.orders.cartEditable
                   ? 'Bàn đã thanh toán hoặc phiên không nhận thêm món.'
                   : 'Đang xác minh đơn trước, chưa thể thêm món.',
+              error: true,
+            );
+          case AddResult.failed:
+            showCustomerMessage(
+              context,
+              hub.orders.cartNotice ?? 'Chưa thêm được món vào giỏ của bàn.',
               error: true,
             );
         }

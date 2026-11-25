@@ -9,16 +9,29 @@ enum SubmitState { idle, submitting, unknown, failed }
 
 enum PaymentUiState { idle, requesting, unknown, failed }
 
-enum AddResult { added, notScanned, locked }
+enum AddResult {
+  added,
+  notScanned,
+  locked,
+
+  /// Shared cart only: the server did not take the change (see [CustomerOrderController.cartNotice]).
+  failed,
+}
 
 /// Cart + orders + the session bill for the table session of [CustomerContextController].
 /// Cart and orders are scoped to one session id; submit and payment keys are reused for the same payload (idempotent retry).
+///
+/// With the real Backend ([CustomerCapabilities.sharedCart]) the cart is not a private list: it belongs to the table and lives on the server,
+/// everybody sitting there sees and edits it, and the order is made from it. Then [cart] is a view of the last cart the server sent,
+/// every change goes to the server first (absolute quantities, safe to repeat) and the checkout says which cart version the guest reviewed.
 class CustomerOrderController extends ChangeNotifier {
   CustomerOrderController(
     this._repository,
     this._context, {
     String Function()? newKey,
-  }) : _newKey = newKey ?? _defaultKey {
+    Product? Function(String productId)? productResolver,
+  }) : _newKey = newKey ?? _defaultKey,
+       _productResolver = productResolver {
     _context.hasActivity = () => hasActivity;
     _context.addListener(_onContextChanged);
   }
@@ -26,12 +39,22 @@ class CustomerOrderController extends ChangeNotifier {
   final CustomerRepository _repository;
   final CustomerContextController _context;
   final String Function() _newKey;
+  final Product? Function(String productId)? _productResolver;
   static var _keySeq = 0;
   static String _defaultKey() =>
       'op-${DateTime.now().microsecondsSinceEpoch}-${++_keySeq}';
 
   final List<CartItem> _cart = [];
   var _lineSeq = 0;
+
+  /// The cart of the table as the server last sent it (shared cart only).
+  SharedCart? _server;
+
+  /// True while a change of the shared cart is on its way to the server.
+  bool cartSyncing = false;
+
+  /// Why the last cart change or refresh failed, in words for the guest; null when the cart is in sync.
+  String? cartNotice;
   CartItem? pendingSelection;
 
   /// "Ghi chú cho đơn hàng": one note for the whole order, sent with the cart.
@@ -59,9 +82,20 @@ class CustomerOrderController extends ChangeNotifier {
   LoadStatus ordersStatus = LoadStatus.idle;
   String? ordersError;
 
-  List<CartItem> get cart => List.unmodifiable(_cart);
-  int get cartCount => _cart.fold(0, (sum, item) => sum + item.quantity);
-  int get cartTotal => _cart.fold(0, (sum, item) => sum + item.totalPrice);
+  /// The cart is the table's cart on the server (real Backend) instead of a list on this phone (Demo).
+  bool get sharedMode => _repository.capabilities.sharedCart;
+
+  /// The version of the shared cart the guest is looking at: sent with the order so that an order never contains items the guest did not see.
+  String? get cartVersion => _server?.version;
+
+  List<CartItem> get cart =>
+      sharedMode ? List.unmodifiable(_sharedItems()) : List.unmodifiable(_cart);
+  int get cartCount => sharedMode
+      ? (_server?.itemCount ?? 0)
+      : _cart.fold(0, (sum, item) => sum + item.quantity);
+  int get cartTotal => sharedMode
+      ? (_server?.total ?? 0)
+      : _cart.fold(0, (sum, item) => sum + item.totalPrice);
 
   List<GuestOrder> get orders =>
       (_orders.values.toList()..sort((a, b) => b.round.compareTo(a.round)));
@@ -80,7 +114,7 @@ class CustomerOrderController extends ChangeNotifier {
   }
 
   bool get hasActivity =>
-      _cart.isNotEmpty ||
+      cartCount > 0 ||
       _orders.isNotEmpty ||
       _attempt != null ||
       submitState == SubmitState.unknown ||
@@ -100,6 +134,8 @@ class CustomerOrderController extends ChangeNotifier {
     if (id == _boundSessionId) return;
     _boundSessionId = id;
     _cart.clear();
+    _server = null;
+    cartNotice = null;
     _orders.clear();
     _attempt = null;
     _paid = false;
@@ -107,7 +143,10 @@ class CustomerOrderController extends ChangeNotifier {
     _resetSubmit();
     _resetPayment();
     notifyListeners();
-    if (id != null) refresh();
+    if (id != null) {
+      refresh();
+      if (sharedMode) refreshCart();
+    }
   }
 
   void _resetSubmit() {
@@ -186,6 +225,177 @@ class CustomerOrderController extends ChangeNotifier {
 
   void removeItem(String id) => changeQuantity(id, 0);
 
+  // ---- Shared cart (real Backend) -----------------------------------------------------------------------------------
+
+  /// A cart line of the server as something the cart screen can show. The catalog product is used when it is known (names, options);
+  /// otherwise the line is built from what the server said about it, so a menu that changed never hides a line of the cart.
+  List<CartItem> _sharedItems() => [
+    for (final line in _server?.lines ?? const <SharedCartLine>[])
+      _itemOf(line),
+  ];
+
+  CartItem _itemOf(SharedCartLine line) {
+    final product =
+        _productResolver?.call(line.productId) ??
+        Product(
+          id: line.productId,
+          name: line.productName,
+          category: ProductCategory.other,
+          price: line.unitPrice,
+          description: '',
+          icon: '☕',
+          available: true,
+          sizes: const [],
+          allowedToppingIds: const [],
+          supportsSugar: false,
+          supportsIce: false,
+          backendOptions: true,
+          optionGroups: [
+            if (line.optionIds.isNotEmpty)
+              ProductOptionGroup(
+                id: '${line.lineId}-options',
+                name: 'Tùy chọn',
+                minSelect: 0,
+                maxSelect: line.optionIds.length,
+                options: [
+                  for (var i = 0; i < line.optionIds.length; i++)
+                    Topping(
+                      id: line.optionIds[i],
+                      name: i < line.optionLabels.length
+                          ? line.optionLabels[i]
+                          : '',
+                      price: 0,
+                    ),
+                ],
+              ),
+          ],
+        );
+    return CartItem(
+      id: line.lineId,
+      product: product,
+      size: product.sizes.isNotEmpty
+          ? product.sizes.first
+          : const ProductSize(name: '', extraPrice: 0),
+      quantity: line.quantity,
+      toppings: const [],
+      note: line.note,
+      backendOptionIds: line.optionIds,
+    );
+  }
+
+  static bool _sameChoice(SharedCartLine line, CartItem item) =>
+      line.productId == item.product.id &&
+      line.note.trim() == item.note.trim() &&
+      ({...line.optionIds}.difference({...item.selectedOptionIds}).isEmpty &&
+          {...item.selectedOptionIds}.difference({...line.optionIds}).isEmpty);
+
+  /// Reads the cart of the table again (other phones may have changed it). Never throws; a failure is shown in [cartNotice].
+  Future<void> refreshCart() async {
+    final id = _boundSessionId;
+    if (!sharedMode || id == null || cartSyncing) return;
+    try {
+      final fresh = await _repository.sharedCart(id);
+      if (id != _boundSessionId) return;
+      _server = fresh;
+      cartNotice = null;
+    } on CustomerApiException catch (e) {
+      cartNotice = e.message;
+    }
+    notifyListeners();
+  }
+
+  /// Runs one change of the shared cart and keeps the cart the server answers with. A refused change leaves the cart as it was.
+  Future<bool> _change(Future<SharedCart> Function() call) async {
+    final id = _boundSessionId;
+    if (id == null) return false;
+    cartSyncing = true;
+    notifyListeners();
+    try {
+      final fresh = await call();
+      if (id != _boundSessionId) return false;
+      _server = fresh;
+      cartNotice = null;
+      if (submitState == SubmitState.failed) _resetSubmit();
+      return true;
+    } on CustomerApiException catch (e) {
+      cartNotice = e.message;
+      return false;
+    } finally {
+      cartSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  /// Adds a choice to the cart of the table (real Backend), or to the private cart (Demo). The quantity the server stores is absolute: the
+  /// cart is read again right before, so what another phone just changed is not overwritten, and a repeated request changes nothing.
+  Future<AddResult> addItem(CartItem item) async {
+    if (!sharedMode) return addToCart(item);
+    final session = _context.session;
+    if (session == null) return AddResult.notScanned;
+    if (!canOrderMore || !cartEditable) return AddResult.locked;
+    pendingSelection = null;
+    final ok = await _change(() async {
+      final latest = await _repository.sharedCart(session.id);
+      final same = latest.lines.where((l) => _sameChoice(l, item));
+      final already = same.isEmpty ? 0 : same.first.quantity;
+      return _repository.upsertSharedCartLine(
+        sessionId: session.id,
+        productId: item.product.id,
+        quantity: (already + item.quantity).clamp(1, 99),
+        note: item.note.trim(),
+        optionIds: item.selectedOptionIds,
+      );
+    });
+    return ok ? AddResult.added : AddResult.failed;
+  }
+
+  /// Changes the quantity of a line (0 removes it).
+  Future<bool> setQuantity(String id, int quantity) async {
+    if (!sharedMode) return changeQuantity(id, quantity);
+    final session = _context.session;
+    if (session == null || !cartEditable) return false;
+    return _change(
+      () => _repository.setSharedCartQuantity(
+        sessionId: session.id,
+        lineId: id,
+        quantity: quantity.clamp(0, 99),
+      ),
+    );
+  }
+
+  /// Replaces a line by an edited choice. The new choice is written first, so a failure in the middle never loses the guest's item.
+  Future<bool> editItem(String id, CartItem replacement) async {
+    if (!sharedMode) return updateItem(id, replacement);
+    final session = _context.session;
+    if (session == null || !cartEditable || !canOrderMore) return false;
+    return _change(() async {
+      final latest = await _repository.sharedCart(session.id);
+      final sameNew = latest.lines.where((l) => _sameChoice(l, replacement));
+      final alreadyNew = sameNew.isEmpty ? 0 : sameNew.first.quantity;
+      final sameLineAsOld = sameNew.isNotEmpty && sameNew.first.lineId == id;
+      var cart = await _repository.upsertSharedCartLine(
+        sessionId: session.id,
+        productId: replacement.product.id,
+        quantity: ((sameLineAsOld ? 0 : alreadyNew) + replacement.quantity)
+            .clamp(1, 99),
+        note: replacement.note.trim(),
+        optionIds: replacement.selectedOptionIds,
+      );
+      final newLineId = cart.lines
+          .where((l) => _sameChoice(l, replacement))
+          .map((l) => l.lineId)
+          .firstOrNull;
+      if (newLineId != id && cart.lines.any((l) => l.lineId == id)) {
+        cart = await _repository.setSharedCartQuantity(
+          sessionId: session.id,
+          lineId: id,
+          quantity: 0,
+        );
+      }
+      return cart;
+    });
+  }
+
   // ---- Submit (idempotent) -------------------------------------------------------------------------------------
 
   void setOrderNote(String value) {
@@ -196,16 +406,18 @@ class CustomerOrderController extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get _cartSignature => [
-    for (final item in _cart)
-      '${item.configurationKey}x${item.quantity}@${item.unitPrice}',
-    '#${orderNote.trim()}',
-  ].join(';');
+  String get _cartSignature => sharedMode
+      ? 'v:${_server?.version ?? ''}#${orderNote.trim()}'
+      : [
+          for (final item in _cart)
+            '${item.configurationKey}x${item.quantity}@${item.unitPrice}',
+          '#${orderNote.trim()}',
+        ].join(';');
 
   /// Sends the cart once. A repeat tap, retry or lost ACK reuses the same operation key; an UNKNOWN result is
   /// recovered from the server before anything new is sent.
   Future<GuestOrder?> submit() async {
-    if (_submitting || _cart.isEmpty) return null;
+    if (_submitting || cartCount == 0) return null;
     final session = _context.session;
     if (session == null || !canOrderMore) {
       submitState = SubmitState.failed;
@@ -233,8 +445,9 @@ class CustomerOrderController extends ChangeNotifier {
       final order = await _repository.submitOrder(
         session: session,
         operationKey: key,
-        lines: [for (final item in _cart) GuestOrderLine.fromCart(item)],
+        lines: [for (final item in cart) GuestOrderLine.fromCart(item)],
         note: orderNote.trim(),
+        cartVersion: sharedMode ? _server?.version : null,
       );
       return _accept(order);
     } on CustomerApiException catch (e) {
@@ -242,6 +455,11 @@ class CustomerOrderController extends ChangeNotifier {
       submitError = e.outcomeUnknown
           ? '${e.message} Bấm "Kiểm tra và gửi lại" để xác minh trước khi gửi.'
           : e.message;
+      if (sharedMode && !e.outcomeUnknown) {
+        // The cart or the orders of the table changed under the guest: show what is really there before anything is sent again.
+        await refreshCart();
+        if (e.code == 'qr.cart_empty') await refresh();
+      }
       return null;
     } finally {
       _submitting = false;
@@ -252,6 +470,15 @@ class CustomerOrderController extends ChangeNotifier {
   GuestOrder _accept(GuestOrder order) {
     _mergeOrder(order);
     _cart.clear();
+    if (sharedMode) {
+      _server = SharedCart(
+        sessionId: order.sessionId,
+        lines: const [],
+        version: '',
+        total: 0,
+      );
+      cartNotice = null;
+    }
     orderNote = '';
     lastSubmitted = order;
     _resetSubmit();

@@ -40,6 +40,7 @@ class CustomerCapabilities {
     this.notifications = false,
     this.login = false,
     this.map = false,
+    this.sharedCart = false,
   });
 
   /// Everything on: Demo Mode.
@@ -51,7 +52,21 @@ class CustomerCapabilities {
       orders = true,
       notifications = true,
       login = true,
-      map = true;
+      map = true,
+      sharedCart = false;
+
+  /// Ordering at the table with the real Backend (R2/R3): browse, scan the table QR, the shared cart of the table and the orders/bill
+  /// of the session. Featured items, notifications, login and the map stay off until their contracts exist.
+  const CustomerCapabilities.tableOrdering()
+    : browse = true,
+      featured = false,
+      scan = true,
+      cart = true,
+      orders = true,
+      notifications = false,
+      login = false,
+      map = false,
+      sharedCart = true;
 
   /// Public branches + menu only (R1 against the real Backend).
   const CustomerCapabilities.browseOnly()
@@ -62,9 +77,13 @@ class CustomerCapabilities {
       orders = false,
       notifications = false,
       login = false,
-      map = false;
+      map = false,
+      sharedCart = false;
 
   final bool browse, featured, scan, cart, orders, notifications, login, map;
+
+  /// The cart lives on the server and belongs to the table (Backend), instead of being a private list on this phone (Demo).
+  final bool sharedCart;
 }
 
 /// Client contract for the Guest/Customer app. The Demo implementation is local fixtures only; the Main API
@@ -72,6 +91,10 @@ class CustomerCapabilities {
 abstract interface class CustomerRepository {
   bool get isDemo;
   CustomerCapabilities get capabilities;
+
+  /// Asks the server what it can do right now, so ordering is only offered when every guarantee it needs exists. Never throws:
+  /// when the server cannot be asked, the capabilities stay as they were.
+  Future<void> refreshCapabilities();
 
   Stream<CustomerEvent> get events;
 
@@ -86,13 +109,30 @@ abstract interface class CustomerRepository {
   Future<TableSession> refreshSession(String sessionId);
 
   /// Idempotent per [operationKey]: replaying the same key returns the same order and never creates a second one.
+  /// With a shared cart the server takes the cart itself: [lines] only describe what the guest saw, and [cartVersion] says which cart it was.
   Future<GuestOrder> submitOrder({
     required TableSession session,
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   });
   Future<GuestOrder?> findOrderByKey(String sessionId, String operationKey);
+
+  /// The cart of the table (shared cart only). Setting an absolute quantity is safe to repeat; adding is not offered on purpose.
+  Future<SharedCart> sharedCart(String sessionId);
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  });
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  });
   Future<SessionBill> bill(String sessionId);
   Future<SessionBill> requestPayment({
     required String sessionId,
@@ -121,6 +161,8 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   CustomerCapabilities get capabilities => const CustomerCapabilities();
   @override
+  Future<void> refreshCapabilities() async {}
+  @override
   Stream<CustomerEvent> get events => const Stream.empty();
   @override
   Future<List<CustomerBranch>> branches() async => _unavailable();
@@ -141,10 +183,27 @@ class UnavailableCustomerRepository implements CustomerRepository {
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   }) async => _unavailable();
   @override
   Future<GuestOrder?> findOrderByKey(String s, String k) async =>
       _unavailable();
+  @override
+  Future<SharedCart> sharedCart(String sessionId) async => _unavailable();
+  @override
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  }) async => _unavailable();
+  @override
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  }) async => _unavailable();
   @override
   Future<SessionBill> bill(String sessionId) async => _unavailable();
   @override

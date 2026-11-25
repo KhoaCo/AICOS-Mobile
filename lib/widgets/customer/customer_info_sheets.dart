@@ -22,10 +22,7 @@ Future<void> showBranchInfoSheet(
       ('Giờ mở cửa', branch.hours ?? notUpdated),
       ('Điện thoại', branch.phone ?? notUpdated),
       if (session != null)
-        (
-          'Bàn của bạn',
-          'Bàn ${session.tableCode} · ${session.floorLabel} · ${session.zoneLabel}',
-        ),
+        ('Bàn của bạn', 'Bàn ${session.tableCode} · ${session.placeLabel}'),
     ],
   ),
 );

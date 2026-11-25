@@ -30,6 +30,14 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    // The server is asked what it can do after the first frame: listen, so the tab turns on by itself when the answer comes.
+    return ListenableBuilder(
+      listenable: hub.context,
+      builder: (context, _) => _content(context, scope, hub),
+    );
+  }
+
+  Widget _content(BuildContext context, CustomerScope scope, CustomerHub hub) {
     if (!hub.repository.capabilities.orders) {
       return Column(
         children: [

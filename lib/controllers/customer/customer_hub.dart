@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:http/http.dart' as http;
 
 import '../../config/main_backend_config.dart';
@@ -18,7 +19,12 @@ class CustomerHub {
   CustomerHub({required this.repository, String Function()? newKey}) {
     context = CustomerContextController(repository);
     catalog = CustomerCatalogController(repository, context);
-    orders = CustomerOrderController(repository, context, newKey: newKey);
+    orders = CustomerOrderController(
+      repository,
+      context,
+      newKey: newKey,
+      productResolver: catalog.productById,
+    );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
     _subscription = repository.events.listen((event) {
@@ -62,6 +68,10 @@ class CustomerHub {
   static CustomerHub get shared => _shared ??= CustomerHub.forApp();
 
   final CustomerRepository repository;
+
+  /// Opens the camera and returns the text of a table QR code (null = the guest backed out). The app sets it to the real scanner page;
+  /// widget tests set a fake, because a test has no camera.
+  Future<String?> Function(BuildContext context)? scanLauncher;
   late final CustomerContextController context;
   late final CustomerCatalogController catalog;
   late final CustomerOrderController orders;
@@ -84,8 +94,9 @@ class CustomerHub {
   }
 
   Future<void> reload() async {
-    final caps = repository.capabilities;
+    // The context asks the server what it can do first, so the capabilities read below are the fresh ones.
     await context.load();
+    final caps = repository.capabilities;
     await Future.wait([
       // The real menu loads itself once the first branch is known (context listener); Demo loads directly.
       if (caps.browse) catalog.load(),

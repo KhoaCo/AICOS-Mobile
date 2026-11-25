@@ -1,0 +1,371 @@
+import 'dart:convert';
+
+import 'package:aicos_mobile/repositories/customer/main_customer_repository.dart';
+import 'package:aicos_mobile/services/main_backend_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'main_customer_fixtures.dart';
+
+const tableToken = '9f2c4e7a1b3d5f60718293a4b5c6d7e8';
+const otherTableToken = '0a1b2c3d4e5f60718293a4b5c6d7e8f9';
+const sessionToken = 'session-token-secret-123';
+const latteId = 'p0000000-0000-4000-8000-000000000001';
+const teaId = 'p0000000-0000-4000-8000-000000000002';
+const sizeLId = 'o0000000-0000-4000-8000-0000000000a1';
+
+/// A stateful stand-in for the real Backend contract that the guest app talks to, as verified on the isolated PostgreSQL/Redis stack
+/// (`docs/IMPLEMENTATION_LOG.md`, Gate E). It speaks the same JSON and error codes; it is a test double, never evidence about the real server.
+class FakeTableBackend {
+  FakeTableBackend() {
+    client = MockClient(_handle);
+  }
+
+  late final MockClient client;
+  final log = RequestLog();
+  final sessionId = 's0000000-0000-4000-8000-000000000001';
+
+  /// What `GET /qr/capabilities` answers; `null` = the endpoint does not exist (404).
+  Map<String, dynamic>? capabilities = {
+    'idempotentCheckout': true,
+    'cartVersion': true,
+    'orderByKey': true,
+    'cartUpsert': true,
+    'guestBillLater': true,
+  };
+
+  bool tableOrderingClosed = false;
+  bool sessionOpen = true;
+
+  /// True once the bill of the table is being collected: new rounds are refused.
+  bool frozen = false;
+
+  /// Make the next call to [path]-containing URL fail: a status with an error code, or a lost connection.
+  final _failures = <String, _Failure>{};
+  void failNext(String pathPart, {int? status, String? code}) =>
+      _failures[pathPart] = _Failure(status: status, code: code);
+
+  /// The next checkout is applied on the server but its answer is lost (timeout/lost connection).
+  bool loseNextCheckoutAnswer = false;
+
+  /// While set, `GET /orders/by-key/{key}` answers "still being processed".
+  bool pendingLookup = false;
+
+  final _cart = <String, _Line>{};
+  final orders = <Map<String, dynamic>>[];
+  final _byKey = <String, Map<String, dynamic>>{};
+  var _orderSeq = 0;
+
+  Map<String, String> headersOf(String pathPart) =>
+      log.requests.lastWhere((r) => r.url.path.contains(pathPart)).headers;
+
+  List<String> get paths => log.lines.toList();
+
+  Iterable<http.Request> requestsTo(String pathPart, [String? method]) =>
+      log.requests.where(
+        (r) =>
+            r.url.path.contains(pathPart) &&
+            (method == null || r.method == method),
+      );
+
+  /// The cart lines the server holds, as (productId, quantity).
+  Map<String, int> get cartQuantities => {
+    for (final l in _cart.values) l.productId: l.quantity,
+  };
+
+  /// Another phone at the same table changes the shared cart.
+  void otherPhoneSets(String productId, int quantity, {String note = ''}) {
+    final line = _Line(productId, quantity, note, const []);
+    _cart[line.id] = line;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+
+  Future<http.Response> _handle(http.Request request) async {
+    log.requests.add(request);
+    final path = request.url.path;
+    final failure = _failures.keys
+        .where((p) => path.contains(p))
+        .map((p) => p)
+        .firstOrNull;
+    if (failure != null) {
+      final f = _failures.remove(failure)!;
+      if (f.status == null) throw http.ClientException('connection lost');
+      return _error(f.status!, f.code ?? 'test.failure');
+    }
+    if (path == '/api/v1/identity/branches/active') {
+      return jsonOk(branchesJson());
+    }
+    final menu = RegExp(
+      r'^/api/v1/menu/public/branches/([^/]+)/menu$',
+    ).firstMatch(path);
+    if (menu != null) return jsonOk(menuJson(menu[1]!));
+    if (!path.startsWith('/api/v1/orders/qr')) {
+      return jsonOk({'errorCode': 'test.unexpected_request'}, 418);
+    }
+    final route = path.substring('/api/v1/orders/qr'.length);
+    if (route == '/capabilities' && request.method == 'GET') {
+      final caps = capabilities;
+      return caps == null ? _error(404, 'not_found') : jsonOk(caps);
+    }
+    if (route == '/scan' && request.method == 'POST') return _scan(request);
+    if (request.headers[MainCustomerRepository.sessionHeader] != sessionToken) {
+      return _error(401, 'qr.session_invalid');
+    }
+    if (route == '/cart' && request.method == 'GET') return jsonOk(_cartView());
+    if (route == '/cart/items' && request.method == 'PUT') {
+      return _upsert(request);
+    }
+    final lineMatch = RegExp(r'^/cart/items/([^/]+)$').firstMatch(route);
+    if (lineMatch != null && request.method == 'PUT') {
+      return _setQuantity(lineMatch[1]!, request);
+    }
+    if (route == '/checkout' && request.method == 'POST') {
+      return _checkout(request);
+    }
+    final byKey = RegExp(r'^/orders/by-key/([^/]+)$').firstMatch(route);
+    if (byKey != null && request.method == 'GET') {
+      return _lookup(Uri.decodeComponent(byKey[1]!));
+    }
+    if (route == '/session/bill' && request.method == 'GET') {
+      return jsonOk(_bill());
+    }
+    return _error(404, 'not_found');
+  }
+
+  http.Response _error(int status, String code) => jsonOk({
+    'title': 'x',
+    'status': status,
+    'errorCode': code,
+    'detail': 'SECRET-SERVER-DETAIL stack trace',
+  }, status);
+
+  http.Response _scan(http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final token = body['qrToken'];
+    if (token != tableToken && token != otherTableToken) {
+      return _error(404, 'not_found');
+    }
+    if (tableOrderingClosed) return _error(422, 'qr.ordering_closed');
+    return jsonOk({
+      'sessionToken': sessionToken,
+      'sessionId': sessionId,
+      'tenantId': 't0000000-0000-4000-8000-000000000001',
+      'branchId': branchQ3,
+      'tableId': 'd0000000-0000-4000-8000-000000000001',
+      'tableCode': 'A05',
+      'areaName': 'Tầng trệt',
+      'openedAtUtc': '2026-11-25T03:00:00Z',
+    });
+  }
+
+  static const _menuIds = {'p1', 'p2', 'p3', 'p4', 'p5'};
+  static bool _known(String id) =>
+      id == latteId || id == teaId || _menuIds.contains(id);
+  static String _nameOf(String id) => id == latteId
+      ? 'Latte'
+      : id == teaId
+      ? 'Trà đào'
+      : 'Món $id';
+
+  Map<String, dynamic> _cartView() {
+    final lines = _cart.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    final views = [
+      for (final l in lines)
+        {
+          'lineId': l.id,
+          'productId': l.productId,
+          'productName': _nameOf(l.productId),
+          'quantity': l.quantity,
+          'note': l.note.isEmpty ? null : l.note,
+          'unitPrice': l.unit,
+          'totalPrice': l.unit * l.quantity,
+          'options': [
+            for (final o in l.optionIds)
+              {
+                'optionId': o,
+                'groupName': 'Size',
+                'name': 'Size L',
+                'priceDelta': 6000,
+              },
+          ],
+          'problem': null,
+        },
+    ];
+    return {
+      'sessionId': sessionId,
+      'lines': views,
+      'itemCount': lines.fold<int>(0, (n, l) => n + l.quantity),
+      'total': lines.fold<int>(0, (n, l) => n + l.unit * l.quantity),
+      'hasProblems': false,
+      'version': _version(),
+    };
+  }
+
+  String _version() {
+    final lines = _cart.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+    return 'v${lines.map((l) => '${l.id}:${l.quantity}').join('|').hashCode.toRadixString(16)}';
+  }
+
+  http.Response _upsert(http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final quantity = body['quantity'] as int;
+    final productId = body['productId'] as String;
+    if (quantity > 99) return _error(400, 'validation_failed');
+    if (!_known(productId)) {
+      return _error(422, 'qr.item_unavailable');
+    }
+    final line = _Line(
+      productId,
+      quantity,
+      (body['note'] as String?) ?? '',
+      List<String>.from((body['optionIds'] as List?) ?? const []),
+    );
+    if (quantity == 0) {
+      _cart.remove(line.id);
+    } else {
+      _cart[line.id] = line;
+    }
+    return jsonOk(_cartView());
+  }
+
+  http.Response _setQuantity(String lineId, http.Request request) {
+    final line = _cart[lineId];
+    if (line == null) return _error(404, 'not_found');
+    final quantity =
+        (jsonDecode(request.body) as Map<String, dynamic>)['quantity'] as int;
+    if (quantity <= 0) {
+      _cart.remove(lineId);
+    } else {
+      _cart[lineId] = _Line(
+        line.productId,
+        quantity,
+        line.note,
+        line.optionIds,
+      );
+    }
+    return jsonOk(_cartView());
+  }
+
+  http.Response _checkout(http.Request request) {
+    final key = request.headers['Idempotency-Key'];
+    final body = request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+    if (key != null && _byKey.containsKey(key)) {
+      return jsonOk(_byKey[key], 200);
+    }
+    if (!sessionOpen) return _error(409, 'qr.session_closed');
+    if (frozen) return _error(409, 'billing.session_frozen');
+    if (_cart.isEmpty) return _error(422, 'qr.cart_empty');
+    final version = body['cartVersion'];
+    if (version != null && version != _version()) {
+      return _error(409, 'qr.cart_changed');
+    }
+    final lines = _cart.values.toList();
+    _cart.clear();
+    _orderSeq++;
+    final order = {
+      'id': 'f0000000-0000-4000-8000-00000000000$_orderSeq',
+      'orderCode': 'AIC-${1000 + _orderSeq}',
+      'status': 'Confirmed',
+      'paymentStatus': 'Unpaid',
+      'note': body['note'],
+      'createdAtUtc': '2026-11-25T03:0$_orderSeq:00Z',
+      'finalAmount': lines.fold<int>(0, (n, l) => n + l.unit * l.quantity),
+      'items': [
+        for (final l in lines)
+          {
+            'id': 'i${l.id}',
+            'productId': l.productId,
+            'productName': _nameOf(l.productId),
+            'unitPrice': l.unit,
+            'quantity': l.quantity,
+            'totalPrice': l.unit * l.quantity,
+            'note': l.note.isEmpty ? null : l.note,
+            'options': [
+              for (final o in l.optionIds)
+                {
+                  'optionId': o,
+                  'groupName': 'Size',
+                  'name': 'Size L',
+                  'priceDelta': 6000,
+                },
+            ],
+          },
+      ],
+    };
+    orders.add(order);
+    if (key != null) _byKey[key] = order;
+    if (loseNextCheckoutAnswer) {
+      loseNextCheckoutAnswer = false;
+      throw http.ClientException('answer lost');
+    }
+    return jsonOk(order, 201);
+  }
+
+  http.Response _lookup(String key) {
+    if (pendingLookup) return _error(409, 'qr.operation_pending');
+    final order = _byKey[key];
+    return order == null
+        ? _error(404, 'qr.operation_not_found')
+        : jsonOk(order);
+  }
+
+  Map<String, dynamic> _bill() {
+    final total = orders.fold<int>(0, (n, o) => n + (o['finalAmount'] as int));
+    return {
+      'sessionId': sessionId,
+      'tableCode': 'A05',
+      'status': sessionOpen ? 'Open' : 'Closed',
+      'orders': [
+        for (final o in orders)
+          {
+            'orderId': o['id'],
+            'orderCode': o['orderCode'],
+            'status': o['status'],
+            'paymentStatus': o['paymentStatus'],
+            'createdAtUtc': o['createdAtUtc'],
+            'finalAmount': o['finalAmount'],
+            'items': o['items'],
+          },
+      ],
+      'total': total,
+      'paid': 0,
+      'due': total,
+      'checkoutLocked': frozen,
+    };
+  }
+
+  /// A guest-side repository wired to this fake.
+  MainCustomerRepository repository() => MainCustomerRepository(
+    MainBackendClient(
+      baseUrl: Uri.parse('http://gateway.test'),
+      client: client,
+    ),
+    tenantCode: 'aicos-cashier-local',
+  );
+}
+
+class _Failure {
+  const _Failure({this.status, this.code});
+  final int? status;
+  final String? code;
+}
+
+class _Line {
+  _Line(this.productId, this.quantity, this.note, this.optionIds);
+  final String productId, note;
+  final int quantity;
+  final List<String> optionIds;
+
+  int get unit =>
+      (productId == latteId ? 35000 : 49000) + optionIds.length * 6000;
+
+  /// Same product, note and options = same line, as on the server.
+  String get id {
+    final key = '$productId|$note|${([...optionIds]..sort()).join(',')}';
+    final h = key.hashCode & 0xFFFFFFFFFFFF;
+    return '00000000-0000-4000-8000-${h.toRadixString(16).padLeft(12, '0')}';
+  }
+}
