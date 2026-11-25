@@ -15,12 +15,16 @@ class ProductCustomizationSheet extends StatefulWidget {
     required this.allowedToppings,
     required this.onSave,
     this.initialItem,
+    this.restoringDraft = false,
     super.key,
   });
 
   final Product product;
   final List<Topping> allowedToppings;
   final CartItem? initialItem;
+
+  /// The initial item is an unsaved selection being restored (Guest after QR scan), not an existing cart line.
+  final bool restoringDraft;
   final ValueChanged<CartItem> onSave;
 
   @override
@@ -170,7 +174,7 @@ class _ProductCustomizationSheetState extends State<ProductCustomizationSheet> {
       footer: ProductCustomizationFooter(
         quantity: _quantity,
         total: _unitPrice * _quantity,
-        editing: widget.initialItem != null,
+        editing: widget.initialItem != null && !widget.restoringDraft,
         onDecrease: _quantity > 1 ? () => setState(() => _quantity--) : null,
         onIncrease: () => setState(() => _quantity++),
         onSave: _save,

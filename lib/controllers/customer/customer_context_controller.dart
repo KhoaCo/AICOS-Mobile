@@ -1,0 +1,199 @@
+import 'package:flutter/foundation.dart';
+
+import '../../models/customer/customer_models.dart';
+import '../../repositories/customer/customer_repository.dart';
+
+enum LoadStatus { idle, loading, ready, error }
+
+sealed class ScanOutcome {
+  const ScanOutcome();
+}
+
+class ScanAccepted extends ScanOutcome {
+  const ScanAccepted(this.session);
+  final TableSession session;
+}
+
+class ScanFailed extends ScanOutcome {
+  const ScanFailed(this.message);
+  final String message;
+}
+
+/// A valid QR for another table/branch while nothing is in progress: the guest must confirm the switch.
+class ScanNeedsConfirm extends ScanOutcome {
+  const ScanNeedsConfirm(
+    this.session,
+    this.branch, {
+    required this.otherBranch,
+  });
+  final TableSession session;
+  final CustomerBranch branch;
+  final bool otherBranch;
+}
+
+/// A valid QR for another table/branch while a cart, order or payment is in progress: refused, nothing is cleared.
+class ScanBlocked extends ScanOutcome {
+  const ScanBlocked(this.message);
+  final String message;
+}
+
+/// Identity + branch + table session. Knows nothing about Staff auth; login never touches cart, session or keys.
+class CustomerContextController extends ChangeNotifier {
+  CustomerContextController(this._repository);
+  final CustomerRepository _repository;
+
+  /// Provided by the order controller: true when a cart, order or payment attempt exists.
+  bool Function() hasActivity = () => false;
+
+  List<CustomerBranch> branches = const [];
+  CustomerBranch? branch;
+  TableSession? session;
+  CustomerIdentity? identity;
+  LoadStatus status = LoadStatus.idle;
+  String? error;
+  bool scanning = false;
+  final _seenEvents = <String>{};
+
+  bool get isCustomer => identity != null;
+
+  /// Session must come from a valid QR, belong to the selected branch, be OPEN and not lock checkout.
+  bool get canOrder {
+    final s = session;
+    return s != null && s.acceptsOrders && s.branchId == branch?.id;
+  }
+
+  Future<void> load() async {
+    status = LoadStatus.loading;
+    error = null;
+    notifyListeners();
+    try {
+      branches = await _repository.branches();
+      branch ??= branches.isEmpty ? null : branches.first;
+      status = LoadStatus.ready;
+    } on CustomerApiException catch (e) {
+      status = LoadStatus.error;
+      error = e.message;
+    }
+    notifyListeners();
+  }
+
+  /// Why the branch cannot change right now, or null when it can.
+  String? branchChangeBlockedReason() => hasActivity()
+      ? 'Bạn đang có giỏ hàng hoặc đơn ở bàn ${session?.tableCode ?? ''}. Hoàn tất hoặc nhờ nhân viên hỗ trợ trước khi đổi chi nhánh.'
+      : null;
+
+  /// Switching branch leaves any table session that has no activity.
+  bool selectBranch(CustomerBranch next) {
+    if (next.id == branch?.id) return true;
+    if (branchChangeBlockedReason() != null) return false;
+    branch = next;
+    session = null;
+    notifyListeners();
+    return true;
+  }
+
+  Future<ScanOutcome> scan(String code) async {
+    if (scanning) return const ScanBlocked('Đang kiểm tra mã QR…');
+    scanning = true;
+    notifyListeners();
+    try {
+      final result = await _repository.resolveQr(code);
+      switch (result) {
+        case QrScanFailed():
+          return ScanFailed(result.message);
+        case QrScanOk():
+          final current = session;
+          if (current?.id == result.session.id) {
+            session = result.session;
+            return ScanAccepted(result.session);
+          }
+          final otherBranch = result.branch.id != branch?.id;
+          if (current == null && !otherBranch) {
+            return _adopt(result.session, result.branch);
+          }
+          if (hasActivity()) {
+            return ScanBlocked(
+              'Bạn đang có giỏ hàng hoặc đơn ở bàn ${current?.tableCode ?? ''}. '
+              'Không thể đổi bàn tại đây; hãy nhờ nhân viên hỗ trợ.',
+            );
+          }
+          return ScanNeedsConfirm(
+            result.session,
+            result.branch,
+            otherBranch: otherBranch,
+          );
+      }
+    } on CustomerApiException catch (e) {
+      // A failed scan never destroys the context that is already valid.
+      return ScanFailed(e.message);
+    } finally {
+      scanning = false;
+      notifyListeners();
+    }
+  }
+
+  ScanOutcome confirmScan(ScanNeedsConfirm pending) => hasActivity()
+      ? const ScanBlocked('Đang có giỏ hàng hoặc đơn, không thể đổi bàn.')
+      : _adopt(pending.session, pending.branch);
+
+  ScanOutcome _adopt(TableSession next, CustomerBranch nextBranch) {
+    session = next;
+    branch = nextBranch;
+    notifyListeners();
+    return ScanAccepted(next);
+  }
+
+  /// Leaves the table context; refused while anything is in progress.
+  bool leaveTable() {
+    if (hasActivity()) return false;
+    session = null;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> login(String email, String password) async {
+    identity = await _repository.login(email, password);
+    notifyListeners();
+  }
+
+  /// Personal data is dropped; the public table context stays only while the session is still valid.
+  void logout() {
+    identity = null;
+    notifyListeners();
+  }
+
+  void updateProfile({String? name, String? phone, DateTime? birthday}) {
+    final current = identity;
+    if (current == null) return;
+    identity = current.copyWith(
+      displayName: name,
+      phone: phone,
+      birthday: birthday,
+    );
+    notifyListeners();
+  }
+
+  /// Applies a session event; repeats and stale (backwards) states are ignored.
+  void onEvent(CustomerEvent event) {
+    if (event is! SessionChangedEvent || !_seenEvents.add(event.id)) return;
+    final current = session;
+    if (current == null || current.id != event.session.id) return;
+    if (event.session.status.index < current.status.index) return;
+    session = event.session;
+    notifyListeners();
+  }
+
+  Future<void> refreshSession() async {
+    final current = session;
+    if (current == null) return;
+    try {
+      final fresh = await _repository.refreshSession(current.id);
+      if (fresh.status.index >= current.status.index) {
+        session = fresh;
+        notifyListeners();
+      }
+    } on CustomerApiException {
+      // Keep the last known context; the screen shows its own retry.
+    }
+  }
+}

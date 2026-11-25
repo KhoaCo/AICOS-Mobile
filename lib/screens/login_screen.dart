@@ -4,6 +4,7 @@ import '../config/main_backend_config.dart';
 import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
 import '../models/main_branch.dart';
+import '../navigation/app_router.dart';
 import '../repositories/authentication_repository.dart';
 import '../repositories/demo_session_repository.dart';
 import '../repositories/main_identity_repository.dart';
@@ -12,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/login/login_brand_header.dart';
 import '../widgets/login/login_footer.dart';
 import '../widgets/login/login_form_card.dart';
+import '../widgets/customer/guest_entry_button.dart';
 import '../widgets/login/login_branch_selector.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -278,6 +280,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     onDismissError: () => setState(() => _showError = false),
                     onForgotPassword: _showForgotPasswordDialog,
                     onSubmit: _submit,
+                  ),
+                  GuestEntryButton(
+                    onPressed: () =>
+                        Navigator.pushNamed(context, AppRoutes.guest),
                   ),
                   const LoginFooter(),
                 ],

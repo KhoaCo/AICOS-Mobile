@@ -6,6 +6,7 @@ import '../screens/main_barista_screen.dart';
 import '../screens/main_backend_account_screen.dart';
 import '../repositories/demo_session_repository.dart';
 import '../services/app_dependencies.dart';
+import '../screens/customer/customer_shell.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/notifications_screen.dart';
@@ -21,6 +22,8 @@ abstract final class AppRoutes {
   static const orders = '/orders';
   static const notifications = '/notifications';
   static const profile = '/profile';
+  // Guest/Customer entry: not a Staff route, so the Staff login guard never applies to it.
+  static const guest = '/guest';
 
   static const protected = {home, tables, orders, notifications, profile};
 }
@@ -80,6 +83,7 @@ abstract final class AppRouter {
     }
     return switch (route) {
       AppRoutes.login => const LoginScreen(),
+      AppRoutes.guest => const CustomerShell(),
       AppRoutes.home => HomeScreen(operations: AppDependencies.staffOperations),
       AppRoutes.tables => const TableScreen(),
       AppRoutes.orders => const OrdersScreen(),

@@ -1,0 +1,352 @@
+import '../order_creation_models.dart';
+
+/// Guest/Customer models. Money is always whole VND (int); order lines are snapshots, never live menu prices.
+
+class CustomerIdentity {
+  const CustomerIdentity({
+    required this.id,
+    required this.displayName,
+    required this.email,
+    required this.phone,
+    required this.tier,
+    required this.points,
+    this.birthday,
+  });
+  final String id, displayName, email, phone, tier;
+  final int points;
+  final DateTime? birthday;
+
+  String get initial =>
+      displayName.trim().isEmpty ? '?' : displayName.trim()[0].toUpperCase();
+
+  CustomerIdentity copyWith({
+    String? displayName,
+    String? phone,
+    DateTime? birthday,
+  }) => CustomerIdentity(
+    id: id,
+    displayName: displayName ?? this.displayName,
+    email: email,
+    phone: phone ?? this.phone,
+    tier: tier,
+    points: points,
+    birthday: birthday ?? this.birthday,
+  );
+}
+
+class CustomerBranch {
+  const CustomerBranch({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.hours,
+    required this.phone,
+  });
+  final String id, name, address, hours, phone;
+}
+
+enum TableSessionStatus { open, paid, closed }
+
+/// A table session opened by a valid QR. [checkoutLocked] blocks new orders even while the session is still open.
+class TableSession {
+  const TableSession({
+    required this.id,
+    required this.branchId,
+    required this.tableCode,
+    required this.floorId,
+    required this.floorLabel,
+    required this.zoneLabel,
+    this.status = TableSessionStatus.open,
+    this.checkoutLocked = false,
+  });
+  final String id, branchId, tableCode, floorId, floorLabel, zoneLabel;
+  final TableSessionStatus status;
+  final bool checkoutLocked;
+
+  bool get acceptsOrders =>
+      status == TableSessionStatus.open && !checkoutLocked;
+
+  TableSession copyWith({TableSessionStatus? status, bool? checkoutLocked}) =>
+      TableSession(
+        id: id,
+        branchId: branchId,
+        tableCode: tableCode,
+        floorId: floorId,
+        floorLabel: floorLabel,
+        zoneLabel: zoneLabel,
+        status: status ?? this.status,
+        checkoutLocked: checkoutLocked ?? this.checkoutLocked,
+      );
+}
+
+enum QrFailure {
+  invalidFormat,
+  expired,
+  sessionClosed,
+  checkoutLocked,
+  alreadyPaid,
+}
+
+sealed class QrScanResult {
+  const QrScanResult();
+}
+
+class QrScanOk extends QrScanResult {
+  const QrScanOk(this.session, this.branch);
+  final TableSession session;
+  final CustomerBranch branch;
+}
+
+class QrScanFailed extends QrScanResult {
+  const QrScanFailed(this.failure);
+  final QrFailure failure;
+
+  String get message => switch (failure) {
+    QrFailure.invalidFormat =>
+      'Mã QR không phải của AICOS hoặc không đọc được.',
+    QrFailure.expired => 'Mã QR đã hết hạn. Hãy nhờ nhân viên cấp mã mới.',
+    QrFailure.sessionClosed =>
+      'Phiên của bàn này đã đóng. Hãy nhờ nhân viên mở lại bàn.',
+    QrFailure.checkoutLocked =>
+      'Bàn đang trong bước thanh toán nên chưa nhận thêm món.',
+    QrFailure.alreadyPaid =>
+      'Bàn này đã thanh toán nên chưa thể gọi thêm món. Hãy nhờ nhân viên mở lại bàn.',
+  };
+}
+
+/// Statuses only move forward; [rank] makes duplicate/out-of-order events harmless.
+enum GuestOrderStatus { received, preparing, ready, served, cancelled }
+
+extension GuestOrderStatusInfo on GuestOrderStatus {
+  String get label => switch (this) {
+    GuestOrderStatus.received => 'Đã nhận đơn',
+    GuestOrderStatus.preparing => 'Đang pha chế',
+    GuestOrderStatus.ready => 'Đã pha xong',
+    GuestOrderStatus.served => 'Đã phục vụ',
+    GuestOrderStatus.cancelled => 'Đã hủy',
+  };
+  int get rank => index;
+  GuestOrderStatus? get next => switch (this) {
+    GuestOrderStatus.received => GuestOrderStatus.preparing,
+    GuestOrderStatus.preparing => GuestOrderStatus.ready,
+    GuestOrderStatus.ready => GuestOrderStatus.served,
+    _ => null,
+  };
+}
+
+class GuestOrderLine {
+  const GuestOrderLine({
+    required this.productId,
+    required this.name,
+    required this.optionLabels,
+    required this.note,
+    required this.quantity,
+    required this.unitPrice,
+  });
+  final String productId, name, note;
+  final List<String> optionLabels;
+  final int quantity, unitPrice;
+  int get total => quantity * unitPrice;
+
+  factory GuestOrderLine.fromCart(CartItem item) => GuestOrderLine(
+    productId: item.product.id,
+    name: item.product.name,
+    optionLabels: [
+      ...item.optionLabels,
+      for (final topping in item.toppings)
+        '${topping.topping.name} x${topping.quantity}',
+    ],
+    note: item.note.trim(),
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+  );
+}
+
+class GuestOrder {
+  const GuestOrder({
+    required this.id,
+    required this.code,
+    required this.sessionId,
+    required this.round,
+    required this.lines,
+    required this.createdAt,
+    required this.operationKey,
+    this.status = GuestOrderStatus.received,
+    this.statusTimes = const {},
+    this.note = '',
+  });
+  final String id, code, sessionId, operationKey;
+
+  /// Whole-order note the guest typed in the cart ("Ghi chú cho đơn hàng").
+  final String note;
+  final int round;
+  final List<GuestOrderLine> lines;
+  final DateTime createdAt;
+  final GuestOrderStatus status;
+  final Map<GuestOrderStatus, DateTime> statusTimes;
+
+  int get total => lines.fold(0, (sum, line) => sum + line.total);
+  int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+
+  GuestOrder withStatus(GuestOrderStatus next, DateTime at) => GuestOrder(
+    id: id,
+    code: code,
+    sessionId: sessionId,
+    round: round,
+    lines: lines,
+    createdAt: createdAt,
+    operationKey: operationKey,
+    status: next,
+    statusTimes: {...statusTimes, next: at},
+    note: note,
+  );
+}
+
+enum PaymentMethod { cash, qr }
+
+enum PaymentAttemptState { pending, failed, unknown, confirmed, cancelled }
+
+class PaymentAttempt {
+  const PaymentAttempt({
+    required this.id,
+    required this.method,
+    required this.state,
+    required this.amount,
+    required this.operationKey,
+    required this.createdAt,
+    this.qrPayload,
+    this.message,
+  });
+  final String id, operationKey;
+  final PaymentMethod method;
+  final PaymentAttemptState state;
+  final int amount;
+  final DateTime createdAt;
+  final String? qrPayload, message;
+
+  bool get isPending => state == PaymentAttemptState.pending;
+
+  PaymentAttempt copyWith({PaymentAttemptState? state, String? message}) =>
+      PaymentAttempt(
+        id: id,
+        method: method,
+        state: state ?? this.state,
+        amount: amount,
+        operationKey: operationKey,
+        createdAt: createdAt,
+        qrPayload: qrPayload,
+        message: message ?? this.message,
+      );
+}
+
+/// One aggregated bill per table session, summed from order snapshots (cancelled orders excluded).
+class SessionBill {
+  const SessionBill({
+    required this.sessionId,
+    required this.orders,
+    this.attempt,
+    this.paid = false,
+    this.paidAt,
+  });
+  final String sessionId;
+  final List<GuestOrder> orders;
+  final PaymentAttempt? attempt;
+  final bool paid;
+  final DateTime? paidAt;
+
+  int get total => orders
+      .where((o) => o.status != GuestOrderStatus.cancelled)
+      .fold(0, (sum, o) => sum + o.total);
+
+  bool get hasPendingPayment => attempt?.isPending == true;
+  bool get unservedItems => orders.any(
+    (o) =>
+        o.status != GuestOrderStatus.served &&
+        o.status != GuestOrderStatus.cancelled,
+  );
+}
+
+enum CustomerNotificationKind { order, promo }
+
+class CustomerNotification {
+  const CustomerNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.message,
+    required this.createdAt,
+    this.sessionId,
+    this.customerId,
+    this.orderId,
+    this.isRead = false,
+  });
+  final String id, title, message;
+  final CustomerNotificationKind kind;
+  final DateTime createdAt;
+
+  /// Order notifications belong to one session; personal promos to one customer; null both = public.
+  final String? sessionId, customerId, orderId;
+  final bool isRead;
+
+  CustomerNotification copyWith({bool? isRead}) => CustomerNotification(
+    id: id,
+    kind: kind,
+    title: title,
+    message: message,
+    createdAt: createdAt,
+    sessionId: sessionId,
+    customerId: customerId,
+    orderId: orderId,
+    isRead: isRead ?? this.isRead,
+  );
+}
+
+class CustomerVoucher {
+  const CustomerVoucher({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.code,
+    required this.expiresAt,
+    this.birthday = false,
+  });
+  final String id, title, description, code;
+  final DateTime expiresAt;
+  final bool birthday;
+}
+
+class CustomerPastOrder {
+  const CustomerPastOrder({
+    required this.code,
+    required this.branchName,
+    required this.date,
+    required this.total,
+    required this.summary,
+  });
+  final String code, branchName, summary;
+  final DateTime date;
+  final int total;
+}
+
+class PromoBanner {
+  const PromoBanner({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.productId,
+  });
+  final String id, title, subtitle, icon;
+  final String? productId;
+}
+
+/// Raised by repositories when a call cannot be completed; the message is already Vietnamese UI text.
+class CustomerApiException implements Exception {
+  const CustomerApiException(this.message, {this.outcomeUnknown = false});
+  final String message;
+
+  /// True when the request may have been applied (timeout / lost ACK): recover before sending anything new.
+  final bool outcomeUnknown;
+  @override
+  String toString() => message;
+}
