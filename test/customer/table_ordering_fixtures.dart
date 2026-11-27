@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:aicos_mobile/repositories/customer/main_customer_repository.dart';
+import 'package:aicos_mobile/services/customer/guest_live_channel.dart';
 import 'package:aicos_mobile/services/main_backend_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -77,6 +78,13 @@ class FakeTableBackend {
   void otherPhoneSets(String productId, int quantity, {String note = ''}) {
     final line = _Line(productId, quantity, note, const []);
     _cart[line.id] = line;
+  }
+
+  /// The kitchen moves every order of the table to [status] (a Backend status name such as `Preparing`).
+  void kitchenSets(String status) {
+    for (final order in orders) {
+      order['status'] = status;
+    }
   }
 
   // ------------------------------------------------------------------------------------------------------------------
@@ -337,14 +345,50 @@ class FakeTableBackend {
     };
   }
 
-  /// A guest-side repository wired to this fake.
-  MainCustomerRepository repository() => MainCustomerRepository(
-    MainBackendClient(
-      baseUrl: Uri.parse('http://gateway.test'),
-      client: client,
-    ),
-    tenantCode: 'aicos-cashier-local',
-  );
+  /// The live channels opened so far (newest last), so a test can play the server's hub.
+  final channels = <FakeLiveChannel>[];
+
+  /// A guest-side repository wired to this fake. The live channel is a fake one the test drives; [timing] shortens the waits.
+  MainCustomerRepository repository({LiveTiming timing = const LiveTiming()}) =>
+      MainCustomerRepository(
+        MainBackendClient(
+          baseUrl: Uri.parse('http://gateway.test'),
+          client: client,
+        ),
+        tenantCode: 'aicos-cashier-local',
+        liveChannel: (url, handlers) {
+          final channel = FakeLiveChannel(url, handlers);
+          channels.add(channel);
+          return channel;
+        },
+        liveTiming: timing,
+      );
+}
+
+/// Stands in for the SignalR hub: the test decides when it connects, what it says and when it drops.
+class FakeLiveChannel implements GuestLiveChannel {
+  FakeLiveChannel(this.url, this.handlers);
+  final Uri url;
+  final LiveHandlers handlers;
+
+  /// Set before the channel is opened to make the connection fail.
+  static bool failToConnect = false;
+  var started = false, stopped = false;
+
+  @override
+  Future<void> start() async {
+    if (failToConnect) throw StateError('hub unreachable');
+    started = true;
+    handlers.onConnection(true);
+  }
+
+  @override
+  Future<void> stop() async => stopped = true;
+
+  void orderChanged() => handlers.onOrder();
+  void sessionClosed() => handlers.onSession();
+  void drop() => handlers.onConnection(false);
+  void back() => handlers.onConnection(true);
 }
 
 class _Failure {

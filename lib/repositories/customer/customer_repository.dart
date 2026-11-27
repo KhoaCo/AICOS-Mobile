@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../models/customer/customer_models.dart';
 import '../../models/customer/indoor_map_models.dart';
 import '../product_catalog_repository.dart';
@@ -98,6 +100,13 @@ abstract interface class CustomerRepository {
 
   Stream<CustomerEvent> get events;
 
+  /// How the orders of the table are followed right now (see [LiveStatus]); the screen shows it so the guest knows whether it updates itself.
+  ValueListenable<LiveStatus> get liveStatus;
+
+  /// Starts following the table session [sessionId] (the server tells the app when its orders change; the app reads them through REST),
+  /// or stops following when it is null. Changes arrive as [events]. Safe to call again with the same id.
+  void watchSession(String? sessionId);
+
   Future<List<CustomerBranch>> branches();
   Future<List<PromoBanner>> banners();
 
@@ -162,6 +171,11 @@ class UnavailableCustomerRepository implements CustomerRepository {
   CustomerCapabilities get capabilities => const CustomerCapabilities();
   @override
   Future<void> refreshCapabilities() async {}
+  static final _off = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _off;
+  @override
+  void watchSession(String? sessionId) {}
   @override
   Stream<CustomerEvent> get events => const Stream.empty();
   @override

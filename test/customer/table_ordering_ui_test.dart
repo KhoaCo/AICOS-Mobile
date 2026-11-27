@@ -15,6 +15,8 @@ CustomerHub _hub(FakeTableBackend backend, {String? scanned}) {
     newKey: () => 'op-ui-key-${++n}',
   );
   hub.scanLauncher = (_) async => scanned;
+  // Leaving the table stops the live watcher; a widget test may not end with timers still running.
+  addTearDown(() => hub.repository.watchSession(null));
   return hub;
 }
 
@@ -238,5 +240,38 @@ void main() {
         }
       });
     }
+  });
+
+  group('live status chip on the orders tab', () {
+    testWidgets('says whether the orders follow the kitchen by themselves', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final backend = FakeTableBackend();
+      final hub = _hub(backend);
+      await pumpShell(tester, hub, tab: CustomerTab.orders);
+      await _seat(tester, hub);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      const chip = ValueKey('orders-live-status');
+      expect(find.byKey(chip), findsOneWidget);
+      expect(find.text('Trạng thái đơn tự cập nhật'), findsOneWidget);
+
+      backend.channels.last.drop();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mất kết nối trực tiếp'), findsOneWidget);
+
+      backend.channels.last.back();
+      await tester.pumpAndSettle();
+      expect(find.text('Trạng thái đơn tự cập nhật'), findsOneWidget);
+      expectNoFlutterError(tester);
+    });
+
+    testWidgets('Demo shows no chip', (tester) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub, tab: CustomerTab.orders);
+      expect(find.byKey(const ValueKey('orders-live-status')), findsNothing);
+    });
   });
 }

@@ -90,6 +90,7 @@ class CustomerContextController extends ChangeNotifier {
     if (branchChangeBlockedReason() != null) return false;
     branch = next;
     session = null;
+    _repository.watchSession(null);
     notifyListeners();
     return true;
   }
@@ -141,6 +142,7 @@ class CustomerContextController extends ChangeNotifier {
   ScanOutcome _adopt(TableSession next, CustomerBranch nextBranch) {
     session = next;
     branch = nextBranch;
+    _repository.watchSession(next.id);
     notifyListeners();
     return ScanAccepted(next);
   }
@@ -149,6 +151,7 @@ class CustomerContextController extends ChangeNotifier {
   bool leaveTable() {
     if (hasActivity()) return false;
     session = null;
+    _repository.watchSession(null);
     notifyListeners();
     return true;
   }

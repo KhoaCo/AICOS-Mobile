@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:http/http.dart' as http;
 
 import '../../config/main_backend_config.dart';
+import '../../models/customer/customer_models.dart' show LiveStatus;
 import '../../services/main_backend_client.dart';
 import '../../repositories/customer/customer_repository.dart';
 import '../../repositories/customer/demo_customer_repository.dart';
@@ -104,7 +106,17 @@ class CustomerHub {
     ]);
   }
 
+  /// How the orders of the table are followed (see [LiveStatus]); the orders tab shows it.
+  ValueListenable<LiveStatus> get live => repository.liveStatus;
+
+  /// The app came back to the foreground: the channel may have been cut while it was away, so the table is read again right away.
+  Future<void> onResumed() async {
+    if (repository.isDemo || context.session == null) return;
+    await orders.refresh();
+  }
+
   void dispose() {
+    repository.watchSession(null);
     _subscription.cancel();
     orders.dispose();
     notifications.dispose();

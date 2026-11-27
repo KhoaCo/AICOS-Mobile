@@ -624,6 +624,7 @@ class CustomerOrderController extends ChangeNotifier {
     if (!_seenEvents.add(event.id)) return;
     switch (event) {
       case OrderChangedEvent():
+        if (event.order.sessionId != _boundSessionId) return;
         _mergeOrder(event.order);
       case PaymentChangedEvent():
         if (event.bill.sessionId != _boundSessionId) return;

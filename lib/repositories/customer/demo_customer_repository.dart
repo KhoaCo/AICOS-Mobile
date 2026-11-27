@@ -82,6 +82,12 @@ class DemoCustomerRepository implements CustomerRepository {
     required String lineId,
     required int quantity,
   }) async => throw _noSharedCart;
+  // The Demo driver pushes its own events: there is no server to follow.
+  final _live = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _live;
+  @override
+  void watchSession(String? sessionId) {}
   @override
   Stream<CustomerEvent> get events => _events.stream;
 

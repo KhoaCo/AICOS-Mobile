@@ -1,7 +1,12 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
 import '../../models/customer/customer_models.dart';
 import '../../models/customer/indoor_map_models.dart';
 import '../../models/authentication_models.dart';
 import '../../models/main_operations.dart';
+import '../../services/customer/guest_live_channel.dart';
 import '../../services/main_backend_client.dart';
 import '../main_branch_menu_parser.dart';
 import '../product_catalog_repository.dart';
@@ -22,11 +27,22 @@ import 'table_qr_content.dart';
 /// (`guestBillLater`): the guest cannot pay in the app, so without it an order would wait for ever.
 /// Everything else (payment, bill request, notifications, login, map) stays unwired and fails with a clear "not available" error.
 /// It uses its own [MainBackendClient], never the Staff credentials.
+///
+/// **R4, live updates:** once a table is scanned, [watchSession] follows it. The SignalR hub (`/hubs/orders?sessionToken=`) only says "something
+/// changed"; the app then reads the bill again through REST and emits [events] (order status, session state, paid). While the channel is down the
+/// bill is read every few seconds, so the guest's screen follows the table either way.
 class MainCustomerRepository implements CustomerRepository {
-  MainCustomerRepository(this._client, {required this.tenantCode});
+  MainCustomerRepository(
+    this._client, {
+    required this.tenantCode,
+    GuestLiveChannelFactory? liveChannel,
+    this.liveTiming = const LiveTiming(),
+  }) : _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
 
   final MainBackendClient _client;
   final String tenantCode;
+  final GuestLiveChannelFactory _liveChannel;
+  final LiveTiming liveTiming;
 
   static const notAvailable =
       'Tính năng này chưa khả dụng khi kết nối Backend thật.';
@@ -46,8 +62,91 @@ class MainCustomerRepository implements CustomerRepository {
   bool get isDemo => false;
   @override
   CustomerCapabilities get capabilities => _capabilities;
+  final _events = StreamController<CustomerEvent>.broadcast();
   @override
-  Stream<CustomerEvent> get events => const Stream.empty();
+  Stream<CustomerEvent> get events => _events.stream;
+
+  final _liveStatus = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _liveStatus;
+
+  GuestLiveWatcher? _watcher;
+  String? _watchedId;
+
+  // What was already announced, so a repeated read never repeats an event, and every event id is unique (the consumers drop repeated ids).
+  final Map<String, GuestOrderStatus> _announcedOrders = {};
+  final Map<String, String> _announcedSession = {};
+  final Map<String, bool> _announcedPaid = {};
+  var _eventSeq = 0;
+
+  @override
+  void watchSession(String? sessionId) {
+    if (sessionId == _watchedId && (sessionId == null || _watcher != null)) {
+      return;
+    }
+    final old = _watcher;
+    _watcher = null;
+    _watchedId = sessionId;
+    if (old != null) unawaited(old.stop());
+    final token = sessionId == null ? null : _tokens[sessionId];
+    if (sessionId == null || token == null) {
+      _liveStatus.value = LiveStatus.off;
+      return;
+    }
+    final hubUrl = _client.baseUrl.resolve(
+      '/hubs/orders?sessionToken=${Uri.encodeQueryComponent(token)}',
+    );
+    _watcher = GuestLiveWatcher(
+      createChannel: (handlers) => _liveChannel(hubUrl, handlers),
+      resync: () => _resync(sessionId),
+      status: _liveStatus,
+      timing: liveTiming,
+    )..start();
+  }
+
+  /// Reads the bill once and announces what changed since the last time. Throws on a failed read (the watcher keeps the last state).
+  Future<void> _resync(String sessionId) async {
+    final known = _sessions[sessionId];
+    if (known == null) return;
+    final json = await _guest('GET', '$_qr/session/bill', sessionId);
+    final SessionBill bill;
+    final TableSession session;
+    try {
+      bill = MainCustomerMappers.bill(json);
+      session = MainCustomerMappers.session(known, json);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+    if (sessionId != _watchedId || _events.isClosed) return;
+    _sessions[sessionId] = session;
+    for (final order in bill.orders) {
+      if (_announcedOrders[order.id] == order.status) continue;
+      _announcedOrders[order.id] = order.status;
+      _events.add(
+        OrderChangedEvent(
+          '${order.id}:${order.status.name}:${++_eventSeq}',
+          order,
+        ),
+      );
+    }
+    final signature = '${session.status.name}:${session.checkoutLocked}';
+    if (_announcedSession[sessionId] != signature) {
+      _announcedSession[sessionId] = signature;
+      _events.add(
+        SessionChangedEvent('$sessionId:$signature:${++_eventSeq}', session),
+      );
+    }
+    if (_announcedPaid[sessionId] != bill.paid) {
+      _announcedPaid[sessionId] = bill.paid;
+      if (bill.paid) {
+        _events.add(
+          PaymentChangedEvent('$sessionId:paid:${++_eventSeq}', bill),
+        );
+      }
+    }
+  }
 
   Never _unavailable() => throw const CustomerApiException(notAvailable);
 

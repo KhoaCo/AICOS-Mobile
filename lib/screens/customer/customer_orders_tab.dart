@@ -54,7 +54,12 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([hub.orders, hub.context, hub.account]),
+      listenable: Listenable.merge([
+        hub.orders,
+        hub.context,
+        hub.account,
+        hub.live,
+      ]),
       builder: (context, _) {
         final session = hub.context.session;
         return CustomerContentBox(
@@ -159,6 +164,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
     final canOrderMore = hub.orders.canOrderMore;
     return [
       CustomerTableBanner(controller: hub.context),
+      _LiveChip(status: hub.live.value),
       const SizedBox(height: 12),
       if (list.isEmpty)
         SizedBox(
@@ -225,6 +231,45 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
           ),
       ],
     ];
+  }
+}
+
+/// Tells the guest whether the orders follow the kitchen by themselves; nothing is shown when there is nothing to follow (Demo).
+class _LiveChip extends StatelessWidget {
+  const _LiveChip({required this.status});
+  final LiveStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    if (status == LiveStatus.off) return const SizedBox.shrink();
+    final (label, color) = switch (status) {
+      LiveStatus.live => (
+        'Trạng thái đơn tự cập nhật',
+        const Color(0xFF2E7D32),
+      ),
+      LiveStatus.polling => (
+        'Mất kết nối trực tiếp, đang tự làm mới mỗi vài giây',
+        const Color(0xFFB26A00),
+      ),
+      _ => ('Đang kết nối cập nhật trực tiếp…', AppColors.outline),
+    };
+    return Padding(
+      key: const ValueKey('orders-live-status'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(label, style: TextStyle(color: color, fontSize: 12)),
+          ),
+        ],
+      ),
+    );
   }
 }
 

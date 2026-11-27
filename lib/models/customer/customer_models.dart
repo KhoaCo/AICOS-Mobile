@@ -88,6 +88,10 @@ class TableSession {
       );
 }
 
+/// How the app follows the orders of the table. [live]: the server tells the app when something changes. [polling]: that channel is down and
+/// the app reads the bill itself every few seconds. [connecting]: opening the channel. [off]: nothing to follow (Demo, no table).
+enum LiveStatus { off, connecting, live, polling }
+
 enum QrFailure {
   invalidFormat,
   expired,
