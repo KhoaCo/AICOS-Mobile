@@ -327,6 +327,14 @@ class MainSessionBillRepository extends ChangeNotifier {
     return response['sessionId'] == sessionId && response['status'] == 'Closed';
   }
 
+  /// The screen that opened this bill can be popped (its exit animation still rebuilding) before the owner disposes the repository: a widget built
+  /// in that window must not crash trying to listen to it, so listening to a disposed repository is a no-op.
+  @override
+  void addListener(VoidCallback listener) {
+    if (_disposed) return;
+    super.addListener(listener);
+  }
+
   @override
   void dispose() {
     _disposed = true;
