@@ -100,6 +100,10 @@ Khi phiên bàn là unit-billing của nhân viên: checkout/cart-write của kh
 5. Chính sách hết hạn/thu hồi token khách?
 6. Thứ tự đề xuất: C0 + C3 + C5 trước (an toàn dữ liệu), rồi C1/C2, C4/C6, C7 — Backend có đồng ý?
 
+## 6b. Bổ sung (27/11/2026, sau R4): thông báo khi thu tiền
+
+Kiểm trên hub thật: `SessionClosed` đến app khách sau ~0,5 s, nhưng khi thu ngân thu tiền Bill phiên thì hub **không gửi `OrderChanged`** cho các đơn vừa chuyển `PaymentStatus` sang `Paid`, nên app khách (đọc lại Bill khi có gợi ý) chỉ thấy "đã thanh toán" ở lần đọc an toàn định kỳ (hiện 20 s). Đề xuất: khi Payments cập nhật trạng thái thanh toán của đơn (cùng đường đã đồng bộ `Order.PaymentStatus`), Ordering phát `OrderChanged` cho nhóm phiên QR như các đổi trạng thái khác. Không đổi contract tin nhắn.
+
 ## 7. Ngoài phạm vi
 
 Thanh toán từ app khách; quét QR trên thiết bị (Gate D); stack E2E (Gate E); rollout/migration trên môi trường đang dùng (Gate F); đổi Staff/POS/Takeaway.
