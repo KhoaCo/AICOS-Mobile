@@ -1,5 +1,18 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-29 — Guest/Customer R6: thông báo (khách cục bộ, thành viên theo hộp thư máy chủ)
+
+- **Codex local commit:** `d9fd11b663a69f6b020e3b569d2caf0cd7c4b315` (17 Dart source/test files, parent `27c26d5`). Formatter checked all 17 files and formatted only `test_live/member_notifications_live_test.dart`. Actual analyzer 0 issues; `flutter test test/customer --concurrency=2`: **407 PASS / 0 SKIP / 0 FAIL**.
+- **Publication boundary:** no push/PR, Backend, main WIP, deployment or migration changes. test_live and device E2E were not rerun; phone/live results below are handoff evidence. Docs were kept from this worktree, without copying primary versions; linux/macOS generated files and cashier_shift_summary.dart are excluded.
+
+- Quyết định đã duyệt ("Theo khuyến nghị"): D1 không realtime xuyên bàn (kênh của bàn + đọc lại khi mở tab/quay lại app), D2 thông báo của khách chỉ lưu trên máy này, D3 không khuyến mãi, D4 kiểm trên stack cô lập, D5 không OS push/FCM.
+- Hai nguồn không bao giờ hiện lẫn nhau: khách vãng lai → thông báo cục bộ (mỗi trạng thái đơn một lần, bàn đã có lịch sử không bị đổ thông báo cũ); thành viên → `GET /customers/me/notifications`, đọc/đọc hết lạc quan có hoàn lại + báo lỗi khi bị từ chối; đăng xuất/hết phiên → hộp thư rỗng, bàn giữ nguyên; đổi tài khoản không thấy hộp thư người trước.
+- Màn hình: ghi chú "chỉ lưu trên máy này" cho khách, ẩn lọc "Ưu đãi" ở Backend thật, lỗi thao tác hiện ngay, tab tự dựng lại khi quyền năng tới.
+- Kiểm chứng: `flutter analyze` 0 vấn đề; `flutter test test/customer` 407 PASS; đã cài bản tích hợp lên điện thoại, người dùng thử: khách thấy đủ bước, thành viên thấy "đã pha xong"; sửa 2 lỗi tìm ra trên máy: điểm không cập nhật sau thanh toán (đọc lại điểm), bấm thông báo đơn đã trả báo "không còn hiệu lực" (mở Lịch sử đơn hàng); stack cô lập thật `test_live/member_notifications_live_test.dart` 1/1 PASS (khách thấy "Đã nhận đơn"/"Đang pha chế" qua kênh trực tiếp; thành viên nhận "Đơn đã sẵn sàng" không cần gọi làm mới, rồi "Đã thanh toán"/"Hoàn tất" sau khi thu tiền mặt Bill phiên; đọc/đọc hết khớp máy chủ).
+- Phát hiện: Backend không tạo thông báo "đã nhận"/"đang pha chế" cho thành viên (chỉ Sẵn sàng/Đã thanh toán/Hoàn tất); số chưa đọc tính từ 50 thông báo mới nhất, không dùng `unread-count`.
+- Đã thử trên điện thoại thật (người dùng xác nhận ổn: thông báo khách/thành viên, chi tiết thông báo, đọc/đọc hết, đăng xuất, điểm). Chưa thử trên `aicos-main`. Bàn giao: `CODEX_GUEST_CUSTOMER_R6_COMMIT_HANDOFF_20261129.md`; kế hoạch `GUEST_CUSTOMER_R6_CONTRACT_AND_PLAN_20261128.md`.
+
+
 ## 2026-11-28 — Guest/Customer R5 + Backend member points: Codex local commits
 
 - Backend local commit: `4b765f69fe0092be59f2c0f6af7d8a8959005d41` on `be/member-points-session-bill-20261128`, parent exactly `de0a19a`. Only SessionBillingEndpoints.cs and SessionBillFlowTests.cs were committed; exact requested message retained. Actual rerun: **823 PASS / 69 SKIP / 0 FAIL**. No schema/migration change.
