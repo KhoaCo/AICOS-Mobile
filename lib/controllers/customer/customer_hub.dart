@@ -32,6 +32,8 @@ class CustomerHub {
     orders.onOrderPlaced = () {
       if (context.identity != null) unawaited(account.load(silent: true));
     };
+    notifications.onNewServerItems = () =>
+        unawaited(context.refreshIdentity(force: true));
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
       orders.onEvent(event);
@@ -114,7 +116,10 @@ class CustomerHub {
 
   /// The app came back to the foreground: the channel may have been cut while it was away, so the table is read again right away.
   Future<void> onResumed() async {
-    if (repository.isDemo || context.session == null) return;
+    if (repository.isDemo) return;
+    unawaited(notifications.refresh());
+    unawaited(context.refreshIdentity(force: true));
+    if (context.session == null) return;
     await orders.refresh();
   }
 

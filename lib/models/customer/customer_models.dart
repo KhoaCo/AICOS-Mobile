@@ -344,6 +344,7 @@ class CustomerNotification {
     this.sessionId,
     this.customerId,
     this.orderId,
+    this.orderCode,
     this.isRead = false,
   });
   final String id, title, message;
@@ -352,6 +353,9 @@ class CustomerNotification {
 
   /// Order notifications belong to one session; personal promos to one customer; null both = public.
   final String? sessionId, customerId, orderId;
+
+  /// The code the Backend prints for the order (a member's notification), to find its purchase in the history.
+  final String? orderCode;
   final bool isRead;
 
   CustomerNotification copyWith({bool? isRead}) => CustomerNotification(
@@ -363,6 +367,7 @@ class CustomerNotification {
     sessionId: sessionId,
     customerId: customerId,
     orderId: orderId,
+    orderCode: orderCode,
     isRead: isRead ?? this.isRead,
   );
 }

@@ -25,9 +25,12 @@ void main() {
         [caps.browse, caps.scan, caps.cart, caps.orders, caps.sharedCart],
         [true, true, true, true, true],
       );
+      expect([caps.featured, caps.map], [false, false]);
       expect(
-        [caps.featured, caps.notifications, caps.map],
-        [false, false, false],
+        caps.notifications,
+        isTrue,
+        reason:
+            'guest notifications are made on the phone, the member inbox comes from the server',
       );
       expect(
         caps.login,
@@ -599,7 +602,7 @@ void main() {
     });
   });
 
-  test('payment, bill request and notifications stay unwired', () async {
+  test('payment and bill request stay unwired', () async {
     final (backend, repo, session) = await _scanned();
     final before = backend.log.requests.length;
     for (final call in <Future<Object?> Function()>[
@@ -609,7 +612,6 @@ void main() {
         operationKey: 'k',
       ),
       () => repo.cancelPayment(session.id),
-      () => repo.notifications(),
     ]) {
       await expectLater(
         call(),

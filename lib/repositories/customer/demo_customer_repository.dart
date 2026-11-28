@@ -388,6 +388,12 @@ class DemoCustomerRepository implements CustomerRepository {
   Future<void> logout() async {}
 
   @override
+  Future<void> markNotificationRead(String id) async {}
+
+  @override
+  Future<void> markAllNotificationsRead() async {}
+
+  @override
   Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async =>
       current;
 

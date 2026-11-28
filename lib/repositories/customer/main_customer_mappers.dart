@@ -236,4 +236,75 @@ abstract final class MainCustomerMappers {
       summary: items.length > 3 ? '$summary…' : summary,
     );
   }
+
+  // ---- Notifications (R6) ---------------------------------------------------------------------------------------
+
+  /// One row of `GET /customers/me/notifications` (the member's inbox). It belongs to the account, not to a table: [CustomerNotification.sessionId]
+  /// stays null and [CustomerNotification.customerId] is the member. The text is the server's.
+  static CustomerNotification notification(JsonObject map, String memberId) =>
+      CustomerNotification(
+        id: map['id'] as String,
+        kind: CustomerNotificationKind.order,
+        title: (map['title'] as String).trim(),
+        message: ((map['body'] as String?) ?? '').trim(),
+        createdAt: DateTime.parse(map['createdAtUtc'] as String).toLocal(),
+        customerId: memberId,
+        orderId: map['orderId'] as String?,
+        orderCode: map['orderCode'] as String?,
+        isRead: map['isRead'] == true || map['readAtUtc'] != null,
+      );
+
+  /// What a guest is told when an order of the table changes. Made on this phone (the Backend has no inbox for a guest), one per order and
+  /// status, so a repeat never doubles it.
+  static CustomerNotification statusNotification(
+    GuestOrder order,
+    TableSession session,
+    DateTime now,
+  ) {
+    final table = session.tableCode;
+    final (title, message) = switch (order.status) {
+      GuestOrderStatus.received => (
+        'Đã nhận đơn',
+        'Đơn ${order.code} của bàn $table đã được ghi nhận.',
+      ),
+      GuestOrderStatus.preparing => (
+        'Đang pha chế',
+        'Đơn ${order.code} đang được pha chế.',
+      ),
+      GuestOrderStatus.ready => (
+        'Đã pha xong',
+        'Đơn ${order.code} đã sẵn sàng, nhân viên sẽ mang ra bàn $table.',
+      ),
+      GuestOrderStatus.served => (
+        'Đã phục vụ',
+        'Đơn ${order.code} đã được phục vụ tại bàn $table.',
+      ),
+      GuestOrderStatus.cancelled => (
+        'Đơn đã hủy',
+        'Đơn ${order.code} đã bị hủy.',
+      ),
+    };
+    return CustomerNotification(
+      id: '${order.id}:${order.status.name}',
+      kind: CustomerNotificationKind.order,
+      title: title,
+      message: message,
+      createdAt: now,
+      sessionId: session.id,
+      orderId: order.id,
+    );
+  }
+
+  /// "The table paid" for a guest, once per session.
+  static CustomerNotification paidNotification(
+    TableSession session,
+    DateTime now,
+  ) => CustomerNotification(
+    id: '${session.id}:paid',
+    kind: CustomerNotificationKind.order,
+    title: 'Bàn đã thanh toán',
+    message: 'Bàn ${session.tableCode} đã thanh toán. Cảm ơn bạn!',
+    createdAt: now,
+    sessionId: session.id,
+  );
 }

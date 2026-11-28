@@ -171,13 +171,22 @@ class CustomerContextController extends ChangeNotifier {
     unawaited(_repository.logout());
   }
 
-  /// Reads tier and points again when the first sign-in could not get them. Nothing changes when the server still does not answer.
-  Future<void> refreshIdentity() async {
+  var _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// Reads tier and points again: when the first sign-in could not get them, or ([force]) because they may have changed (a payment of the
+  /// member's order earns points a moment later). Nothing changes when the server does not answer.
+  Future<void> refreshIdentity({bool force = false}) async {
     final current = identity;
-    if (current == null || current.detailsKnown) return;
+    if (current == null || (!force && current.detailsKnown)) return;
     try {
       final fresh = await _repository.refreshIdentity(current);
-      if (identity?.id == current.id && fresh.detailsKnown) {
+      if (!_disposed && identity?.id == current.id && fresh.detailsKnown) {
         identity = fresh;
         notifyListeners();
       }

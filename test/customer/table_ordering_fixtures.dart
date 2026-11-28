@@ -148,6 +148,7 @@ class FakeTableBackend {
   /// Accounts the fake knows: login -> (password, role). Customers have no tenant until they choose a brand.
   final accounts = <String, ({String password, String role})>{
     'khach@aicos.test': (password: 'Matkhau-123', role: 'Customer'),
+    'khach2@aicos.test': (password: 'Matkhau-456', role: 'Customer'),
     'nhanvien@aicos.test': (password: 'Nhanvien-123', role: 'Cashier'),
   };
   final _validAccess = <String, String>{}; // access token -> user id
@@ -170,6 +171,43 @@ class FakeTableBackend {
   String? phone = '0901234567';
   String? birthday = '1998-04-14';
   final vouchers = <Map<String, dynamic>>[];
+
+  /// The inbox of each member (rows as the Backend sends them), keyed by the member's login.
+  final _inboxes = <String, List<Map<String, dynamic>>>{};
+  List<Map<String, dynamic>> inboxOf(String login) =>
+      _inboxes.putIfAbsent(login, () => []);
+  var _noteSeq = 0;
+  final noteReads = <String>[];
+  var readAllCalls = 0;
+  var inboxReads = 0;
+
+  /// The Backend writes a notification for [login] (as it does a moment after an order of a member changes).
+  void notifyMember(
+    String login,
+    String title,
+    String body, {
+    String orderCode = 'AIC-1001',
+    bool read = false,
+  }) {
+    final n = ++_noteSeq;
+    inboxOf(login).add({
+      'id': 'n0000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+      'kind': 'Preparing',
+      'title': title,
+      'body': body,
+      'orderId': 'f0000000-0000-4000-8000-00000000000$n',
+      'orderCode': orderCode,
+      'createdAtUtc': DateTime.now()
+          .toUtc()
+          .add(Duration(seconds: n))
+          .toIso8601String(),
+      'readAtUtc': read ? '2026-11-28T03:00:00Z' : null,
+      'isRead': read,
+    });
+  }
+
+  /// The whole table is paid (the Bill shows nothing left to pay).
+  bool paidInFull = false;
   final myOrders = <Map<String, dynamic>>[];
 
   String _userId(String login) =>
@@ -283,6 +321,50 @@ class FakeTableBackend {
       phone = b['phone'] as String?;
       birthday = b['birthday'] as String?;
       return jsonOk(_profile());
+    }
+    if (path.startsWith('/api/v1/customers/me/notifications')) {
+      final login = accounts.keys.firstWhere(
+        (k) => _userId(k) == _validAccess[access],
+      );
+      final rows = inboxOf(login);
+      if (path == '/api/v1/customers/me/notifications' &&
+          request.method == 'GET') {
+        inboxReads++;
+        final size =
+            int.tryParse(request.url.queryParameters['pageSize'] ?? '') ?? 20;
+        final sorted = [...rows]
+          ..sort(
+            (a, b) => (b['createdAtUtc'] as String).compareTo(
+              a['createdAtUtc'] as String,
+            ),
+          );
+        return jsonOk({
+          'items': sorted.take(size).toList(),
+          'page': 1,
+          'pageSize': size,
+          'totalCount': rows.length,
+        });
+      }
+      if (path == '/api/v1/customers/me/notifications/read-all' &&
+          request.method == 'POST') {
+        readAllCalls++;
+        for (final r in rows) {
+          r['isRead'] = true;
+          r['readAtUtc'] ??= '2026-11-28T04:00:00Z';
+        }
+        return jsonOk({'unread': 0});
+      }
+      final read = RegExp(
+        r'^/api/v1/customers/me/notifications/([^/]+)/read$',
+      ).firstMatch(path);
+      if (read != null && request.method == 'POST') {
+        final row = rows.where((r) => r['id'] == read[1]);
+        if (row.isEmpty) return _error(404, 'not_found');
+        noteReads.add(read[1]!);
+        row.first['isRead'] = true;
+        row.first['readAtUtc'] ??= '2026-11-28T04:00:00Z';
+        return jsonOk(row.first);
+      }
     }
     if (path == '/api/v1/customers/me/vouchers' && request.method == 'GET') {
       return jsonOk({
@@ -527,8 +609,8 @@ class FakeTableBackend {
           },
       ],
       'total': total,
-      'paid': 0,
-      'due': total,
+      'paid': paidInFull ? total : 0,
+      'due': paidInFull ? 0 : total,
       'checkoutLocked': frozen,
     };
   }

@@ -9,6 +9,7 @@ import '../../utils/display_formatters.dart';
 import '../../widgets/customer/customer_scope.dart';
 import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_tab_header.dart';
+import 'customer_notification_detail_screen.dart';
 import 'customer_notification_expired_screen.dart';
 import 'customer_order_detail_screen.dart';
 
@@ -33,6 +34,13 @@ class CustomerNotificationsTab extends StatelessWidget {
                 CustomerOrderDetailScreen(hub: hub, orderId: target.order!.id),
           ),
         );
+      case NotificationTargetKind.history:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                CustomerNotificationDetailScreen(hub: hub, note: note),
+          ),
+        );
       case NotificationTargetKind.promo:
         scope.goToTab(
           note.customerId != null ? CustomerTab.profile : CustomerTab.menu,
@@ -53,6 +61,14 @@ class CustomerNotificationsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    // What the server can do is only known after the first answer: follow the context, so the tab never stays on "chưa khả dụng".
+    return ListenableBuilder(
+      listenable: hub.context,
+      builder: (context, _) => _content(context, scope, hub),
+    );
+  }
+
+  Widget _content(BuildContext context, CustomerScope scope, CustomerHub hub) {
     if (!hub.repository.capabilities.notifications) {
       return Column(
         children: [
@@ -104,18 +120,54 @@ class CustomerNotificationsTab extends StatelessWidget {
                         (NotificationFilter.order, 'Đơn hàng'),
                         (NotificationFilter.promo, 'Ưu đãi'),
                       ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            key: ValueKey('notification-filter-${filter.name}'),
-                            label: Text(label),
-                            selected: notes.filter == filter,
-                            onSelected: (_) => notes.setFilter(filter),
+                        if (hub.isDemo || filter != NotificationFilter.promo)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              key: ValueKey(
+                                'notification-filter-${filter.name}',
+                              ),
+                              label: Text(label),
+                              selected: notes.filter == filter,
+                              onSelected: (_) => notes.setFilter(filter),
+                            ),
                           ),
-                        ),
                     ],
                   ),
                 ),
+                if (notes.actionError != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text(
+                      notes.actionError!,
+                      key: const ValueKey('notifications-action-error'),
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                if (!hub.context.isCustomer)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        hub.isDemo
+                            ? 'Bạn đang là khách: chỉ thấy ưu đãi chung và thông báo của bàn hiện tại. '
+                                  'Đăng nhập ở tab Cá nhân để nhận ưu đãi riêng.'
+                            : 'Bạn đang là khách: thông báo của bàn chỉ lưu trên máy này và mất khi đóng ứng dụng. '
+                                  'Đăng nhập ở tab Cá nhân để có hộp thư lưu lâu dài.',
+                        key: const ValueKey('notifications-guest-note'),
+                        style: const TextStyle(fontSize: 12, height: 1.4),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 ..._body(context, scope, hub, items),
               ],
@@ -159,7 +211,7 @@ class CustomerNotificationsTab extends StatelessWidget {
           child: CustomerEmptyView(
             icon: Icons.notifications_none,
             title: 'Chưa có thông báo',
-            message: 'Thông báo về đơn của bàn và ưu đãi sẽ hiện ở đây.',
+            message: 'Thông báo về đơn của bàn sẽ hiện ở đây.',
           ),
         ),
       ];
@@ -169,20 +221,6 @@ class CustomerNotificationsTab extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           children: [
-            if (!hub.context.isCustomer)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  'Bạn đang là khách: chỉ thấy ưu đãi chung và thông báo của bàn hiện tại. '
-                  'Đăng nhập ở tab Cá nhân để nhận ưu đãi riêng.',
-                  style: TextStyle(fontSize: 12, height: 1.4),
-                ),
-              ),
             for (final note in items)
               _NotificationTile(
                 note: note,

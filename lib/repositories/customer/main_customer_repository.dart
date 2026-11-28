@@ -127,8 +127,24 @@ class MainCustomerRepository implements CustomerRepository {
     if (sessionId != _watchedId || _events.isClosed) return;
     _sessions[sessionId] = session;
     for (final order in bill.orders) {
-      if (_announcedOrders[order.id] == order.status) continue;
+      final previous = _announcedOrders[order.id];
+      if (previous == order.status) continue;
       _announcedOrders[order.id] = order.status;
+      // A guest has no inbox on the server: tell them here, for a change they watched happen or an order just placed (never for the old
+      // orders found when a table with history is scanned). A signed-in member gets the server's inbox instead.
+      if (_memberId == null &&
+          (previous != null || order.status == GuestOrderStatus.received)) {
+        _events.add(
+          NotificationEvent(
+            'note:${order.id}:${order.status.name}',
+            MainCustomerMappers.statusNotification(
+              order,
+              session,
+              DateTime.now(),
+            ),
+          ),
+        );
+      }
       _events.add(
         OrderChangedEvent(
           '${order.id}:${order.status.name}:${++_eventSeq}',
@@ -145,6 +161,14 @@ class MainCustomerRepository implements CustomerRepository {
     }
     if (_announcedPaid[sessionId] != bill.paid) {
       _announcedPaid[sessionId] = bill.paid;
+      if (bill.paid && _memberId == null) {
+        _events.add(
+          NotificationEvent(
+            'note:$sessionId:paid',
+            MainCustomerMappers.paidNotification(session, DateTime.now()),
+          ),
+        );
+      }
       if (bill.paid) {
         _events.add(
           PaymentChangedEvent('$sessionId:paid:${++_eventSeq}', bill),
@@ -596,8 +620,45 @@ class MainCustomerRepository implements CustomerRepository {
   }) async => _unavailable();
   @override
   Future<SessionBill> cancelPayment(String sessionId) async => _unavailable();
+  // ---- Notifications (R6) ---------------------------------------------------------------------------------------
+
+  /// A member's inbox from the server (newest 50). A guest has none: the notifications of the table are made on this phone from the order
+  /// changes it sees, so this answers an empty list for a guest instead of an error.
   @override
-  Future<List<CustomerNotification>> notifications() async => _unavailable();
+  Future<List<CustomerNotification>> notifications() async {
+    final memberId = _memberId;
+    if (memberId == null) return const [];
+    final json = await _member(
+      'GET',
+      '$_customers/notifications?page=1&pageSize=50',
+    );
+    try {
+      return [
+        for (final raw in jsonObjects(jsonObject(json)['items']))
+          MainCustomerMappers.notification(raw, memberId),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  @override
+  Future<void> markNotificationRead(String id) async {
+    if (_memberId == null) throw _signedOut();
+    await _member(
+      'POST',
+      '$_customers/notifications/${Uri.encodeComponent(id)}/read',
+    );
+  }
+
+  @override
+  Future<void> markAllNotificationsRead() async {
+    if (_memberId == null) throw _signedOut();
+    await _member('POST', '$_customers/notifications/read-all');
+  }
+
   // ---- Member account (R5) ---------------------------------------------------------------------------------------
   // The member's tokens live in memory only: nothing is written to disk and closing the app signs the member out. Customers are not tied to a
   // brand at sign-up, so signing in is two calls (login, then select-brand with this app's brand code) before any member data is read.

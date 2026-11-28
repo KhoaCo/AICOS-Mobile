@@ -293,7 +293,7 @@ void main() {
 
   group('what is never wired, and what stays off until the server confirms', () {
     test(
-      'capabilities start browse-only; payment, notifications and the map fail, and member data needs a sign-in, all without any request',
+      'capabilities start browse-only; payment and the map fail, and member data needs a sign-in, all without any request',
       () async {
         final log = RequestLog();
         final repo = _repo(publicApi(log));
@@ -322,7 +322,6 @@ void main() {
             operationKey: 'k',
           ),
           () => repo.cancelPayment('s'),
-          () => repo.notifications(),
           () => repo.indoorLayout('b'),
         ];
         for (final call in calls) {
@@ -355,6 +354,8 @@ void main() {
           );
         }
         expect(await repo.suggestedProductIds('c'), isEmpty);
+        // A guest has no inbox on the server: an empty list, not an error, and nothing is sent.
+        expect(await repo.notifications(), isEmpty);
         // A scan of something that is not a table QR code, and every table call before a scan, never reach the network.
         final scan = await repo.resolveQr('AICOS-QR');
         expect((scan as QrScanFailed).failure, QrFailure.invalidFormat);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../controllers/customer/customer_hub.dart';
@@ -64,7 +66,17 @@ class _CustomerShellState extends State<CustomerShell>
     }
   }
 
-  void _goTo(CustomerTab tab) => setState(() => _tab = tab);
+  void _goTo(CustomerTab tab) {
+    setState(() => _tab = tab);
+    // Opening the notifications reads the member's inbox again (the server writes a notification a moment after an order changes).
+    if (tab == CustomerTab.notifications) {
+      unawaited(_hub.notifications.refresh());
+    }
+    // Opening the account reads the tier and points again: a payment earns them after the sign-in.
+    if (tab == CustomerTab.profile) {
+      unawaited(_hub.context.refreshIdentity(force: true));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -70,7 +70,7 @@ class CustomerCapabilities {
       scan = true,
       cart = true,
       orders = true,
-      notifications = false,
+      notifications = true,
       login = true,
       map = false,
       sharedCart = true;
@@ -156,6 +156,10 @@ abstract interface class CustomerRepository {
   Future<SessionBill> cancelPayment(String sessionId);
 
   Future<List<CustomerNotification>> notifications();
+
+  /// Marks a notification of the signed-in member read on the server. Throws [CustomerApiException] when the server refuses.
+  Future<void> markNotificationRead(String id);
+  Future<void> markAllNotificationsRead();
   Future<CustomerIdentity> login(String email, String password);
 
   /// Ends the member's server session and forgets every token. Never throws: the app is signed out either way.
@@ -250,6 +254,10 @@ class UnavailableCustomerRepository implements CustomerRepository {
   Future<SessionBill> cancelPayment(String sessionId) async => _unavailable();
   @override
   Future<List<CustomerNotification>> notifications() async => _unavailable();
+  @override
+  Future<void> markNotificationRead(String id) async => _unavailable();
+  @override
+  Future<void> markAllNotificationsRead() async => _unavailable();
   @override
   Future<CustomerIdentity> login(String email, String password) async =>
       _unavailable();
