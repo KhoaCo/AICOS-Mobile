@@ -50,6 +50,11 @@ class MainCustomerRepository implements CustomerRepository {
       'Dữ liệu từ máy chủ không đúng định dạng. Vui lòng thử lại sau.';
   static const sessionHeader = 'X-Table-Session';
   static const _qr = '/api/v1/orders/qr';
+  static const _auth = '/api/v1/identity/auth';
+  static const _customers = '/api/v1/customers/me';
+
+  /// Error code of a [CustomerApiException] raised when the member has to sign in again.
+  static const accountExpiredCode = 'auth.expired';
 
   CustomerCapabilities _capabilities = const CustomerCapabilities.browseOnly();
   List<CustomerBranch> _knownBranches = const [];
@@ -445,6 +450,7 @@ class MainCustomerRepository implements CustomerRepository {
       },
       idempotencyKey: operationKey,
       mayHaveApplied: true,
+      asMember: true,
     );
     return _orderOf(json, session.id, operationKey);
   }
@@ -521,13 +527,18 @@ class MainCustomerRepository implements CustomerRepository {
     Map<String, dynamic>? body,
     String? idempotencyKey,
     bool mayHaveApplied = false,
+    bool asMember = false,
   }) async {
     final token = _token(sessionId);
+    // Only the checkout carries the member's token (so the order is linked to the member and earns points); the table-session token still
+    // identifies the table. A member whose session ended orders as a guest instead of failing.
+    final bearer = asMember ? await _memberBearerOrNull() : null;
     try {
       return await _client.requestJson(
         method,
         path,
         body: body,
+        accessToken: bearer,
         headers: {sessionHeader: token, 'Idempotency-Key': ?idempotencyKey},
       );
     } on MainBackendException catch (e) {
@@ -587,16 +598,335 @@ class MainCustomerRepository implements CustomerRepository {
   Future<SessionBill> cancelPayment(String sessionId) async => _unavailable();
   @override
   Future<List<CustomerNotification>> notifications() async => _unavailable();
+  // ---- Member account (R5) ---------------------------------------------------------------------------------------
+  // The member's tokens live in memory only: nothing is written to disk and closing the app signs the member out. Customers are not tied to a
+  // brand at sign-up, so signing in is two calls (login, then select-brand with this app's brand code) before any member data is read.
+
+  String? _access, _refresh, _memberId;
+  DateTime? _accessExpires;
+  Future<bool>? _refreshing;
+
+  CustomerApiException _signedOut() => const CustomerApiException(
+    'Bạn chưa đăng nhập. Hãy đăng nhập để xem thông tin này.',
+    code: accountExpiredCode,
+  );
+
+  void _clearAuth() {
+    _access = _refresh = _memberId = _accessExpires = null;
+  }
+
+  void _store(JsonObject auth) {
+    _access = auth['accessToken'] as String;
+    _refresh = auth['refreshToken'] as String;
+    _accessExpires = DateTime.tryParse(
+      (auth['accessTokenExpiresAtUtc'] as String?) ?? '',
+    )?.toLocal();
+    _memberId = jsonObject(auth['user'])['id'] as String;
+  }
+
+  static CustomerApiException _accountError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'auth.invalid_credentials' => 'Email hoặc mật khẩu chưa đúng.',
+      'account.temporarily_locked' =>
+        'Tài khoản tạm khóa do nhập sai nhiều lần. Hãy thử lại sau ít phút.',
+      'account.locked' => 'Tài khoản đã bị khóa. Hãy liên hệ nhân viên.',
+      'auth.email_not_verified' =>
+        'Email chưa được xác minh. Hãy xác minh email rồi đăng nhập lại.',
+      'tenant.suspended' ||
+      'tenant.pending_approval' ||
+      'tenant.awaiting_payment' ||
+      'tenant.rejected' ||
+      'tenant.deleted' => 'Thương hiệu hiện chưa hoạt động.',
+      'auth.customer_only' =>
+        'Đây không phải tài khoản khách hàng. Hãy dùng tài khoản thành viên.',
+      _ => switch (e.statusCode) {
+        400 || 422 => 'Thông tin chưa hợp lệ. Hãy kiểm tra lại.',
+        401 => 'Email hoặc mật khẩu chưa đúng.',
+        _ => e.message,
+      },
+    };
+    return CustomerApiException(message, code: e.errorCode);
+  }
+
+  Future<void> _revoke(String? refreshToken) async {
+    if (refreshToken == null) return;
+    try {
+      await _client.requestJson(
+        'POST',
+        '$_auth/logout',
+        body: {'refreshToken': refreshToken},
+      );
+    } catch (_) {
+      // The member is signed out on this device either way; an unreachable server must not keep them signed in.
+    }
+  }
+
   @override
-  Future<CustomerIdentity> login(String email, String password) async =>
-      _unavailable();
+  Future<CustomerIdentity> login(String email, String password) async {
+    final address = email.trim();
+    if (address.isEmpty || password.isEmpty) {
+      throw const CustomerApiException('Nhập email và mật khẩu.');
+    }
+    String? refreshToken;
+    try {
+      final first = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/login',
+          body: {'login': address, 'password': password},
+        ),
+      );
+      refreshToken = first['refreshToken'] as String;
+      final user = jsonObject(first['user']);
+      if (user['role'] != 'Customer') {
+        // A staff account must never become a guest identity: end the session it just opened and say why.
+        await _revoke(refreshToken);
+        throw const CustomerApiException(
+          'Đây là tài khoản nhân viên. Hãy đăng nhập khách hàng bằng tài khoản thành viên.',
+        );
+      }
+      final branded = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/select-brand',
+          body: {'refreshToken': refreshToken, 'tenantCode': tenantCode.trim()},
+          accessToken: first['accessToken'] as String,
+        ),
+      );
+      _store(branded);
+      return await _loadIdentity(jsonObject(branded['user']));
+    } on MainBackendException catch (e) {
+      await _revoke(refreshToken);
+      throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      await _revoke(refreshToken);
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      await _revoke(refreshToken);
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      await _revoke(refreshToken);
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// Who is signed in plus tier and points. When only the customer service is unreachable the member is still signed in, with the tier and
+  /// points marked unknown instead of shown as zero.
+  Future<CustomerIdentity> _loadIdentity(JsonObject user) async {
+    JsonObject? profile;
+    try {
+      profile = jsonObject(await _member('GET', _customers));
+    } on CustomerApiException catch (e) {
+      if (e.code == accountExpiredCode) rethrow;
+    } on FormatException {
+      profile = null;
+    } on TypeError {
+      profile = null;
+    }
+    return MainCustomerMappers.identity(user, profile);
+  }
+
+  /// A call with the member's token. A 401 means the access token expired: one refresh, one retry; a refused refresh ends the session.
+  Future<Object?> _member(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (_access == null) throw _signedOut();
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: _access,
+      );
+    } on MainBackendException catch (e) {
+      if (e.statusCode != 401) throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+    if (!await _refreshTokens()) throw _lostSession();
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: _access,
+      );
+    } on MainBackendException catch (e) {
+      throw e.statusCode == 401 ? _lostSession() : _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  CustomerApiException _lostSession() {
+    _clearAuth();
+    if (!_events.isClosed) {
+      _events.add(AccountExpiredEvent('account-expired:${++_eventSeq}'));
+    }
+    return const CustomerApiException(
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+      code: accountExpiredCode,
+    );
+  }
+
+  /// One refresh at a time. True: new tokens are stored. False: the server refused the refresh token. Unreachable server: throws and keeps
+  /// the session for the next try.
+  Future<bool> _refreshTokens() =>
+      _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _doRefresh() async {
+    final token = _refresh;
+    if (token == null) return false;
+    try {
+      _store(
+        jsonObject(
+          await _client.requestJson(
+            'POST',
+            '$_auth/refresh',
+            body: {'refreshToken': token},
+          ),
+        ),
+      );
+      return true;
+    } on MainBackendException catch (e) {
+      final status = e.statusCode;
+      if (status != null && status < 500) return false;
+      throw CustomerApiException(e.message);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
+
+  /// The member's token for the checkout, refreshed first when it is about to expire; null when nobody is signed in or the session ended.
+  Future<String?> _memberBearerOrNull() async {
+    if (_access == null) return null;
+    final expires = _accessExpires;
+    if (expires != null &&
+        expires.isBefore(DateTime.now().add(const Duration(seconds: 30)))) {
+      try {
+        if (!await _refreshTokens()) {
+          _lostSession();
+          return null;
+        }
+      } on CustomerApiException {
+        return _access;
+      }
+    }
+    return _access;
+  }
+
+  void _requireMember(String customerId) {
+    if (_memberId == null || _memberId != customerId) throw _signedOut();
+  }
+
   @override
-  Future<List<CustomerVoucher>> vouchers(String customerId) async =>
-      _unavailable();
+  Future<void> logout() async {
+    final token = _refresh;
+    _clearAuth();
+    await _revoke(token);
+  }
+
   @override
-  Future<List<CustomerPastOrder>> history(String customerId) async =>
-      _unavailable();
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async {
+    _requireMember(current.id);
+    try {
+      final profile = jsonObject(await _member('GET', _customers));
+      return MainCustomerMappers.identity({
+        'id': current.id,
+        'fullName': current.displayName,
+        'email': current.email,
+      }, profile);
+    } on CustomerApiException catch (e) {
+      if (e.code == accountExpiredCode) rethrow;
+      return current;
+    } on FormatException {
+      return current;
+    } on TypeError {
+      return current;
+    }
+  }
+
   @override
-  Future<List<String>> suggestedProductIds(String customerId) async =>
-      _unavailable();
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async {
+    _requireMember(current.id);
+    String? date(DateTime? d) => d == null
+        ? null
+        : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final newPhone = (phone ?? current.phone).trim();
+    final json = await _member(
+      'PUT',
+      _customers,
+      body: {
+        'fullName': (name ?? current.displayName).trim(),
+        'phone': newPhone.isEmpty ? null : newPhone,
+        'birthday': date(birthday ?? current.birthday),
+      },
+    );
+    try {
+      return MainCustomerMappers.identity({
+        'id': current.id,
+        'fullName': current.displayName,
+        'email': current.email,
+      }, jsonObject(json));
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  @override
+  Future<List<CustomerVoucher>> vouchers(String customerId) async {
+    _requireMember(customerId);
+    final json = await _member(
+      'GET',
+      '$_customers/vouchers?status=Active&pageSize=50',
+    );
+    try {
+      final now = DateTime.now();
+      return [
+        for (final raw in jsonObjects(jsonObject(json)['items']))
+          ?MainCustomerMappers.voucher(raw, now),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  @override
+  Future<List<CustomerPastOrder>> history(String customerId) async {
+    _requireMember(customerId);
+    final json = await _member('GET', '/api/v1/orders/mine?limit=30');
+    final names = {for (final b in _knownBranches) b.id: b.name};
+    try {
+      return [
+        for (final raw in jsonObjects(json))
+          ?MainCustomerMappers.pastOrder(
+            raw,
+            (id) => names[id] ?? 'Chưa cập nhật',
+          ),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// The Backend has no suggestion service: nothing is suggested (and nothing is invented).
+  @override
+  Future<List<String>> suggestedProductIds(String customerId) async => const [];
 }

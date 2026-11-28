@@ -29,6 +29,9 @@ class CustomerHub {
     );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
+    orders.onOrderPlaced = () {
+      if (context.identity != null) unawaited(account.load(silent: true));
+    };
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
       orders.onEvent(event);

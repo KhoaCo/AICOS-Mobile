@@ -467,8 +467,12 @@ class CustomerOrderController extends ChangeNotifier {
     }
   }
 
+  /// Called after an order was accepted (the hub uses it to refresh a signed-in member's history).
+  VoidCallback? onOrderPlaced;
+
   GuestOrder _accept(GuestOrder order) {
     _mergeOrder(order);
+    onOrderPlaced?.call();
     _cart.clear();
     if (sharedMode) {
       _server = SharedCart(

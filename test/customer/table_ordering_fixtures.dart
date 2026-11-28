@@ -108,6 +108,8 @@ class FakeTableBackend {
       r'^/api/v1/menu/public/branches/([^/]+)/menu$',
     ).firstMatch(path);
     if (menu != null) return jsonOk(menuJson(menu[1]!));
+    final account = _account(request);
+    if (account != null) return account;
     if (!path.startsWith('/api/v1/orders/qr')) {
       return jsonOk({'errorCode': 'test.unexpected_request'}, 418);
     }
@@ -140,6 +142,172 @@ class FakeTableBackend {
     }
     return _error(404, 'not_found');
   }
+
+  // ---- Member accounts (R5): identity, customer service and "my orders" ----------------------------------------------------------
+
+  /// Accounts the fake knows: login -> (password, role). Customers have no tenant until they choose a brand.
+  final accounts = <String, ({String password, String role})>{
+    'khach@aicos.test': (password: 'Matkhau-123', role: 'Customer'),
+    'nhanvien@aicos.test': (password: 'Nhanvien-123', role: 'Cashier'),
+  };
+  final _validAccess = <String, String>{}; // access token -> user id
+  final _validRefresh = <String, String>{}; // refresh token -> user id
+  var _tokenSeq = 0;
+  String? chosenBrand;
+  final loggedOut = <String>[];
+
+  /// The customer service answers 503 (Identity still works): the app must show the member without tier and points.
+  bool customerServiceDown = false;
+
+  /// The refresh token is refused (401): the member's session is over.
+  bool refreshRefused = false;
+  var refreshCalls = 0;
+  var profileReads = 0;
+  final profileWrites = <Map<String, dynamic>>[];
+  var tier = 'Silver';
+  var points = 120;
+  String fullName = 'Nguyễn Thu Hà';
+  String? phone = '0901234567';
+  String? birthday = '1998-04-14';
+  final vouchers = <Map<String, dynamic>>[];
+  final myOrders = <Map<String, dynamic>>[];
+
+  String _userId(String login) =>
+      'u0000000-0000-4000-8000-${login.hashCode.abs().toRadixString(16).padLeft(12, '0')}';
+
+  Map<String, dynamic> _authResponse(
+    String login,
+    String role, {
+    bool brand = false,
+  }) {
+    final id = _userId(login);
+    final access = 'acc-${++_tokenSeq}';
+    final refresh = 'ref-${++_tokenSeq}';
+    _validAccess[access] = id;
+    _validRefresh[refresh] = id;
+    return {
+      'accessToken': access,
+      'accessTokenExpiresAtUtc': DateTime.now()
+          .toUtc()
+          .add(const Duration(minutes: 15))
+          .toIso8601String(),
+      'refreshToken': refresh,
+      'refreshTokenExpiresAtUtc': DateTime.now()
+          .toUtc()
+          .add(const Duration(days: 7))
+          .toIso8601String(),
+      'user': {
+        'id': id,
+        'fullName': fullName,
+        'email': login,
+        'username': null,
+        'phone': phone,
+        'role': role,
+        'tenantId': brand ? 't0000000-0000-4000-8000-000000000001' : null,
+        'status': 'Active',
+      },
+      'activeBrandCode': brand ? chosenBrand : null,
+    };
+  }
+
+  String? _bearer(http.Request r) {
+    final h = r.headers['Authorization'];
+    return h != null && h.startsWith('Bearer ') ? h.substring(7) : null;
+  }
+
+  /// Makes every access token stop working (they expired); refresh tokens stay valid unless [refreshRefused].
+  void expireAccessTokens() => _validAccess.clear();
+
+  http.Response? _account(http.Request request) {
+    final path = request.url.path;
+    const auth = '/api/v1/identity/auth';
+    Map<String, dynamic> body() => request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+    if (path == '$auth/login' && request.method == 'POST') {
+      final b = body();
+      final login = (b['login'] as String? ?? '').trim().toLowerCase();
+      final known = accounts[login];
+      if (known == null || known.password != b['password']) {
+        return _error(401, 'auth.invalid_credentials');
+      }
+      return jsonOk(_authResponse(login, known.role));
+    }
+    if (path == '$auth/select-brand' && request.method == 'POST') {
+      final access = _bearer(request);
+      final b = body();
+      final userId = access == null ? null : _validAccess[access];
+      if (userId == null || _validRefresh[b['refreshToken']] != userId) {
+        return _error(401, 'auth.invalid_refresh_token');
+      }
+      chosenBrand = b['tenantCode'] as String?;
+      final login = accounts.keys.firstWhere((k) => _userId(k) == userId);
+      return jsonOk(_authResponse(login, accounts[login]!.role, brand: true));
+    }
+    if (path == '$auth/refresh' && request.method == 'POST') {
+      refreshCalls++;
+      final b = body();
+      final userId = refreshRefused
+          ? null
+          : _validRefresh.remove(b['refreshToken']);
+      if (userId == null) return _error(401, 'auth.invalid_refresh_token');
+      final login = accounts.keys.firstWhere((k) => _userId(k) == userId);
+      return jsonOk(_authResponse(login, accounts[login]!.role, brand: true));
+    }
+    if (path == '$auth/logout' && request.method == 'POST') {
+      final token = body()['refreshToken'] as String?;
+      if (token != null) {
+        loggedOut.add(token);
+        _validRefresh.remove(token);
+      }
+      return http.Response('', 204);
+    }
+    final isMemberRoute =
+        path.startsWith('/api/v1/customers/me') ||
+        path == '/api/v1/orders/mine';
+    if (!isMemberRoute) return null;
+    final access = _bearer(request);
+    if (access == null || !_validAccess.containsKey(access)) {
+      return _error(401, 'auth.unauthorized');
+    }
+    if (path == '/api/v1/orders/mine') return jsonOk(myOrders);
+    if (customerServiceDown) return _error(503, 'service.unavailable');
+    if (path == '/api/v1/customers/me' && request.method == 'GET') {
+      profileReads++;
+      return jsonOk(_profile());
+    }
+    if (path == '/api/v1/customers/me' && request.method == 'PUT') {
+      final b = body();
+      profileWrites.add(b);
+      fullName = b['fullName'] as String;
+      phone = b['phone'] as String?;
+      birthday = b['birthday'] as String?;
+      return jsonOk(_profile());
+    }
+    if (path == '/api/v1/customers/me/vouchers' && request.method == 'GET') {
+      return jsonOk({
+        'items': vouchers,
+        'page': 1,
+        'pageSize': 50,
+        'totalCount': vouchers.length,
+      });
+    }
+    return _error(404, 'not_found');
+  }
+
+  Map<String, dynamic> _profile() => {
+    'id': 'c0000000-0000-4000-8000-000000000001',
+    'userId': 'x',
+    'fullName': fullName,
+    'email': 'khach@aicos.test',
+    'phone': phone,
+    'birthday': birthday,
+    'marketingOptIn': false,
+    'pointsBalance': points,
+    'lifetimePoints': points,
+    'tier': tier,
+    'createdAtUtc': '2026-11-01T00:00:00Z',
+  };
 
   http.Response _error(int status, String code) => jsonOk({
     'title': 'x',
@@ -304,6 +472,26 @@ class FakeTableBackend {
       ],
     };
     orders.add(order);
+    // An order sent with a valid member token belongs to the member and shows up in "my orders".
+    final memberToken = _bearer(request);
+    if (memberToken != null && _validAccess.containsKey(memberToken)) {
+      myOrders.add({
+        'id': order['id'],
+        'orderCode': order['orderCode'],
+        'branchId': branchQ3,
+        'status': 'Pending',
+        'finalAmount': order['finalAmount'],
+        'itemCount': (order['items'] as List).length,
+        'createdAtUtc': order['createdAtUtc'],
+        'items': [
+          for (final i in order['items'] as List)
+            {
+              'productName': (i as Map)['productName'],
+              'quantity': i['quantity'],
+            },
+        ],
+      });
+    }
     if (key != null) _byKey[key] = order;
     if (loseNextCheckoutAnswer) {
       loseNextCheckoutAnswer = false;

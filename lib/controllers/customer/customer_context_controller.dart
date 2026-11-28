@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../models/customer/customer_models.dart';
@@ -161,25 +163,60 @@ class CustomerContextController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Personal data is dropped; the public table context stays only while the session is still valid.
+  /// Personal data is dropped at once and the server session is ended in the background; the public table context (table, cart, orders of
+  /// the table) is untouched.
   void logout() {
     identity = null;
     notifyListeners();
+    unawaited(_repository.logout());
   }
 
-  void updateProfile({String? name, String? phone, DateTime? birthday}) {
+  /// Reads tier and points again when the first sign-in could not get them. Nothing changes when the server still does not answer.
+  Future<void> refreshIdentity() async {
+    final current = identity;
+    if (current == null || current.detailsKnown) return;
+    try {
+      final fresh = await _repository.refreshIdentity(current);
+      if (identity?.id == current.id && fresh.detailsKnown) {
+        identity = fresh;
+        notifyListeners();
+      }
+    } on CustomerApiException {
+      // Signed out meanwhile (the expiry event handles it) or still no answer: keep what is shown.
+    }
+  }
+
+  /// Saves the profile on the server (Demo: in the app) and shows what the server now holds. A refusal leaves the old profile and throws a
+  /// [CustomerApiException] for the screen to show.
+  Future<void> updateProfile({
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async {
     final current = identity;
     if (current == null) return;
-    identity = current.copyWith(
-      displayName: name,
+    final saved = await _repository.updateProfile(
+      current,
+      name: name,
       phone: phone,
       birthday: birthday,
     );
+    // Signed out or switched account while saving: drop the answer.
+    if (identity?.id != current.id) return;
+    identity = saved;
     notifyListeners();
   }
 
   /// Applies a session event; repeats and stale (backwards) states are ignored.
   void onEvent(CustomerEvent event) {
+    if (event is AccountExpiredEvent && _seenEvents.add(event.id)) {
+      // The server refused the member's session: personal data goes, the table and cart stay.
+      if (identity != null) {
+        identity = null;
+        notifyListeners();
+      }
+      return;
+    }
     if (event is! SessionChangedEvent || !_seenEvents.add(event.id)) return;
     final current = session;
     if (current == null || current.id != event.session.id) return;

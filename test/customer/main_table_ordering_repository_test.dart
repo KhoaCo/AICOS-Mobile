@@ -26,8 +26,13 @@ void main() {
         [true, true, true, true, true],
       );
       expect(
-        [caps.featured, caps.notifications, caps.login, caps.map],
-        [false, false, false, false],
+        [caps.featured, caps.notifications, caps.map],
+        [false, false, false],
+      );
+      expect(
+        caps.login,
+        isTrue,
+        reason: 'the member account comes with table ordering',
       );
     });
 
@@ -594,7 +599,7 @@ void main() {
     });
   });
 
-  test('payment, bill request, notifications and login stay unwired', () async {
+  test('payment, bill request and notifications stay unwired', () async {
     final (backend, repo, session) = await _scanned();
     final before = backend.log.requests.length;
     for (final call in <Future<Object?> Function()>[
@@ -605,7 +610,6 @@ void main() {
       ),
       () => repo.cancelPayment(session.id),
       () => repo.notifications(),
-      () => repo.login('a@b.c', 'x'),
     ]) {
       await expectLater(
         call(),

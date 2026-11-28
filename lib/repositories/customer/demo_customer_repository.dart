@@ -385,6 +385,22 @@ class DemoCustomerRepository implements CustomerRepository {
   }
 
   @override
+  Future<void> logout() async {}
+
+  @override
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async =>
+      current;
+
+  @override
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async =>
+      current.copyWith(displayName: name, phone: phone, birthday: birthday);
+
+  @override
   Future<List<CustomerVoucher>> vouchers(String customerId) async {
     await _gate();
     return customerId == CustomerDemoFixtures.customer.id

@@ -1,5 +1,6 @@
 import '../../models/customer/customer_models.dart';
 import '../../models/main_operations.dart';
+import '../../utils/display_formatters.dart';
 
 /// Pure mapping of the guest (table QR) Backend responses to the app models. A shape the app does not understand throws
 /// [FormatException] / [TypeError]; the repository turns that into one honest "malformed data" message.
@@ -142,6 +143,97 @@ abstract final class MainCustomerMappers {
           ? TableSessionStatus.paid
           : TableSessionStatus.open,
       checkoutLocked: map['checkoutLocked'] == true,
+    );
+  }
+
+  // ---- Member account (R5) --------------------------------------------------------------------------------------
+
+  /// Name of the loyalty tier the guest sees. An unknown value is shown as the plain member tier, never as an empty label.
+  static String tierLabel(Object? tier) => switch (tier) {
+    'Silver' || 1 => 'Thành viên Bạc',
+    'Gold' || 2 => 'Thành viên Vàng',
+    _ => 'Thành viên',
+  };
+
+  static DateTime? _date(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    final parsed = DateTime.tryParse(value);
+    return parsed == null
+        ? null
+        : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  /// `AuthResponse.user` (who is signed in) plus, when the customer service answered, `GET /customers/me` (tier, points, birthday).
+  /// Without the profile the tier and points stay unknown ([CustomerIdentity.detailsKnown] false), never zero.
+  static CustomerIdentity identity(JsonObject user, [JsonObject? profile]) {
+    String text(Object? v) => ((v as String?) ?? '').trim();
+    final name = text(profile?['fullName']).isNotEmpty
+        ? text(profile?['fullName'])
+        : text(user['fullName']);
+    return CustomerIdentity(
+      id: user['id'] as String,
+      displayName: name,
+      email: text(profile?['email']).isNotEmpty
+          ? text(profile?['email'])
+          : text(user['email']),
+      phone: profile != null ? text(profile['phone']) : text(user['phone']),
+      tier: profile == null ? '' : tierLabel(profile['tier']),
+      points: profile == null ? 0 : (profile['pointsBalance'] as num).toInt(),
+      birthday: profile == null ? null : _date(profile['birthday']),
+      detailsKnown: profile != null,
+    );
+  }
+
+  /// `GET /customers/me/vouchers` row → voucher. The Backend sends no title: it is built from the discount. A voucher that is used, revoked or
+  /// expired is not shown (null).
+  static CustomerVoucher? voucher(JsonObject map, DateTime now) {
+    final expires = DateTime.parse(map['expiresAtUtc'] as String).toLocal();
+    if (map['status'] != 'Active' ||
+        map['isExpired'] == true ||
+        !expires.isAfter(now)) {
+      return null;
+    }
+    final value = money(map['value']);
+    final percent = map['discountType'] == 'Percentage';
+    final minimum = map['minOrderAmount'] == null
+        ? null
+        : money(map['minOrderAmount']);
+    return CustomerVoucher(
+      id: map['id'] as String,
+      title: percent ? 'Giảm $value%' : 'Giảm ${formatVnd(value)}',
+      description: minimum == null || minimum <= 0
+          ? 'Dùng cho mọi đơn hàng'
+          : 'Cho đơn từ ${formatVnd(minimum)}',
+      code: (map['code'] as String).trim(),
+      expiresAt: expires,
+    );
+  }
+
+  /// `GET /orders/mine` row → history entry. A cancelled order is not a purchase (null). [branchName] resolves the branch id; unknown stays honest.
+  static CustomerPastOrder? pastOrder(
+    JsonObject map,
+    String Function(String branchId) branchName,
+  ) {
+    final status = map['status'] as String?;
+    if (status == 'Cancelled' || status == 'NoShow') return null;
+    final items = map['items'] == null
+        ? const <JsonObject>[]
+        : jsonObjects(map['items']);
+    final summary = items.isEmpty
+        ? '${map['itemCount']} món'
+        : items
+              .map(
+                (i) =>
+                    '${i['quantity']}× ${(i['productName'] as String).trim()}',
+              )
+              .take(3)
+              .join(', ');
+    return CustomerPastOrder(
+      code: map['orderCode'] as String,
+      branchName: branchName(map['branchId'] as String),
+      date: DateTime.parse(map['createdAtUtc'] as String).toLocal(),
+      total: money(map['finalAmount']),
+      summary: items.length > 3 ? '$summary…' : summary,
     );
   }
 }

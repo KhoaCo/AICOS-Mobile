@@ -28,6 +28,8 @@ class _EditSheetState extends State<_EditSheet> {
   late final _name = TextEditingController(text: _identity.displayName);
   late final _phone = TextEditingController(text: _identity.phone);
   late DateTime? _birthday = _identity.birthday;
+  var _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -45,6 +47,29 @@ class _EditSheetState extends State<_EditSheet> {
       locale: const Locale('vi'),
     );
     if (picked != null) setState(() => _birthday = picked);
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.controller.updateProfile(
+        name: _name.text.trim(),
+        phone: _phone.text.trim(),
+        birthday: _birthday,
+      );
+      if (mounted) Navigator.pop(context);
+    } on CustomerApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
   }
 
   @override
@@ -119,17 +144,18 @@ class _EditSheetState extends State<_EditSheet> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
               ),
-              onPressed: () {
-                if (!_form.currentState!.validate()) return;
-                widget.controller.updateProfile(
-                  name: _name.text.trim(),
-                  phone: _phone.text.trim(),
-                  birthday: _birthday,
-                );
-                Navigator.pop(context);
-              },
-              child: const Text('Lưu'),
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Đang lưu…' : 'Lưu'),
             ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _error!,
+                  key: const ValueKey('profile-error'),
+                  style: const TextStyle(color: AppColors.error, fontSize: 13),
+                ),
+              ),
           ],
         ),
       ),

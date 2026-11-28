@@ -26,6 +26,11 @@ class PaymentChangedEvent extends CustomerEvent {
   final SessionBill bill;
 }
 
+/// The member's server session ended (the refresh token was refused): the app signs the member out. Table session and cart are untouched.
+class AccountExpiredEvent extends CustomerEvent {
+  const AccountExpiredEvent(super.id);
+}
+
 class NotificationEvent extends CustomerEvent {
   const NotificationEvent(super.id, this.notification);
   final CustomerNotification notification;
@@ -57,8 +62,8 @@ class CustomerCapabilities {
       map = true,
       sharedCart = false;
 
-  /// Ordering at the table with the real Backend (R2/R3): browse, scan the table QR, the shared cart of the table and the orders/bill
-  /// of the session. Featured items, notifications, login and the map stay off until their contracts exist.
+  /// Ordering at the table with the real Backend (R2/R3) and the member account (R5): browse, scan the table QR, the shared cart of the table,
+  /// the orders/bill of the session, and sign-in with profile, history and vouchers. Featured items, notifications and the map stay off.
   const CustomerCapabilities.tableOrdering()
     : browse = true,
       featured = false,
@@ -66,7 +71,7 @@ class CustomerCapabilities {
       cart = true,
       orders = true,
       notifications = false,
-      login = false,
+      login = true,
       map = false,
       sharedCart = true;
 
@@ -152,6 +157,21 @@ abstract interface class CustomerRepository {
 
   Future<List<CustomerNotification>> notifications();
   Future<CustomerIdentity> login(String email, String password);
+
+  /// Ends the member's server session and forgets every token. Never throws: the app is signed out either way.
+  Future<void> logout();
+
+  /// Reads tier and points again (the Backend creates a new member's loyalty profile a moment after sign-in). Returns [current] when the
+  /// customer service still does not answer.
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current);
+
+  /// Saves the editable profile fields and returns the identity as the server now holds it ([current] when nothing could change it).
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  });
   Future<List<CustomerVoucher>> vouchers(String customerId);
   Future<List<CustomerPastOrder>> history(String customerId);
   Future<List<String>> suggestedProductIds(String customerId);
@@ -233,6 +253,18 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   Future<CustomerIdentity> login(String email, String password) async =>
       _unavailable();
+  @override
+  Future<void> logout() async {}
+  @override
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async =>
+      current;
+  @override
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async => _unavailable();
   @override
   Future<List<CustomerVoucher>> vouchers(String customerId) async =>
       _unavailable();

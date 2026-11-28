@@ -11,10 +11,15 @@ class CustomerIdentity {
     required this.tier,
     required this.points,
     this.birthday,
+    this.detailsKnown = true,
   });
   final String id, displayName, email, phone, tier;
   final int points;
   final DateTime? birthday;
+
+  /// False when the server could not give the tier and points (the customer service did not answer): the app then shows neither and never a
+  /// made-up zero.
+  final bool detailsKnown;
 
   String get initial =>
       displayName.trim().isEmpty ? '?' : displayName.trim()[0].toUpperCase();
@@ -31,6 +36,7 @@ class CustomerIdentity {
     tier: tier,
     points: points,
     birthday: birthday ?? this.birthday,
+    detailsKnown: detailsKnown,
   );
 }
 

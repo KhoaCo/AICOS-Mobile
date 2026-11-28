@@ -293,7 +293,7 @@ void main() {
 
   group('what is never wired, and what stays off until the server confirms', () {
     test(
-      'capabilities start browse-only and payment, notifications, login and the map fail without any request',
+      'capabilities start browse-only; payment, notifications and the map fail, and member data needs a sign-in, all without any request',
       () async {
         final log = RequestLog();
         final repo = _repo(publicApi(log));
@@ -323,10 +323,6 @@ void main() {
           ),
           () => repo.cancelPayment('s'),
           () => repo.notifications(),
-          () => repo.login('a@b.c', 'x'),
-          () => repo.vouchers('c'),
-          () => repo.history('c'),
-          () => repo.suggestedProductIds('c'),
           () => repo.indoorLayout('b'),
         ];
         for (final call in calls) {
@@ -342,6 +338,23 @@ void main() {
           );
         }
         expect(await repo.banners(), isEmpty);
+        // Without a sign-in there is no member data: refused at once, nothing sent, and no suggestions are invented.
+        for (final call in <Future<Object?> Function()>[
+          () => repo.vouchers('c'),
+          () => repo.history('c'),
+        ]) {
+          await expectLater(
+            call(),
+            throwsA(
+              isA<CustomerApiException>().having(
+                (e) => e.code,
+                'code',
+                MainCustomerRepository.accountExpiredCode,
+              ),
+            ),
+          );
+        }
+        expect(await repo.suggestedProductIds('c'), isEmpty);
         // A scan of something that is not a table QR code, and every table call before a scan, never reach the network.
         final scan = await repo.resolveQr('AICOS-QR');
         expect((scan as QrScanFailed).failure, QrFailure.invalidFormat);
