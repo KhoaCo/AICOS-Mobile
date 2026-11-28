@@ -60,6 +60,35 @@ class DemoCustomerRepository implements CustomerRepository {
   @override
   CustomerCapabilities get capabilities => const CustomerCapabilities.all();
   @override
+  Future<void> refreshCapabilities() async {}
+
+  // The Demo cart is a private list on the phone: the shared (server) cart does not exist here.
+  static const _noSharedCart = CustomerApiException(
+    'Demo dùng giỏ hàng trên máy, không có giỏ hàng chung của bàn.',
+  );
+  @override
+  Future<SharedCart> sharedCart(String sessionId) async => throw _noSharedCart;
+  @override
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  }) async => throw _noSharedCart;
+  @override
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  }) async => throw _noSharedCart;
+  // The Demo driver pushes its own events: there is no server to follow.
+  final _live = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _live;
+  @override
+  void watchSession(String? sessionId) {}
+  @override
   Stream<CustomerEvent> get events => _events.stream;
 
   void dispose() => _events.close();
@@ -173,6 +202,7 @@ class DemoCustomerRepository implements CustomerRepository {
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   }) async {
     await _gate();
     final fault = scenario.nextSubmit;
@@ -353,6 +383,28 @@ class DemoCustomerRepository implements CustomerRepository {
     }
     return customer.copyWith(birthday: DateTime(1998, _clock().month, 14));
   }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<void> markNotificationRead(String id) async {}
+
+  @override
+  Future<void> markAllNotificationsRead() async {}
+
+  @override
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async =>
+      current;
+
+  @override
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async =>
+      current.copyWith(displayName: name, phone: phone, birthday: birthday);
 
   @override
   Future<List<CustomerVoucher>> vouchers(String customerId) async {

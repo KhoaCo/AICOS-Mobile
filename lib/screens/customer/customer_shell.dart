@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../controllers/customer/customer_hub.dart';
@@ -30,7 +32,8 @@ class CustomerShell extends StatefulWidget {
   State<CustomerShell> createState() => _CustomerShellState();
 }
 
-class _CustomerShellState extends State<CustomerShell> {
+class _CustomerShellState extends State<CustomerShell>
+    with WidgetsBindingObserver {
   late final CustomerHub _hub = widget.hub ?? CustomerHub.shared;
   late CustomerTab _tab = widget.initialTab;
 
@@ -39,10 +42,41 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   void initState() {
     super.initState();
-    if (!_unavailable) _hub.start();
+    WidgetsBinding.instance.addObserver(this);
+    if (!_unavailable) {
+      _hub.start();
+      // Coming back to the guest area while seated at a table: follow its orders again.
+      _hub.repository.watchSession(_hub.context.session?.id);
+    }
   }
 
-  void _goTo(CustomerTab tab) => setState(() => _tab = tab);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // Nobody is looking at the orders any more: stop the live channel and its timers (the table stays remembered and is followed again on return).
+    _hub.repository.watchSession(null);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The phone may have cut the live channel while the app was away: read the table again as soon as it is back.
+    if (state == AppLifecycleState.resumed && !_unavailable) {
+      _hub.onResumed();
+    }
+  }
+
+  void _goTo(CustomerTab tab) {
+    setState(() => _tab = tab);
+    // Opening the notifications reads the member's inbox again (the server writes a notification a moment after an order changes).
+    if (tab == CustomerTab.notifications) {
+      unawaited(_hub.notifications.refresh());
+    }
+    // Opening the account reads the tier and points again: a payment earns them after the sign-in.
+    if (tab == CustomerTab.profile) {
+      unawaited(_hub.context.refreshIdentity(force: true));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

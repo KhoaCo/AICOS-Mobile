@@ -9,9 +9,22 @@ import '../../widgets/customer/customer_state_views.dart';
 
 /// Vouchers of the signed-in customer. Applying one is the cashier's decision: the app shows the code, it never
 /// computes or applies a discount itself. A guest sees none.
-class CustomerVouchersScreen extends StatelessWidget {
+class CustomerVouchersScreen extends StatefulWidget {
   const CustomerVouchersScreen({required this.hub, super.key});
   final CustomerHub hub;
+
+  @override
+  State<CustomerVouchersScreen> createState() => _CustomerVouchersScreenState();
+}
+
+class _CustomerVouchersScreenState extends State<CustomerVouchersScreen> {
+  CustomerHub get hub => widget.hub;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => hub.account.load(silent: true));
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -42,20 +55,26 @@ class CustomerVouchersScreen extends StatelessWidget {
                 )
               : CustomerContentBox(
                   maxWidth: 640,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      const Text(
-                        'Dữ liệu ưu đãi trong bản Demo là fixture. Việc áp dụng do thu ngân quyết định.',
-                        style: TextStyle(
-                          color: AppColors.outline,
-                          fontSize: 12,
+                  child: RefreshIndicator(
+                    onRefresh: () => account.load(silent: true),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Text(
+                          hub.isDemo
+                              ? 'Dữ liệu ưu đãi trong bản Demo là fixture. Việc áp dụng do thu ngân quyết định.'
+                              : 'Đưa mã cho thu ngân khi thanh toán. Việc áp dụng do thu ngân quyết định.',
+                          style: TextStyle(
+                            color: AppColors.outline,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      for (final voucher in account.vouchers)
-                        _VoucherCard(voucher: voucher),
-                    ],
+                        const SizedBox(height: 10),
+                        for (final voucher in account.vouchers)
+                          _VoucherCard(voucher: voucher),
+                      ],
+                    ),
                   ),
                 ),
         ),

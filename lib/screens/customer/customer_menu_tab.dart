@@ -95,7 +95,11 @@ class _Catalog extends StatelessWidget {
               ? 'Thực đơn của ${hub.context.branch?.name ?? 'chi nhánh'}'
               : session == null
               ? 'Chưa quét QR · xem và chọn món, quét để đặt'
-              : 'Bàn ${session.tableCode} · ${session.floorLabel}',
+              : [
+                  'Bàn ${session.tableCode}',
+                  session.placeLabel,
+                  ?hub.context.branch?.name,
+                ].where((part) => part.isNotEmpty).join(' · '),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

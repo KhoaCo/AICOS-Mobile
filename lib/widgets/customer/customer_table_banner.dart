@@ -40,7 +40,8 @@ class CustomerTableBanner extends StatelessWidget {
       color: AppColors.primaryFixed.withValues(alpha: .55),
       icon: Icons.table_restaurant,
       title: 'Bàn ${session.tableCode} · ${session.floorLabel}',
-      message: '${session.zoneLabel} · $branchName\n$status',
+      message:
+          '${session.zoneLabel.trim().isEmpty ? '' : '${session.zoneLabel} · '}$branchName\n$status',
       action: onMap == null
           ? null
           : OutlinedButton.icon(

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../models/customer/customer_models.dart';
 import '../../models/customer/indoor_map_models.dart';
 import '../product_catalog_repository.dart';
@@ -24,6 +26,11 @@ class PaymentChangedEvent extends CustomerEvent {
   final SessionBill bill;
 }
 
+/// The member's server session ended (the refresh token was refused): the app signs the member out. Table session and cart are untouched.
+class AccountExpiredEvent extends CustomerEvent {
+  const AccountExpiredEvent(super.id);
+}
+
 class NotificationEvent extends CustomerEvent {
   const NotificationEvent(super.id, this.notification);
   final CustomerNotification notification;
@@ -40,6 +47,7 @@ class CustomerCapabilities {
     this.notifications = false,
     this.login = false,
     this.map = false,
+    this.sharedCart = false,
   });
 
   /// Everything on: Demo Mode.
@@ -51,7 +59,21 @@ class CustomerCapabilities {
       orders = true,
       notifications = true,
       login = true,
-      map = true;
+      map = true,
+      sharedCart = false;
+
+  /// Ordering at the table with the real Backend (R2/R3) and the member account (R5): browse, scan the table QR, the shared cart of the table,
+  /// the orders/bill of the session, and sign-in with profile, history and vouchers. Featured items, notifications and the map stay off.
+  const CustomerCapabilities.tableOrdering()
+    : browse = true,
+      featured = false,
+      scan = true,
+      cart = true,
+      orders = true,
+      notifications = true,
+      login = true,
+      map = false,
+      sharedCart = true;
 
   /// Public branches + menu only (R1 against the real Backend).
   const CustomerCapabilities.browseOnly()
@@ -62,9 +84,13 @@ class CustomerCapabilities {
       orders = false,
       notifications = false,
       login = false,
-      map = false;
+      map = false,
+      sharedCart = false;
 
   final bool browse, featured, scan, cart, orders, notifications, login, map;
+
+  /// The cart lives on the server and belongs to the table (Backend), instead of being a private list on this phone (Demo).
+  final bool sharedCart;
 }
 
 /// Client contract for the Guest/Customer app. The Demo implementation is local fixtures only; the Main API
@@ -73,7 +99,18 @@ abstract interface class CustomerRepository {
   bool get isDemo;
   CustomerCapabilities get capabilities;
 
+  /// Asks the server what it can do right now, so ordering is only offered when every guarantee it needs exists. Never throws:
+  /// when the server cannot be asked, the capabilities stay as they were.
+  Future<void> refreshCapabilities();
+
   Stream<CustomerEvent> get events;
+
+  /// How the orders of the table are followed right now (see [LiveStatus]); the screen shows it so the guest knows whether it updates itself.
+  ValueListenable<LiveStatus> get liveStatus;
+
+  /// Starts following the table session [sessionId] (the server tells the app when its orders change; the app reads them through REST),
+  /// or stops following when it is null. Changes arrive as [events]. Safe to call again with the same id.
+  void watchSession(String? sessionId);
 
   Future<List<CustomerBranch>> branches();
   Future<List<PromoBanner>> banners();
@@ -86,13 +123,30 @@ abstract interface class CustomerRepository {
   Future<TableSession> refreshSession(String sessionId);
 
   /// Idempotent per [operationKey]: replaying the same key returns the same order and never creates a second one.
+  /// With a shared cart the server takes the cart itself: [lines] only describe what the guest saw, and [cartVersion] says which cart it was.
   Future<GuestOrder> submitOrder({
     required TableSession session,
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   });
   Future<GuestOrder?> findOrderByKey(String sessionId, String operationKey);
+
+  /// The cart of the table (shared cart only). Setting an absolute quantity is safe to repeat; adding is not offered on purpose.
+  Future<SharedCart> sharedCart(String sessionId);
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  });
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  });
   Future<SessionBill> bill(String sessionId);
   Future<SessionBill> requestPayment({
     required String sessionId,
@@ -102,7 +156,26 @@ abstract interface class CustomerRepository {
   Future<SessionBill> cancelPayment(String sessionId);
 
   Future<List<CustomerNotification>> notifications();
+
+  /// Marks a notification of the signed-in member read on the server. Throws [CustomerApiException] when the server refuses.
+  Future<void> markNotificationRead(String id);
+  Future<void> markAllNotificationsRead();
   Future<CustomerIdentity> login(String email, String password);
+
+  /// Ends the member's server session and forgets every token. Never throws: the app is signed out either way.
+  Future<void> logout();
+
+  /// Reads tier and points again (the Backend creates a new member's loyalty profile a moment after sign-in). Returns [current] when the
+  /// customer service still does not answer.
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current);
+
+  /// Saves the editable profile fields and returns the identity as the server now holds it ([current] when nothing could change it).
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  });
   Future<List<CustomerVoucher>> vouchers(String customerId);
   Future<List<CustomerPastOrder>> history(String customerId);
   Future<List<String>> suggestedProductIds(String customerId);
@@ -120,6 +193,13 @@ class UnavailableCustomerRepository implements CustomerRepository {
   bool get isDemo => false;
   @override
   CustomerCapabilities get capabilities => const CustomerCapabilities();
+  @override
+  Future<void> refreshCapabilities() async {}
+  static final _off = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _off;
+  @override
+  void watchSession(String? sessionId) {}
   @override
   Stream<CustomerEvent> get events => const Stream.empty();
   @override
@@ -141,10 +221,27 @@ class UnavailableCustomerRepository implements CustomerRepository {
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
+    String? cartVersion,
   }) async => _unavailable();
   @override
   Future<GuestOrder?> findOrderByKey(String s, String k) async =>
       _unavailable();
+  @override
+  Future<SharedCart> sharedCart(String sessionId) async => _unavailable();
+  @override
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  }) async => _unavailable();
+  @override
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  }) async => _unavailable();
   @override
   Future<SessionBill> bill(String sessionId) async => _unavailable();
   @override
@@ -158,8 +255,24 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   Future<List<CustomerNotification>> notifications() async => _unavailable();
   @override
+  Future<void> markNotificationRead(String id) async => _unavailable();
+  @override
+  Future<void> markAllNotificationsRead() async => _unavailable();
+  @override
   Future<CustomerIdentity> login(String email, String password) async =>
       _unavailable();
+  @override
+  Future<void> logout() async {}
+  @override
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async =>
+      current;
+  @override
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async => _unavailable();
   @override
   Future<List<CustomerVoucher>> vouchers(String customerId) async =>
       _unavailable();

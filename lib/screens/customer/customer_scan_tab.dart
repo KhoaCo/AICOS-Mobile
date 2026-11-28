@@ -10,9 +10,11 @@ import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_tab_header.dart';
 import '../../widgets/customer/customer_table_banner.dart';
 import 'indoor_map_screen.dart';
+import 'qr_scanner_page.dart';
 
-/// QR tab. Camera scanning is a separate gate (plugin + permission); Demo accepts labelled QR fixtures or typed codes,
-/// validated by the same repository rules (branch, expiry, OPEN, no checkout lock).
+/// QR tab. With the real Backend the guest scans the QR code stuck on the table with the camera, or types/pastes it when there is no camera
+/// or no permission; the server decides whether the table exists and can take orders. Demo accepts labelled QR fixtures or typed codes,
+/// validated by the same repository rules (branch, expiry, OPEN, no checkout lock); it has no camera.
 class CustomerScanTab extends StatefulWidget {
   const CustomerScanTab({super.key});
 
@@ -86,14 +88,28 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
     }
   }
 
+  Future<void> _openCamera(CustomerHub hub) async {
+    final launcher = hub.scanLauncher ?? openQrScannerPage;
+    final raw = await launcher(context);
+    if (raw == null || !mounted) return;
+    await _scan(hub, raw);
+  }
+
   Future<void> _accepted(CustomerHub hub, ScanAccepted outcome) async {
     final pending = hub.orders.pendingSelection;
     final scope = CustomerScope.of(context);
     _code.clear();
     if (pending == null) {
+      // Straight to the menu to order, and say exactly where the guest is: which table, in which area, of which branch.
+      final branch = hub.context.branch?.name;
+      final place = [
+        outcome.session.placeLabel,
+        ?branch,
+      ].where((part) => part.isNotEmpty).join(' · ');
+      scope.goToTab(CustomerTab.menu);
       showCustomerMessage(
         context,
-        'Đã nhận bàn ${outcome.session.tableCode} · ${outcome.session.floorLabel}.',
+        'Đã nhận bàn ${outcome.session.tableCode}${place.isEmpty ? '' : ' · $place'}. Chọn món để đặt.',
       );
       return;
     }
@@ -130,6 +146,14 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
   Widget build(BuildContext context) {
     final scope = CustomerScope.of(context);
     final hub = scope.hub;
+    // The server is asked what it can do after the first frame: listen, so the tab turns on by itself when the answer comes.
+    return ListenableBuilder(
+      listenable: hub.context,
+      builder: (context, _) => _content(context, scope, hub),
+    );
+  }
+
+  Widget _content(BuildContext context, CustomerScope scope, CustomerHub hub) {
     if (!hub.repository.capabilities.scan) {
       return Column(
         children: [
@@ -201,7 +225,30 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    const _CameraGate(),
+                    if (hub.isDemo)
+                      const _CameraGate()
+                    else
+                      FilledButton(
+                        key: const ValueKey('scan-camera'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: ctx.scanning ? null : () => _openCamera(hub),
+                        // The label may wrap: at large text on a narrow phone it must never overflow.
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.photo_camera_outlined),
+                            SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Quét mã QR bằng camera',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 14),
                     TextField(
                       key: const ValueKey('scan-code'),
@@ -210,7 +257,9 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
                       onSubmitted: (value) => _scan(hub, value),
                       decoration: InputDecoration(
                         labelText: 'Nhập mã QR',
-                        hintText: 'AICOS-DEMO-Q3-T05',
+                        hintText: hub.isDemo
+                            ? 'AICOS-DEMO-Q3-T05'
+                            : 'Dán đường dẫn hoặc mã trên bàn',
                         prefixIcon: const Icon(Icons.keyboard_outlined),
                         filled: true,
                         fillColor: Colors.white,

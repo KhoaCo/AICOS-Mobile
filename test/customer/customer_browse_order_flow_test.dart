@@ -186,6 +186,10 @@ void main() {
     await pumpShell(tester, hub, tab: CustomerTab.scan);
     await _tapKey(tester, 'qr-AICOS-DEMO-Q3-T05');
     expect(hub.context.session?.tableCode, 'T05');
+    await tapTab(
+      tester,
+      CustomerTab.scan,
+    ); // a valid scan takes the guest to the menu
     await _tapKey(tester, 'qr-AICOS-DEMO-EXPIRED');
     expect(find.byKey(const ValueKey('scan-error')), findsOneWidget);
     expect(find.textContaining('hết hạn'), findsWidgets);
@@ -202,6 +206,10 @@ void main() {
       final hub = newTestHub();
       await pumpShell(tester, hub, tab: CustomerTab.scan);
       await _tapKey(tester, 'qr-AICOS-DEMO-Q3-T05');
+      await tapTab(
+        tester,
+        CustomerTab.scan,
+      ); // a valid scan takes the guest to the menu
       await _tapKey(tester, 'qr-AICOS-DEMO-Q3-T14');
       expect(find.textContaining('Chuyển sang bàn T14'), findsOneWidget);
       await tester.tap(find.text('Giữ bàn hiện tại'));

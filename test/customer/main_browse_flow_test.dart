@@ -62,10 +62,17 @@ void main() {
       expect(find.textContaining('Ưu đãi chưa khả dụng'), findsOneWidget);
       await tester.tap(find.text('Đã hiểu'));
       await tester.pumpAndSettle();
-      expect(log.lines, [
-        'GET /api/v1/identity/branches/active?tenantCode=aicos-cashier-local',
-        'GET /api/v1/menu/public/branches/$branchQ3/menu',
-      ], reason: 'browse sends only the two public reads, once each');
+      // Browsing reads the two public endpoints once each; the only other request is the question "what can the server do?".
+      // This server answers it with an error, so the app stays browse-only and never calls a table endpoint.
+      expect(
+        log.lines,
+        [
+          'GET /api/v1/orders/qr/capabilities',
+          'GET /api/v1/identity/branches/active?tenantCode=aicos-cashier-local',
+          'GET /api/v1/menu/public/branches/$branchQ3/menu',
+        ],
+        reason: 'browse reads the public data once, plus the capability check',
+      );
       expectNoFlutterError(tester);
     },
   );

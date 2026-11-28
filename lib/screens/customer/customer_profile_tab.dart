@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../controllers/customer/customer_context_controller.dart';
@@ -77,6 +79,8 @@ class CustomerProfileTab extends StatelessWidget {
                               ),
                       )
                     else ...[
+                      if (!identity.detailsKnown)
+                        _DetailsRetry(controller: hub.context),
                       _ProfileCard(
                         identity: identity,
                         onEdit: () =>
@@ -229,6 +233,46 @@ class _GuestCard extends StatelessWidget {
   );
 }
 
+/// Reads tier and points again, a few times with growing waits, while they are unknown; stops when they arrive or the screen goes away.
+class _DetailsRetry extends StatefulWidget {
+  const _DetailsRetry({required this.controller});
+  final CustomerContextController controller;
+
+  @override
+  State<_DetailsRetry> createState() => _DetailsRetryState();
+}
+
+class _DetailsRetryState extends State<_DetailsRetry> {
+  static const _waits = [1, 2, 4, 8, 15];
+  Timer? _timer;
+  var _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  void _schedule() {
+    if (_attempt >= _waits.length) return;
+    _timer = Timer(Duration(seconds: _waits[_attempt++]), () async {
+      await widget.controller.refreshIdentity();
+      if (mounted && widget.controller.identity?.detailsKnown == false) {
+        _schedule();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.identity, required this.onEdit});
   final CustomerIdentity identity;
@@ -276,7 +320,10 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${identity.tier} · ${identity.points} điểm',
+                      key: const ValueKey('profile-tier'),
+                      identity.detailsKnown
+                          ? '${identity.tier} · ${identity.points} điểm'
+                          : 'Chưa cập nhật hạng và điểm',
                       style: const TextStyle(
                         color: AppColors.onSurfaceVariant,
                         fontSize: 12,

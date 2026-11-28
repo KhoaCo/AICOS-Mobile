@@ -18,6 +18,7 @@ class CustomerAccountController extends ChangeNotifier {
   List<CustomerPastOrder> history = const [];
   List<String> suggestedProductIds = const [];
   String? _loadedFor;
+  var _disposed = false;
 
   void _onContextChanged() {
     final id = _context.identity?.id;
@@ -35,32 +36,39 @@ class CustomerAccountController extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
+  /// Reads vouchers and history. [silent] keeps the lists on screen while reading (opening a screen, pull-to-refresh, after an order) instead
+  /// of replacing them with a spinner; a failed silent read keeps the old lists and only reports the error when there was nothing to show.
+  Future<void> load({bool silent = false}) async {
     final id = _context.identity?.id;
     if (id == null) return;
+    final hadData = status == LoadStatus.ready && _loadedFor == id;
     _loadedFor = id;
-    status = LoadStatus.loading;
-    error = null;
-    notifyListeners();
+    if (!(silent && hadData)) {
+      status = LoadStatus.loading;
+      error = null;
+      notifyListeners();
+    }
     try {
       final nextVouchers = await _repository.vouchers(id);
       final nextHistory = await _repository.history(id);
       final nextSuggestions = await _repository.suggestedProductIds(id);
-      if (_context.identity?.id != id) return;
+      if (_disposed || _context.identity?.id != id) return;
       vouchers = nextVouchers;
       history = nextHistory;
       suggestedProductIds = nextSuggestions;
       status = LoadStatus.ready;
     } on CustomerApiException catch (e) {
-      if (_context.identity?.id != id) return;
+      if (_disposed || _context.identity?.id != id) return;
+      if (silent && hadData) return; // keep the lists the member already sees
       status = LoadStatus.error;
       error = e.message;
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _context.removeListener(_onContextChanged);
     super.dispose();
   }

@@ -1,40 +1,215 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
 import '../../models/customer/customer_models.dart';
 import '../../models/customer/indoor_map_models.dart';
 import '../../models/authentication_models.dart';
+import '../../models/main_operations.dart';
+import '../../services/customer/guest_live_channel.dart';
 import '../../services/main_backend_client.dart';
 import '../main_branch_menu_parser.dart';
 import '../product_catalog_repository.dart';
 import 'customer_repository.dart';
+import 'main_customer_mappers.dart';
+import 'table_qr_content.dart';
 
-/// Guest/Customer repository for the real Backend, **R1: public browse only**.
+/// Guest/Customer repository for the real Backend.
 ///
-/// It sends exactly two anonymous, read-only requests (no token, no cookie, no session header):
-/// - `GET /api/v1/identity/branches/active?tenantCode=…`
-/// - `GET /api/v1/menu/public/branches/{branchId}/menu`
+/// - **R1, public and anonymous:** branches (`GET /api/v1/identity/branches/active`) and the public menu
+///   (`GET /api/v1/menu/public/branches/{id}/menu`).
+/// - **R2/R3, ordering at the table:** scan the table QR (`POST /orders/qr/scan`), the shared cart of the table, an idempotent checkout
+///   (`Idempotency-Key`, `cartVersion`), lookup of an order by its key and the bill of the session. Every call after the scan carries the
+///   table-session token in `X-Table-Session`; it is kept **in memory only** (never written to disk, never logged), so a restart means a new scan.
 ///
-/// Everything else (QR scan, cart, checkout, orders, bill, payment, notifications, login, map) is deliberately not wired:
-/// those methods fail with a clear "not available" error and never return fixture or fake-success data. It uses its own
-/// [MainBackendClient], never the Staff credentials.
+/// Ordering is offered only when `GET /orders/qr/capabilities` says the server has every guarantee the app relies on (idempotent checkout,
+/// cart version, order lookup by key, absolute cart upsert) **and** that a table order goes to the bar without waiting for payment
+/// (`guestBillLater`): the guest cannot pay in the app, so without it an order would wait for ever.
+/// Everything else (payment, bill request, notifications, login, map) stays unwired and fails with a clear "not available" error.
+/// It uses its own [MainBackendClient], never the Staff credentials.
+///
+/// **R4, live updates:** once a table is scanned, [watchSession] follows it. The SignalR hub (`/hubs/orders?sessionToken=`) only says "something
+/// changed"; the app then reads the bill again through REST and emits [events] (order status, session state, paid). While the channel is down the
+/// bill is read every few seconds, so the guest's screen follows the table either way.
 class MainCustomerRepository implements CustomerRepository {
-  MainCustomerRepository(this._client, {required this.tenantCode});
+  MainCustomerRepository(
+    this._client, {
+    required this.tenantCode,
+    GuestLiveChannelFactory? liveChannel,
+    this.liveTiming = const LiveTiming(),
+  }) : _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
 
   final MainBackendClient _client;
   final String tenantCode;
+  final GuestLiveChannelFactory _liveChannel;
+  final LiveTiming liveTiming;
 
   static const notAvailable =
       'Tính năng này chưa khả dụng khi kết nối Backend thật.';
   static const _malformed =
       'Dữ liệu từ máy chủ không đúng định dạng. Vui lòng thử lại sau.';
+  static const sessionHeader = 'X-Table-Session';
+  static const _qr = '/api/v1/orders/qr';
+  static const _auth = '/api/v1/identity/auth';
+  static const _customers = '/api/v1/customers/me';
+
+  /// Error code of a [CustomerApiException] raised when the member has to sign in again.
+  static const accountExpiredCode = 'auth.expired';
+
+  CustomerCapabilities _capabilities = const CustomerCapabilities.browseOnly();
+  List<CustomerBranch> _knownBranches = const [];
+
+  /// session id → table-session token. Memory only.
+  final Map<String, String> _tokens = {};
+  final Map<String, TableSession> _sessions = {};
 
   @override
   bool get isDemo => false;
   @override
-  CustomerCapabilities get capabilities =>
-      const CustomerCapabilities.browseOnly();
+  CustomerCapabilities get capabilities => _capabilities;
+  final _events = StreamController<CustomerEvent>.broadcast();
   @override
-  Stream<CustomerEvent> get events => const Stream.empty();
+  Stream<CustomerEvent> get events => _events.stream;
+
+  final _liveStatus = ValueNotifier<LiveStatus>(LiveStatus.off);
+  @override
+  ValueListenable<LiveStatus> get liveStatus => _liveStatus;
+
+  GuestLiveWatcher? _watcher;
+  String? _watchedId;
+
+  // What was already announced, so a repeated read never repeats an event, and every event id is unique (the consumers drop repeated ids).
+  final Map<String, GuestOrderStatus> _announcedOrders = {};
+  final Map<String, String> _announcedSession = {};
+  final Map<String, bool> _announcedPaid = {};
+  var _eventSeq = 0;
+
+  @override
+  void watchSession(String? sessionId) {
+    if (sessionId == _watchedId && (sessionId == null || _watcher != null)) {
+      return;
+    }
+    final old = _watcher;
+    _watcher = null;
+    _watchedId = sessionId;
+    if (old != null) unawaited(old.stop());
+    final token = sessionId == null ? null : _tokens[sessionId];
+    if (sessionId == null || token == null) {
+      _liveStatus.value = LiveStatus.off;
+      return;
+    }
+    final hubUrl = _client.baseUrl.resolve(
+      '/hubs/orders?sessionToken=${Uri.encodeQueryComponent(token)}',
+    );
+    _watcher = GuestLiveWatcher(
+      createChannel: (handlers) => _liveChannel(hubUrl, handlers),
+      resync: () => _resync(sessionId),
+      status: _liveStatus,
+      timing: liveTiming,
+    )..start();
+  }
+
+  /// Reads the bill once and announces what changed since the last time. Throws on a failed read (the watcher keeps the last state).
+  Future<void> _resync(String sessionId) async {
+    final known = _sessions[sessionId];
+    if (known == null) return;
+    final json = await _guest('GET', '$_qr/session/bill', sessionId);
+    final SessionBill bill;
+    final TableSession session;
+    try {
+      bill = MainCustomerMappers.bill(json);
+      session = MainCustomerMappers.session(known, json);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+    if (sessionId != _watchedId || _events.isClosed) return;
+    _sessions[sessionId] = session;
+    for (final order in bill.orders) {
+      final previous = _announcedOrders[order.id];
+      if (previous == order.status) continue;
+      _announcedOrders[order.id] = order.status;
+      // A guest has no inbox on the server: tell them here, for a change they watched happen or an order just placed (never for the old
+      // orders found when a table with history is scanned). A signed-in member gets the server's inbox instead.
+      if (_memberId == null &&
+          (previous != null || order.status == GuestOrderStatus.received)) {
+        _events.add(
+          NotificationEvent(
+            'note:${order.id}:${order.status.name}',
+            MainCustomerMappers.statusNotification(
+              order,
+              session,
+              DateTime.now(),
+            ),
+          ),
+        );
+      }
+      _events.add(
+        OrderChangedEvent(
+          '${order.id}:${order.status.name}:${++_eventSeq}',
+          order,
+        ),
+      );
+    }
+    final signature = '${session.status.name}:${session.checkoutLocked}';
+    if (_announcedSession[sessionId] != signature) {
+      _announcedSession[sessionId] = signature;
+      _events.add(
+        SessionChangedEvent('$sessionId:$signature:${++_eventSeq}', session),
+      );
+    }
+    if (_announcedPaid[sessionId] != bill.paid) {
+      _announcedPaid[sessionId] = bill.paid;
+      if (bill.paid && _memberId == null) {
+        _events.add(
+          NotificationEvent(
+            'note:$sessionId:paid',
+            MainCustomerMappers.paidNotification(session, DateTime.now()),
+          ),
+        );
+      }
+      if (bill.paid) {
+        _events.add(
+          PaymentChangedEvent('$sessionId:paid:${++_eventSeq}', bill),
+        );
+      }
+    }
+  }
 
   Never _unavailable() => throw const CustomerApiException(notAvailable);
+
+  // ---- What the server can do -----------------------------------------------------------------------------------
+
+  @override
+  Future<void> refreshCapabilities() async {
+    try {
+      final json = jsonObject(
+        await _client.requestJson('GET', '$_qr/capabilities'),
+      );
+      bool on(String key) => json[key] == true;
+      final complete =
+          on('idempotentCheckout') &&
+          on('cartVersion') &&
+          on('orderByKey') &&
+          on('cartUpsert') &&
+          on('guestBillLater');
+      _capabilities = complete
+          ? const CustomerCapabilities.tableOrdering()
+          : const CustomerCapabilities.browseOnly();
+    } on MainBackendException catch (e) {
+      // A server that has no such endpoint cannot do table ordering; a network hiccup leaves the last answer in place.
+      if (e.statusCode == 404) {
+        _capabilities = const CustomerCapabilities.browseOnly();
+      }
+    } on AuthenticationException {
+      // keep
+    } on FormatException {
+      // keep
+    } on TypeError {
+      // keep
+    }
+  }
 
   // ---- Public browse ------------------------------------------------------------------------------------------
 
@@ -71,6 +246,7 @@ class MainCustomerRepository implements CustomerRepository {
           ),
         );
       }
+      _knownBranches = result;
       return result;
     } on FormatException {
       throw const CustomerApiException(_malformed);
@@ -136,26 +312,306 @@ class MainCustomerRepository implements CustomerRepository {
     return null;
   }
 
-  // ---- Not wired in R1 ----------------------------------------------------------------------------------------
+  // ---- Table session (R2) --------------------------------------------------------------------------------------
 
   @override
-  Future<IndoorLayout?> indoorLayout(String branchId) async => _unavailable();
+  Future<QrScanResult> resolveQr(String code) async {
+    final token = TableQrContent.parse(code);
+    if (token == null) return const QrScanFailed(QrFailure.invalidFormat);
+    final Map<String, dynamic> json;
+    try {
+      json = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_qr/scan',
+          body: {'qrToken': token},
+        ),
+      );
+    } on MainBackendException catch (e) {
+      // Scanning joins the open session of the table or opens it: repeating it is harmless, so nothing here is "unknown".
+      if (e.statusCode == 404 || e.statusCode == 400) {
+        return const QrScanFailed(QrFailure.invalidFormat);
+      }
+      if (e.errorCode == 'qr.ordering_closed') {
+        return const QrScanFailed(QrFailure.orderingClosed);
+      }
+      throw _guestError(e);
+    }
+    try {
+      final sessionId = json['sessionId'] as String;
+      final branchId = json['branchId'] as String;
+      final session = TableSession(
+        id: sessionId,
+        branchId: branchId,
+        tableCode: (json['tableCode'] as String).trim(),
+        floorId: '',
+        floorLabel: ((json['areaName'] as String?) ?? '').trim(),
+        zoneLabel: '',
+      );
+      final branch = await _branchById(branchId);
+      _tokens[sessionId] = json['sessionToken'] as String;
+      _sessions[sessionId] = session;
+      return QrScanOk(session, branch);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  Future<CustomerBranch> _branchById(String id) async {
+    for (final branch in _knownBranches) {
+      if (branch.id == id) return branch;
+    }
+    final fresh = await branches();
+    return fresh.firstWhere(
+      (b) => b.id == id,
+      orElse: () => throw const CustomerApiException(
+        'Bàn này thuộc chi nhánh chưa mở trên ứng dụng. Vui lòng báo nhân viên.',
+      ),
+    );
+  }
+
+  /// The table-session token of [sessionId], or an error that tells the guest to scan again.
+  String _token(String sessionId) =>
+      _tokens[sessionId] ??
+      (throw const CustomerApiException(
+        'Phiên bàn không còn trên máy này. Hãy quét lại mã QR trên bàn.',
+        code: 'qr.session_invalid',
+      ));
+
   @override
-  Future<QrScanResult> resolveQr(String code) async => _unavailable();
+  Future<TableSession> refreshSession(String sessionId) async {
+    final known = _sessions[sessionId];
+    if (known == null) {
+      throw const CustomerApiException(
+        'Phiên bàn không còn trên máy này. Hãy quét lại mã QR trên bàn.',
+        code: 'qr.session_invalid',
+      );
+    }
+    final json = await _guest('GET', '$_qr/session/bill', sessionId);
+    try {
+      final fresh = MainCustomerMappers.session(known, json);
+      _sessions[sessionId] = fresh;
+      return fresh;
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  // ---- Shared cart (R3) ----------------------------------------------------------------------------------------
+
   @override
-  Future<TableSession> refreshSession(String sessionId) async => _unavailable();
+  Future<SharedCart> sharedCart(String sessionId) async =>
+      _cart(await _guest('GET', '$_qr/cart', sessionId));
+
+  @override
+  Future<SharedCart> upsertSharedCartLine({
+    required String sessionId,
+    required String productId,
+    required int quantity,
+    String note = '',
+    List<String> optionIds = const [],
+  }) async => _cart(
+    await _guest(
+      'PUT',
+      '$_qr/cart/items',
+      sessionId,
+      body: {
+        'productId': productId,
+        'quantity': quantity,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+        if (optionIds.isNotEmpty) 'optionIds': optionIds,
+      },
+    ),
+  );
+
+  @override
+  Future<SharedCart> setSharedCartQuantity({
+    required String sessionId,
+    required String lineId,
+    required int quantity,
+  }) async => _cart(
+    await _guest(
+      'PUT',
+      '$_qr/cart/items/${Uri.encodeComponent(lineId)}',
+      sessionId,
+      body: {'quantity': quantity},
+    ),
+  );
+
+  SharedCart _cart(Object? json) {
+    try {
+      return MainCustomerMappers.cart(json);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  // ---- Checkout, lookup by key, bill (R3) ---------------------------------------------------------------------
+
   @override
   Future<GuestOrder> submitOrder({
     required TableSession session,
     required String operationKey,
     required List<GuestOrderLine> lines,
     String note = '',
-  }) async => _unavailable();
+    String? cartVersion,
+  }) async {
+    // [lines] only describe what the guest saw: the server takes the cart of the table itself.
+    final json = await _guest(
+      'POST',
+      '$_qr/checkout',
+      session.id,
+      body: {
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+        if (cartVersion != null && cartVersion.isNotEmpty)
+          'cartVersion': cartVersion,
+      },
+      idempotencyKey: operationKey,
+      mayHaveApplied: true,
+      asMember: true,
+    );
+    return _orderOf(json, session.id, operationKey);
+  }
+
   @override
-  Future<GuestOrder?> findOrderByKey(String s, String k) async =>
-      _unavailable();
+  Future<GuestOrder?> findOrderByKey(String sessionId, String key) async {
+    try {
+      final json = await _guest(
+        'GET',
+        '$_qr/orders/by-key/${Uri.encodeComponent(key)}',
+        sessionId,
+      );
+      return _orderOf(json, sessionId, key);
+    } on CustomerApiException catch (e) {
+      if (e.code == 'qr.operation_not_found') return null;
+      if (e.code == 'qr.operation_pending') {
+        throw const CustomerApiException(
+          'Đơn đang được xử lý. Vui lòng thử lại sau vài giây.',
+          outcomeUnknown: true,
+          code: 'qr.operation_pending',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<GuestOrder> _orderOf(
+    Object? json,
+    String sessionId,
+    String operationKey,
+  ) async {
+    try {
+      var round = 1;
+      final id = jsonObject(json)['id'] as String;
+      try {
+        // Best effort: the position of this order among the orders of the table. Never a reason to fail the order.
+        final current = await bill(sessionId);
+        final index = current.orders.indexWhere((o) => o.id == id);
+        if (index >= 0) round = current.orders[index].round;
+      } on CustomerApiException {
+        // keep 1
+      }
+      return MainCustomerMappers.order(
+        json,
+        sessionId: sessionId,
+        round: round,
+        operationKey: operationKey,
+      );
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
   @override
-  Future<SessionBill> bill(String sessionId) async => _unavailable();
+  Future<SessionBill> bill(String sessionId) async {
+    final json = await _guest('GET', '$_qr/session/bill', sessionId);
+    try {
+      return MainCustomerMappers.bill(json);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  // ---- One place for every call that carries the table-session token ------------------------------------------
+
+  Future<Object?> _guest(
+    String method,
+    String path,
+    String sessionId, {
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+    bool mayHaveApplied = false,
+    bool asMember = false,
+  }) async {
+    final token = _token(sessionId);
+    // Only the checkout carries the member's token (so the order is linked to the member and earns points); the table-session token still
+    // identifies the table. A member whose session ended orders as a guest instead of failing.
+    final bearer = asMember ? await _memberBearerOrNull() : null;
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: bearer,
+        headers: {sessionHeader: token, 'Idempotency-Key': ?idempotencyKey},
+      );
+    } on MainBackendException catch (e) {
+      throw _guestError(e, mayHaveApplied: mayHaveApplied);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  /// Backend error → one clear message, decided from the stable `errorCode`, never from the raw body. A request that may already have
+  /// been applied (a checkout) that ends without a clear answer (no connection, timeout, 5xx) is reported as an **unknown outcome**.
+  static CustomerApiException _guestError(
+    MainBackendException e, {
+    bool mayHaveApplied = false,
+  }) {
+    final status = e.statusCode;
+    final code = e.errorCode;
+    final unknown = mayHaveApplied && (status == null || status >= 500);
+    final message = switch (code) {
+      'qr.session_invalid' =>
+        'Phiên bàn không còn hiệu lực. Hãy quét lại mã QR trên bàn.',
+      'qr.session_closed' || 'qr.session_changed' =>
+        'Phiên của bàn đã đóng hoặc đã đổi. Hãy quét lại mã QR trên bàn.',
+      'qr.session_already_settled' =>
+        'Bàn này đã thanh toán nên chưa thể gọi thêm món. Hãy nhờ nhân viên mở lại bàn.',
+      'billing.session_frozen' || 'order.cancel_pending' =>
+        'Bàn đang trong bước thanh toán nên chưa nhận thêm món.',
+      'qr.cart_changed' =>
+        'Giỏ hàng của bàn vừa thay đổi. Vui lòng xem lại rồi đặt món.',
+      'qr.cart_empty' =>
+        'Giỏ hàng trống hoặc đơn vừa được gửi. Hãy kiểm tra mục Đơn hàng.',
+      'qr.cart_has_problems' || 'qr.item_unavailable' =>
+        'Có món hiện không còn bán ở chi nhánh. Vui lòng bỏ món đó khỏi giỏ.',
+      'qr.cart_full' => 'Giỏ hàng đã đủ số món khác nhau tối đa.',
+      'qr.request_key_conflict' =>
+        'Yêu cầu này đã được dùng cho một đơn khác. Hãy kiểm tra giỏ rồi thử lại.',
+      'qr.operation_pending' =>
+        'Đơn đang được xử lý. Vui lòng thử lại sau vài giây.',
+      'voucher.sign_in_required' => 'Cần đăng nhập để dùng mã giảm giá.',
+      _ when status == 429 => 'Quá nhiều yêu cầu. Vui lòng thử lại sau.',
+      _ => e.message,
+    };
+    return CustomerApiException(message, outcomeUnknown: unknown, code: code);
+  }
+
+  // ---- Not wired --------------------------------------------------------------------------------------------------
+
+  @override
+  Future<IndoorLayout?> indoorLayout(String branchId) async => _unavailable();
   @override
   Future<SessionBill> requestPayment({
     required String sessionId,
@@ -164,18 +620,374 @@ class MainCustomerRepository implements CustomerRepository {
   }) async => _unavailable();
   @override
   Future<SessionBill> cancelPayment(String sessionId) async => _unavailable();
+  // ---- Notifications (R6) ---------------------------------------------------------------------------------------
+
+  /// A member's inbox from the server (newest 50). A guest has none: the notifications of the table are made on this phone from the order
+  /// changes it sees, so this answers an empty list for a guest instead of an error.
   @override
-  Future<List<CustomerNotification>> notifications() async => _unavailable();
+  Future<List<CustomerNotification>> notifications() async {
+    final memberId = _memberId;
+    if (memberId == null) return const [];
+    final json = await _member(
+      'GET',
+      '$_customers/notifications?page=1&pageSize=50',
+    );
+    try {
+      return [
+        for (final raw in jsonObjects(jsonObject(json)['items']))
+          MainCustomerMappers.notification(raw, memberId),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
   @override
-  Future<CustomerIdentity> login(String email, String password) async =>
-      _unavailable();
+  Future<void> markNotificationRead(String id) async {
+    if (_memberId == null) throw _signedOut();
+    await _member(
+      'POST',
+      '$_customers/notifications/${Uri.encodeComponent(id)}/read',
+    );
+  }
+
   @override
-  Future<List<CustomerVoucher>> vouchers(String customerId) async =>
-      _unavailable();
+  Future<void> markAllNotificationsRead() async {
+    if (_memberId == null) throw _signedOut();
+    await _member('POST', '$_customers/notifications/read-all');
+  }
+
+  // ---- Member account (R5) ---------------------------------------------------------------------------------------
+  // The member's tokens live in memory only: nothing is written to disk and closing the app signs the member out. Customers are not tied to a
+  // brand at sign-up, so signing in is two calls (login, then select-brand with this app's brand code) before any member data is read.
+
+  String? _access, _refresh, _memberId;
+  DateTime? _accessExpires;
+  Future<bool>? _refreshing;
+
+  CustomerApiException _signedOut() => const CustomerApiException(
+    'Bạn chưa đăng nhập. Hãy đăng nhập để xem thông tin này.',
+    code: accountExpiredCode,
+  );
+
+  void _clearAuth() {
+    _access = _refresh = _memberId = _accessExpires = null;
+  }
+
+  void _store(JsonObject auth) {
+    _access = auth['accessToken'] as String;
+    _refresh = auth['refreshToken'] as String;
+    _accessExpires = DateTime.tryParse(
+      (auth['accessTokenExpiresAtUtc'] as String?) ?? '',
+    )?.toLocal();
+    _memberId = jsonObject(auth['user'])['id'] as String;
+  }
+
+  static CustomerApiException _accountError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'auth.invalid_credentials' => 'Email hoặc mật khẩu chưa đúng.',
+      'account.temporarily_locked' =>
+        'Tài khoản tạm khóa do nhập sai nhiều lần. Hãy thử lại sau ít phút.',
+      'account.locked' => 'Tài khoản đã bị khóa. Hãy liên hệ nhân viên.',
+      'auth.email_not_verified' =>
+        'Email chưa được xác minh. Hãy xác minh email rồi đăng nhập lại.',
+      'tenant.suspended' ||
+      'tenant.pending_approval' ||
+      'tenant.awaiting_payment' ||
+      'tenant.rejected' ||
+      'tenant.deleted' => 'Thương hiệu hiện chưa hoạt động.',
+      'auth.customer_only' =>
+        'Đây không phải tài khoản khách hàng. Hãy dùng tài khoản thành viên.',
+      _ => switch (e.statusCode) {
+        400 || 422 => 'Thông tin chưa hợp lệ. Hãy kiểm tra lại.',
+        401 => 'Email hoặc mật khẩu chưa đúng.',
+        _ => e.message,
+      },
+    };
+    return CustomerApiException(message, code: e.errorCode);
+  }
+
+  Future<void> _revoke(String? refreshToken) async {
+    if (refreshToken == null) return;
+    try {
+      await _client.requestJson(
+        'POST',
+        '$_auth/logout',
+        body: {'refreshToken': refreshToken},
+      );
+    } catch (_) {
+      // The member is signed out on this device either way; an unreachable server must not keep them signed in.
+    }
+  }
+
   @override
-  Future<List<CustomerPastOrder>> history(String customerId) async =>
-      _unavailable();
+  Future<CustomerIdentity> login(String email, String password) async {
+    final address = email.trim();
+    if (address.isEmpty || password.isEmpty) {
+      throw const CustomerApiException('Nhập email và mật khẩu.');
+    }
+    String? refreshToken;
+    try {
+      final first = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/login',
+          body: {'login': address, 'password': password},
+        ),
+      );
+      refreshToken = first['refreshToken'] as String;
+      final user = jsonObject(first['user']);
+      if (user['role'] != 'Customer') {
+        // A staff account must never become a guest identity: end the session it just opened and say why.
+        await _revoke(refreshToken);
+        throw const CustomerApiException(
+          'Đây là tài khoản nhân viên. Hãy đăng nhập khách hàng bằng tài khoản thành viên.',
+        );
+      }
+      final branded = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/select-brand',
+          body: {'refreshToken': refreshToken, 'tenantCode': tenantCode.trim()},
+          accessToken: first['accessToken'] as String,
+        ),
+      );
+      _store(branded);
+      return await _loadIdentity(jsonObject(branded['user']));
+    } on MainBackendException catch (e) {
+      await _revoke(refreshToken);
+      throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      await _revoke(refreshToken);
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      await _revoke(refreshToken);
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      await _revoke(refreshToken);
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// Who is signed in plus tier and points. When only the customer service is unreachable the member is still signed in, with the tier and
+  /// points marked unknown instead of shown as zero.
+  Future<CustomerIdentity> _loadIdentity(JsonObject user) async {
+    JsonObject? profile;
+    try {
+      profile = jsonObject(await _member('GET', _customers));
+    } on CustomerApiException catch (e) {
+      if (e.code == accountExpiredCode) rethrow;
+    } on FormatException {
+      profile = null;
+    } on TypeError {
+      profile = null;
+    }
+    return MainCustomerMappers.identity(user, profile);
+  }
+
+  /// A call with the member's token. A 401 means the access token expired: one refresh, one retry; a refused refresh ends the session.
+  Future<Object?> _member(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (_access == null) throw _signedOut();
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: _access,
+      );
+    } on MainBackendException catch (e) {
+      if (e.statusCode != 401) throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+    if (!await _refreshTokens()) throw _lostSession();
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: _access,
+      );
+    } on MainBackendException catch (e) {
+      throw e.statusCode == 401 ? _lostSession() : _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  CustomerApiException _lostSession() {
+    _clearAuth();
+    if (!_events.isClosed) {
+      _events.add(AccountExpiredEvent('account-expired:${++_eventSeq}'));
+    }
+    return const CustomerApiException(
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+      code: accountExpiredCode,
+    );
+  }
+
+  /// One refresh at a time. True: new tokens are stored. False: the server refused the refresh token. Unreachable server: throws and keeps
+  /// the session for the next try.
+  Future<bool> _refreshTokens() =>
+      _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _doRefresh() async {
+    final token = _refresh;
+    if (token == null) return false;
+    try {
+      _store(
+        jsonObject(
+          await _client.requestJson(
+            'POST',
+            '$_auth/refresh',
+            body: {'refreshToken': token},
+          ),
+        ),
+      );
+      return true;
+    } on MainBackendException catch (e) {
+      final status = e.statusCode;
+      if (status != null && status < 500) return false;
+      throw CustomerApiException(e.message);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      return false;
+    } on TypeError {
+      return false;
+    }
+  }
+
+  /// The member's token for the checkout, refreshed first when it is about to expire; null when nobody is signed in or the session ended.
+  Future<String?> _memberBearerOrNull() async {
+    if (_access == null) return null;
+    final expires = _accessExpires;
+    if (expires != null &&
+        expires.isBefore(DateTime.now().add(const Duration(seconds: 30)))) {
+      try {
+        if (!await _refreshTokens()) {
+          _lostSession();
+          return null;
+        }
+      } on CustomerApiException {
+        return _access;
+      }
+    }
+    return _access;
+  }
+
+  void _requireMember(String customerId) {
+    if (_memberId == null || _memberId != customerId) throw _signedOut();
+  }
+
   @override
-  Future<List<String>> suggestedProductIds(String customerId) async =>
-      _unavailable();
+  Future<void> logout() async {
+    final token = _refresh;
+    _clearAuth();
+    await _revoke(token);
+  }
+
+  @override
+  Future<CustomerIdentity> refreshIdentity(CustomerIdentity current) async {
+    _requireMember(current.id);
+    try {
+      final profile = jsonObject(await _member('GET', _customers));
+      return MainCustomerMappers.identity({
+        'id': current.id,
+        'fullName': current.displayName,
+        'email': current.email,
+      }, profile);
+    } on CustomerApiException catch (e) {
+      if (e.code == accountExpiredCode) rethrow;
+      return current;
+    } on FormatException {
+      return current;
+    } on TypeError {
+      return current;
+    }
+  }
+
+  @override
+  Future<CustomerIdentity> updateProfile(
+    CustomerIdentity current, {
+    String? name,
+    String? phone,
+    DateTime? birthday,
+  }) async {
+    _requireMember(current.id);
+    String? date(DateTime? d) => d == null
+        ? null
+        : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final newPhone = (phone ?? current.phone).trim();
+    final json = await _member(
+      'PUT',
+      _customers,
+      body: {
+        'fullName': (name ?? current.displayName).trim(),
+        'phone': newPhone.isEmpty ? null : newPhone,
+        'birthday': date(birthday ?? current.birthday),
+      },
+    );
+    try {
+      return MainCustomerMappers.identity({
+        'id': current.id,
+        'fullName': current.displayName,
+        'email': current.email,
+      }, jsonObject(json));
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  @override
+  Future<List<CustomerVoucher>> vouchers(String customerId) async {
+    _requireMember(customerId);
+    final json = await _member(
+      'GET',
+      '$_customers/vouchers?status=Active&pageSize=50',
+    );
+    try {
+      final now = DateTime.now();
+      return [
+        for (final raw in jsonObjects(jsonObject(json)['items']))
+          ?MainCustomerMappers.voucher(raw, now),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  @override
+  Future<List<CustomerPastOrder>> history(String customerId) async {
+    _requireMember(customerId);
+    final json = await _member('GET', '/api/v1/orders/mine?limit=30');
+    final names = {for (final b in _knownBranches) b.id: b.name};
+    try {
+      return [
+        for (final raw in jsonObjects(json))
+          ?MainCustomerMappers.pastOrder(
+            raw,
+            (id) => names[id] ?? 'Chưa cập nhật',
+          ),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// The Backend has no suggestion service: nothing is suggested (and nothing is invented).
+  @override
+  Future<List<String>> suggestedProductIds(String customerId) async => const [];
 }

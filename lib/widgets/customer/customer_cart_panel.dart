@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../controllers/customer/customer_hub.dart';
@@ -17,99 +19,183 @@ class CustomerCartPanel extends StatelessWidget {
   final VoidCallback? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([hub.orders, hub.context]),
-    builder: (context, _) {
-      final orders = hub.orders;
-      final session = hub.context.session;
-      return Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.surfaceContainerHighest),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text(
-                    'Giỏ hàng',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (session != null)
-                    Chip(
-                      avatar: const Icon(Icons.table_restaurant, size: 16),
-                      label: Text('Bàn ${session.tableCode}'),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (orders.cart.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Text(
-                    'Giỏ hàng đang trống. Chọn món ở tab Menu để thêm vào đây.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.outline, height: 1.4),
-                  ),
-                )
-              else
-                for (final item in orders.cart) _CartLine(hub: hub, item: item),
-              if (orders.cart.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                const Text(
-                  'Ghi chú cho đơn hàng',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                _OrderNote(hub: hub),
-                const Divider(height: 22),
-                Row(
+  Widget build(BuildContext context) => _CartRefresher(
+    hub: hub,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([hub.orders, hub.context]),
+      builder: (context, _) {
+        final orders = hub.orders;
+        final session = hub.context.session;
+        return Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.surfaceContainerHighest),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Tạm tính',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
                     Text(
-                      formatVnd(orders.cartTotal),
-                      key: const ValueKey('cart-total'),
+                      orders.sharedMode ? 'Giỏ hàng của bàn' : 'Giỏ hàng',
+                      key: const ValueKey('cart-title'),
                       style: const TextStyle(
                         color: AppColors.primary,
-                        fontFamily: 'SpaceGrotesk',
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (session != null)
+                      Chip(
+                        avatar: const Icon(Icons.table_restaurant, size: 16),
+                        label: Text('Bàn ${session.tableCode}'),
+                        visualDensity: VisualDensity.compact,
+                      ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                _SubmitArea(hub: hub, onSubmitted: onSubmitted),
+                const SizedBox(height: 8),
+                if (orders.sharedMode)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Mọi người ngồi cùng bàn đều thấy và sửa được giỏ này.',
+                      key: ValueKey('cart-shared-hint'),
+                      style: TextStyle(
+                        color: AppColors.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                if (orders.cartNotice != null)
+                  Container(
+                    key: const ValueKey('cart-notice'),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            orders.cartNotice!,
+                            style: const TextStyle(fontSize: 12, height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (orders.cart.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Text(
+                      'Giỏ hàng đang trống. Chọn món ở tab Menu để thêm vào đây.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.outline, height: 1.4),
+                    ),
+                  )
+                else
+                  for (final item in orders.cart)
+                    _CartLine(hub: hub, item: item),
+                if (orders.cart.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Ghi chú cho đơn hàng',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _OrderNote(hub: hub),
+                  const Divider(height: 22),
+                  Row(
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Tạm tính',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Real prices are larger than the Demo ones: at large text on a narrow phone the total shrinks instead of overflowing.
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              formatVnd(orders.cartTotal),
+                              key: const ValueKey('cart-total'),
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _SubmitArea(hub: hub, onSubmitted: onSubmitted),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
+}
+
+/// Keeps the cart of the table fresh while it is on screen: other phones at the table may change it. Demo has a private cart: nothing to do.
+class _CartRefresher extends StatefulWidget {
+  const _CartRefresher({required this.hub, required this.child});
+  final CustomerHub hub;
+  final Widget child;
+
+  @override
+  State<_CartRefresher> createState() => _CartRefresherState();
+}
+
+class _CartRefresherState extends State<_CartRefresher> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    final orders = widget.hub.orders;
+    if (!orders.sharedMode) return;
+    orders.refreshCart();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (orders.sharedMode && orders.cartEditable) orders.refreshCart();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _OrderNote extends StatefulWidget {
@@ -159,7 +245,7 @@ class _CartLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final orders = hub.orders;
-    final editable = orders.cartEditable;
+    final editable = orders.cartEditable && !orders.cartSyncing;
     final details = [
       ...item.optionLabels,
       for (final topping in item.toppings)
@@ -225,10 +311,7 @@ class _CartLine extends StatelessWidget {
                           : Icons.remove,
                       tooltip: item.quantity == 1 ? 'Xóa món' : 'Giảm số lượng',
                       onPressed: editable
-                          ? () => orders.changeQuantity(
-                              item.id,
-                              item.quantity - 1,
-                            )
+                          ? () => orders.setQuantity(item.id, item.quantity - 1)
                           : null,
                     ),
                     Text(
@@ -243,10 +326,7 @@ class _CartLine extends StatelessWidget {
                       icon: Icons.add,
                       tooltip: 'Tăng số lượng',
                       onPressed: editable
-                          ? () => orders.changeQuantity(
-                              item.id,
-                              item.quantity + 1,
-                            )
+                          ? () => orders.setQuantity(item.id, item.quantity + 1)
                           : null,
                     ),
                     _Step(
@@ -267,7 +347,7 @@ class _CartLine extends StatelessWidget {
                       icon: Icons.close,
                       tooltip: 'Xóa khỏi giỏ',
                       onPressed: editable
-                          ? () => orders.removeItem(item.id)
+                          ? () => orders.setQuantity(item.id, 0)
                           : null,
                     ),
                   ],

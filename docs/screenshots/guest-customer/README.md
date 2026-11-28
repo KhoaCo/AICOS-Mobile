@@ -25,3 +25,5 @@ Ngoài ra đã **thao tác tay trong trình duyệt tích hợp** (viewport 390�
 Thư mục `device/`: **ảnh chụp bằng `adb exec-out screencap` từ app Demo chạy trên điện thoại thật** (UI mới theo bản thiết kế): 01 Trang chủ, 02 Menu dạng dòng, 03 Trang chi tiết món, 04 Giỏ hàng (ghi chú đơn, "Đặt món"), 05 "Đặt món thành công!", 06 Đơn hàng (Đang xử lý/Lịch sử, Tạm tính, nhắc báo nhân viên), 07 Chi tiết đơn, 08/09 Bản đồ quán (tầng 2, tầng 1). Ảnh 08/09 chụp trước khi đưa nút zoom về cột dọc bên phải (ảnh render G4 là bản mới nhất). Luồng đã chạy tay bằng adb: Đăng nhập → khách → Quét QR → T05/T14 → Menu → chi tiết món → giỏ → Đặt món → Thành công → Theo dõi đơn hàng → chi tiết đơn.
 
 Máy hiện đang cài **bản Demo**; muốn quay lại bản dùng API thật hãy chạy `scriptsun-local.ps1 -DeviceId 506e58f8`.
+
+Thư mục `r1-real/`: **ảnh chụp bằng `adb exec-out screencap` từ app R1 (Main mode) trên điện thoại thật, kết nối Gateway thật** `127.0.0.1:8081` (dữ liệu dev của Backend, chỉ đọc): 00 màn đăng nhập, 01 Trang chủ (chi nhánh thật), 02 Menu (món/danh mục thật), 03 sheet món (tùy chọn thật), 04 hộp "Chưa khả dụng" khi thêm giỏ. Đây **không** phải E2E đặt món.

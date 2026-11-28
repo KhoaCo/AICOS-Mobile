@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:http/http.dart' as http;
 
 import '../../config/main_backend_config.dart';
+import '../../models/customer/customer_models.dart' show LiveStatus;
 import '../../services/main_backend_client.dart';
 import '../../repositories/customer/customer_repository.dart';
 import '../../repositories/customer/demo_customer_repository.dart';
@@ -18,9 +21,19 @@ class CustomerHub {
   CustomerHub({required this.repository, String Function()? newKey}) {
     context = CustomerContextController(repository);
     catalog = CustomerCatalogController(repository, context);
-    orders = CustomerOrderController(repository, context, newKey: newKey);
+    orders = CustomerOrderController(
+      repository,
+      context,
+      newKey: newKey,
+      productResolver: catalog.productById,
+    );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
+    orders.onOrderPlaced = () {
+      if (context.identity != null) unawaited(account.load(silent: true));
+    };
+    notifications.onNewServerItems = () =>
+        unawaited(context.refreshIdentity(force: true));
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
       orders.onEvent(event);
@@ -62,6 +75,10 @@ class CustomerHub {
   static CustomerHub get shared => _shared ??= CustomerHub.forApp();
 
   final CustomerRepository repository;
+
+  /// Opens the camera and returns the text of a table QR code (null = the guest backed out). The app sets it to the real scanner page;
+  /// widget tests set a fake, because a test has no camera.
+  Future<String?> Function(BuildContext context)? scanLauncher;
   late final CustomerContextController context;
   late final CustomerCatalogController catalog;
   late final CustomerOrderController orders;
@@ -84,8 +101,9 @@ class CustomerHub {
   }
 
   Future<void> reload() async {
-    final caps = repository.capabilities;
+    // The context asks the server what it can do first, so the capabilities read below are the fresh ones.
     await context.load();
+    final caps = repository.capabilities;
     await Future.wait([
       // The real menu loads itself once the first branch is known (context listener); Demo loads directly.
       if (caps.browse) catalog.load(),
@@ -93,7 +111,20 @@ class CustomerHub {
     ]);
   }
 
+  /// How the orders of the table are followed (see [LiveStatus]); the orders tab shows it.
+  ValueListenable<LiveStatus> get live => repository.liveStatus;
+
+  /// The app came back to the foreground: the channel may have been cut while it was away, so the table is read again right away.
+  Future<void> onResumed() async {
+    if (repository.isDemo) return;
+    unawaited(notifications.refresh());
+    unawaited(context.refreshIdentity(force: true));
+    if (context.session == null) return;
+    await orders.refresh();
+  }
+
   void dispose() {
+    repository.watchSession(null);
     _subscription.cancel();
     orders.dispose();
     notifications.dispose();
