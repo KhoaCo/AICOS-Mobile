@@ -216,6 +216,7 @@ class _Floor extends StatelessWidget {
                 unit: tableSize,
                 code: table.code,
                 occupied: table.occupied,
+                occupancyKnown: map.layout?.occupancyKnown ?? true,
                 here:
                     here.kind == YouAreHereKind.found &&
                     here.table?.code == table.code,
@@ -316,21 +317,28 @@ class _TableSquare extends StatelessWidget {
     required this.unit,
     required this.code,
     required this.occupied,
+    required this.occupancyKnown,
     required this.here,
   });
   final String code;
   final double unit;
-  final bool occupied, here;
+
+  /// [occupancyKnown] false (the real Backend): every table is drawn the same and nothing claims it is free or in use.
+  final bool occupied, occupancyKnown, here;
 
   @override
   Widget build(BuildContext context) {
     final border = here
         ? AppColors.primary
+        : !occupancyKnown
+        ? AppColors.outline
         : occupied
         ? AppColors.secondary
         : const Color(0xFF5E9B4A);
     final fill = here
         ? AppColors.primary
+        : !occupancyKnown
+        ? AppColors.surfaceContainerHigh
         : occupied
         ? AppColors.secondaryContainer
         : const Color(0xFFDDEFD3);
@@ -344,7 +352,7 @@ class _TableSquare extends StatelessWidget {
     );
     return Semantics(
       label:
-          'Bàn $code, ${here ? 'bạn đang ở đây' : (occupied ? 'đang sử dụng' : 'còn trống')}',
+          'Bàn $code${here ? ', bạn đang ở đây' : (!occupancyKnown ? '' : (occupied ? ', đang sử dụng' : ', còn trống'))}',
       child: Stack(
         alignment: Alignment.center,
         children: [

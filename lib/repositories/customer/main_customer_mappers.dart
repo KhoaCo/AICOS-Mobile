@@ -1,10 +1,120 @@
 import '../../models/customer/customer_models.dart';
+import '../../models/customer/indoor_map_models.dart';
 import '../../models/main_operations.dart';
 import '../../utils/display_formatters.dart';
 
 /// Pure mapping of the guest (table QR) Backend responses to the app models. A shape the app does not understand throws
 /// [FormatException] / [TypeError]; the repository turns that into one honest "malformed data" message.
 abstract final class MainCustomerMappers {
+  /// `GET /api/v1/tables/public/branches/{id}/floor-plan` → the map a guest sees. Each area is a floor. Tables and facilities (toilets, bar,
+  /// cashier, stairs, entrance, zones) stand on one grid the manager set (cells, not metres), so their places are normalised over the part of
+  /// the grid actually used, and the floor takes the shape of that part (kept readable: never thinner than 3:4 or wider than 8:5). A table nobody
+  /// placed is not drawn, never guessed; a facility of a kind this app does not know is left out. An area with nothing to draw is no floor.
+  /// No occupancy and no version exist on the server: the layout says so. Null when nothing can be drawn.
+  static IndoorLayout? indoorLayout(Object? json, String branchId) {
+    final map = jsonObject(json);
+    final floors = <MapFloor>[];
+    for (final item in (map['areas'] as List<Object?>? ?? const [])) {
+      final area = jsonObject(item);
+      final placed = <(String, int, int)>[];
+      for (final raw in (area['tables'] as List<Object?>? ?? const [])) {
+        final table = jsonObject(raw);
+        final x = table['positionX'];
+        final y = table['positionY'];
+        if (x is int && y is int) {
+          placed.add(((table['tableCode'] as String).trim(), x, y));
+        }
+      }
+      final facilities = <(FacilityType, int, int, int, int, String?)>[];
+      for (final raw in (area['facilities'] as List<Object?>? ?? const [])) {
+        final facility = jsonObject(raw);
+        final type = _facilityType(facility['type']);
+        final x = facility['positionX'];
+        final y = facility['positionY'];
+        final w = facility['width'];
+        final h = facility['height'];
+        if (type == null || x is! int || y is! int || w is! int || h is! int) {
+          continue;
+        }
+        if (w < 1 || h < 1) continue;
+        final note = (facility['note'] as String?)?.trim();
+        facilities.add((
+          type,
+          x,
+          y,
+          w,
+          h,
+          note == null || note.isEmpty ? null : note,
+        ));
+      }
+      if (placed.isEmpty && facilities.isEmpty) continue;
+
+      // The part of the grid that is used: every placed table and every cell a facility covers.
+      final xs = [
+        for (final t in placed) t.$2,
+        for (final f in facilities) f.$2,
+      ];
+      final ys = [
+        for (final t in placed) t.$3,
+        for (final f in facilities) f.$3,
+      ];
+      final endXs = [
+        for (final t in placed) t.$2,
+        for (final f in facilities) f.$2 + f.$4 - 1,
+      ];
+      final endYs = [
+        for (final t in placed) t.$3,
+        for (final f in facilities) f.$3 + f.$5 - 1,
+      ];
+      final minX = xs.reduce((a, b) => a < b ? a : b);
+      final minY = ys.reduce((a, b) => a < b ? a : b);
+      final columns = endXs.reduce((a, b) => a > b ? a : b) - minX + 1;
+      final rows = endYs.reduce((a, b) => a > b ? a : b) - minY + 1;
+      floors.add(
+        MapFloor(
+          id: area['id'] as String,
+          label: (area['name'] as String).trim(),
+          aspectRatio: (columns / rows).clamp(.75, 1.6),
+          facilities: [
+            for (final (type, x, y, w, h, note) in facilities)
+              MapFacility(
+                type: type,
+                x: (x - minX) / columns,
+                y: (y - minY) / rows,
+                w: w / columns,
+                h: h / rows,
+                note: note,
+              ),
+          ],
+          tables: [
+            for (final (code, x, y) in placed)
+              MapTable(code, (x - minX + .5) / columns, (y - minY + .5) / rows),
+          ],
+        ),
+      );
+    }
+    if (floors.isEmpty) return null;
+    return IndoorLayout(
+      branchId: branchId,
+      version: 0,
+      floors: floors,
+      occupancyKnown: false,
+      versioned: false,
+    );
+  }
+
+  static FacilityType? _facilityType(Object? value) => switch (value) {
+    'Wc' => FacilityType.wc,
+    'Bar' => FacilityType.bar,
+    'Cashier' => FacilityType.cashier,
+    'Stairs' => FacilityType.stairs,
+    'Entrance' => FacilityType.entrance,
+    'AirConditioned' => FacilityType.aircon,
+    'Outdoor' => FacilityType.outdoor,
+    'Balcony' => FacilityType.balcony,
+    _ => null,
+  };
+
   /// `GET/PUT /api/v1/orders/qr/cart…` → [SharedCart]. Money is whole VND; a fraction is refused, never rounded.
   static SharedCart cart(Object? json) {
     final map = jsonObject(json);

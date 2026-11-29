@@ -153,11 +153,12 @@ http.Response jsonOk(Object? body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-/// A client that serves the two public GET endpoints and records every request.
+/// A client that serves the public GET endpoints (branches, menu, and the floor plan: none unless [floorPlan] is given) and records every request.
 MockClient publicApi(
   RequestLog log, {
   List<Map<String, dynamic>>? branches,
   Map<String, Map<String, dynamic>>? menus,
+  Map<String, dynamic>? floorPlan,
   Future<http.Response> Function(http.Request request)? override,
 }) => MockClient((request) async {
   log.requests.add(request);
@@ -172,6 +173,14 @@ MockClient publicApi(
   if (request.method == 'GET' && match != null) {
     final id = match[1]!;
     return jsonOk((menus ?? {})[id] ?? menuJson(id));
+  }
+  if (request.method == 'GET' &&
+      RegExp(
+        r'^/api/v1/tables/public/branches/([^/]+)/floor-plan$',
+      ).hasMatch(path)) {
+    return floorPlan == null
+        ? jsonOk({'errorCode': 'not_found'}, 404)
+        : jsonOk(floorPlan);
   }
   return jsonOk({'errorCode': 'test.unexpected_request'}, 418);
 });

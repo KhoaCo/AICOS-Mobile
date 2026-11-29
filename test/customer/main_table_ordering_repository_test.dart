@@ -25,7 +25,7 @@ void main() {
         [caps.browse, caps.scan, caps.cart, caps.orders, caps.sharedCart],
         [true, true, true, true, true],
       );
-      expect([caps.featured, caps.map], [false, false]);
+      expect([caps.featured, caps.map], [false, true]);
       expect(
         caps.notifications,
         isTrue,

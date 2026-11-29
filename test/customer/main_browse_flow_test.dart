@@ -53,10 +53,10 @@ void main() {
       expect(find.byKey(const ValueKey('home-bell')), findsNothing);
       expect(find.byKey(const ValueKey('home-cart')), findsNothing);
       expect(hub.demo, isNull);
+      // The map is public: a branch with no floor plan says "no map yet" (the fake server answers 404), it does not claim the feature is off.
       await _tapKey(tester, 'util-map');
-      expect(find.text('Chưa khả dụng'), findsOneWidget);
-      expect(find.textContaining('Bản đồ quán chưa khả dụng'), findsOneWidget);
-      await tester.tap(find.text('Đã hiểu'));
+      expect(find.text('Chưa có bản đồ'), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await _tapKey(tester, 'util-promo');
       expect(find.textContaining('Ưu đãi chưa khả dụng'), findsOneWidget);
@@ -70,8 +70,10 @@ void main() {
           'GET /api/v1/orders/qr/capabilities',
           'GET /api/v1/identity/branches/active?tenantCode=aicos-cashier-local',
           'GET /api/v1/menu/public/branches/$branchQ3/menu',
+          'GET /api/v1/tables/public/branches/$branchQ3/floor-plan',
         ],
-        reason: 'browse reads the public data once, plus the capability check',
+        reason:
+            'browse reads the public data once, plus the capability check; the map is read only when it is opened',
       );
       expectNoFlutterError(tester);
     },

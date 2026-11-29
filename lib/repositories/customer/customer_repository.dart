@@ -63,7 +63,7 @@ class CustomerCapabilities {
       sharedCart = false;
 
   /// Ordering at the table with the real Backend (R2/R3) and the member account (R5): browse, scan the table QR, the shared cart of the table,
-  /// the orders/bill of the session, and sign-in with profile, history and vouchers. Featured items, notifications and the map stay off.
+  /// the orders/bill of the session, and sign-in with profile, history and vouchers. Featured items stay off.
   const CustomerCapabilities.tableOrdering()
     : browse = true,
       featured = false,
@@ -72,10 +72,10 @@ class CustomerCapabilities {
       orders = true,
       notifications = true,
       login = true,
-      map = false,
+      map = true,
       sharedCart = true;
 
-  /// Public branches + menu only (R1 against the real Backend).
+  /// Public branches + menu only (R1 against the real Backend); the map of a branch is public too (R7), so a branch without one says so.
   const CustomerCapabilities.browseOnly()
     : browse = true,
       featured = false,
@@ -84,7 +84,7 @@ class CustomerCapabilities {
       orders = false,
       notifications = false,
       login = false,
-      map = false,
+      map = true,
       sharedCart = false;
 
   final bool browse, featured, scan, cart, orders, notifications, login, map;
