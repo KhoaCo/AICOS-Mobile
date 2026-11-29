@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-29 — Guest/Customer R7: bản đồ quán công khai và tiện ích
+
+- **Codex local validation (2026-11-29):** Mobile code/test commit `1cbac5a95120dc74bca0f4fe4dcb845954cae825`; formatter checked 13 files (0 changes); `flutter analyze`: **0 issues**; `flutter test --dart-define=AICOS_MAIN_API=false --reporter expanded`: **1257 PASS / 10 SKIP / 0 FAIL**. No live test rerun, migration, deployment, push or PR creation in this validation. Generated `linux/` and `macos/` changes stay outside the commit.
+
+- Khảo sát: Backend đã có tọa độ bàn theo lưới (đính chính ghi chú "không có tọa độ" ở tài liệu mapping), nhưng sơ đồ chỉ cho Staff (kèm `QrToken`) và chưa có tiện ích. Đề xuất D1–D5 được duyệt "Theo khuyến nghị"; người dùng sau đó yêu cầu cả tiện ích.
+- **Backend** (worktree từ `origin/main` `ba0d434`): `GET /api/v1/tables/public/branches/{id}/floor-plan` ẩn danh (không `QrToken`/trạng thái/id bàn; 404 nếu chưa có khu); bảng `table_reservation.table_facilities` + migration `TableFacilities` (chỉ thêm bảng); `/api/v1/tables/facilities` (GET Staff; POST/PUT/DELETE Management); xóa khu xóa tiện ích; `clone` chép tiện ích. `TableTests` 35 PASS (5 mới).
+- **Mobile** (worktree từ `origin/main` `0c6aec5`): đọc sơ đồ công khai, mỗi khu một tầng, bàn và tiện ích trên một lưới; `map=true`; bản thật không nói bàn trống/đang dùng, không số phiên bản; "Bạn đang ở đây" khớp theo tên khu. Tests: 1257 PASS / 10 skip / 0 FAIL (`AICOS_MAIN_API=false`), analyze 0 vấn đề.
+- **Stack cô lập thật** (Gateway 18090): endpoint không lộ gì, branch lạ 404, migration chạy trên PostgreSQL cô lập, 8 tiện ích mẫu đặt bằng API, `test_live/indoor_map_live_test.dart` 1/1 PASS; điện thoại thật hiển thị bản đồ có tiện ích (người dùng xác nhận "hiện").
+- Chưa làm: deploy lên `aicos-main` (cần duyệt riêng vì migration), màn quản lý Web, số phiên bản bố cục. Bàn giao: `CODEX_GUEST_CUSTOMER_R7_COMMIT_HANDOFF_20261129.md`.
+
 ## 2026-11-29 — Guest/Customer R6: thông báo (khách cục bộ, thành viên theo hộp thư máy chủ)
 
 - **Codex local commit:** `d9fd11b663a69f6b020e3b569d2caf0cd7c4b315` (17 Dart source/test files, parent `27c26d5`). Formatter checked all 17 files and formatted only `test_live/member_notifications_live_test.dart`. Actual analyzer 0 issues; `flutter test test/customer --concurrency=2`: **407 PASS / 0 SKIP / 0 FAIL**.
