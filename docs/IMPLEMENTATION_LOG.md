@@ -1,5 +1,31 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-30 - Codex F1 and Guest R8/R9 commit/push validation
+
+- Backend F1: full integration suite passed on the first run: **831 PASS / 69 SKIP / 0 FAIL**, including **20/20 SessionBillFlowTests**. No flaky-test retry or code edits were needed. Commit: f9e884a096223753b3f6ac531cdc022e4398a1bd; review: https://github.com/KushinoAkira/AICOS-BE/pull/56.
+- This Mobile package contains only the five R8/R9 documentation files. Flutter analyze/test and live E2E were **NOT RUN** again for this docs-only publication; historical acceptance evidence remains attributed to the reports below.
+- No aicos-main access, operational data changes, migration, deployment or merge was performed in this publication workflow. Generated linux/macos files are excluded.
+
+
+## 2026-11-29 — Guest/Customer R9: báo cáo sẵn sàng rollout lên `aicos-main` — chưa commit
+
+- Chỉ đọc `aicos-main` (container, tên cờ, đếm bản ghi): Table chưa có bảng `table_facilities` (120/120 bàn đã có tọa độ); Customer dừng, 0 khách; Báo cáo 7 đơn đã trả (419.000đ) so với 23 đơn `Paid` ở Ordering (xác nhận F1 trên dữ liệu thật).
+- Đề xuất 5 phase (backup, bản đồ + tiện ích, sửa doanh thu Báo cáo, Customer, điện thoại), mỗi phase cần duyệt riêng và hoàn tác được. Không làm gì lên `aicos-main`.
+- **Phase 0 đã làm (người dùng duyệt):** `pg_dump` 5 DB của `aicos-main` (table_reservation, ordering, reporting, customer, kitchen) vào `private-backupsphase0-20261129T162014Z-9afcfb39` kèm SHA-256, khôi phục thử vào PostgreSQL tạm: số dòng từng bảng bằng nhau, PASS. Chỉ đọc `aicos-main`, không container nào bị đổi.
+- **Phase 1 đã làm (người dùng duyệt):** build image Table từ `main` `63bc8be`, áp migration thêm bảng `table_facilities` (rỗng), đổi container `aicos-main-table` (giữ bản cũ `...-before-facilities-1204d126`); bản đồ công khai chạy qua Gateway 8081 (3 khu, 40 bàn có vị trí, không lộ QR), các dịch vụ khác nguyên vẹn.
+- **Phase 4 đã làm một phần (người dùng duyệt):** app từ `main` trỏ `aicos-main` cài lên OPPO; người dùng xác nhận thấy 3 chi nhánh, bản đồ bàn thật và 31 tiện ích mẫu (cả 3 chi nhánh, vị trí mẫu, ghi chú "(mẫu)"); tạo 2 tài khoản khách thử trên `aicos-main` theo yêu cầu (một trùng email/mật khẩu với tài khoản thử cũ). Chưa đặt món thật; dịch vụ khách vẫn dừng.
+- **Phase 3 đã làm (người dùng duyệt):** khởi động lại container `aicos-main-customer` (image cũ khớp DB; DB chưa áp migration `CrmAndLastPaid` nên không đổi image); Gateway tới được, thành viên thử đăng nhập lại có hồ sơ (hạng Member, 0 điểm), `/me/loyalty` và `/me/notifications` trả 200, log sạch.
+- **Vòng thật trên `aicos-main` (bàn S14):** khách + thành viên đặt từ điện thoại, nhân viên xử lý trong app Staff, thu tiền mặt một hóa đơn 64.000đ cho hai đơn, đóng bàn; điểm 3 và 3 thông báo thành viên đúng; Báo cáo vẫn 7 đơn đã trả trong khi Ordering có 25 `Paid` (F1 xác nhận trên dữ liệu thật).
+- Báo cáo: `GUEST_CUSTOMER_R9_ROLLOUT_READINESS_20261129.md`.
+
+## 2026-11-29 — Guest/Customer R8: nghiệm thu đầy đủ trên stack cô lập — chưa commit
+
+- Dựng lại stack cô lập từ `main` (Backend `63bc8be`, app `3f86185`) gồm cả Reporting; không đụng `aicos-main`, không deploy.
+- Kết quả: live Flutter 8/8 PASS (`guest_live`, `guest_live_status` ×3 chạy riêng từng kịch bản trên bàn mới, `member_account` ×2, `member_notifications`, `indoor_map`); `e2e.mjs on` 10/10; `payments_e2e.mjs` 7/7; đối soát Đơn/Thanh toán/Bếp/Báo cáo 5/6.
+- **F1 (Backend, ĐÃ SỬA ở worktree riêng, chưa commit; người dùng chọn phương án A):** Báo cáo không ghi nhận thanh toán theo hóa đơn bàn: `ReportPaymentSucceededHandler` chỉ nhận `PaymentSucceededEvent`, mà đường `/internal/session-billing/paid` không phát sự kiện này. DB Báo cáo: 14 đơn, 7 hoàn tất, 0 đã trả; Ordering: 9 đơn `Paid`. Sửa: Ordering phát `PaymentSucceededEvent` cho từng đơn vừa trả với mã thanh toán riêng từng đơn; đối soát chạy lại 6/6, hồi quy `payments_e2e` 7/7 và `e2e.mjs` 10/10.
+- Giới hạn cách chạy ghi lại: `guest_live_status_test` cần một bàn mới cho mỗi kịch bản.
+- Chưa kiểm: PayOS thật, hoàn tiền, ca thu ngân, nhiều điện thoại, đổi mạng, iOS, `aicos-main`. Báo cáo: `GUEST_CUSTOMER_R8_ACCEPTANCE_REPORT_20261129.md`.
+
 ## 2026-11-29 — Guest/Customer R7: bản đồ quán công khai và tiện ích
 
 - **Codex local validation (2026-11-29):** Mobile code/test commit `1cbac5a95120dc74bca0f4fe4dcb845954cae825`; formatter checked 13 files (0 changes); `flutter analyze`: **0 issues**; `flutter test --dart-define=AICOS_MAIN_API=false --reporter expanded`: **1257 PASS / 10 SKIP / 0 FAIL**. No live test rerun, migration, deployment, push or PR creation in this validation. Generated `linux/` and `macos/` changes stay outside the commit.
