@@ -293,7 +293,7 @@ void main() {
 
   group('what is never wired, and what stays off until the server confirms', () {
     test(
-      'capabilities start browse-only; payment and the map fail, and member data needs a sign-in, all without any request',
+      'capabilities start browse-only (the public map is on); payment fails, and member data needs a sign-in, all without any request',
       () async {
         final log = RequestLog();
         final repo = _repo(publicApi(log));
@@ -311,7 +311,7 @@ void main() {
             caps.map,
             caps.sharedCart,
           ],
-          [true, false, false, false, false, false, false, false, false],
+          [true, false, false, false, false, false, false, true, false],
           reason:
               'ordering is off until refreshCapabilities says the server can do it',
         );
@@ -322,7 +322,6 @@ void main() {
             operationKey: 'k',
           ),
           () => repo.cancelPayment('s'),
-          () => repo.indoorLayout('b'),
         ];
         for (final call in calls) {
           await expectLater(

@@ -611,7 +611,33 @@ class MainCustomerRepository implements CustomerRepository {
   // ---- Not wired --------------------------------------------------------------------------------------------------
 
   @override
-  Future<IndoorLayout?> indoorLayout(String branchId) async => _unavailable();
+  Future<IndoorLayout?> indoorLayout(String branchId) async {
+    final Object? json;
+    try {
+      json = await _client.requestJson(
+        'GET',
+        '/api/v1/tables/public/branches/${Uri.encodeComponent(branchId)}/floor-plan',
+      );
+    } on MainBackendException catch (e) {
+      // A branch with no floor plan answers 404: that is "no map yet", not a failure.
+      if (e.statusCode == 404) return null;
+      throw CustomerApiException(
+        e.statusCode == 401 || e.statusCode == 403
+            ? 'Máy chủ chưa cho phép xem bản đồ.'
+            : e.message,
+      );
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+    try {
+      return MainCustomerMappers.indoorLayout(json, branchId);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
   @override
   Future<SessionBill> requestPayment({
     required String sessionId,

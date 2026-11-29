@@ -41,7 +41,7 @@ class IndoorMapController extends ChangeNotifier {
       layout = await _repository.indoorLayout(branch.id);
       final session = _context.session;
       selectedFloorId =
-          layout?.floorById(session?.floorId)?.id ??
+          _floorOf(session)?.id ??
           (layout?.floors.isEmpty ?? true ? null : layout!.floors.first.id);
       status = LoadStatus.ready;
     } on CustomerApiException catch (e) {
@@ -53,6 +53,19 @@ class IndoorMapController extends ChangeNotifier {
 
   MapFloor? get floor => layout?.floorById(selectedFloorId);
 
+  /// The floor the table stands on. Demo gives a floor id; the real Backend gives only the area name, which is the floor's label.
+  MapFloor? _floorOf(TableSession? session) {
+    if (session == null) return null;
+    final byId = layout?.floorById(session.floorId);
+    if (byId != null) return byId;
+    final label = session.floorLabel.trim();
+    if (label.isEmpty) return null;
+    for (final floor in layout?.floors ?? const <MapFloor>[]) {
+      if (floor.label == label) return floor;
+    }
+    return null;
+  }
+
   YouAreHere get youAreHere {
     final session = _context.session;
     final current = floor;
@@ -61,7 +74,7 @@ class IndoorMapController extends ChangeNotifier {
         current == null) {
       return const YouAreHere(YouAreHereKind.none);
     }
-    if (session.floorId != current.id) {
+    if (_floorOf(session)?.id != current.id) {
       return YouAreHere(YouAreHereKind.otherFloor, session: session);
     }
     final table = current.tableByCode(session.tableCode);

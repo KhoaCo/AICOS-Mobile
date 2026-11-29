@@ -97,10 +97,19 @@ class IndoorLayout {
     required this.branchId,
     required this.version,
     required this.floors,
+    this.occupancyKnown = true,
+    this.versioned = true,
   });
   final String branchId;
   final int version;
   final List<MapFloor> floors;
+
+  /// The real Backend never tells a guest which tables are in use (that is the shop's business), so its map draws every table the same;
+  /// only Demo knows an occupancy.
+  final bool occupancyKnown;
+
+  /// The real Backend has no layout version: the map then shows no version number.
+  final bool versioned;
 
   MapFloor? floorById(String? id) {
     for (final floor in floors) {

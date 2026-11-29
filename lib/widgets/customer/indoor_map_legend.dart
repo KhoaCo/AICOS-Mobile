@@ -79,26 +79,34 @@ class IndoorMapLegend extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
-        const Wrap(
+        Wrap(
           spacing: 14,
           runSpacing: 6,
           children: [
-            _Key(
-              color: Color(0xFFDDEFD3),
-              border: Color(0xFF5E9B4A),
-              label: 'Bàn trống',
-            ),
-            _Key(
-              color: AppColors.secondaryContainer,
-              border: AppColors.secondary,
-              label: 'Đang sử dụng',
-            ),
-            _Key(
-              color: Color(0x333B7EA1),
-              border: Color(0xFF3B7EA1),
-              label: 'Khu máy lạnh',
-            ),
-            _Key(
+            if (controller.layout?.occupancyKnown ?? true) ...const [
+              _Key(
+                color: Color(0xFFDDEFD3),
+                border: Color(0xFF5E9B4A),
+                label: 'Bàn trống',
+              ),
+              _Key(
+                color: AppColors.secondaryContainer,
+                border: AppColors.secondary,
+                label: 'Đang sử dụng',
+              ),
+            ] else
+              const _Key(
+                color: AppColors.surfaceContainerHigh,
+                border: AppColors.outline,
+                label: 'Bàn',
+              ),
+            if (types.contains(FacilityType.aircon))
+              const _Key(
+                color: Color(0x333B7EA1),
+                border: Color(0xFF3B7EA1),
+                label: 'Khu máy lạnh',
+              ),
+            const _Key(
               color: AppColors.primary,
               border: AppColors.primary,
               label: 'Bàn của bạn',
@@ -107,7 +115,9 @@ class IndoorMapLegend extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Bản đồ phiên bản ${controller.layout?.version ?? '—'} · ${floor.label}',
+          (controller.layout?.versioned ?? true)
+              ? 'Bản đồ phiên bản ${controller.layout?.version ?? '—'} · ${floor.label}'
+              : '${floor.label} · sơ đồ theo vị trí bàn quán đã đặt, chỉ để tham khảo',
           style: const TextStyle(color: AppColors.outline, fontSize: 11),
         ),
       ],
