@@ -38,7 +38,7 @@ void main() {
       expect(html, contains('Đường 70%'));
       expect(html, contains('Không ống hút'));
       expect(html, contains('Chưa có dữ liệu')); // Never invent tax/discount.
-      expect(html, contains('PHIẾU TẠM TÍNH – CHƯA THANH TOÁN'));
+      expect(html, contains('>PHIẾU TẠM TÍNH – CHƯA THANH TOÁN<'));
       expect(html, isNot(contains('Còn phải thu')));
       expect(html, isNot(contains('205.000')));
       expect(html, isNot(contains('30.000')));
@@ -146,7 +146,7 @@ void main() {
     pendingCopy.complete();
     await tester.pumpAndSettle();
     expect(copies, 1);
-    expect(copied, contains('TẠM TÍNH'));
+    expect(copied, contains('>PHIẾU TẠM TÍNH – CHƯA THANH TOÁN<'));
     expect(find.textContaining('Chưa gửi máy in'), findsOneWidget);
   });
 }

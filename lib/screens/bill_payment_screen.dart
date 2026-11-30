@@ -4,6 +4,7 @@ import '../utils/display_formatters.dart';
 import '../widgets/billing/bill_page_header.dart';
 import '../widgets/billing/cash_collection_form.dart';
 import '../widgets/billing/payment_method_sheet.dart';
+import '../widgets/billing/transfer_confirm_form.dart';
 
 /// Collects a choice only; the owning repository submits and verifies payment.
 class BillPaymentScreen extends StatefulWidget {
@@ -13,6 +14,7 @@ class BillPaymentScreen extends StatefulWidget {
     required this.reference,
     required this.precheck,
     this.qrAvailable = false,
+    this.transferAvailable = false,
     this.initialMethod = PaymentMethod.cash,
     this.takeaway = false,
     this.testProvider = false,
@@ -23,7 +25,7 @@ class BillPaymentScreen extends StatefulWidget {
   final String title, reference;
   final String? statusLabel;
   final Future<bool> Function() precheck;
-  final bool qrAvailable, takeaway, testProvider;
+  final bool qrAvailable, takeaway, testProvider, transferAvailable;
   final PaymentMethod initialMethod;
 
   @override
@@ -122,7 +124,9 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          for (final method in PaymentMethod.values)
+          for (final method in PaymentMethod.values.where(
+            (m) => m != PaymentMethod.transfer || widget.transferAvailable,
+          ))
             Card(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -136,15 +140,17 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                 selected: _method == method,
                 enabled:
                     !_checking &&
-                    (method == PaymentMethod.cash || widget.qrAvailable),
-                leading: Icon(
-                  method == PaymentMethod.cash
-                      ? Icons.payments_outlined
-                      : Icons.qr_code_2,
-                ),
-                title: Text(
-                  method == PaymentMethod.cash ? 'Tiền mặt (Cash)' : 'QR Pay',
-                ),
+                    (method != PaymentMethod.qr || widget.qrAvailable),
+                leading: Icon(switch (method) {
+                  PaymentMethod.cash => Icons.payments_outlined,
+                  PaymentMethod.qr => Icons.qr_code_2,
+                  PaymentMethod.transfer => Icons.account_balance_outlined,
+                }),
+                title: Text(switch (method) {
+                  PaymentMethod.cash => 'Tiền mặt (Cash)',
+                  PaymentMethod.qr => 'QR Pay',
+                  PaymentMethod.transfer => 'Chuyển khoản (thu ngân xác nhận)',
+                }),
                 subtitle: method == PaymentMethod.qr && !widget.qrAvailable
                     ? const Text('QR chưa được bật cho hóa đơn này')
                     : null,
@@ -194,6 +200,22 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                 ),
               ),
             ),
+          if (_method == PaymentMethod.transfer)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: TransferConfirmForm(
+                  amount: widget.amount,
+                  onConfirm: (amount) => Navigator.pop(
+                    context,
+                    PaymentSelection(
+                      method: PaymentMethod.transfer,
+                      cashReceived: amount,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (_method == PaymentMethod.qr) ...[
             if (widget.testProvider)
               const Text('QR mô phỏng (Mock), không phải QR ngân hàng thật.'),
@@ -209,7 +231,9 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                     )
                   : null,
               icon: const Icon(Icons.qr_code_2),
-              label: const Text('Tạo giao dịch QR'),
+              label: Text(
+                widget.takeaway ? 'Mở màn QR đơn mang về' : 'Tạo giao dịch QR',
+              ),
             ),
           ],
           const SizedBox(height: 24),

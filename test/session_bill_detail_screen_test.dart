@@ -315,6 +315,7 @@ void main() {
         findsNothing,
       );
       expect(find.text('PHIẾU TẠM TÍNH – CHƯA THANH TOÁN'), findsOneWidget);
+      expect(find.text('CHƯA THANH TOÁN'), findsNothing);
       expect(
         tester
             .widget<FilledButton>(

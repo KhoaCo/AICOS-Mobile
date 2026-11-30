@@ -95,7 +95,9 @@ class MainCashPaymentRepository {
     final json = jsonObject(
       await operations.identity.request(
         'POST',
-        '/api/v1/payments/transactions/cash',
+        attempt.transfer
+            ? '/api/v1/payments/transactions/transfer'
+            : '/api/v1/payments/transactions/cash',
         headers: {'Idempotency-Key': attempt.requestId},
         body: {
           'orderId': attempt.orderId,

@@ -14,7 +14,7 @@ class SessionBillHistoryView extends StatelessWidget {
           'Lịch sử thanh toán phiên bàn',
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        SelectableText('Bill: ${history['billId']}'),
+        SelectableText('Bill: ${shortId(history['billId'] as String?)}'),
         for (final row in jsonObjects(history['attempts']))
           ListTile(
             contentPadding: EdgeInsets.zero,

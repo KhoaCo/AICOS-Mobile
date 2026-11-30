@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
 
-enum PaymentMethod { cash, qr }
+/// [transfer]: a bank transfer the cashier confirmed in the bank app (Bill only).
+enum PaymentMethod { cash, qr, transfer }
 
 class PaymentSelection {
   const PaymentSelection({required this.method, this.cashReceived});

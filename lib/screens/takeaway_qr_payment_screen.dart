@@ -24,6 +24,29 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
     }
   }
 
+  Future<void> _confirmCancel(MainTakeawayQrRepository repo) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hủy QR payOS?'),
+        content: const Text(
+          'Khách sẽ không thể thanh toán bằng QR này nữa. Backend kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt cho đơn này.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Giữ QR'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hủy QR'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _run(repo.cancelQr);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -75,10 +98,21 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
                       : 'Đang chờ xác nhận từ provider thử nghiệm',
                 'Failed' =>
                   'Provider báo thất bại. Cần kiểm tra trước khi thu lại tiền.',
+                'Released' =>
+                  'Đã hủy QR payOS · Có thể thu tiền mặt cho đơn này',
                 'None' => 'Chưa có giao dịch QR',
                 _ => 'Chưa xác định kết quả · Đang phục hồi',
               }),
-              if (repo.payload case final String data)
+              if (repo.bankQrPayload case final String bank) ...[
+                PaymentCheckoutQr(
+                  data: bank,
+                  semanticsLabel:
+                      'Quét bằng ứng dụng ngân hàng để chuyển khoản qua payOS',
+                ),
+                const Text(
+                  'Quét bằng ứng dụng ngân hàng. Kiểm tra đúng tài khoản nhận, số tiền và nội dung chuyển khoản trước khi xác nhận.',
+                ),
+              ] else if (repo.payload case final String data) ...[
                 PaymentCheckoutQr(
                   data: data,
                   semanticsLabel: repo.production
@@ -87,6 +121,11 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
                       ? 'Quét để mở trang thanh toán ZaloPay sandbox'
                       : 'Mã QR Mock thử nghiệm, không phải QR ngân hàng',
                 ),
+                if (repo.production)
+                  const Text(
+                    'Chưa có QR ngân hàng cho giao dịch này. Mã trên chỉ mở trang thanh toán payOS, không phải QR để quét trực tiếp bằng ứng dụng ngân hàng.',
+                  ),
+              ],
               if (repo.error != null) Text(repo.error!),
               if (repo.canCreate)
                 FilledButton(
@@ -98,6 +137,12 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
                         ? 'Tạo QR ZaloPay sandbox'
                         : 'Tạo QR thử nghiệm',
                   ),
+                ),
+              if (repo.canCancelQr)
+                OutlinedButton.icon(
+                  onPressed: () => _confirmCancel(repo),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Hủy QR, thu tiền mặt'),
                 ),
               OutlinedButton(
                 onPressed: repo.busy ? null : () => _run(repo.refresh),
@@ -113,10 +158,6 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
                         ? 'Đối soát với payOS'
                         : 'Đối soát với ZaloPay sandbox',
                   ),
-                ),
-              if (repo.production)
-                const Text(
-                  'QR mở trang thanh toán payOS. Kiểm tra đúng tài khoản nhận và số tiền trước khi chuyển.',
                 ),
               const Text(
                 'Không xác nhận nhận tiền tại Mobile. Thoát trang không hủy giao dịch và không đóng phiên.',

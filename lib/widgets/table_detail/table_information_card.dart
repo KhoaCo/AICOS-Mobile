@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/table_model.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/display_formatters.dart';
 
 class TableInformationCard extends StatelessWidget {
   const TableInformationCard({
@@ -104,7 +105,7 @@ class TableInformationCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: SelectableText(
-                'Phiên bàn: ${table.activeSessionId}',
+                'Phiên bàn: ${shortId(table.activeSessionId)}',
                 style: const TextStyle(
                   fontFamily: 'SpaceGrotesk',
                   fontSize: 10,

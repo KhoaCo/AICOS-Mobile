@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/customer_receipt.dart';
 import '../../utils/display_formatters.dart';
 import '../aicos_logo.dart';
@@ -16,6 +17,7 @@ class CustomerReceiptPaper extends StatelessWidget {
     final paymentRows = receipt.payment.entries.where(
       (row) => row.key != 'Trạng thái',
     );
+    final qr = receipt.bankQr;
     return DefaultTextStyle(
       style: const TextStyle(
         fontFamily: 'BeVietnamPro',
@@ -198,6 +200,96 @@ class CustomerReceiptPaper extends StatelessWidget {
                 ),
               ),
             for (final row in paymentRows) _Pair(row.key, row.value),
+            if (receipt.staticQr case final String fixed)
+              Container(
+                margin: const EdgeInsets.only(top: 14),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  border: Border.all(width: 1.5, color: Colors.black87),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'CHUYỂN KHOẢN NHANH',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        letterSpacing: .5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    QrImageView(
+                      data: fixed,
+                      size: 150,
+                      backgroundColor: Colors.white,
+                      semanticsLabel:
+                          'Mã QR chuyển khoản, khách tự nhập số tiền',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Quét bằng ứng dụng ngân hàng · nhập số tiền `${formatVnd(receipt.amounts.total)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 9),
+                    ),
+                    if (receipt.staticQrContent != null)
+                      Text(
+                        'Nội dung: `${receipt.staticQrContent}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    const Text(
+                      'Thu ngân xác nhận sau khi nhận đủ tiền',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 9),
+                    ),
+                  ],
+                ),
+              ),
+            if (qr != null)
+              Container(
+                margin: const EdgeInsets.only(top: 14),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  border: Border.all(width: 1.5, color: Colors.black87),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'QUÉT MÃ ĐỂ THANH TOÁN',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        letterSpacing: .5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    QrImageView(
+                      data: qr,
+                      size: 164,
+                      backgroundColor: Colors.white,
+                      semanticsLabel: 'Mã QR thanh toán qua ứng dụng ngân hàng',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Quét bằng ứng dụng ngân hàng · ${formatVnd(receipt.amounts.total)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 9),
+                    ),
+                    if (receipt.qrExpiryNote case final String note)
+                      Text(
+                        note,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             const _DoubleRule(),
             const Text(
               'Cảm ơn quý khách!',

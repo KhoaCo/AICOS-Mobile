@@ -4,6 +4,7 @@ import '../models/main_operations.dart';
 import '../repositories/main_identity_repository.dart';
 import '../services/main_backend_client.dart';
 import '../utils/payment_checkout_urls.dart';
+import '../utils/vietqr_payload.dart';
 
 /// One order obligation; cold start recovers by orderId before permitting create.
 class MainTakeawayQrRepository extends ChangeNotifier {
@@ -32,10 +33,36 @@ class MainTakeawayQrRepository extends ChangeNotifier {
       : snapshot?['state'] as String? ?? 'Unknown';
   bool get available =>
       snapshot?['available'] == true || snapshot?['attempt'] != null;
+
+  /// Staff may cancel an unpaid payOS QR so the customer can pay cash; Backend re-checks with payOS and refuses if money arrived.
+  bool get canCancelQr =>
+      !busy &&
+      !creating &&
+      production &&
+      state == 'Pending' &&
+      snapshot?['attempt'] != null;
+  bool get released => state == 'Released';
   bool get canCreate =>
       !busy && error == null && available && snapshot?['canCreate'] == true;
   String? get payload =>
       state == 'Pending' ? (snapshot?['qrPayload'] as String?) : null;
+
+  /// The bank (VietQR) payload a banking app scans: only for a pending payOS attempt, in the declared format, and only when it
+  /// is a dynamic QR for exactly the amount shown. Never derived from [payload]; null means "no bank QR", not an error.
+  String? get bankQrPayload {
+    final raw = snapshot?['bankQrPayload'];
+    final amount = snapshot?['amount'];
+    if (!production ||
+        state != 'Pending' ||
+        raw is! String ||
+        snapshot?['bankQrFormat'] != vietQrFormat ||
+        amount is! num ||
+        !isVietQrPayload(raw, amount: amount.toInt())) {
+      return null;
+    }
+    return raw;
+  }
+
   String get path =>
       '/api/v1/payments/staff/takeaway/${Uri.encodeComponent(orderId)}/${production
           ? 'payos'
@@ -63,6 +90,7 @@ class MainTakeawayQrRepository extends ChangeNotifier {
           'Pending',
           'Confirmed',
           'Failed',
+          'Released',
           'Unknown',
         }.contains(value['state'])) {
       throw const FormatException('Contract QR mang về không hợp lệ.');
@@ -128,6 +156,43 @@ class MainTakeawayQrRepository extends ChangeNotifier {
       }
     }
     return value;
+  }
+
+  /// Asks Backend to cancel the unpaid payOS QR. The QR is kept unless payOS itself confirms the link holds no money.
+  Future<void> cancelQr() async {
+    if (!canCancelQr || _disposed) return;
+    final id = jsonObject(snapshot!['attempt'])['id'] as String;
+    busy = true;
+    error = null;
+    _notify();
+    try {
+      snapshot = _parse(
+        await identity.request(
+          'POST',
+          '$path/${Uri.encodeComponent(id)}/cancel?branchId=${Uri.encodeQueryComponent(branchId)}',
+        ),
+      );
+    } on SessionExpiredException {
+      rethrow;
+    } on MainBackendException catch (e) {
+      final message = switch (e.errorCode) {
+        'payment.payos_paid' =>
+          'payOS ghi nhận đã có tiền cho QR này nên chưa hủy. Kiểm tra lại trạng thái, không thu tiền mặt.',
+        'payment.payos_cancel_unconfirmed' =>
+          'payOS chưa xác nhận hủy QR. QR được giữ nguyên; thử lại sau, không thu tiền mặt.',
+        _ => 'Chưa hủy được QR. QR được giữ nguyên.',
+      };
+      busy = false;
+      await refresh();
+      error = message;
+    } catch (_) {
+      busy = false;
+      await refresh();
+      error = 'Chưa hủy được QR. QR được giữ nguyên.';
+    } finally {
+      busy = false;
+      _notify();
+    }
   }
 
   Future<void> queryProvider() async {

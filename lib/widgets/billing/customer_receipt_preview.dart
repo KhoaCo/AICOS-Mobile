@@ -7,8 +7,15 @@ import '../aicos_logo.dart';
 import 'customer_receipt_paper.dart';
 
 class CustomerReceiptPreview extends StatefulWidget {
-  const CustomerReceiptPreview({required this.loadReceipt, super.key});
+  const CustomerReceiptPreview({
+    required this.loadReceipt,
+    this.onCreateQr,
+    super.key,
+  });
   final Future<CustomerReceipt> Function() loadReceipt;
+
+  /// Cashier action that creates the payment QR; the slip is then reloaded so the QR prints on it.
+  final Future<void> Function()? onCreateQr;
   @override
   State<CustomerReceiptPreview> createState() => _CustomerReceiptPreviewState();
 }
@@ -49,6 +56,53 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _createQr() async {
+    if (_busy || widget.onCreateQr == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tạo QR thanh toán?'),
+        content: const Text(
+          'Hóa đơn sẽ được chốt và QR payOS có hiệu lực khoảng 15 phút. Trong lúc QR còn chờ, quầy chưa thu tiền mặt được; nếu khách trả tiền mặt, bấm "Hủy QR, thu tiền mặt" ở màn Thanh toán QR.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Không tạo'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Tạo QR'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await widget.onCreateQr!();
+    } on SessionExpiredException {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+      }
+      return;
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _message = error is AuthenticationException
+              ? error.message
+              : 'Chưa tạo được QR. Kiểm tra trạng thái hóa đơn rồi thử lại.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) await _load();
   }
 
   Future<void> _export({required bool print}) async {
@@ -187,6 +241,18 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
                   ),
                 ],
               ),
+              if (widget.onCreateQr != null &&
+                  _receipt != null &&
+                  !_receipt!.paid &&
+                  _receipt!.bankQr == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _createQr,
+                    icon: const Icon(Icons.qr_code_2),
+                    label: const Text('Tạo QR thanh toán để in'),
+                  ),
+                ),
               TextButton(
                 onPressed: _busy || _receipt == null
                     ? null

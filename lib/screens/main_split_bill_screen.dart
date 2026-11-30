@@ -296,8 +296,8 @@ class _SplitState extends State<MainSplitBillScreen> {
           if (_plan != null) ...[
             if (_plan!['tableCode'] case final String code when code.isNotEmpty)
               Text('Bàn $code', style: Theme.of(context).textTheme.titleMedium),
-            SelectableText('Bill: ${repo.billId}'),
-            SelectableText('Phiên: ${repo.sessionId}'),
+            SelectableText('Bill: ${shortId(repo.billId)}'),
+            SelectableText('Phiên: ${shortId(repo.sessionId)}'),
             Text(
               'Tổng Bill gốc: ${formatVnd(wholeVnd(_plan!['rootTotal']))}',
               style: Theme.of(context).textTheme.titleLarge,

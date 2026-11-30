@@ -14,6 +14,9 @@ class TakeawayReceiptDocument {
     required bool paid,
     ReceiptStore store = const ReceiptStore(),
     DateTime? printedAt,
+    String? bankQrPayload,
+    String? transferQrPayload,
+    String? transferQrContent,
   }) {
     if (order.type != 'Takeaway' || order.items.isEmpty) {
       throw const FormatException('Chỉ xem phiếu của đơn mang về.');
@@ -86,6 +89,9 @@ class TakeawayReceiptDocument {
       printedAt: printedAt ?? DateTime.now(),
       store: store,
       testOutput: payment?['method'] == 'Mock',
+      bankQrPayload: bankQrPayload,
+      staticQrPayload: transferQrPayload,
+      staticQrContent: transferQrContent,
       amounts: SessionBillAmounts(
         subtotal: subtotal,
         discount: order.discountAmount,
@@ -110,7 +116,8 @@ class TakeawayReceiptDocument {
       details: {
         'Loại đơn': 'Mang về',
         'Mã đơn': order.code,
-        if (paid) 'Mã giao dịch': payment!['transactionRef'] as String,
+        if (paid)
+          'Mã giao dịch': shortTxnRef(payment!['transactionRef'] as String),
         if (paid)
           'Thu ngân': payment!['cashierName'] as String? ?? 'Chưa xác minh tên',
       },
@@ -118,6 +125,7 @@ class TakeawayReceiptDocument {
           ? {
               'Phương thức': switch (payment!['method']) {
                 'Cash' => 'Tiền mặt (Cash)',
+                'Transfer' => 'Chuyển khoản',
                 'QR' => 'QR Pay',
                 _ => '${payment!['method']} (theo Backend)',
               },

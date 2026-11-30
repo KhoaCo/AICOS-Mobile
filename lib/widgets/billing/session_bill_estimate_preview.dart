@@ -13,6 +13,7 @@ class SessionBillEstimatePreview extends StatelessWidget {
     this.branchName,
     this.staffName,
     this.reloadDocument,
+    this.onCreateQr,
     super.key,
   });
   final TableModel table;
@@ -21,8 +22,10 @@ class SessionBillEstimatePreview extends StatelessWidget {
   final DateTime preparedAt;
   final String? branchName, staffName;
   final Future<SessionEstimateDocument> Function()? reloadDocument;
+  final Future<void> Function()? onCreateQr;
   @override
   Widget build(BuildContext context) => CustomerReceiptPreview(
+    onCreateQr: onCreateQr,
     loadReceipt: () async =>
         (await reloadDocument?.call() ??
                 SessionEstimateDocument(
