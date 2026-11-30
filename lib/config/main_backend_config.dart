@@ -13,6 +13,16 @@ abstract final class MainBackendConfig {
     defaultValue: 'http://127.0.0.1:8081',
   );
 
+  /// Pre-order (pickup): placing and paying real orders. Off by default: it is only turned on for an environment where the Backend gaps of
+  /// docs/CUSTOMER_PICKUP_API_MAPPING.md are closed and the payment provider is verified. Reading slots and orders needs no flag.
+  static const pickupOrdering = bool.fromEnvironment('AICOS_PICKUP_ORDERING');
+
+  /// The provider code sent to `POST /payments/transactions` for a pickup order (Mock, VietQR, Momo, ZaloPay, PayOS).
+  static const pickupProvider = String.fromEnvironment(
+    'AICOS_PICKUP_PROVIDER',
+    defaultValue: 'PayOS',
+  );
+
   static Uri get endpoint {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null ||

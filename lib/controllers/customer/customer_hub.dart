@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show Listenable, ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:http/http.dart' as http;
 
@@ -9,16 +9,25 @@ import '../../models/customer/customer_models.dart' show LiveStatus;
 import '../../services/main_backend_client.dart';
 import '../../repositories/customer/customer_repository.dart';
 import '../../repositories/customer/demo_customer_repository.dart';
+import '../../repositories/customer/demo_pickup_repository.dart';
 import '../../repositories/customer/main_customer_repository.dart';
+import '../../repositories/customer/main_pickup_repository.dart';
+import '../../repositories/customer/pickup_repository.dart';
 import 'customer_account_controller.dart';
 import 'customer_catalog_controller.dart';
 import 'customer_context_controller.dart';
 import 'customer_notification_controller.dart';
 import 'customer_order_controller.dart';
+import 'pickup_controller.dart';
 
 /// Owns the Guest/Customer controllers and routes repository events to them. It never touches Staff singletons.
 class CustomerHub {
-  CustomerHub({required this.repository, String Function()? newKey}) {
+  CustomerHub({
+    required this.repository,
+    String Function()? newKey,
+    PickupRepository? pickupRepository,
+    DateTime Function()? clock,
+  }) {
     context = CustomerContextController(repository);
     catalog = CustomerCatalogController(repository, context);
     orders = CustomerOrderController(
@@ -34,6 +43,25 @@ class CustomerHub {
     };
     notifications.onNewServerItems = () =>
         unawaited(context.refreshIdentity(force: true));
+    final pickupRepo =
+        pickupRepository ?? _pickupFor(repository, context, clock);
+    _pickupRepository = pickupRepo;
+    if (pickupRepo != null) {
+      pickup = PickupController(
+        pickupRepo,
+        repository,
+        context,
+        newKey: newKey,
+        clock: clock,
+      );
+      // Signing in loads the customer's pickup orders; signing out drops them (the draft cart stays on the phone, unsent).
+      _lastIdentity = context.identity?.id;
+      context.addListener(_onIdentityChanged);
+      if (pickupRepo is Listenable) {
+        _pickupListenable = pickupRepo as Listenable;
+        _pickupListenable!.addListener(_onPickupRepositoryChanged);
+      }
+    }
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
       orders.onEvent(event);
@@ -84,7 +112,51 @@ class CustomerHub {
   late final CustomerOrderController orders;
   late final CustomerNotificationController notifications;
   late final CustomerAccountController account;
+
+  /// The pre-order (pickup) flow; null when the repository cannot offer it. It never shares state with the table order controller.
+  PickupController? pickup;
+  PickupRepository? _pickupRepository;
+  Listenable? _pickupListenable;
+
+  /// The Demo pre-order driver (plays the bank and the shop); null in Main-API mode, which has no driver and no fake confirmations.
+  DemoPickupRepository? get demoPickup =>
+      _pickupRepository is DemoPickupRepository
+      ? _pickupRepository as DemoPickupRepository
+      : null;
+  String? _lastIdentity;
   late final StreamSubscription<CustomerEvent> _subscription;
+
+  static PickupRepository? _pickupFor(
+    CustomerRepository repository,
+    CustomerContextController context,
+    DateTime Function()? clock,
+  ) {
+    if (repository is DemoCustomerRepository) {
+      return DemoPickupRepository(
+        clock: clock,
+        scenario: repository.scenario,
+        signedIn: () => context.identity != null,
+      );
+    }
+    if (repository is MainCustomerRepository) {
+      return MainPickupRepository(repository);
+    }
+    return null;
+  }
+
+  void _onIdentityChanged() {
+    final id = context.identity?.id;
+    if (id == _lastIdentity) return;
+    _lastIdentity = id;
+    if (id == null) {
+      pickup?.onSignedOut();
+    } else {
+      unawaited(pickup?.refreshOrders());
+    }
+  }
+
+  void _onPickupRepositoryChanged() =>
+      unawaited(pickup?.refreshOrders(silent: true));
   var _started = false;
 
   bool get isDemo => repository.isDemo;
@@ -126,6 +198,9 @@ class CustomerHub {
   void dispose() {
     repository.watchSession(null);
     _subscription.cancel();
+    context.removeListener(_onIdentityChanged);
+    _pickupListenable?.removeListener(_onPickupRepositoryChanged);
+    pickup?.dispose();
     orders.dispose();
     notifications.dispose();
     account.dispose();

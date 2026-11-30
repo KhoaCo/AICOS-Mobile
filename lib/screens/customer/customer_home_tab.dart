@@ -14,6 +14,7 @@ import '../../widgets/customer/customer_scope.dart';
 import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_table_banner.dart';
 import 'indoor_map_screen.dart';
+import 'pickup/pickup_screens.dart';
 
 /// Home: logo + branch + bell/cart, hero, "Quét QR tại bàn" (or the current table), utilities and featured drinks.
 /// Public — no QR or login needed.
@@ -60,6 +61,10 @@ class CustomerHomeTab extends StatelessWidget {
                   controller: ctx,
                   onMap: () => openIndoorMap(context, hub),
                 ),
+              if (hub.pickup != null) ...[
+                const SizedBox(height: 10),
+                _PickupCard(onTap: () => openPickupFlow(context, hub)),
+              ],
               const SizedBox(height: 18),
               const _Title('Tiện ích'),
               const SizedBox(height: 10),
@@ -439,6 +444,61 @@ class _Featured extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Entry of the pre-order: choose a branch and a pickup time from anywhere, no table QR needed.
+class _PickupCard extends StatelessWidget {
+  const _PickupCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      key: const ValueKey('home-pickup'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.secondaryContainer, width: 1.5),
+        ),
+        child: const Row(
+          children: [
+            Icon(
+              Icons.shopping_bag_outlined,
+              color: AppColors.secondary,
+              size: 28,
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Đặt trước đến lấy',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Chọn giờ, đến quán nhận món. Không cần quét QR.',
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Real-Backend R1: ordering by QR is not wired, so Home says so instead of inviting a scan that cannot work.

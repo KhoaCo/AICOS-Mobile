@@ -1,5 +1,13 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-11-30 - Codex: Customer Pickup local commit validation
+
+- Worktree `aicos-mobile-pickup-20261130`, branch `feature/customer-pickup-preorder-20261130`, base `083b7f6`. Only the paths listed in `CODEX_CUSTOMER_PICKUP_COMMIT_HANDOFF_20261130.md` are included.
+- Formatter: 18 Dart files, 0 changes. Flutter analyzer: **0 issues**. Full `flutter test --dart-define=AICOS_MAIN_API=false`: **1316 PASS / 10 SKIP / 0 FAIL**.
+- Pickup subset: **53 PASS** (Demo 25, Main ordering 9, Main read-only 15, UI 4). Main tests use fake/mock Backend responses; these results are not PostgreSQL/Redis/Gateway or real-provider E2E evidence.
+- `AICOS_PICKUP_ORDERING` stays OFF by default; it was not enabled for a runtime build. Pubspec/lock and all tracked Linux/macOS files remain unchanged and are excluded from the commit.
+- No push, merge, deployment, migration, aicos-main/Docker access, or implementation of `CUSTOMER_PICKUP_BACKEND_PROPOSAL.md` was performed.
+
 ## 2026-11-30 - Codex F1 and Guest R8/R9 commit/push validation
 
 - Backend F1: full integration suite passed on the first run: **831 PASS / 69 SKIP / 0 FAIL**, including **20/20 SessionBillFlowTests**. No flaky-test retry or code edits were needed. Commit: f9e884a096223753b3f6ac531cdc022e4398a1bd; review: https://github.com/KushinoAkira/AICOS-BE/pull/56.
@@ -3939,3 +3947,9 @@ lib/
 - Kiểm tra thực tế: parser PowerShell/JSON configs PASS; PrepareOnly trên điện thoại thật PASS; mapping xác minh PASS; Android GET /health/live trả HTTP 200 Healthy. Không khởi chạy thêm phiên Flutter hoặc F5, không tuyên bố IDE E2E đã chạy.
 - Không sửa Dart/UI, Gradle, Firewall, cấu hình Backend/DB; không restart/recreate container, migration, deploy hoặc commit/push.
 - Kiểm tra Mobile sau thay đổi workflow: formatter 195 file không đổi, analyzer 0 issues, 4 login/branch mock tests PASS. Kiểm tra HTTP thật từ điện thoại được ghi riêng.
+
+## 2026-11-30 — Customer đặt trước, đến chi nhánh nhận món (R0 + Demo + đọc thật)
+
+- R0: đọc source Backend `main` 5cfea68 (PickupOrderEndpoints, PickupSlotEndpoints, PickupOrderExpiryWorker, OrderDeliveryEndpoints, Payment `OnlinePaymentCreation`/`OrderChecks`, Kitchen admission/queue, thông báo) và Mobile; tạo `docs/CUSTOMER_PICKUP_PREORDER_PLAN.md`, `docs/CUSTOMER_PICKUP_API_MAPPING.md`, `docs/CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md`. Phát hiện 6 khoảng trống Backend (slot cần đăng nhập, idempotency không gắn payload, advisory lock không ổn định giữa tiến trình, giờ mở cửa theo cấu hình chung, expiry bỏ qua QR đang PENDING, đơn hẹn xa vào hàng pha ngay); chưa sửa Backend.
+- Mobile: thêm luồng "Đặt trước đến lấy" (chi nhánh, menu/tùy chọn, giỏ riêng, chọn giờ, xác nhận, chi tiết đơn, nhóm "Đặt trước / Mang về" ở tab Đơn hàng). Demo tương tác đủ (slot, đầy, khóa, mất ACK, thanh toán thử, hết hạn, no-show). Main API chỉ đọc slot và đơn của tôi; tạo đơn/thanh toán/hủy tắt cho đến khi duyệt chính sách tiền.
+- Không migration, không seed, không deploy, không đụng `aicos-main`, không commit/push. Kiểm thử: xem `CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md` mục 3.
