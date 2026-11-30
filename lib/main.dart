@@ -20,6 +20,11 @@ class AicosApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialRoute: initialRoute,
+      // Flutter would otherwise also push a bare "/" route below "/login", which does not exist: Back from Home then ended on a
+      // "Không tìm thấy màn hình" page. Only the requested route is created, so Back at the root leaves the app.
+      onGenerateInitialRoutes: (name) => [
+        AppRouter.onGenerateRoute(RouteSettings(name: name)),
+      ],
       onGenerateRoute: AppRouter.onGenerateRoute,
     );
   }
