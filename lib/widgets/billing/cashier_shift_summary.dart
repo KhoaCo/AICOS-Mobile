@@ -47,7 +47,7 @@ class CashierShiftSummary extends StatelessWidget {
           ),
           if (shift['needsReconciliation'] == true)
             const Text(
-          'Cần quản lý kiểm tra giao dịch hoặc quy tắc hoàn tiền. Không tự sửa ledger.',
+              'Cần quản lý kiểm tra giao dịch hoặc quy tắc hoàn tiền. Không tự sửa ledger.',
             ),
           if (shift['closingNote'] case final String note)
             Text('Ghi chú kết ca: $note'),
