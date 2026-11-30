@@ -55,7 +55,7 @@ class MainOrderInformationCard extends StatelessWidget {
           const Divider(height: 26),
           Text('Tạo lúc: ${mainTime(order.createdAt)}'),
           if (order.type == 'DineIn')
-            SelectableText('Phiên: ${order.sessionId ?? 'Chưa có dữ liệu'}'),
+            SelectableText('Phiên: ${shortId(order.sessionId)}'),
           SelectableText(
             order.cashierName == null
                 ? 'Nhân viên (ID): ${order.cashierId ?? 'Chưa có dữ liệu'}'

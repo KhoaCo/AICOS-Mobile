@@ -9,6 +9,7 @@ import '../../repositories/main_cup_serving_repository.dart';
 import '../../services/main_backend_client.dart';
 import 'main_cup_card.dart';
 import 'main_cup_filters.dart';
+import 'main_cup_resolution_sheet.dart';
 
 class MainCupServingPanel extends StatefulWidget {
   const MainCupServingPanel({
@@ -80,10 +81,38 @@ class _MainCupServingPanelState extends State<MainCupServingPanel>
     }
   }
 
+  String _newKey() {
+    final random = Random.secure();
+    return List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
+
   Future<void> _act(MainCup cup, String action) async {
     if (_busy || _pending != null) return;
     final actor = widget.repository.identity.user?.id;
     if (actor == null) return;
+    if (action == 'manage') {
+      // Manager only: a reason and evidence are mandatory and travel with the same key on every retry.
+      if (widget.repository.identity.user?.isManager != true) return;
+      final resolution = await showModalBottomSheet<CupResolution>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => MainCupResolutionSheet(cupLabel: 'ly ${cup.index}'),
+      );
+      if (resolution == null || !mounted) return;
+      _pending = MainCupIntent(
+        cup,
+        resolution.action,
+        _newKey(),
+        actorId: actor,
+        reason: resolution.reason,
+        evidence: resolution.evidence,
+      );
+      await _send();
+      return;
+    }
     if ({'pickup', 'serve', 'release'}.contains(action)) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -108,16 +137,7 @@ class _MainCupServingPanelState extends State<MainCupServingPanel>
       );
       if (confirmed != true || !mounted) return;
     }
-    final random = Random.secure();
-    _pending = MainCupIntent(
-      cup,
-      action,
-      List.generate(
-        16,
-        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-      ).join(),
-      actorId: actor,
-    );
+    _pending = MainCupIntent(cup, action, _newKey(), actorId: actor);
     await _send();
   }
 

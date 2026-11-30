@@ -160,4 +160,45 @@ void main() {
       expect(find.byType(CashCollectionForm), findsNothing);
     },
   );
+
+  testWidgets('Takeaway QR option is selectable and returns a QR choice', (
+    tester,
+  ) async {
+    PaymentSelection? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              child: const Text('Mở'),
+              onPressed: () async {
+                result = await Navigator.push<PaymentSelection>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BillPaymentScreen(
+                      amount: 32000,
+                      title: 'Đơn mang về',
+                      reference: 'ORD-1',
+                      takeaway: true,
+                      qrAvailable: true,
+                      precheck: () async => true,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Mở'));
+    await tester.pumpAndSettle();
+    expect(find.text('QR chưa được bật cho hóa đơn này'), findsNothing);
+    await tester.tap(find.text('QR Pay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mở màn QR đơn mang về'));
+    await tester.pumpAndSettle();
+    expect(result?.method, PaymentMethod.qr);
+  });
 }

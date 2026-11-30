@@ -7,6 +7,8 @@ import '../models/main_operations.dart';
 import '../models/session_backend_bill.dart';
 import '../models/session_close_eligibility.dart';
 import '../services/main_backend_client.dart';
+import '../utils/display_formatters.dart';
+import '../utils/vietqr_payload.dart';
 import 'main_operations_repository.dart';
 
 class _BillCommand {
@@ -116,6 +118,63 @@ class MainSessionBillRepository extends ChangeNotifier {
     await retryUncertain();
   }
 
+  /// The fixed (no-amount) bank QR for this branch with a transfer content naming the table and bill; null when the channel is not available.
+  Future<({String payload, String content})?> transferQr({
+    String? tableCode,
+  }) async {
+    final current = bill;
+    if (current == null ||
+        operations.identity.user?.canOperateCounter != true) {
+      return null;
+    }
+    var content =
+        'AICOS ${[if (tableCode != null && tableCode.trim().isNotEmpty) tableCode.trim(), shortId(current.id)].join(' ')}'
+            .toUpperCase();
+    if (content.length > 25) {
+      content = 'AICOS ${shortId(current.id)}'.toUpperCase();
+    }
+    try {
+      final data = jsonObject(
+        await operations.identity.request(
+          'GET',
+          '/api/v1/payments/staff/transfer-qr?branchId=${Uri.encodeQueryComponent(branchId)}&content=${Uri.encodeQueryComponent(content)}',
+        ),
+      );
+      final payload = data['payload'];
+      if (data['available'] != true ||
+          payload is! String ||
+          !isStaticVietQrPayload(payload)) {
+        return null;
+      }
+      return (payload: payload, content: content);
+    } on SessionExpiredException {
+      rethrow;
+    } catch (_) {
+      return null; // The slip simply prints without the fixed QR.
+    }
+  }
+
+  /// The cashier saw the money in the bank app and confirms it; Backend records a bank transfer on the Bill (no drawer).
+  Future<void> confirmTransfer(int received, bool confirmed) async {
+    final current = _requireCollect();
+    if (!confirmed || received < current.total) {
+      throw const AuthenticationException(
+        'Cần xác nhận đã nhận đủ tiền chuyển khoản.',
+      );
+    }
+    _pending = _BillCommand(
+      '/api/v1/payments/bills/${current.id}/payments/transfer',
+      {
+        'sessionId': sessionId,
+        'fingerprint': current.fingerprint,
+        'amountTendered': received,
+        'confirmReceived': true,
+      },
+      operations.identity.user!.id,
+    );
+    await retryUncertain();
+  }
+
   Future<void> createQr() async {
     final current = _requireCollect();
     if (!current.qrAvailable) {
@@ -188,6 +247,59 @@ class MainSessionBillRepository extends ChangeNotifier {
           ? e.message
           : 'Giao dịch chưa được xác minh.';
       rethrow;
+    } finally {
+      sending = false;
+      _notify();
+    }
+  }
+
+  /// Staff may cancel an unpaid payOS QR; Backend re-checks with payOS and refuses if money arrived or the cancel is unconfirmed.
+  bool get canCancelQr =>
+      !sending &&
+      !loading &&
+      bill?.pending == true &&
+      bill?.payment?.providerCode == 'PayOS' &&
+      operations.identity.user?.canOperateCounter == true;
+
+  Future<void> cancelQr() async {
+    final current = bill;
+    if (!canCancelQr || current == null) return;
+    sending = true;
+    error = null;
+    _notify();
+    try {
+      bill = _parse(
+        await operations.identity.request(
+          'POST',
+          '/api/v1/payments/bills/${current.id}/payments/${current.payment!.id}/cancel',
+        ),
+      );
+      _pending = null;
+      eligibility = null;
+    } on SessionExpiredException {
+      rethrow;
+    } on MainBackendException catch (e) {
+      final message = switch (e.errorCode) {
+        'payment.payos_paid' =>
+          'payOS ghi nhận đã có tiền cho QR này nên chưa hủy. Kiểm tra lại trạng thái, không thu tiền mặt.',
+        'payment.payos_cancel_unconfirmed' =>
+          'payOS chưa xác nhận hủy QR. QR được giữ nguyên; thử lại sau, không thu tiền mặt.',
+        _ => 'Chưa hủy được QR. QR được giữ nguyên.',
+      };
+      sending = false;
+      try {
+        bill = _parse(
+          await operations.identity.request(
+            'GET',
+            '/api/v1/payments/bills?sessionId=${Uri.encodeQueryComponent(sessionId)}',
+          ),
+        );
+      } catch (_) {
+        /* Keep what is known; the message below says the QR is unchanged. */
+      }
+      error = message;
+    } catch (_) {
+      error = 'Chưa hủy được QR. QR được giữ nguyên.';
     } finally {
       sending = false;
       _notify();

@@ -12,9 +12,11 @@ import '../models/main_cash_payment.dart';
 import '../repositories/main_cash_payment_repository.dart';
 import '../services/main_backend_client.dart';
 import '../widgets/billing/main_cash_payment_dialog.dart';
-import '../widgets/billing/payment_method_sheet.dart' show PaymentSelection;
+import '../widgets/billing/payment_method_sheet.dart'
+    show PaymentMethod, PaymentSelection;
 import 'bill_payment_screen.dart';
 import 'takeaway_qr_payment_screen.dart';
+import '../repositories/main_transfer_qr.dart';
 import '../repositories/main_takeaway_qr_repository.dart';
 import '../navigation/order_session_bill_navigation.dart';
 import '../repositories/main_session_bill_repository.dart';
@@ -207,12 +209,23 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
     if (!mounted || _order == null || _paymentHistoryError != null && paid) {
       return;
     }
+    final transfer = paid
+        ? null
+        : await fetchTransferQr(
+            widget.repository.identity,
+            widget.branchId,
+            _transferContent(_order!),
+          );
     final document = TakeawayReceiptDocument(
       _order!,
       _payments,
       _settlement,
       paid: paid,
+      bankQrPayload: paid ? null : _qr.bankQrPayload,
+      transferQrPayload: transfer?.payload,
+      transferQrContent: transfer?.content,
     );
+    if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -234,6 +247,15 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
               _payments,
               _settlement,
               paid: paid,
+              bankQrPayload: paid ? null : _qr.bankQrPayload,
+              transferQrPayload: paid
+                  ? null
+                  : (await fetchTransferQr(
+                      widget.repository.identity,
+                      widget.branchId,
+                      _transferContent(_order!),
+                    ))?.payload,
+              transferQrContent: paid ? null : _transferContent(_order!),
               store: await loadReceiptStore(
                 widget.repository.identity,
                 widget.branchId,
@@ -290,10 +312,16 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
       }
     }
   });
+
+  /// "AICOS <6 ký tự cuối mã đơn>": short enough for any bank app and enough for the cashier to match the transfer to the order.
+  String _transferContent(MainOrder order) =>
+      'AICOS ${order.code.split('-').last}';
+
   Future<void> _collectCash() async {
     if (_busy) return;
     if (_cashAttempt == null) {
       MainOrder? fresh;
+      ({String payload, String content})? transfer;
       var prechecked = false;
       await _run(() async {
         if (!mounted) return;
@@ -304,6 +332,11 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         );
         if (prechecked) {
           fresh = await _cash.prepare(widget.orderId, widget.branchId);
+          transfer = await fetchTransferQr(
+            widget.repository.identity,
+            widget.branchId,
+            _transferContent(fresh!),
+          );
         }
       });
       if (!mounted || fresh == null || !prechecked) return;
@@ -315,12 +348,18 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
             title: 'Đơn mang về',
             reference: fresh!.code,
             takeaway: true,
+            qrAvailable: _qr.available && !_qr.released,
+            transferAvailable: transfer != null,
             statusLabel: fresh!.paymentLabel,
             precheck: () =>
                 ensureCashPrecheck(context, widget.repository, widget.branchId),
           ),
         ),
       );
+      if (selection?.method == PaymentMethod.qr) {
+        await _openQr();
+        return;
+      }
       final tendered = selection?.cashReceived;
       if (!mounted || tendered == null) return;
       final cashier = widget.repository.identity.user;
@@ -331,6 +370,7 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
         cashierId: cashier.id,
         amount: fresh!.amount,
         tendered: tendered,
+        transfer: selection?.method == PaymentMethod.transfer,
       );
     } else {
       if (!await confirmCashRetry(context, _cashAttempt!) || !mounted) return;
@@ -466,7 +506,8 @@ class _MainOrderDetailState extends State<MainOrderDetailScreen> {
                     _order!.type == 'Takeaway' &&
                     widget.repository.identity.user?.canOperateCounter ==
                         true &&
-                    _qr.state != 'Confirmed'
+                    _qr.state != 'Confirmed' &&
+                    _qr.state != 'Released'
                 ? _openQr
                 : null,
             cashPending: _cashAttempt != null,

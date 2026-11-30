@@ -2,6 +2,7 @@ import 'main_operations.dart';
 import 'session_bill_view.dart';
 import 'table_model.dart';
 import '../utils/payment_checkout_urls.dart';
+import '../utils/vietqr_payload.dart';
 
 int _vnd(Object? value) {
   if (value is! num || !value.isFinite || value < 0 || value != value.round()) {
@@ -19,6 +20,12 @@ class SessionBillPayment {
       providerCode = json['providerCode'] as String?,
       cashierId = json['cashierUserId'] as String?,
       checkoutUrl = json['checkoutUrl'] as String?,
+      bankQrPayload = json['bankQrPayload'] as String?,
+      bankQrFormat = json['bankQrFormat'] as String?,
+      released = json['released'] == true,
+      expiresAt = DateTime.tryParse(
+        json['expiresAtUtc']?.toString() ?? '',
+      )?.toLocal(),
       amount = _vnd(json['amount']),
       tendered = json['amountTendered'] == null
           ? null
@@ -27,7 +34,7 @@ class SessionBillPayment {
       paidAt = DateTime.tryParse(
         json['paidAtUtc']?.toString() ?? '',
       )?.toLocal() {
-    if (!{'Cash', 'QR'}.contains(method) ||
+    if (!{'Cash', 'QR', 'Transfer'}.contains(method) ||
         !{'PENDING', 'SUCCEEDED', 'FAILED'}.contains(status)) {
       throw const FormatException('Trạng thái giao dịch chưa được hỗ trợ.');
     }
@@ -53,9 +60,35 @@ class SessionBillPayment {
   final String id, method, status, reference;
   final String? cashierId, providerCode;
   final String? checkoutUrl;
+
+  /// The bank (VietQR) payload of a pending payOS attempt. Additive: [checkoutUrl] keeps its meaning.
+  final String? bankQrPayload, bankQrFormat;
+
+  /// A payOS QR staff cancelled after payOS confirmed it held no money: the bill may be collected another way.
+  final bool released;
+
+  /// When a pending payOS QR stops being payable.
+  final DateTime? expiresAt;
   final int amount;
   final int? tendered, change;
   final DateTime? paidAt;
+
+  /// A pending payOS QR whose time ran out: it can no longer be scanned, but it still blocks cash until it is cancelled.
+  bool get qrExpired =>
+      providerCode == 'PayOS' &&
+      status == 'PENDING' &&
+      expiresAt != null &&
+      !expiresAt!.isAfter(DateTime.now());
+
+  /// The QR a banking app can scan, only while this payOS attempt is pending and it matches [amount]; otherwise null.
+  String? get verifiedBankQr =>
+      providerCode == 'PayOS' &&
+          status == 'PENDING' &&
+          bankQrFormat == vietQrFormat &&
+          (expiresAt == null || expiresAt!.isAfter(DateTime.now())) &&
+          isVietQrPayload(bankQrPayload, amount: amount)
+      ? bankQrPayload
+      : null;
 }
 
 class SessionBillReceiptLine {
@@ -160,7 +193,7 @@ class SessionBackendBill {
       !pending &&
       !needsReconciliation &&
       !discountReviewRequired &&
-      payment?.providerCode != 'PayOS' &&
+      (payment?.providerCode != 'PayOS' || payment!.released) &&
       quote['orderCancellationPending'] != true &&
       total > 0;
   bool get canAdd => status == 'DRAFT';

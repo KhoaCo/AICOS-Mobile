@@ -46,6 +46,9 @@ class MainIdentity {
   bool get canPrepare =>
       roles.any({'Barista', 'BranchManager', 'BrandAdmin'}.contains);
 
+  /// Only a manager may decide what happens to a cup whose custody ran out.
+  bool get isManager => roles.any({'BranchManager', 'BrandAdmin'}.contains);
+
   String get roleLabel => switch (role) {
     'Cashier' => 'Thu ngân',
     'Barista' => 'Nhân viên pha chế',

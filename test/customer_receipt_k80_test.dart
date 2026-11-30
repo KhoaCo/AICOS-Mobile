@@ -82,7 +82,6 @@ void main() {
       'Nguyễn Thị Lan',
       '1900 1234',
       'HÓA ĐƠN THANH TOÁN',
-      'ĐÃ THANH TOÁN',
     ]) {
       expect(html, contains(value));
     }

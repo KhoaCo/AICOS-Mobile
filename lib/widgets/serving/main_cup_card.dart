@@ -51,9 +51,20 @@ class MainCupCard extends StatelessWidget {
           'release': 'Trả quyền nhận',
           'renew': 'Gia hạn',
         },
-        if (own && cup.service == 'Carrying') 'serve': 'Đã giao khách',
+        if (own && cup.service == 'Carrying') ...{
+          'serve': 'Đã giao khách',
+          // The lease is short on purpose and only renewed by hand, also while the cup is on its way.
+          'renew': 'Gia hạn',
+        },
       },
     };
+    final left = cup.secondsLeft(snapshot.serverTime);
+    final manage =
+        user.isManager &&
+        cup.needsManager(snapshot.serverTime) &&
+        !disabled &&
+        !cup.transferPending &&
+        snapshot.hold == null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -72,18 +83,42 @@ class MainCupCard extends StatelessWidget {
                     ? 'Người nhận: ${user.fullName}'
                     : 'Người nhận: ${snapshot.ownerNames[cup.owner] ?? cup.owner}',
               ),
+            if (left != null && own)
+              Text(
+                left <= 60
+                    ? 'Sắp hết hạn: còn $left giây. Gia hạn nếu vẫn đang giữ ly.'
+                    : 'Còn ${left ~/ 60} phút ${left % 60} giây để giữ ly.',
+                key: const ValueKey('cup-lease-left'),
+              ),
             if (overdue)
-              const Text(
-                'Quá hạn xác minh. Giữ nguyên người nhận, liên hệ quản lý.',
+              Text(
+                user.isManager
+                    ? 'Quá hạn xác minh. Giữ nguyên người nhận, hãy xác minh thực tế rồi xử lý.'
+                    : 'Quá hạn xác minh. Giữ nguyên người nhận, liên hệ quản lý.',
               ),
             Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
                 for (final action in actions.entries)
-                  OutlinedButton(
-                    onPressed: blocked ? null : () => onAction(action.key),
-                    child: Text(action.value),
+                  if (action.key == 'renew' &&
+                      left != null &&
+                      left > 0 &&
+                      left <= 60)
+                    FilledButton(
+                      onPressed: blocked ? null : () => onAction(action.key),
+                      child: Text(action.value),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: blocked ? null : () => onAction(action.key),
+                      child: Text(action.value),
+                    ),
+                if (manage)
+                  FilledButton.tonal(
+                    key: const ValueKey('cup-manage'),
+                    onPressed: () => onAction('manage'),
+                    child: const Text('Xử lý ly quá hạn'),
                   ),
               ],
             ),

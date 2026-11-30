@@ -23,12 +23,12 @@ class SessionPaidInvoiceDocument {
       printedAt: printedAt ?? DateTime.now(),
       amounts: bill.amounts,
       details: {
-        'Mã hóa đơn': bill.id,
+        'Mã hóa đơn': shortId(bill.id),
         'Bàn': '${bill.quote['tableCode']}',
         if (table?.activeSessionId == bill.sessionId &&
             table?.code == bill.quote['tableCode'])
           'Khu vực': table!.areaName ?? table.area.label,
-        'Phiên': bill.sessionId,
+        'Phiên': shortId(bill.sessionId),
         'Thu ngân': cashierName ?? 'Chưa xác minh tên',
       },
       lines: [
@@ -44,9 +44,15 @@ class SessionPaidInvoiceDocument {
           ),
       ],
       paymentDetails: {
-        'Phương thức': payment.method == 'Cash' ? 'Tiền mặt (Cash)' : 'QR Pay',
+        'Phương thức': switch (payment.method) {
+          'Cash' => 'Tiền mặt (Cash)',
+          'Transfer' => 'Chuyển khoản',
+          _ => 'QR Pay',
+        },
         'Thời gian xác nhận': mainTime(payment.paidAt!),
-        'Mã giao dịch': payment.reference,
+        'Mã giao dịch': shortTxnRef(payment.reference),
+        if (payment.method == 'Transfer' && payment.tendered != null)
+          'Số tiền đã nhận': formatVnd(payment.tendered),
         if (payment.method == 'Cash' &&
             payment.tendered != null &&
             payment.change != null) ...{

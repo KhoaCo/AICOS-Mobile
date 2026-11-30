@@ -29,6 +29,19 @@ class MainCup {
       {'Reserved', 'Carrying', 'Review'}.contains(service) &&
       expiresAt != null &&
       !expiresAt!.isAfter(serverTime);
+
+  /// Seconds the current custody has left at `serverTime`, or null when nobody holds the cup.
+  int? secondsLeft(DateTime serverTime) {
+    if (!{'Reserved', 'Carrying'}.contains(service) || expiresAt == null) {
+      return null;
+    }
+    final left = expiresAt!.difference(serverTime).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  /// A cup in review, or whose lease ran out, can only be resolved by a manager.
+  bool needsManager(DateTime serverTime) =>
+      service == 'Review' || overdue(serverTime);
   String get label => switch (service) {
     'Waiting' => preparation == 'Brewing' ? 'Đang pha' : 'Chờ pha',
     'Available' => 'Sẵn sàng nhận',

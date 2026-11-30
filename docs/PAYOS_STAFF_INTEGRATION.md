@@ -19,7 +19,7 @@ Source Backend được hoàn thiện tại worktree `%TEMP%/aicos-payment-main-
 | Mang về | GET/POST `/api/v1/payments/staff/takeaway/{orderId}/payos`, V3, `providerIsTest=false` |
 | Kiểm tra mang về | POST cùng path + `/{paymentId}/query?branchId=...` |
 
-- Giữ theme/navigation. QR là URL checkout payOS được kiểm tra HTTPS/host; quét để mở trang payOS, chưa phải payload EMV/Napas quét trực tiếp trong app ngân hàng.
+- Giữ theme/navigation. **QR ngân hàng (24/11/2026, code + test, chưa chạy với payOS thật):** khi Backend trả `bankQrPayload` + `bankQrFormat="VietQR-EMV"` cho attempt PENDING, Mobile tự kiểm lại (CRC-16, QR động, VND/VN, đúng số tiền) bằng `lib/utils/vietqr_payload.dart` rồi chỉ vẽ QR đó để app ngân hàng quét trực tiếp. Không có/không hợp lệ ⇒ quay về QR URL checkout payOS (kiểm tra HTTPS/host, quét để mở trang payOS) kèm dòng "Chưa có QR ngân hàng cho giao dịch này"; Mobile **không bao giờ** dựng payload ngân hàng từ URL checkout. Hợp đồng và gate: `REAL_PAYOS_R0_READINESS.md`, `REAL_PAYOS_ACTIVATION_RUNBOOK.md`.
 - GET polling/khôi phục không tạo payment và không gọi provider. Nút kiểm tra gọi API xác minh riêng, có loading/error/retry.
 - Mobile chỉ hiện thành công từ bằng chứng Backend; không suy ra PAID từ redirect/timeout hoặc tự đóng phiên.
 - Mất ACK tạo QR giữ intent cũ; retry không tạo giao dịch mới. Chưa có checkout URL thì chờ xác minh. Attempt payOS thất bại/hết hạn vẫn giữ để đối soát trước khi thay Cash/QR; không tự release/refund.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/display_formatters.dart';
 import '../navigation/cash_precheck_navigation.dart';
 
 import '../models/authentication_models.dart';
@@ -200,15 +201,18 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
           return;
         }
         final bill = payments.bill!;
+        final transfer = await payments.transferQr(tableCode: _table!.code);
+        if (!mounted) return;
         final choice = await Navigator.push<PaymentSelection>(
           context,
           MaterialPageRoute(
             builder: (_) => BillPaymentScreen(
               amount: bill.total,
               title: 'Bàn ${_table!.code}',
-              reference: 'Phiên: ${payments.sessionId}',
+              reference: 'Phiên: ${shortId(payments.sessionId)}',
               initialMethod: _method,
               qrAvailable: bill.qrAvailable,
+              transferAvailable: transfer != null,
               testProvider: bill.qrIsTest,
               statusLabel: bill.label,
               precheck: () async {
@@ -238,6 +242,9 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         if (choice.method == PaymentMethod.cash) {
           final received = choice.cashReceived;
           if (received != null) await payments.collectCash(received, true);
+        } else if (choice.method == PaymentMethod.transfer) {
+          final received = choice.cashReceived;
+          if (received != null) await payments.confirmTransfer(received, true);
         } else {
           await payments.createQr();
         }
@@ -415,6 +422,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
             preparedAt: DateTime.now(),
             branchName: widget.branchName,
             staffName: widget.staffName,
+            onCreateQr: _canCreateQrFromPreview ? _createQrFromPreview : null,
             reloadDocument: () async {
               await _refresh();
               if (!_ready ||
@@ -426,6 +434,9 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
               }
               final current = _table!;
               final backend = widget.payments;
+              final transferQr = await backend?.transferQr(
+                tableCode: current.code,
+              );
               final store = backend == null
                   ? null
                   : await loadReceiptStore(
@@ -438,11 +449,15 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                     backend?.bill?.displayLines(current) ??
                     sessionBillLines(current),
                 amounts: _amounts(current),
+                transferQrPayload: transferQr?.payload,
+                transferQrContent: transferQr?.content,
                 preparedAt: DateTime.now(),
                 branchName: widget.branchName,
                 staffName: widget.staffName,
                 store: store,
                 demo: widget.onDemoTools != null,
+                bankQrPayload: backend?.bill?.payment?.verifiedBankQr,
+                bankQrExpiresAt: backend?.bill?.payment?.expiresAt,
               );
             },
           ),
@@ -451,6 +466,22 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
     } finally {
       if (mounted) setState(() => _previewing = false);
     }
+  }
+
+  bool get _canCreateQrFromPreview {
+    final backend = widget.payments;
+    final bill = backend?.bill;
+    return backend != null &&
+        bill != null &&
+        bill.canCollect &&
+        bill.qrAvailable &&
+        bill.effectiveQrProvider == 'PayOS' &&
+        backend.operations.identity.user?.canOperateCounter == true;
+  }
+
+  Future<void> _createQrFromPreview() async {
+    await widget.payments!.createQr();
+    await _refresh();
   }
 
   Future<void> _reviewPayments() async {

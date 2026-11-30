@@ -45,16 +45,25 @@ class MainCupServingRepository {
 
 /// Retained verbatim after an uncertain timeout; refresh never fabricates an ACK.
 class MainCupIntent {
-  MainCupIntent(MainCup cup, this.action, this.key, {required this.actorId})
-    : cupId = cup.id,
-      body = Map.unmodifiable({
-        'expectedVersion': cup.version,
-        'expectedCycle': cup.cycle,
-        if (cup.routeVersion != null) 'expectedRouteVersion': cup.routeVersion,
-        'claimId': cup.claim?['id'],
-        'fence': cup.claim?['fence'],
-        'confirmedAtBar': action == 'release',
-      });
+  MainCupIntent(
+    MainCup cup,
+    this.action,
+    this.key, {
+    required this.actorId,
+    String? reason,
+    String? evidence,
+  }) : cupId = cup.id,
+       body = Map.unmodifiable({
+         'expectedVersion': cup.version,
+         'expectedCycle': cup.cycle,
+         if (cup.routeVersion != null) 'expectedRouteVersion': cup.routeVersion,
+         'claimId': cup.claim?['id'],
+         'fence': cup.claim?['fence'],
+         'confirmedAtBar': action == 'release',
+         // Only a manager's resolution carries a reason and the evidence behind it.
+         'reason': ?reason?.trim(),
+         'evidence': ?evidence,
+       });
   final String cupId, action, key;
   final String actorId;
   final Map<String, dynamic> body;

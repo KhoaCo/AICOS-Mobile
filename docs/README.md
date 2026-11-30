@@ -1,5 +1,10 @@
 # Tài liệu triển khai AICOS-Mobile
 
+- [Bàn giao Claude: payOS thật — audit, gate cấu hình/HTTPS, pilot và đối soát](CLAUDE_REAL_PAYOS_PAYMENT_PLAN.md)
+- [payOS thật R0/R1: baseline, QR ngân hàng (VietQR) cộng thêm, blocker](REAL_PAYOS_R0_READINESS.md)
+- [payOS thật: kết quả test an toàn (Backend 801 PASS, Mobile 837 PASS)](REAL_PAYOS_TEST_RESULTS.md)
+- [payOS thật: runbook Gate A/B/C/D với lệnh cụ thể, dừng và rollback (chưa chạy gate nào)](REAL_PAYOS_ACTIVATION_RUNBOOK.md)
+- [payOS thật: đề xuất schema `bank_qr_payload` (chưa áp dụng) và SQL expand](REAL_PAYOS_SCHEMA_PROPOSAL.md)
 - [Bàn giao Claude: kế hoạch phần chưa hoàn chỉnh, thứ tự làm và các gate cần duyệt](CLAUDE_COMPLETION_HANDOFF_PLAN.md)
 - [T0 baseline đã xác minh: source, flag, trạng thái module](CLAUDE_T0_BASELINE_20261124.md)
 - [T1 đồng bộ source Mobile và phụ thuộc E2E liên repo](CLAUDE_T1_SOURCE_SYNC_20261124.md)
@@ -12,6 +17,7 @@
 - [T12 đóng việc: full suite Mobile, K80, CI/Git, task còn chờ quyết định](CLAUDE_T12_CLOSEOUT_20261124.md)
 - [T8 ghép bàn: hai phương án, A (liên kết chỗ ngồi) đã làm source + test, B còn chờ](CLAUDE_T8_TABLE_MERGE_OPTIONS_20261124.md)
 - [T7 hủy bớt món trước Bar: lựa chọn, thiết kế được duyệt, code + test (cờ tắt)](CLAUDE_T7_ITEM_CANCEL_OPTIONS_20261124.md)
+- [T5 phục vụ từng ly: chính sách được duyệt, Manager resolve, worker quá hạn, Mobile (cờ Cup tắt)](CLAUDE_T5_CUP_POLICY_OPTIONS_20261124.md)
 
 - [CRUD Mobile: giữ lý do khi mất mạng, phân biệt lỗi 503 và kiểm tra chữ lớn](TABLE_CRUD_MOBILE_UX_VALIDATION.md)
 

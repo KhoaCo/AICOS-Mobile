@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/display_formatters.dart';
 import '../../models/main_cash_payment.dart';
 import '../../models/main_operations.dart';
 import '../create_order/customization_options.dart';
@@ -22,7 +23,9 @@ class MainCashReceiptCard extends StatelessWidget {
           ),
           Text('Khách đưa: ${formatOrderMoney(receipt.tendered)}'),
           Text('Trả lại: ${formatOrderMoney(receipt.change)}'),
-          Text('Mã giao dịch: ${receipt.payment['transactionRef']}'),
+          Text(
+            'Mã giao dịch: ${shortTxnRef(receipt.payment['transactionRef'] as String?)}',
+          ),
           const Text('Trạng thái đơn và phiên bàn được cập nhật riêng.'),
         ],
       ),
