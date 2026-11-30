@@ -61,6 +61,10 @@ class CustomerHomeTab extends StatelessWidget {
                   controller: ctx,
                   onMap: () => openIndoorMap(context, hub),
                 ),
+              if (hub.pickup != null) ...[
+                const SizedBox(height: 10),
+                _PickupCard(onTap: () => openPickupFlow(context, hub)),
+              ],
               const SizedBox(height: 18),
               const _Title('Tiện ích'),
               const SizedBox(height: 10),
@@ -74,10 +78,6 @@ class CustomerHomeTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 _Featured(hub: hub),
-              ],
-              if (hub.pickup != null) ...[
-                const SizedBox(height: 18),
-                _PickupCard(onTap: () => openPickupFlow(context, hub)),
               ],
             ],
           ),
@@ -460,7 +460,7 @@ class _PickupCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.secondaryContainer, width: 1.5),
@@ -483,7 +483,7 @@ class _PickupCard extends StatelessWidget {
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'Chọn chi nhánh và giờ lấy, đến quán nhận món. Không cần quét QR bàn.',
+                    'Chọn giờ, đến quán nhận món. Không cần quét QR.',
                     style: TextStyle(
                       color: AppColors.onSurfaceVariant,
                       fontSize: 12.5,

@@ -47,7 +47,9 @@ class _PickupCheckoutScreenState extends State<PickupCheckoutScreen> {
     switch (result) {
       case PickupSubmitResult.placed:
         final order = _pickup.placed!;
-        await Navigator.of(context).pushReplacement(
+        // Back from the order goes to the app's Home, not into the half-finished flow behind it.
+        final navigator = Navigator.of(context)..popUntil((r) => r.isFirst);
+        await navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => PickupOrderScreen(
               hub: widget.hub,
@@ -556,7 +558,9 @@ class _UnknownBanner extends StatelessWidget {
             await pickup.recoverSubmit();
             final order = pickup.placed;
             if (order != null && context.mounted) {
-              await Navigator.of(context).pushReplacement(
+              final navigator = Navigator.of(context)
+                ..popUntil((r) => r.isFirst);
+              await navigator.push(
                 MaterialPageRoute<void>(
                   builder: (_) => PickupOrderScreen(
                     hub: hub,
