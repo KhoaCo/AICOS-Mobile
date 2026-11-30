@@ -13,6 +13,8 @@ Ngày: 2026-11-30. Cơ sở: `CUSTOMER_PICKUP_API_MAPPING.md` (GAP-1…6) và ch
 
 ## 2. GAP-3 — Idempotency gắn với nội dung đơn (cần migration additive)
 
+**Cập nhật 2026-11-30: đã có code, migration và test trên nhánh Backend `feature/pickup-idempotency-kitchen-gate-20261130` (chưa commit/áp dụng). Xem `docs/CUSTOMER_PICKUP_BACKEND_CHANGES.md` trong repo Backend.**
+
 - Hiện: khóa tra theo `TenantId + CustomerId + IdempotencyKey`; cùng khóa khác nội dung vẫn trả đơn cũ.
 - Đề xuất: thêm cột nullable `IdempotencyFingerprint varchar(64)` vào `ordering.orders` (SHA-256 của chi nhánh, slot, danh sách món/tùy chọn/ghi chú đã chuẩn hóa). Gặp lại khóa: cùng vân tay → 200 đơn cũ; khác → 409 `pickup.request_key_conflict`. Đơn cũ (cột NULL) giữ hành vi hiện tại.
 - SQL review (không chạy): `ALTER TABLE ordering.orders ADD COLUMN "IdempotencyFingerprint" varchar(64) NULL;` — additive, khôi phục không cần.
@@ -20,11 +22,15 @@ Ngày: 2026-11-30. Cơ sở: `CUSTOMER_PICKUP_API_MAPPING.md` (GAP-1…6) và ch
 
 ## 3. GAP-6 — Cổng "hiện cho bar từ giờ hẹn trừ N phút" (cần migration additive ở Kitchen)
 
+**Cập nhật 2026-11-30: đã làm cùng nhánh trên (cột `release_at_utc`, `PickupReleaseWorker`).**
+
 - Hiện: ticket đã trả của đơn hẹn giờ hiện ngay ở hàng chờ pha và in sticker ngay; chỉ xếp ưu tiên theo giờ hẹn.
 - Đề xuất: Kitchen lưu `ReleaseAtUtc` (nullable) = giờ hẹn − `Kitchen:PickupLeadMinutes` (mặc định 10, theo P4). Hàng chờ, batch và tạo sticker chỉ tính ticket có `ReleaseAtUtc` null hoặc đã qua. Một worker nhỏ đẩy thông báo ticket mới khi tới giờ.
 - Trong khi chờ: dùng cấu hình sẵn có `AdvanceDays = 0` cho các chi nhánh bật đặt trước (đặt trong ngày), như P4 đã duyệt.
 
 ## 4. GAP-5 — Hết hạn giữ chỗ khi QR đang chờ, và thanh toán đến muộn (chính sách tiền)
+
+**Cập nhật 2026-11-30: chọn hướng không cần liên lạc thêm giữa các dịch vụ — mã thanh toán của đơn đặt trước hết hạn không muộn hơn hạn giữ chỗ và không tạo mã sau hạn (Payment, `payment.order_hold_expired`). Tiền đến muộn dùng đối soát `PaidLate` sẵn có. Không còn trường hợp "QR còn sống mà đơn đã hủy".**
 
 - P3 đã duyệt hướng: không hủy đơn ngay nếu giao dịch của đơn còn `Pending` chưa hết hạn ở nhà cung cấp; chờ thêm một khoảng ngắn cấu hình rồi mới hủy.
 - Đề xuất kỹ thuật: Ordering hỏi Payment (nội bộ, theo orderId) trước khi hủy; hoặc Payment phát sự kiện "đang chờ" để Ordering gia hạn `PaymentDueAtUtc` một lần. Cần chọn một trong hai trước khi viết code.

@@ -11,7 +11,8 @@ Liên quan: `CUSTOMER_PICKUP_PREORDER_PLAN.md`, `CUSTOMER_PICKUP_API_MAPPING.md`
 | Quyết định chính sách P1–P6 | **Đã duyệt theo khuyến nghị** |
 | Adapter Main tạo đơn (`POST /orders/pickup`), thanh toán theo orderId (`POST /payments/transactions`, số tiền lấy từ đơn trên server), hủy đơn chưa trả; **tắt mặc định**, bật bằng `--dart-define=AICOS_PICKUP_ORDERING=true` (+ `AICOS_PICKUP_PROVIDER`) | Xong, test bằng fake; chưa chạy với Backend thật |
 | Backend: khóa sức chứa slot ổn định giữa các instance (GAP-4) | Xong trên nhánh `feature/pickup-slot-lock-20261130` (chưa commit) |
-| Backend: GAP-3, GAP-5, GAP-6, GAP-7 | Đề xuất ở `CUSTOMER_PICKUP_BACKEND_PROPOSAL.md`, chờ duyệt |
+| Backend: GAP-3 (khóa idempotency gắn nội dung), GAP-6 (cổng giờ pha), GAP-5 (mã thanh toán không quá hạn giữ chỗ) | Xong trên nhánh `feature/pickup-idempotency-kitchen-gate-20261130` (2 migration additive, SQL xem trước, 842 test PASS); chưa commit, chưa áp dụng |
+| Backend: GAP-7 (API phương thức thanh toán cho khách) | Đề xuất, chờ duyệt |
 | Mô hình `pickup_models.dart` (slot, đơn, giai đoạn, thanh toán, khả năng) | Xong |
 | `PickupRepository` + `DemoPickupRepository` (slot lưới 15 phút, cut-off, sức chứa, giữ chỗ 15 phút, idempotency theo payload, lỗi mất ACK, thanh toán thử, hết hạn, giao/no-show do "quán") | Xong |
 | `MainPickupRepository` **chỉ đọc** (slot thật, đơn của tôi) + ánh xạ trạng thái | Xong |
