@@ -130,7 +130,7 @@ void main() {
         settlement('Settled', net: 20000),
         paid: true,
       );
-      expect(document.html, isNot(contains('ĐÃ THANH TOÁN')));
+      expect(document.html, contains('ĐÃ THANH TOÁN'));
       expect(document.html, contains('CASH-test'));
       expect(document.html, isNot(contains('Còn phải thu')));
       expect(

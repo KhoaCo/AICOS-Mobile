@@ -314,7 +314,7 @@ void main() {
         find.descendant(of: receipt, matching: find.text('Đã thanh toán')),
         findsNothing,
       );
-      expect(find.text('HÓA ĐƠN'), findsOneWidget);
+      expect(find.text('PHIẾU TẠM TÍNH – CHƯA THANH TOÁN'), findsOneWidget);
       expect(find.text('CHƯA THANH TOÁN'), findsNothing);
       expect(
         tester

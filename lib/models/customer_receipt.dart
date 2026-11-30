@@ -68,7 +68,8 @@ class CustomerReceipt {
   final ReceiptStore store;
   final Map<String, String> details, paymentDetails;
   final bool paid, testOutput;
-  String get title => paid ? 'HÓA ĐƠN THANH TOÁN' : 'HÓA ĐƠN';
+  String get title =>
+      paid ? 'HÓA ĐƠN THANH TOÁN' : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
   Map<String, int?> get totals => {
     'Tạm tính': amounts.subtotal,
     if (amounts.discount != null) 'Giảm giá': amounts.discount,
@@ -81,8 +82,9 @@ class CustomerReceipt {
     ...details,
   };
 
-  /// Payment rows only: the slip carries no PAID / UNPAID stamp; the payment lines (method, time) speak for themselves.
-  Map<String, String> get payment => paid ? paymentDetails : const {};
+  /// A paid slip says so: a "Trạng thái: ĐÃ THANH TOÁN" stamp, then the payment lines (method, time). An unpaid slip has none.
+  Map<String, String> get payment =>
+      paid ? {'Trạng thái': 'ĐÃ THANH TOÁN', ...paymentDetails} : const {};
 
   String get html => toHtml();
   String toHtml({String? logoDataUri}) {

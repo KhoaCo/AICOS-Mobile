@@ -95,16 +95,14 @@ void main() {
 
   group('bill slip', () {
     test(
-      'unpaid slip is titled HÓA ĐƠN and prints the fixed QR with its content',
+      'unpaid slip is titled PHIẾU TẠM TÍNH and prints the fixed QR with its content',
       () {
         final withQr = slip(fixed: buildStaticQr());
-        expect(withQr.title, 'HÓA ĐƠN');
+        expect(withQr.title, 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN');
         expect(withQr.staticQr, isNotNull);
         expect(withQr.html, contains('CHUYỂN KHOẢN NHANH'));
         expect(withQr.html, contains('<svg'));
         expect(withQr.html, contains('Nội dung: AICOS S05 4AA6882F'));
-        expect(withQr.html, isNot(contains('CHƯA THANH TOÁN')));
-        expect(withQr.html, isNot(contains('TẠM TÍNH')));
       },
     );
 
