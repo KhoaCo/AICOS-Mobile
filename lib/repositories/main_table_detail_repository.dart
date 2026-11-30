@@ -16,6 +16,9 @@ class MainTableDetailRepository extends ChangeNotifier
   TableModel _table;
   final Map<String, String> orderIds = {};
   int? total, due, paid;
+
+  /// Derived only when the lines add up to the Ordering total: the sum of the line prices, and what the discount took off it.
+  int? subtotal, discount;
   final Map<String, MainOrder> operationOrders = {};
   String? sessionId;
   bool sessionVerified = false;
@@ -228,6 +231,29 @@ class MainTableDetailRepository extends ChangeNotifier
       total = bill?['total'] == null ? null : money(bill!['total']);
       due = bill?['due'] == null ? null : money(bill!['due']);
       paid = bill?['paid'] == null ? null : money(bill!['paid']);
+      subtotal = discount = null;
+      if (total != null) {
+        var lines = 0, finals = 0;
+        for (final round in rounds) {
+          if ({
+            'Cancelled',
+            'NoShow',
+            'Unfulfillable',
+          }.contains(round['status'])) {
+            continue;
+          }
+          finals += money(round['finalAmount']);
+          for (final item in jsonObjects(round['items'])) {
+            lines += item['totalPrice'] == null
+                ? money(item['unitPrice']) * (item['quantity'] as int)
+                : money(item['totalPrice']);
+          }
+        }
+        if (finals == total && lines >= total!) {
+          subtotal = lines;
+          discount = lines - total!;
+        }
+      }
     } on SessionExpiredException {
       rethrow;
     } catch (failure) {

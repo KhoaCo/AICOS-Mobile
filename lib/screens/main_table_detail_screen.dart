@@ -441,6 +441,12 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
           backendReadOnly: true,
           totalOverride: _details.loadError == null ? _details.total : null,
           dueOverride: _details.loadError == null ? _details.due : null,
+          subtotalOverride: _details.loadError == null
+              ? _details.subtotal
+              : null,
+          discountOverride: _details.loadError == null
+              ? _details.discount
+              : null,
         ),
       ),
     ),
