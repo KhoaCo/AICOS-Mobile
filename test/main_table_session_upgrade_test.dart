@@ -153,6 +153,34 @@ void main() {
     },
   );
 
+  test(
+    'subtotal and discount are derived only when the lines add up to the server total',
+    () async {
+      final api = TableApi()..total = 37000;
+      api.additionalRounds = [
+        {
+          ...mainOrder(),
+          'orderId': 'order-2',
+          'orderCode': 'BK-002',
+          'finalAmount': 17000,
+        },
+      ];
+      final details = await api.details();
+      addTearDown(details.dispose);
+      await details.refresh();
+      expect(details.subtotal, isNotNull);
+      expect(details.discount, isNotNull);
+      expect(details.subtotal! - details.discount!, details.total);
+      expect(details.subtotal, 40000);
+      expect(details.discount, 3000);
+      final missing = TableApi()..missingTotals = true;
+      final none = await missing.details();
+      addTearDown(none.dispose);
+      await none.refresh();
+      expect(none.subtotal, isNull);
+      expect(none.discount, isNull);
+    },
+  );
   testWidgets(
     'double serve confirmation stays locked until the response arrives',
     (tester) async {

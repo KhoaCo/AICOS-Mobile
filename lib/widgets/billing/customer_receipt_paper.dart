@@ -3,146 +3,252 @@ import '../../models/customer_receipt.dart';
 import '../../utils/display_formatters.dart';
 import '../aicos_logo.dart';
 
+/// On-screen preview of the K80 slip; it mirrors the layout of [CustomerReceipt.toHtml] so what staff see is what prints.
 class CustomerReceiptPaper extends StatelessWidget {
   const CustomerReceiptPaper({required this.receipt, super.key});
   final CustomerReceipt receipt;
+
+  static const _ink = Colors.black;
+
   @override
-  Widget build(BuildContext context) => DefaultTextStyle(
-    style: const TextStyle(
-      fontFamily: 'BeVietnamPro',
-      fontSize: 10,
-      height: 1.4,
-      color: Colors.black,
-    ),
-    child: Container(
-      padding: const EdgeInsets.all(12),
-      color: Colors.white,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Center(child: AicosLogo(width: 134, monochrome: true)),
-          const Text('Smart Coffee Chain', textAlign: TextAlign.center),
-          if (receipt.store.name != null)
-            Text(
-              receipt.store.name!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          if (receipt.store.address != null)
-            Text(receipt.store.address!, textAlign: TextAlign.center),
-          if (receipt.store.phone != null)
-            Text(
-              'Hotline: ${receipt.store.phone}',
-              textAlign: TextAlign.center,
-            ),
-          const Divider(height: 24, color: Colors.black54),
-          Text(
-            receipt.title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-          ),
-          if (receipt.testOutput)
+  Widget build(BuildContext context) {
+    final status = receipt.payment['Trạng thái'];
+    final paymentRows = receipt.payment.entries.where(
+      (row) => row.key != 'Trạng thái',
+    );
+    return DefaultTextStyle(
+      style: const TextStyle(
+        fontFamily: 'BeVietnamPro',
+        fontSize: 10,
+        height: 1.45,
+        color: _ink,
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        color: Colors.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(child: AicosLogo(width: 134, monochrome: true)),
             const Text(
-              'DỮ LIỆU KIỂM THỬ — KHÔNG THU TIỀN THẬT',
+              'SMART COFFEE CHAIN',
               textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 9, letterSpacing: 1),
             ),
-          const SizedBox(height: 12),
-          for (final row in receipt.metadata.entries) _Pair(row.key, row.value),
-          const Divider(height: 24, color: Colors.black54),
-          Table(
-            columnWidths: const {
-              0: FlexColumnWidth(7),
-              1: FlexColumnWidth(35),
-              2: FlexColumnWidth(8),
-              3: FlexColumnWidth(25),
-              4: FlexColumnWidth(25),
-            },
-            defaultVerticalAlignment: TableCellVerticalAlignment.top,
-            children: [
-              const TableRow(
-                children: [
-                  _Cell('STT', bold: true),
-                  _Cell('Tên món', left: true, bold: true),
-                  _Cell('SL', bold: true),
-                  _Cell('Đơn giá', bold: true),
-                  _Cell('Thành tiền', bold: true),
-                ],
+            if (receipt.store.name != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  receipt.store.name!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
               ),
-              for (var i = 0; i < receipt.lines.length; i++)
-                TableRow(
+            if (receipt.store.address != null)
+              Text(receipt.store.address!, textAlign: TextAlign.center),
+            if (receipt.store.phone != null)
+              Text(
+                'Hotline: ${receipt.store.phone}',
+                textAlign: TextAlign.center,
+              ),
+            const _DoubleRule(),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              decoration: BoxDecoration(border: Border.all(width: 1.5)),
+              child: Text(
+                receipt.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+            if (receipt.testOutput)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'DỮ LIỆU KIỂM THỬ — KHÔNG THU TIỀN THẬT',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            const SizedBox(height: 8),
+            for (final row in receipt.metadata.entries)
+              _Pair(row.key, row.value, keyBold: true),
+            const Divider(height: 22, color: Colors.black54),
+            Table(
+              columnWidths: const {
+                0: FlexColumnWidth(8),
+                1: FlexColumnWidth(36),
+                2: FlexColumnWidth(8),
+                3: FlexColumnWidth(24),
+                4: FlexColumnWidth(24),
+              },
+              defaultVerticalAlignment: TableCellVerticalAlignment.top,
+              border: const TableBorder(
+                horizontalInside: BorderSide(color: Colors.black38),
+                top: BorderSide(),
+                bottom: BorderSide(),
+              ),
+              children: [
+                const TableRow(
                   children: [
-                    _Cell('${i + 1}'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 2,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            receipt.lines[i].name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          if (receipt.lines[i].options.isNotEmpty)
-                            Text(
-                              receipt.lines[i].options,
-                              style: const TextStyle(fontSize: 9),
-                            ),
-                          if (receipt.lines[i].note?.trim().isNotEmpty == true)
-                            Text(
-                              'Ghi chú: ${receipt.lines[i].note}',
-                              style: const TextStyle(fontSize: 9),
-                            ),
-                        ],
-                      ),
-                    ),
-                    _Cell('${receipt.lines[i].quantity}'),
-                    _Cell(formatVnd(receipt.lines[i].unitPrice)),
-                    _Cell(formatVnd(receipt.lines[i].totalPrice)),
+                    _Cell('STT', center: true, bold: true),
+                    _Cell('Tên món', left: true, bold: true),
+                    _Cell('SL', center: true, bold: true),
+                    _Cell('Đơn giá', bold: true),
+                    _Cell('Thành tiền', bold: true),
                   ],
                 ),
-            ],
-          ),
-          const Divider(height: 24, color: Colors.black54),
-          for (final row in receipt.totals.entries)
-            _Pair(row.key, formatVnd(row.value)),
-          _Pair(
-            'Tổng thanh toán',
-            formatVnd(receipt.amounts.total),
-            bold: true,
-          ),
-          if (receipt.payment.isNotEmpty) ...[
-            const Divider(height: 24, color: Colors.black54),
-            for (final row in receipt.payment.entries)
-              _Pair(row.key, row.value),
+                for (var i = 0; i < receipt.lines.length; i++)
+                  TableRow(
+                    children: [
+                      _Cell('${i + 1}', center: true),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 2,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              receipt.lines[i].name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (receipt.lines[i].options.isNotEmpty)
+                              Text(
+                                receipt.lines[i].options,
+                                style: const TextStyle(fontSize: 9),
+                              ),
+                            if (receipt.lines[i].note?.trim().isNotEmpty ==
+                                true)
+                              Text(
+                                'Ghi chú: ${receipt.lines[i].note}',
+                                style: const TextStyle(fontSize: 9),
+                              ),
+                          ],
+                        ),
+                      ),
+                      _Cell('${receipt.lines[i].quantity}', center: true),
+                      _Cell(formatVnd(receipt.lines[i].unitPrice)),
+                      _Cell(formatVnd(receipt.lines[i].totalPrice)),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final row in receipt.totals.entries)
+              _Pair(row.key, formatVnd(row.value)),
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+              decoration: BoxDecoration(border: Border.all(width: 2)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Tổng thanh toán',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        formatVnd(receipt.amounts.total),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (status != null)
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 12, bottom: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 5,
+                    horizontal: 18,
+                  ),
+                  decoration: BoxDecoration(border: Border.all(width: 2)),
+                  child: Text(
+                    status,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+              ),
+            for (final row in paymentRows) _Pair(row.key, row.value),
+            const _DoubleRule(),
+            const Text(
+              'Cảm ơn quý khách!',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+            ),
+            const Text(
+              'Hẹn gặp lại tại AICOS Coffee.',
+              textAlign: TextAlign.center,
+            ),
           ],
-          const Divider(height: 24, color: Colors.black54),
-          const Text(
-            'Cảm ơn quý khách!',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const Text(
-            'Hẹn gặp lại tại AICOS Coffee.',
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _DoubleRule extends StatelessWidget {
+  const _DoubleRule();
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 10),
+    child: Column(
+      children: [
+        Divider(height: 3, thickness: 1, color: Colors.black),
+        SizedBox(height: 2),
+        Divider(height: 3, thickness: 1, color: Colors.black),
+      ],
     ),
   );
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell(this.text, {this.left = false, this.bold = false});
+  const _Cell(
+    this.text, {
+    this.left = false,
+    this.center = false,
+    this.bold = false,
+  });
   final String text;
-  final bool left, bold;
+  final bool left, center, bold;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
     child: Text(
       text,
-      textAlign: left ? TextAlign.left : TextAlign.right,
+      textAlign: left
+          ? TextAlign.left
+          : center
+          ? TextAlign.center
+          : TextAlign.right,
       style: TextStyle(
         fontSize: 9,
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
@@ -152,12 +258,12 @@ class _Cell extends StatelessWidget {
 }
 
 class _Pair extends StatelessWidget {
-  const _Pair(this.name, this.value, {this.bold = false});
+  const _Pair(this.name, this.value, {this.keyBold = false});
   final String name, value;
-  final bool bold;
+  final bool keyBold;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -166,23 +272,12 @@ class _Pair extends StatelessWidget {
           child: Text(
             name,
             style: TextStyle(
-              fontSize: bold ? 13 : 10,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w400,
+              fontWeight: keyBold ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         ),
         const SizedBox(width: 8),
-        Expanded(
-          flex: 6,
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: bold ? 14 : 10,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w400,
-            ),
-          ),
-        ),
+        Expanded(flex: 6, child: Text(value, textAlign: TextAlign.right)),
       ],
     ),
   );

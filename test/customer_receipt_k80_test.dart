@@ -27,6 +27,44 @@ CustomerReceipt paidReceipt() => SessionPaidInvoiceDocument(
 ).receipt;
 
 void main() {
+  for (final paid in [false, true]) {
+    testWidgets('K80 keeps payment status clear at 320px (paid: $paid)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 850));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final original = paidReceipt();
+      final receipt = CustomerReceipt(
+        lines: original.lines,
+        amounts: original.amounts,
+        printedAt: original.printedAt,
+        store: original.store,
+        details: original.details,
+        paymentDetails: original.paymentDetails,
+        paid: paid,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+              child: SingleChildScrollView(
+                child: CustomerReceiptPaper(receipt: receipt),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = paid
+          ? 'HÓA ĐƠN THANH TOÁN'
+          : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
+      expect(find.text(title), findsOneWidget);
+      expect(receipt.html, contains(title));
+      expect(find.text('ĐÃ THANH TOÁN'), paid ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
   test('K80 uses all quote snapshots, no debt, scripts or invented QR', () {
     final receipt = paidReceipt();
     expect(receipt.lines.length, 4);

@@ -46,6 +46,18 @@ class SessionBillActionBar extends StatelessWidget {
               ),
             ],
           ),
+          if (!paid && onInvoice == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'In hóa đơn chỉ mở sau khi Backend xác nhận đã thanh toán. Dùng "In bill tạm tính" để in trước.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
           if (!paid) const SizedBox(height: 8),
           if (!paid)
             _Action(
