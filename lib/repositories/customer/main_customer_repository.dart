@@ -693,6 +693,30 @@ class MainCustomerRepository implements CustomerRepository {
   DateTime? _accessExpires;
   Future<bool>? _refreshing;
 
+  /// For the pre-order adapter ([MainPickupRepository]): a request with the member's own token, refreshed like every other member call.
+  /// Never a Staff credential; without a signed-in member it fails with [accountExpiredCode].
+  Future<Object?> memberJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String> headers = const {},
+    bool mayHaveApplied = false,
+  }) => _member(
+    method,
+    path,
+    body: body,
+    headers: headers,
+    mayHaveApplied: mayHaveApplied,
+  );
+
+  /// The branch name the app already loaded, or null (the pre-order shows "Chi nhánh" rather than an invented name).
+  String? knownBranchName(String id) {
+    for (final b in _knownBranches) {
+      if (b.id == id) return b.name;
+    }
+    return null;
+  }
+
   CustomerApiException _signedOut() => const CustomerApiException(
     'Bạn chưa đăng nhập. Hãy đăng nhập để xem thông tin này.',
     code: accountExpiredCode,
@@ -818,17 +842,34 @@ class MainCustomerRepository implements CustomerRepository {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    Map<String, String> headers = const {},
+    bool mayHaveApplied = false,
   }) async {
     if (_access == null) throw _signedOut();
+    // A request that may already have been applied (placing an order) that ends without a clear answer is an unknown outcome.
+    CustomerApiException failed(MainBackendException e) {
+      final error = _accountError(e);
+      final unknown =
+          mayHaveApplied && (e.statusCode == null || e.statusCode! >= 500);
+      return unknown
+          ? CustomerApiException(
+              error.message,
+              code: error.code,
+              outcomeUnknown: true,
+            )
+          : error;
+    }
+
     try {
       return await _client.requestJson(
         method,
         path,
         body: body,
         accessToken: _access,
+        headers: headers,
       );
     } on MainBackendException catch (e) {
-      if (e.statusCode != 401) throw _accountError(e);
+      if (e.statusCode != 401) throw failed(e);
     } on AuthenticationException catch (e) {
       throw CustomerApiException(e.message);
     }
@@ -839,9 +880,10 @@ class MainCustomerRepository implements CustomerRepository {
         path,
         body: body,
         accessToken: _access,
+        headers: headers,
       );
     } on MainBackendException catch (e) {
-      throw e.statusCode == 401 ? _lostSession() : _accountError(e);
+      throw e.statusCode == 401 ? _lostSession() : failed(e);
     } on AuthenticationException catch (e) {
       throw CustomerApiException(e.message);
     }

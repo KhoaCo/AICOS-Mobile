@@ -13,6 +13,7 @@ import '../../widgets/customer/customer_table_banner.dart';
 import '../../widgets/customer/order_status_widgets.dart';
 import '../../widgets/customer/product_thumb.dart';
 import 'customer_order_detail_screen.dart';
+import 'pickup/pickup_orders_section.dart';
 
 /// Orders tab: "Đang xử lý" (the table's rounds, the running total and the session state) and "Lịch sử" (a signed-in
 /// customer's past orders). The app has no payment: it only says to tell staff when the guest wants to pay.
@@ -39,10 +40,16 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
 
   Widget _content(BuildContext context, CustomerScope scope, CustomerHub hub) {
     if (!hub.repository.capabilities.orders) {
-      return Column(
+      return ListView(
         children: [
           CustomerTabHeader(title: 'Đơn hàng'),
-          Expanded(
+          if (hub.pickup != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: PickupOrdersSection(hub: hub),
+            ),
+          SizedBox(
+            height: 320,
             child: CustomerEmptyView(
               icon: Icons.receipt_long_outlined,
               title: 'Đơn hàng chưa khả dụng',
@@ -68,6 +75,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
             onRefresh: () async {
               await hub.context.refreshSession();
               await hub.orders.refresh();
+              await hub.pickup?.refreshOrders(silent: true);
             },
             child: ListView(
               key: const PageStorageKey('customer-orders'),
@@ -91,6 +99,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (hub.pickup != null) PickupOrdersSection(hub: hub),
                       SegmentedButton<bool>(
                         key: const ValueKey('orders-segments'),
                         showSelectedIcon: false,
