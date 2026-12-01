@@ -29,6 +29,7 @@ class CustomerHub {
     DateTime Function()? clock,
   }) {
     context = CustomerContextController(repository);
+    context.onCapabilitiesLearned = _onCapabilitiesLearned;
     catalog = CustomerCatalogController(repository, context);
     orders = CustomerOrderController(
       repository,
@@ -172,6 +173,11 @@ class CustomerHub {
     await reload();
   }
 
+  /// The server answered late (the first ask failed): what only an answer can switch on loads now. The menu loads itself.
+  void _onCapabilitiesLearned() {
+    if (repository.capabilities.notifications) unawaited(notifications.load());
+  }
+
   Future<void> reload() async {
     // The context asks the server what it can do first, so the capabilities read below are the fresh ones.
     await context.load();
@@ -191,6 +197,7 @@ class CustomerHub {
     if (repository.isDemo) return;
     unawaited(notifications.refresh());
     unawaited(context.refreshIdentity(force: true));
+    unawaited(context.recheckCapabilities());
     if (context.session == null) return;
     await orders.refresh();
   }

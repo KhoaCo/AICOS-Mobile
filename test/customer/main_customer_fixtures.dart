@@ -182,5 +182,10 @@ MockClient publicApi(
         ? jsonOk({'errorCode': 'not_found'}, 404)
         : jsonOk(floorPlan);
   }
+  // A server without table ordering has no such endpoint (404): that is an answer, so the app stays browse-only and does not ask again.
+  // Any other error would mean "could not be asked", and the app would retry.
+  if (request.method == 'GET' && path == '/api/v1/orders/qr/capabilities') {
+    return jsonOk({'errorCode': 'not_found'}, 404);
+  }
   return jsonOk({'errorCode': 'test.unexpected_request'}, 418);
 });

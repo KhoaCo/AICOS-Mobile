@@ -63,7 +63,7 @@ void main() {
       await tester.tap(find.text('Đã hiểu'));
       await tester.pumpAndSettle();
       // Browsing reads the two public endpoints once each; the only other request is the question "what can the server do?".
-      // This server answers it with an error, so the app stays browse-only and never calls a table endpoint.
+      // This server has no such endpoint (404), so the app stays browse-only, does not ask again and never calls a table endpoint.
       expect(
         log.lines,
         [
@@ -255,6 +255,10 @@ void main() {
         publicApi(
           RequestLog(),
           override: (request) async {
+            // This server has no table ordering (404 = an answer), so the failures below are only about branches and menu.
+            if (request.url.path.endsWith('/qr/capabilities')) {
+              return jsonOk({'errorCode': 'not_found'}, 404);
+            }
             if (request.url.path.endsWith('/branches/active')) {
               return branchesFail
                   ? http.Response('x', 500)

@@ -41,8 +41,26 @@ class ScanBlocked extends ScanOutcome {
 
 /// Identity + branch + table session. Knows nothing about Staff auth; login never touches cart, session or keys.
 class CustomerContextController extends ChangeNotifier {
-  CustomerContextController(this._repository);
+  CustomerContextController(
+    this._repository, {
+    this.capabilitiesRetryDelays = const [
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+      Duration(seconds: 20),
+      Duration(seconds: 30),
+    ],
+  });
   final CustomerRepository _repository;
+
+  /// When the server could not be asked about its capabilities (the network was not ready yet), each entry is one more try, in order. When
+  /// they run out the app waits for the next return to the foreground or reload instead of staying silent for the whole session.
+  final List<Duration> capabilitiesRetryDelays;
+  Timer? _capabilitiesRetry;
+  var _capabilitiesTry = 0;
+
+  /// Called when the capabilities became known after the first attempt failed, so what depends on them can load.
+  void Function()? onCapabilitiesLearned;
 
   /// Provided by the order controller: true when a cart, order or payment attempt exists.
   bool Function() hasActivity = () => false;
@@ -70,6 +88,8 @@ class CustomerContextController extends ChangeNotifier {
     notifyListeners();
     // Ordering at the table is only offered when the server says it can do it (never throws; Demo has nothing to ask).
     await _repository.refreshCapabilities();
+    _capabilitiesTry = 0;
+    _watchCapabilities();
     try {
       branches = await _repository.branches();
       branch ??= branches.isEmpty ? null : branches.first;
@@ -176,7 +196,41 @@ class CustomerContextController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _capabilitiesRetry?.cancel();
     super.dispose();
+  }
+
+  /// Schedules the next try while the server's capabilities are still unknown; does nothing once they are known or the tries ran out.
+  void _watchCapabilities() {
+    _capabilitiesRetry?.cancel();
+    _capabilitiesRetry = null;
+    if (_disposed || _repository.capabilitiesKnown) return;
+    if (_capabilitiesTry >= capabilitiesRetryDelays.length) return;
+    _capabilitiesRetry = Timer(capabilitiesRetryDelays[_capabilitiesTry++], () {
+      unawaited(_askCapabilitiesAgain());
+    });
+  }
+
+  Future<void> _askCapabilitiesAgain() async {
+    await _repository.refreshCapabilities();
+    if (_disposed) return;
+    if (_repository.capabilitiesKnown) {
+      _capabilitiesRetry?.cancel();
+      _capabilitiesRetry = null;
+      _capabilitiesTry = 0;
+      notifyListeners();
+      onCapabilitiesLearned?.call();
+    } else {
+      _watchCapabilities();
+    }
+  }
+
+  /// The app came back to the foreground and the server has still never answered: ask right now instead of waiting for the timer.
+  Future<void> recheckCapabilities() async {
+    if (_disposed || _repository.capabilitiesKnown) return;
+    _capabilitiesRetry?.cancel();
+    _capabilitiesRetry = null;
+    await _askCapabilitiesAgain();
   }
 
   /// Reads tier and points again: when the first sign-in could not get them, or ([force]) because they may have changed (a payment of the

@@ -61,6 +61,8 @@ class DemoCustomerRepository implements CustomerRepository {
   CustomerCapabilities get capabilities => const CustomerCapabilities.all();
   @override
   Future<void> refreshCapabilities() async {}
+  @override
+  bool get capabilitiesKnown => true;
 
   // The Demo cart is a private list on the phone: the shared (server) cart does not exist here.
   static const _noSharedCart = CustomerApiException(

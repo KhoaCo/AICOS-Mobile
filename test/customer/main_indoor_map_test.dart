@@ -130,6 +130,10 @@ class _Server {
         headers: {'content-type': 'application/json'},
       );
     }
+    // No table ordering on this server: the capabilities route does not exist (404), which is an answer, so the app does not ask again.
+    if (path == '/api/v1/orders/qr/capabilities') {
+      return jsonOk({'errorCode': 'not_found'}, 404);
+    }
     return jsonOk({'errorCode': 'test.unexpected_request'}, 418);
   });
 }

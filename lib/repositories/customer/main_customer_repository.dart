@@ -57,6 +57,7 @@ class MainCustomerRepository implements CustomerRepository {
   static const accountExpiredCode = 'auth.expired';
 
   CustomerCapabilities _capabilities = const CustomerCapabilities.browseOnly();
+  var _capabilitiesKnown = false;
   List<CustomerBranch> _knownBranches = const [];
 
   /// session id → table-session token. Memory only.
@@ -67,6 +68,8 @@ class MainCustomerRepository implements CustomerRepository {
   bool get isDemo => false;
   @override
   CustomerCapabilities get capabilities => _capabilities;
+  @override
+  bool get capabilitiesKnown => _capabilitiesKnown;
   final _events = StreamController<CustomerEvent>.broadcast();
   @override
   Stream<CustomerEvent> get events => _events.stream;
@@ -197,10 +200,13 @@ class MainCustomerRepository implements CustomerRepository {
       _capabilities = complete
           ? const CustomerCapabilities.tableOrdering()
           : const CustomerCapabilities.browseOnly();
+      _capabilitiesKnown = true;
     } on MainBackendException catch (e) {
-      // A server that has no such endpoint cannot do table ordering; a network hiccup leaves the last answer in place.
+      // A server that has no such endpoint cannot do table ordering (and that is an answer); a network hiccup leaves the last answer in place
+      // and the answer unknown, so the context asks again.
       if (e.statusCode == 404) {
         _capabilities = const CustomerCapabilities.browseOnly();
+        _capabilitiesKnown = true;
       }
     } on AuthenticationException {
       // keep
