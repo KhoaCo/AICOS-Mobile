@@ -95,8 +95,8 @@ class _Rig {
     'cutoffMinutes': 10,
     'slots': [
       {
-        'start': '2026-11-25T03:00:00Z',
-        'end': '2026-11-25T03:15:00Z',
+        'startUtc': '2026-11-25T03:00:00Z',
+        'endUtc': '2026-11-25T03:15:00Z',
         'capacity': 3,
         'booked': 1,
         'remaining': 2,
@@ -104,8 +104,8 @@ class _Rig {
         'available': false,
       },
       {
-        'start': '2026-11-25T03:15:00Z',
-        'end': '2026-11-25T03:30:00Z',
+        'startUtc': '2026-11-25T03:15:00Z',
+        'endUtc': '2026-11-25T03:30:00Z',
         'capacity': 3,
         'booked': 3,
         'remaining': 0,
@@ -113,8 +113,8 @@ class _Rig {
         'available': false,
       },
       {
-        'start': '2026-11-25T03:30:00Z',
-        'end': '2026-11-25T03:45:00Z',
+        'startUtc': '2026-11-25T03:30:00Z',
+        'endUtc': '2026-11-25T03:45:00Z',
         'capacity': 3,
         'booked': 0,
         'remaining': 3,

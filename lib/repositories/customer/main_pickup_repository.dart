@@ -247,8 +247,12 @@ class MainPickupMappers {
         slots: [
           for (final raw in jsonObjects(map['slots']))
             PickupSlot(
-              start: DateTime.parse(raw['start'] as String).toLocal(),
-              end: DateTime.parse(raw['end'] as String).toLocal(),
+              start: DateTime.parse(
+                (raw['startUtc'] ?? raw['start']) as String,
+              ).toLocal(),
+              end: DateTime.parse(
+                (raw['endUtc'] ?? raw['end']) as String,
+              ).toLocal(),
               capacity: (raw['capacity'] as num).toInt(),
               booked: (raw['booked'] as num).toInt(),
               locked: raw['locked'] as bool,
