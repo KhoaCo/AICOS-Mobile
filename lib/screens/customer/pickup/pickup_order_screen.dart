@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../controllers/customer/customer_hub.dart';
@@ -398,6 +399,57 @@ class _PaymentCard extends StatelessWidget {
             const Text(
               'Chuyển tiền xong, bấm "Kiểm tra thanh toán". Đơn chỉ được tính là đã thanh toán khi hệ thống xác nhận.',
               style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+            ),
+          ],
+          // A pending attempt without a bank QR (the server did not give one): the checkout link is a web page, never a QR.
+          if (attempt != null &&
+              attempt.state == PickupAttemptState.pending &&
+              attempt.qrContent == null &&
+              attempt.paymentUrl != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('pickup-pay-link'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.outline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Đơn này chưa có mã QR để quét bằng app ngân hàng. Mở liên kết thanh toán PayOS dưới đây bằng trình duyệt, rồi chuyển tiền theo hướng dẫn trên trang.',
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      height: 1.4,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    attempt.paymentUrl!,
+                    key: const ValueKey('pickup-pay-url'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 4),
+                  OutlinedButton(
+                    key: const ValueKey('pickup-copy-link'),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: attempt.paymentUrl!),
+                      );
+                      if (context.mounted) {
+                        showCustomerMessage(
+                          context,
+                          'Đã sao chép liên kết thanh toán.',
+                        );
+                      }
+                    },
+                    child: const Text('Sao chép liên kết'),
+                  ),
+                ],
+              ),
             ),
           ],
           if (attempt != null && attempt.state == PickupAttemptState.failed)
