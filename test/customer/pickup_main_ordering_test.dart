@@ -27,6 +27,10 @@ class _Server {
   final requests = <http.Request>[];
   var slotFull = false;
   var loseNextAnswer = false;
+
+  /// What the provider answers when the Payment service asks it (POST /payments/transactions/{id}/query).
+  var providerPaid = false;
+  var queryFails = false;
   var seq = 0;
 
   Map<String, dynamic> _error(int status, String code) => {
@@ -142,6 +146,17 @@ class _Server {
           if (p['orderId'] == id) p,
       ]);
     }
+    if (path.startsWith('/api/v1/payments/transactions/') &&
+        path.endsWith('/query') &&
+        r.method == 'POST') {
+      if (queryFails) return fail(503, 'payment.provider_unavailable');
+      final segments = path.split('/');
+      final id = segments[segments.length - 2];
+      final payment = payments.where((p) => p['id'] == id).firstOrNull;
+      if (payment == null) return fail(404, 'not_found');
+      if (providerPaid) pay(payment['orderId'] as String);
+      return ok(payment);
+    }
     final parts = path.split('/');
     if (path.endsWith('/cancel') && r.method == 'POST') {
       final order = orders[parts[parts.length - 2]];
@@ -165,7 +180,7 @@ class _Server {
 }
 
 class _Rig {
-  _Rig({bool ordering = true}) {
+  _Rig({bool ordering = true, String provider = 'Mock'}) {
     final backend = FakeTableBackend();
     final client = MockClient((request) async {
       final answer = server.handle(request);
@@ -188,7 +203,7 @@ class _Rig {
       pickupRepository: MainPickupRepository(
         repository,
         ordering: ordering,
-        provider: 'Mock',
+        provider: provider,
       ),
     );
     addTearDown(hub.dispose);
@@ -393,4 +408,70 @@ void main() {
       }
     },
   );
+  group('checking a payOS payment', () {
+    Future<(_Rig, String)> pending() async {
+      final rig = _Rig(provider: 'PayOS');
+      await rig.readyToSubmit();
+      await rig.pickup.submit();
+      final id = rig.pickup.placed!.id;
+      await rig.pickup.startPayment(id);
+      return (rig, id);
+    }
+
+    List<String> queries(_Rig rig) => [
+      for (final r in rig.server.requests)
+        if (r.method == 'POST' && r.url.path.endsWith('/query')) r.url.path,
+    ];
+
+    test(
+      'asks the provider through the Payment service and shows the order paid once the transfer arrived',
+      () async {
+        final (rig, id) = await pending();
+        expect(rig.pickup.attempts[id]!.paymentId, 'pay-1');
+        rig.server.providerPaid = true;
+        await rig.pickup.checkPayment(id);
+        expect(queries(rig), ['/api/v1/payments/transactions/pay-1/query']);
+        expect(rig.pickup.attempts[id]!.state, PickupAttemptState.confirmed);
+        expect(rig.pickup.orderById(id)!.payment, PickupPayment.paid);
+      },
+    );
+
+    test(
+      'while the provider has not seen the transfer the order stays unpaid',
+      () async {
+        final (rig, id) = await pending();
+        await rig.pickup.checkPayment(id);
+        expect(queries(rig), hasLength(1));
+        expect(rig.pickup.attempts[id]!.state, PickupAttemptState.pending);
+        expect(rig.pickup.orderById(id)!.payment, PickupPayment.unpaid);
+      },
+    );
+
+    test('a failing query loses nothing and shows no error', () async {
+      final (rig, id) = await pending();
+      rig.server.queryFails = true;
+      await rig.pickup.checkPayment(id);
+      expect(queries(rig), hasLength(1));
+      expect(rig.pickup.attempts[id]!.state, PickupAttemptState.pending);
+      expect(rig.pickup.payError, isNull);
+    });
+
+    test('a settled attempt is not asked again', () async {
+      final (rig, id) = await pending();
+      rig.server.providerPaid = true;
+      await rig.pickup.checkPayment(id);
+      await rig.pickup.checkPayment(id);
+      expect(queries(rig), hasLength(1));
+    });
+
+    test('the Mock (test-only) provider is never asked', () async {
+      final rig = _Rig();
+      await rig.readyToSubmit();
+      await rig.pickup.submit();
+      final id = rig.pickup.placed!.id;
+      await rig.pickup.startPayment(id);
+      await rig.pickup.checkPayment(id);
+      expect(queries(rig), isEmpty);
+    });
+  });
 }

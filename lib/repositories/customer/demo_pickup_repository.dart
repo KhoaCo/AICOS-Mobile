@@ -312,6 +312,11 @@ class DemoPickupRepository extends ChangeNotifier implements PickupRepository {
     return _attempts[orderId];
   }
 
+  /// The Demo has no provider to ask: reading is all there is.
+  @override
+  Future<PickupPaymentAttempt?> verifyPayment(String orderId) =>
+      paymentAttempt(orderId);
+
   @override
   Future<PickupOrder> cancel(String orderId) async {
     await _gate();

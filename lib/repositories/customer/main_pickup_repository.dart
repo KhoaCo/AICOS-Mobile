@@ -221,6 +221,33 @@ class MainPickupRepository implements PickupRepository {
   }
 
   @override
+  Future<PickupPaymentAttempt?> verifyPayment(String orderId) async {
+    final current = await paymentAttempt(orderId);
+    final id = current?.paymentId;
+    if (current == null ||
+        id == null ||
+        current.testOnly ||
+        current.state != PickupAttemptState.pending) {
+      return current;
+    }
+    // The webhook may be late or never arrive (a tunnel that is down, a lost call): ask the provider through the Payment service.
+    // A failed query never loses what is already known.
+    try {
+      final json = await _translated(
+        () => _customers.memberJson(
+          'POST',
+          '$_payments/${Uri.encodeComponent(id)}/query',
+        ),
+      );
+      return _guard(
+        () => MainPickupMappers.attempt(jsonObject(json), _provider),
+      );
+    } on CustomerApiException {
+      return current;
+    }
+  }
+
+  @override
   Future<PickupOrder> cancel(String orderId) async {
     if (!ordering) throw _off;
     final json = await _translated(
@@ -336,6 +363,7 @@ class MainPickupMappers {
           ? checkoutUrl
           : (bankQr == null || bankQr.isEmpty ? null : bankQr),
       paymentUrl: checkoutUrl,
+      paymentId: map['id'] as String?,
       expiresAt: (map['expiresAtUtc'] as String?) == null
           ? null
           : DateTime.parse(map['expiresAtUtc'] as String).toLocal(),

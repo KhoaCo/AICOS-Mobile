@@ -44,6 +44,13 @@ class _Repo extends DemoPickupRepository {
     required this.shape,
   });
   final PickupPaymentAttempt Function(PickupPaymentAttempt demo) shape;
+  var verifies = 0;
+
+  @override
+  Future<PickupPaymentAttempt?> verifyPayment(String orderId) {
+    verifies++;
+    return super.verifyPayment(orderId);
+  }
 
   @override
   Future<PickupPaymentAttempt> startPayment(String orderId) async =>
@@ -200,5 +207,80 @@ void main() {
         expect(copied, [_checkout]);
       },
     );
+  });
+  group('the order screen while a payment is pending', () {
+    // The screen asks the server on its own every few seconds (the webhook may be late), and only while there is something to wait for.
+    var now = DateTime(2026, 11, 25, 10, 0);
+
+    Future<(_Repo, CustomerHub, String)> place() async {
+      final scenario = DemoCustomerScenario();
+      late CustomerHub hub;
+      final repo = _Repo(
+        clock: () => now,
+        scenario: scenario,
+        signedIn: () => hub.context.identity != null,
+        shape: (demo) => demo,
+      );
+      var n = 0;
+      hub = CustomerHub(
+        repository: DemoCustomerRepository(
+          clock: () => now,
+          scenario: scenario,
+        ),
+        newKey: () => 'op-${++n}',
+        pickupRepository: repo,
+        clock: () => now,
+      );
+      addTearDown(hub.dispose);
+      await hub.start();
+      await hub.context.login(
+        CustomerDemoFixtures.customer.email,
+        CustomerDemoFixtures.customerPassword,
+      );
+      final p = hub.pickup!;
+      await p.chooseBranch(p.branches.first);
+      p.addItem(CartItemFixture.drink(hub, id: 'p1'));
+      await p.loadSlots();
+      p.chooseEarliest();
+      await p.submit();
+      return (repo, hub, p.placed!.id);
+    }
+
+    Future<void> show(WidgetTester tester, CustomerHub hub, String id) async {
+      setViewport(tester, const Size(390, 1200));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: PickupOrderScreen(hub: hub, orderId: id, justPlaced: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a pending attempt is asked again every few seconds', (
+      tester,
+    ) async {
+      final (repo, hub, id) = await place();
+      await show(tester, hub, id);
+      await tester.tap(find.byKey(const ValueKey('pickup-pay')));
+      await tester.pumpAndSettle();
+      final before = repo.verifies;
+      await tester.pump(const Duration(seconds: 13));
+      expect(
+        repo.verifies,
+        greaterThanOrEqualTo(before + 2),
+        reason: 'two polls fit in 13 seconds at one every 6',
+      );
+    });
+
+    testWidgets('with no payment started the screen does not keep asking', (
+      tester,
+    ) async {
+      final (repo, hub, id) = await place();
+      await show(tester, hub, id);
+      final before = repo.verifies;
+      await tester.pump(const Duration(seconds: 20));
+      expect(repo.verifies, before);
+    });
   });
 }
