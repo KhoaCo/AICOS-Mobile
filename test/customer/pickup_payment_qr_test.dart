@@ -283,4 +283,118 @@ void main() {
       expect(repo.verifies, before);
     });
   });
+  group('the success message', () {
+    var now = DateTime(2026, 11, 25, 10, 0);
+
+    Future<(_Repo, CustomerHub, String)> place() async {
+      final scenario = DemoCustomerScenario();
+      late CustomerHub hub;
+      final repo = _Repo(
+        clock: () => now,
+        scenario: scenario,
+        signedIn: () => hub.context.identity != null,
+        shape: (demo) => demo,
+      );
+      var n = 0;
+      hub = CustomerHub(
+        repository: DemoCustomerRepository(
+          clock: () => now,
+          scenario: scenario,
+        ),
+        newKey: () => 'op-${++n}',
+        pickupRepository: repo,
+        clock: () => now,
+      );
+      addTearDown(hub.dispose);
+      await hub.start();
+      await hub.context.login(
+        CustomerDemoFixtures.customer.email,
+        CustomerDemoFixtures.customerPassword,
+      );
+      final p = hub.pickup!;
+      await p.chooseBranch(p.branches.first);
+      p.addItem(CartItemFixture.drink(hub, id: 'p1'));
+      await p.loadSlots();
+      p.chooseEarliest();
+      await p.submit();
+      return (repo, hub, p.placed!.id);
+    }
+
+    Future<void> show(WidgetTester tester, CustomerHub hub, String id) async {
+      setViewport(tester, const Size(390, 1200));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: PickupOrderScreen(hub: hub, orderId: id, justPlaced: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'money arriving while the order is open shows the dialog once, then the banner stays',
+      (tester) async {
+        final (repo, hub, id) = await place();
+        await show(tester, hub, id);
+        expect(find.byKey(const ValueKey('pickup-paid-banner')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('pickup-pay')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('demo-confirm-payment')),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('demo-confirm-payment')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('pickup-paid-dialog')),
+          findsOneWidget,
+        );
+        expect(find.text('Thanh toán thành công'), findsWidgets);
+        await tester.tap(find.byKey(const ValueKey('pickup-paid-done')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pickup-paid-dialog')), findsNothing);
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('pickup-paid-banner')),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.byKey(const ValueKey('pickup-paid-banner')),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 20));
+        expect(
+          find.byKey(const ValueKey('pickup-paid-dialog')),
+          findsNothing,
+          reason: 'it is shown once, not on every refresh',
+        );
+        expect(repo.verifies, greaterThan(0));
+      },
+    );
+
+    testWidgets(
+      'an order already paid when opened shows the banner but no dialog',
+      (tester) async {
+        final (repo, hub, id) = await place();
+        await repo.startPayment(id);
+        repo.confirmPayment(id);
+        await hub.pickup!.refreshOrder(id);
+        await show(tester, hub, id);
+        expect(
+          find.byKey(const ValueKey('pickup-paid-banner')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('pickup-paid-dialog')), findsNothing);
+      },
+    );
+
+    testWidgets('an unpaid order shows no success message', (tester) async {
+      final (_, hub, id) = await place();
+      await show(tester, hub, id);
+      expect(find.byKey(const ValueKey('pickup-paid-banner')), findsNothing);
+      expect(find.byKey(const ValueKey('pickup-paid-dialog')), findsNothing);
+    });
+  });
 }

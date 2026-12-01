@@ -148,6 +148,12 @@ void main() {
       // The test bank confirms; only a read makes it paid.
       await _tap(tester, 'demo-confirm-payment');
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('pickup-paid-dialog')),
+        findsOneWidget,
+        reason: 'the money arrived while the order was open',
+      );
+      await _tap(tester, 'pickup-paid-done');
       await _tap(tester, 'pickup-check-payment').catchError((_) {});
       expect(
         hub.pickup!.orders.single.payment,

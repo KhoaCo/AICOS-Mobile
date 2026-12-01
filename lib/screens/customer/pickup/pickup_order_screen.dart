@@ -38,9 +38,15 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
   /// While an online payment is pending the screen asks the server this often, so a paid order shows as paid without a tap.
   static const _pollSeconds = 6;
 
+  /// The success message is for the moment the money arrives while this screen is open, once; a paid order opened later shows the banner only.
+  var _sawAwaiting = false;
+  var _celebrated = false;
+
   @override
   void initState() {
     super.initState();
+    _pickup.addListener(_watchPaid);
+    _watchPaid();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_pickup.checkPayment(widget.orderId));
     });
@@ -79,8 +85,44 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _pickup.removeListener(_watchPaid);
     super.dispose();
   }
+
+  void _watchPaid() {
+    final order = _pickup.orderById(widget.orderId);
+    if (order == null) return;
+    if (order.stage == PickupStage.awaitingPayment) _sawAwaiting = true;
+    if (_sawAwaiting && !_celebrated && order.payment == PickupPayment.paid) {
+      _celebrated = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_showPaid(order));
+      });
+    }
+  }
+
+  Future<void> _showPaid(PickupOrder order) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      key: const ValueKey('pickup-paid-dialog'),
+      icon: const Icon(Icons.check_circle, color: AppColors.tertiary, size: 64),
+      title: const Text('Thanh toán thành công', textAlign: TextAlign.center),
+      content: Text(
+        'Đã nhận ${formatVnd(order.total)} cho đơn ${order.code}.\n'
+        'Đến chi nhánh lúc ${hourMinute(order.slotStart)} và đưa mã đơn cho nhân viên để nhận món.',
+        textAlign: TextAlign.center,
+        style: const TextStyle(height: 1.4),
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        FilledButton(
+          key: const ValueKey('pickup-paid-done'),
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Xong'),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _pay() async {
     final attempt = await _pickup.startPayment(widget.orderId);
@@ -154,6 +196,10 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
                           branch: _pickup.branchLabel(order),
                         ),
                         const SizedBox(height: 12),
+                        if (order.payment == PickupPayment.paid) ...[
+                          _PaidBanner(order: order),
+                          const SizedBox(height: 8),
+                        ],
                         PickupStatusRows(order: order),
                         const SizedBox(height: 8),
                         Text(
@@ -196,6 +242,49 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
         ),
       );
     },
+  );
+}
+
+/// The green confirmation of a paid order: it stays on the order, so the customer can show it again at the counter.
+class _PaidBanner extends StatelessWidget {
+  const _PaidBanner({required this.order});
+  final PickupOrder order;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('pickup-paid-banner'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.tertiaryFixed,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.check_circle, color: AppColors.tertiary, size: 32),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Thanh toán thành công',
+                style: TextStyle(
+                  color: AppColors.tertiary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Đã nhận ${formatVnd(order.total)}. Lấy món lúc ${hourMinute(order.slotStart)}.',
+                style: const TextStyle(color: AppColors.tertiary, height: 1.3),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
