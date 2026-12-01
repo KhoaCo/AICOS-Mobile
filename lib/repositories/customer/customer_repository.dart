@@ -103,6 +103,10 @@ abstract interface class CustomerRepository {
   /// when the server cannot be asked, the capabilities stay as they were.
   Future<void> refreshCapabilities();
 
+  /// True once the server's answer about its capabilities has been read this session (a "no such endpoint" answer counts). Until then
+  /// [capabilities] is only the safe default, so the app asks again instead of leaving ordering off until the app is restarted.
+  bool get capabilitiesKnown;
+
   Stream<CustomerEvent> get events;
 
   /// How the orders of the table are followed right now (see [LiveStatus]); the screen shows it so the guest knows whether it updates itself.
@@ -195,6 +199,8 @@ class UnavailableCustomerRepository implements CustomerRepository {
   CustomerCapabilities get capabilities => const CustomerCapabilities();
   @override
   Future<void> refreshCapabilities() async {}
+  @override
+  bool get capabilitiesKnown => true;
   static final _off = ValueNotifier<LiveStatus>(LiveStatus.off);
   @override
   ValueListenable<LiveStatus> get liveStatus => _off;
