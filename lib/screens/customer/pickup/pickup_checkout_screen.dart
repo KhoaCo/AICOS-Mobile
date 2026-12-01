@@ -8,6 +8,7 @@ import '../../../theme/app_theme.dart';
 import '../../../utils/display_formatters.dart';
 import '../../../widgets/customer/customer_login_sheet.dart';
 import '../../../widgets/customer/customer_state_views.dart';
+import 'pickup_navigation.dart';
 import 'pickup_order_screen.dart';
 
 /// Step 3: review the cart, choose the pickup time, confirm. The total shown here is the sum of the menu prices the app knows; the shop
@@ -47,8 +48,9 @@ class _PickupCheckoutScreenState extends State<PickupCheckoutScreen> {
     switch (result) {
       case PickupSubmitResult.placed:
         final order = _pickup.placed!;
-        // Back from the order goes to the app's Home, not into the half-finished flow behind it.
-        final navigator = Navigator.of(context)..popUntil((r) => r.isFirst);
+        // Back from the order goes to the screen the flow was opened from, not into the half-finished flow.
+        final navigator = Navigator.of(context);
+        closePickupFlow(navigator);
         await navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => PickupOrderScreen(
@@ -558,8 +560,8 @@ class _UnknownBanner extends StatelessWidget {
             await pickup.recoverSubmit();
             final order = pickup.placed;
             if (order != null && context.mounted) {
-              final navigator = Navigator.of(context)
-                ..popUntil((r) => r.isFirst);
+              final navigator = Navigator.of(context);
+              closePickupFlow(navigator);
               await navigator.push(
                 MaterialPageRoute<void>(
                   builder: (_) => PickupOrderScreen(

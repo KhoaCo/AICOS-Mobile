@@ -11,6 +11,7 @@ import '../../../widgets/customer/customer_login_sheet.dart';
 import '../../../widgets/customer/customer_product_card.dart';
 import '../../../widgets/customer/customer_state_views.dart';
 import 'pickup_checkout_screen.dart';
+import 'pickup_navigation.dart';
 
 /// Entry of the pre-order ("Đặt trước đến lấy"). It is a separate mode from ordering at the table: its own branch, menu and cart.
 /// A table cart or order that already exists stays exactly as it is.
@@ -48,12 +49,12 @@ Future<void> openPickupFlow(BuildContext context, CustomerHub hub) async {
   if (pickup.branch != null && pickup.hasDraft) {
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => PickupMenuScreen(hub: hub)));
+    ).push(pickupFlowRoute<void>((_) => PickupMenuScreen(hub: hub)));
     return;
   }
   await Navigator.of(
     context,
-  ).push(MaterialPageRoute<void>(builder: (_) => PickupBranchScreen(hub: hub)));
+  ).push(pickupFlowRoute<void>((_) => PickupBranchScreen(hub: hub)));
 }
 
 /// Step 1: which branch will you collect from.
@@ -163,7 +164,7 @@ class PickupBranchScreen extends StatelessWidget {
     if (!context.mounted) return;
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => PickupMenuScreen(hub: hub)));
+    ).push(pickupFlowRoute<void>((_) => PickupMenuScreen(hub: hub)));
   }
 }
 
@@ -294,11 +295,9 @@ class _PickupMenuScreenState extends State<PickupMenuScreen> {
       if (!ok || !mounted) return;
     }
     if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PickupCheckoutScreen(hub: widget.hub),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(pickupFlowRoute<void>((_) => PickupCheckoutScreen(hub: widget.hub)));
   }
 
   @override
