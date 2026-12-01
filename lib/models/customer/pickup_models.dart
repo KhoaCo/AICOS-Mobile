@@ -198,12 +198,16 @@ class PickupOrder {
 enum PickupAttemptState { pending, confirmed, failed, cancelled, unknown }
 
 /// An online payment attempt for one pickup order. [testOnly] marks the Demo/mock QR: it is never a real payment.
+///
+/// [qrContent] is only ever something a banking app can scan (the VietQR payload of a real attempt, or the Demo test code).
+/// [paymentUrl] is the provider's web checkout page: it is a link to open or copy, never drawn as a QR (banks reject it as "invalid QR").
 class PickupPaymentAttempt {
   const PickupPaymentAttempt({
     required this.orderId,
     required this.state,
     required this.amount,
     this.qrContent,
+    this.paymentUrl,
     this.expiresAt,
     this.testOnly = false,
   });
@@ -211,6 +215,7 @@ class PickupPaymentAttempt {
   final PickupAttemptState state;
   final int amount;
   final String? qrContent;
+  final String? paymentUrl;
   final DateTime? expiresAt;
   final bool testOnly;
 }

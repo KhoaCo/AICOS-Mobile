@@ -322,17 +322,24 @@ class MainPickupMappers {
   }
 
   /// A Payment-service transaction as an attempt. Only `Succeeded` (or a refund state after it) is "confirmed"; a redirect, an expiry or a
-  /// missing answer never is. The checkout URL is what the QR carries; the Mock provider is test-only.
+  /// missing answer never is. The QR carries the provider's verified bank (VietQR) payload, `bankQrPayload`; the checkout URL is a web
+  /// page, so it is kept as [PickupPaymentAttempt.paymentUrl] and never drawn as a QR. The Mock provider is test-only and keeps its code.
   static PickupPaymentAttempt attempt(JsonObject map, String provider) {
     final status = map['status'] as String?;
+    final testOnly = (map['method'] as String? ?? provider) == 'Mock';
+    final checkoutUrl = map['checkoutUrl'] as String?;
+    final bankQr = map['bankQrPayload'] as String?;
     return PickupPaymentAttempt(
       orderId: map['orderId'] as String,
       amount: money(map['amount']),
-      qrContent: map['checkoutUrl'] as String?,
+      qrContent: testOnly
+          ? checkoutUrl
+          : (bankQr == null || bankQr.isEmpty ? null : bankQr),
+      paymentUrl: checkoutUrl,
       expiresAt: (map['expiresAtUtc'] as String?) == null
           ? null
           : DateTime.parse(map['expiresAtUtc'] as String).toLocal(),
-      testOnly: (map['method'] as String? ?? provider) == 'Mock',
+      testOnly: testOnly,
       state: switch (status) {
         'Pending' => PickupAttemptState.pending,
         'Succeeded' ||
