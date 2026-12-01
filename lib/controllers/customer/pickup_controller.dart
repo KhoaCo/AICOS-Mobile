@@ -560,15 +560,16 @@ class PickupController extends ChangeNotifier {
     }
   }
 
-  /// Reads the order and its attempt again: the only way an order is ever shown as paid.
+  /// Asks the provider about the attempt, then reads the order: the only way an order is ever shown as paid. The attempt goes first
+  /// because asking the provider is what can turn a late webhook into a paid order on the server.
   Future<void> checkPayment(String orderId) async {
-    await refreshOrder(orderId);
     try {
-      final attempt = await _pickup.paymentAttempt(orderId);
+      final attempt = await _pickup.verifyPayment(orderId);
       if (attempt != null) attempts[orderId] = attempt;
     } on CustomerApiException catch (e) {
       payError = e.message;
     }
+    await refreshOrder(orderId);
     notifyListeners();
   }
 

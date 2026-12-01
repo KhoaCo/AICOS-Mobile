@@ -208,6 +208,7 @@ class PickupPaymentAttempt {
     required this.amount,
     this.qrContent,
     this.paymentUrl,
+    this.paymentId,
     this.expiresAt,
     this.testOnly = false,
   });
@@ -216,6 +217,9 @@ class PickupPaymentAttempt {
   final int amount;
   final String? qrContent;
   final String? paymentUrl;
+
+  /// The Payment service's id of this attempt: what the app asks the provider about when the webhook is late.
+  final String? paymentId;
   final DateTime? expiresAt;
   final bool testOnly;
 }

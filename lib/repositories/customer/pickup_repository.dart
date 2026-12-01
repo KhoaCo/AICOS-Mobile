@@ -48,6 +48,10 @@ abstract interface class PickupRepository {
   Future<PickupPaymentAttempt> startPayment(String orderId);
   Future<PickupPaymentAttempt?> paymentAttempt(String orderId);
 
+  /// Like [paymentAttempt], but first asks the provider (through the Payment service) whether the transfer arrived, so a late or lost
+  /// webhook never leaves a paid order shown as unpaid. A failed query returns what is already known; nothing is guessed.
+  Future<PickupPaymentAttempt?> verifyPayment(String orderId);
+
   /// Cancels an unpaid order and releases its slot.
   Future<PickupOrder> cancel(String orderId);
 }

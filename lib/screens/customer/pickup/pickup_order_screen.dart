@@ -33,6 +33,10 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
   late final PickupController _pickup = widget.hub.pickup!;
   Timer? _timer;
   var _refreshing = false;
+  var _ticks = 0;
+
+  /// While an online payment is pending the screen asks the server this often, so a paid order shows as paid without a tap.
+  static const _pollSeconds = 6;
 
   @override
   void initState() {
@@ -49,6 +53,19 @@ class _PickupOrderScreenState extends State<PickupOrderScreen> {
           order.stage == PickupStage.awaitingPayment &&
           due != null &&
           !_pickup.now.isBefore(due) &&
+          !_refreshing) {
+        _refreshing = true;
+        _pickup
+            .checkPayment(widget.orderId)
+            .whenComplete(() => _refreshing = false);
+      }
+      _ticks++;
+      final attempt = _pickup.attempts[widget.orderId];
+      if (order != null &&
+          order.stage == PickupStage.awaitingPayment &&
+          attempt != null &&
+          attempt.state == PickupAttemptState.pending &&
+          _ticks % _pollSeconds == 0 &&
           !_refreshing) {
         _refreshing = true;
         _pickup
