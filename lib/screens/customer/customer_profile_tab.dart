@@ -17,7 +17,9 @@ import '../../widgets/customer/customer_register_sheet.dart';
 import '../../widgets/customer/customer_scope.dart';
 import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_tab_header.dart';
+import 'customer_feedback_screen.dart';
 import 'customer_history_screen.dart';
+import 'customer_preferences_screen.dart';
 import 'customer_vouchers_screen.dart';
 
 /// Account tab. Guests see sign-in and help; signed-in customers see profile, vouchers, history and Demo suggestions.
@@ -94,7 +96,9 @@ class CustomerProfileTab extends StatelessWidget {
                       _Row(
                         key: const ValueKey('profile-vouchers'),
                         icon: Icons.card_giftcard,
-                        title: 'Voucher của tôi',
+                        title: hub.vouchers == null
+                            ? 'Voucher của tôi'
+                            : 'Ưu đãi của tôi',
                         subtitle: hub.account.status == LoadStatus.ready
                             ? '${hub.account.vouchers.length} ưu đãi'
                             : 'Đang tải…',
@@ -117,6 +121,31 @@ class CustomerProfileTab extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (hub.engage != null) ...[
+                        _Row(
+                          key: const ValueKey('profile-feedback'),
+                          icon: Icons.star_outline,
+                          title: 'Đánh giá đơn hàng',
+                          subtitle: 'Chấm sao các đơn đã nhận',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CustomerFeedbackScreen(hub: hub),
+                            ),
+                          ),
+                        ),
+                        _Row(
+                          key: const ValueKey('profile-preferences'),
+                          icon: Icons.tune,
+                          title: 'Khẩu vị',
+                          subtitle: 'Mức đường, mức đá, ghi chú',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  CustomerPreferencesScreen(hub: hub),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (hub.account.vouchers.any((v) => v.birthday))
                         const _BirthdayCard(),
                       _Suggestions(hub: hub),
