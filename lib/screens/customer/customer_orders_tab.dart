@@ -14,6 +14,7 @@ import '../../widgets/customer/order_status_widgets.dart';
 import '../../widgets/customer/product_thumb.dart';
 import 'customer_order_detail_screen.dart';
 import 'pickup/pickup_orders_section.dart';
+import 'table_bill_pay_screen.dart';
 
 /// Orders tab: "Đang xử lý" (the table's rounds, the running total and the session state) and "Lịch sử" (a signed-in
 /// customer's past orders). The app has no payment: it only says to tell staff when the guest wants to pay.
@@ -215,6 +216,11 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
           },
           paid: paid,
         ),
+        if (hub.tableBill != null &&
+            !paid &&
+            session.status == TableSessionStatus.open &&
+            (bill?.total ?? 0) > 0)
+          TableBillPayCard(hub: hub),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           key: const ValueKey('bill-add-more'),

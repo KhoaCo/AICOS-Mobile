@@ -704,6 +704,44 @@ class MainCustomerRepository implements CustomerRepository {
     }
   }
 
+  /// For the table bill adapter ([MainTableBillRepository]): a request of the table session, with its `X-Table-Session` token.
+  Future<Object?> tableJson(
+    String method,
+    String path,
+    String sessionId, {
+    Map<String, dynamic>? body,
+    bool mayHaveApplied = false,
+  }) => _guest(
+    method,
+    path,
+    sessionId,
+    body: body,
+    mayHaveApplied: mayHaveApplied,
+  );
+
+  /// A request with the short-lived token the server issued to this table to pay its own orders
+  /// (`POST /orders/qr/session/payment-access`). Never a member or Staff credential.
+  Future<Object?> tablePaymentJson(
+    String method,
+    String path,
+    String tableToken, {
+    Map<String, dynamic>? body,
+    bool mayHaveApplied = false,
+  }) async {
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: tableToken,
+      );
+    } on MainBackendException catch (e) {
+      throw _guestError(e, mayHaveApplied: mayHaveApplied);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
   /// Backend error → one clear message, decided from the stable `errorCode`, never from the raw body. A request that may already have
   /// been applied (a checkout) that ends without a clear answer (no connection, timeout, 5xx) is reported as an **unknown outcome**.
   static CustomerApiException _guestError(

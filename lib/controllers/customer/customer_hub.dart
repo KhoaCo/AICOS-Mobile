@@ -13,6 +13,7 @@ import '../../repositories/customer/demo_pickup_repository.dart';
 import '../../repositories/customer/main_customer_repository.dart';
 import '../../repositories/customer/main_pickup_repository.dart';
 import '../../repositories/customer/main_engage_repository.dart';
+import '../../repositories/customer/main_table_bill_repository.dart';
 import '../../repositories/customer/main_voucher_repository.dart';
 import '../../repositories/customer/pickup_repository.dart';
 import 'customer_account_controller.dart';
@@ -46,6 +47,9 @@ class CustomerHub {
         : null;
     engage = repository is MainCustomerRepository
         ? MainEngageRepository(repository as MainCustomerRepository)
+        : null;
+    tableBill = repository is MainCustomerRepository
+        ? MainTableBillRepository(repository as MainCustomerRepository)
         : null;
     orders.onOrderPlaced = () {
       if (context.identity != null) unawaited(account.load(silent: true));
@@ -127,6 +131,9 @@ class CustomerHub {
 
   /// Order feedback and taste preferences (Main API only).
   late final MainEngageRepository? engage;
+
+  /// Calling staff to pay and paying the whole table bill online (Main API only).
+  late final MainTableBillRepository? tableBill;
 
   /// The pre-order (pickup) flow; null when the repository cannot offer it. It never shares state with the table order controller.
   PickupController? pickup;
