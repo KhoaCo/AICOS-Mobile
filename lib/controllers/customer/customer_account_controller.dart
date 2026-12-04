@@ -20,8 +20,14 @@ class CustomerAccountController extends ChangeNotifier {
   String? _loadedFor;
   var _disposed = false;
 
-  void _onContextChanged() {
+  /// Vouchers and history belong to the member at one brand: switching brand reads them again.
+  String? get _key {
     final id = _context.identity?.id;
+    return id == null ? null : '$id@${_context.brand?.code ?? ''}';
+  }
+
+  void _onContextChanged() {
+    final id = _key;
     if (id == _loadedFor) return;
     if (id == null) {
       _loadedFor = null;
@@ -40,9 +46,10 @@ class CustomerAccountController extends ChangeNotifier {
   /// of replacing them with a spinner; a failed silent read keeps the old lists and only reports the error when there was nothing to show.
   Future<void> load({bool silent = false}) async {
     final id = _context.identity?.id;
-    if (id == null) return;
-    final hadData = status == LoadStatus.ready && _loadedFor == id;
-    _loadedFor = id;
+    final key = _key;
+    if (id == null || key == null) return;
+    final hadData = status == LoadStatus.ready && _loadedFor == key;
+    _loadedFor = key;
     if (!(silent && hadData)) {
       status = LoadStatus.loading;
       error = null;
@@ -52,13 +59,13 @@ class CustomerAccountController extends ChangeNotifier {
       final nextVouchers = await _repository.vouchers(id);
       final nextHistory = await _repository.history(id);
       final nextSuggestions = await _repository.suggestedProductIds(id);
-      if (_disposed || _context.identity?.id != id) return;
+      if (_disposed || _key != key) return;
       vouchers = nextVouchers;
       history = nextHistory;
       suggestedProductIds = nextSuggestions;
       status = LoadStatus.ready;
     } on CustomerApiException catch (e) {
-      if (_disposed || _context.identity?.id != id) return;
+      if (_disposed || _key != key) return;
       if (silent && hadData) return; // keep the lists the member already sees
       status = LoadStatus.error;
       error = e.message;

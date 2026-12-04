@@ -137,7 +137,9 @@ class _Header extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          ctx.branch!.name,
+                          ctx.brand == null || ctx.brands.length < 2
+                              ? ctx.branch!.name
+                              : '${ctx.brand!.name} · ${ctx.branch!.name}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

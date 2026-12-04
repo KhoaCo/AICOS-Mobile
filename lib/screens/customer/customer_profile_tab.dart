@@ -13,6 +13,7 @@ import '../../widgets/customer/customer_login_sheet.dart';
 import '../../widgets/customer/customer_product_card.dart';
 import '../../widgets/customer/customer_product_flow.dart';
 import '../../widgets/customer/customer_profile_edit_sheet.dart';
+import '../../widgets/customer/customer_register_sheet.dart';
 import '../../widgets/customer/customer_scope.dart';
 import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_tab_header.dart';
@@ -77,6 +78,9 @@ class CustomerProfileTab extends StatelessWidget {
                                 context,
                                 'Đăng nhập khách hàng',
                               ),
+                        onRegister: hub.context.multiBrand
+                            ? () => showCustomerRegister(context, hub)
+                            : null,
                       )
                     else ...[
                       if (!identity.detailsKnown)
@@ -168,8 +172,15 @@ class CustomerProfileTab extends StatelessWidget {
 }
 
 class _GuestCard extends StatelessWidget {
-  const _GuestCard({required this.onLogin, required this.ordering});
+  const _GuestCard({
+    required this.onLogin,
+    required this.ordering,
+    this.onRegister,
+  });
   final VoidCallback onLogin;
+
+  /// Null when sign-up is not available (Demo Mode has a fixed demo account).
+  final VoidCallback? onRegister;
 
   /// False on the real Backend R1: only browsing is available, so the copy must not promise ordering or sign-in.
   final bool ordering;
@@ -228,6 +239,18 @@ class _GuestCard extends StatelessWidget {
           icon: const Icon(Icons.login),
           label: const Text('Đăng nhập'),
         ),
+        if (onRegister != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('profile-register'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: onRegister,
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            label: const Text('Đăng ký tài khoản'),
+          ),
+        ],
       ],
     ),
   );

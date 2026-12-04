@@ -40,6 +40,23 @@ class CustomerIdentity {
   );
 }
 
+/// A coffee brand listed publicly (`GET /identity/public/brands`). One customer account works at every brand; the brand picks the branches,
+/// the menu and which member profile (points, vouchers) is used.
+class CustomerBrand {
+  const CustomerBrand({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.description,
+    this.logoUrl,
+  });
+  final String id, code, name;
+  final String? description;
+
+  /// An http(s) link or a `data:image/...;base64,` picture; null when the brand has no logo.
+  final String? logoUrl;
+}
+
 class CustomerBranch {
   const CustomerBranch({
     required this.id,
@@ -114,9 +131,12 @@ sealed class QrScanResult {
 }
 
 class QrScanOk extends QrScanResult {
-  const QrScanOk(this.session, this.branch);
+  const QrScanOk(this.session, this.branch, {this.brand});
   final TableSession session;
   final CustomerBranch branch;
+
+  /// The brand that owns the table, when the server said which one (Main API). Null in Demo, which has one brand.
+  final CustomerBrand? brand;
 }
 
 class QrScanFailed extends QrScanResult {

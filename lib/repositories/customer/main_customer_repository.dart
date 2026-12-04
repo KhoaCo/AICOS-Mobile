@@ -34,13 +34,17 @@ import 'table_qr_content.dart';
 class MainCustomerRepository implements CustomerRepository {
   MainCustomerRepository(
     this._client, {
-    required this.tenantCode,
+    required String tenantCode,
     GuestLiveChannelFactory? liveChannel,
     this.liveTiming = const LiveTiming(),
-  }) : _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
+  }) : _tenantCode = tenantCode.trim(),
+       _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
 
   final MainBackendClient _client;
-  final String tenantCode;
+
+  /// Code of the brand in use. It starts as the build's `AICOS_MAIN_TENANT_CODE` (may be empty) and changes with [useBrand].
+  String get tenantCode => _tenantCode;
+  String _tenantCode;
   final GuestLiveChannelFactory _liveChannel;
   final LiveTiming liveTiming;
 
@@ -223,10 +227,100 @@ class MainCustomerRepository implements CustomerRepository {
   Future<List<CustomerBranch>> branches() async {
     final code = tenantCode.trim();
     if (code.isEmpty) {
-      throw const CustomerApiException(
-        'Chưa cấu hình mã thương hiệu (AICOS_MAIN_TENANT_CODE).',
-      );
+      // No brand chosen yet (a build without AICOS_MAIN_TENANT_CODE): the first public brand is used, as the web's shop list does.
+      final all = await brands();
+      if (all.isEmpty) {
+        throw const CustomerApiException('Chưa có thương hiệu nào đang mở.');
+      }
+      _tenantCode = all.first.code;
     }
+    final result = await _branchesOf(tenantCode.trim());
+    _knownBranches = result;
+    return result;
+  }
+
+  // ---- Brands (one account, many brands) ------------------------------------------------------------------------
+
+  List<CustomerBrand>? _brands;
+
+  /// The public brand list, the same `GET /identity/public/brands` the web's shop list reads. Cached for the app session; [fresh] reads again.
+  Future<List<CustomerBrand>> brands({bool fresh = false}) async {
+    final cached = _brands;
+    if (cached != null && !fresh) return cached;
+    final json = await _get('/api/v1/identity/public/brands');
+    try {
+      final list = json is List ? json : jsonObjects(jsonObject(json)['items']);
+      final result = <CustomerBrand>[
+        for (final raw in list)
+          if (raw is Map<String, dynamic> &&
+              raw['id'] is String &&
+              raw['code'] is String &&
+              (raw['code'] as String).trim().isNotEmpty)
+            CustomerBrand(
+              id: raw['id'] as String,
+              code: (raw['code'] as String).trim(),
+              name: _text(raw['name']) ?? (raw['code'] as String).trim(),
+              description: _text(raw['description']),
+              logoUrl: _text(raw['logoUrl']),
+            ),
+      ];
+      _brands = result;
+      return result;
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// The brand the app is using now, or null before the brand list was read.
+  CustomerBrand? get currentBrand {
+    for (final b in _brands ?? const <CustomerBrand>[]) {
+      if (b.code == tenantCode) return b;
+    }
+    return null;
+  }
+
+  /// Uses [code] from now on: its branches, its menu and, for a signed-in member, the member profile at that brand (the web's
+  /// `POST /identity/auth/select-brand`). Returns the member as that brand knows them, or null for a guest.
+  Future<CustomerIdentity?> useBrand(String code) async {
+    final next = code.trim();
+    if (next.isEmpty) return null;
+    void switchTo() {
+      if (next == tenantCode) return;
+      _tenantCode = next;
+      _knownBranches = const [];
+    }
+
+    if (_refresh == null) {
+      switchTo();
+      return null;
+    }
+    // A member switches only once the server gave a token for the new brand: a refusal leaves the app at the old brand, consistently.
+    try {
+      final branded = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/select-brand',
+          body: {'refreshToken': _refresh, 'tenantCode': next},
+          accessToken: await _memberBearerOrNull(),
+        ),
+      );
+      _store(branded);
+      switchTo();
+      return await _loadIdentity(jsonObject(branded['user']));
+    } on MainBackendException catch (e) {
+      throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  Future<List<CustomerBranch>> _branchesOf(String code) async {
     final json = await _get(
       '/api/v1/identity/branches/active?tenantCode=${Uri.encodeQueryComponent(code)}',
     );
@@ -252,7 +346,6 @@ class MainCustomerRepository implements CustomerRepository {
           ),
         );
       }
-      _knownBranches = result;
       return result;
     } on FormatException {
       throw const CustomerApiException(_malformed);
@@ -354,15 +447,44 @@ class MainCustomerRepository implements CustomerRepository {
         floorLabel: ((json['areaName'] as String?) ?? '').trim(),
         zoneLabel: '',
       );
-      final branch = await _branchById(branchId);
+      // The token alone says which table, branch and brand it is: the scan answer carries the brand (tenantId), so a QR of another brand
+      // opens that brand's branch instead of being refused. The brand is only switched once the guest accepts the table.
+      final brand = await _brandById(json['tenantId'] as String?);
+      final branch = brand == null || brand.code == tenantCode
+          ? await _branchById(branchId)
+          : await _branchOfBrand(brand.code, branchId);
       _tokens[sessionId] = json['sessionToken'] as String;
       _sessions[sessionId] = session;
-      return QrScanOk(session, branch);
+      return QrScanOk(session, branch, brand: brand);
     } on FormatException {
       throw const CustomerApiException(_malformed);
     } on TypeError {
       throw const CustomerApiException(_malformed);
     }
+  }
+
+  Future<CustomerBrand?> _brandById(String? id) async {
+    if (id == null || id.isEmpty) return null;
+    try {
+      for (final fresh in [false, true]) {
+        for (final b in await brands(fresh: fresh)) {
+          if (b.id == id) return b;
+        }
+      }
+    } on CustomerApiException {
+      // The brand list could not be read: the table is treated as one of the brand in use, as before brands were known.
+    }
+    return null;
+  }
+
+  Future<CustomerBranch> _branchOfBrand(String code, String branchId) async {
+    final list = await _branchesOf(code);
+    return list.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => throw const CustomerApiException(
+        'Bàn này thuộc chi nhánh chưa mở trên ứng dụng. Vui lòng báo nhân viên.',
+      ),
+    );
   }
 
   Future<CustomerBranch> _branchById(String id) async {
@@ -765,6 +887,21 @@ class MainCustomerRepository implements CustomerRepository {
     return CustomerApiException(message, code: e.errorCode);
   }
 
+  static CustomerApiException _registerError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'user.duplicate_email' =>
+        'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email khác.',
+      'auth.email_send_failed' =>
+        'Chưa gửi được email xác minh. Hãy thử lại sau.',
+      _ when e.statusCode == 400 || e.statusCode == 422 =>
+        'Thông tin đăng ký chưa hợp lệ. Mật khẩu cần từ 8 ký tự, có chữ cái và chữ số.',
+      _ => null,
+    };
+    return message == null
+        ? _accountError(e)
+        : CustomerApiException(message, code: e.errorCode);
+  }
+
   Future<void> _revoke(String? refreshToken) async {
     if (refreshToken == null) return;
     try {
@@ -784,15 +921,56 @@ class MainCustomerRepository implements CustomerRepository {
     if (address.isEmpty || password.isEmpty) {
       throw const CustomerApiException('Nhập email và mật khẩu.');
     }
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/login',
+        body: {'login': address, 'password': password},
+      ),
+    );
+  }
+
+  /// Creates a customer account with the web's `POST /identity/auth/register` (it signs the customer in at once), then enters the brand in
+  /// use like [login] does.
+  Future<CustomerIdentity> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final name = fullName.trim(), address = email.trim();
+    if (name.isEmpty || address.isEmpty || password.isEmpty) {
+      throw const CustomerApiException('Nhập họ tên, email và mật khẩu.');
+    }
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/register',
+        body: {
+          'fullName': name,
+          'email': address,
+          'password': password,
+          'confirmPassword': password,
+        },
+      ),
+      registering: true,
+    );
+  }
+
+  /// Login or register answer → the member at the brand in use (`select-brand`). Anything that fails ends the session it opened.
+  Future<CustomerIdentity> _signIn(
+    Future<Object?> Function() authenticate, {
+    bool registering = false,
+  }) async {
     String? refreshToken;
     try {
-      final first = jsonObject(
-        await _client.requestJson(
-          'POST',
-          '$_auth/login',
-          body: {'login': address, 'password': password},
-        ),
-      );
+      if (tenantCode.isEmpty) await branches();
+      final first = jsonObject(await authenticate());
+      if (first['accessToken'] is! String) {
+        // A server that still asks for an email code before the first sign-in.
+        throw const CustomerApiException(
+          'Đã tạo tài khoản. Hãy xác minh email rồi đăng nhập.',
+        );
+      }
       refreshToken = first['refreshToken'] as String;
       final user = jsonObject(first['user']);
       if (user['role'] != 'Customer') {
@@ -814,7 +992,7 @@ class MainCustomerRepository implements CustomerRepository {
       return await _loadIdentity(jsonObject(branded['user']));
     } on MainBackendException catch (e) {
       await _revoke(refreshToken);
-      throw _accountError(e);
+      throw registering ? _registerError(e) : _accountError(e);
     } on AuthenticationException catch (e) {
       await _revoke(refreshToken);
       throw CustomerApiException(e.message);
