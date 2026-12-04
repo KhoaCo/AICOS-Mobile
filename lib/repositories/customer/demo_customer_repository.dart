@@ -205,6 +205,7 @@ class DemoCustomerRepository implements CustomerRepository {
     required List<GuestOrderLine> lines,
     String note = '',
     String? cartVersion,
+    String? promotionCode,
   }) async {
     await _gate();
     final fault = scenario.nextSubmit;

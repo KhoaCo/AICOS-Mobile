@@ -3,6 +3,7 @@ import '../../models/customer/customer_models.dart';
 import '../../models/customer/pickup_models.dart';
 import '../../models/main_operations.dart';
 import 'main_customer_repository.dart';
+import 'main_voucher_repository.dart';
 import 'pickup_repository.dart';
 
 /// Pre-order (pickup) against the real Backend: real slots (`GET /orders/pickup-slots/available`) and the customer's own pickup orders
@@ -127,7 +128,8 @@ class MainPickupRepository implements PickupRepository {
     try {
       return await call();
     } on CustomerApiException catch (e) {
-      throw _vietnamese(e);
+      final voucher = MainVoucherRepository.translate(e, codeSent: false);
+      throw identical(voucher, e) ? _vietnamese(e) : voucher;
     }
   }
 
@@ -144,6 +146,8 @@ class MainPickupRepository implements PickupRepository {
           'branchId': submission.branchId,
           'slotStartUtc': submission.slotStart.toUtc().toIso8601String(),
           if (submission.note.isNotEmpty) 'note': submission.note,
+          if (submission.promotionCode.isNotEmpty)
+            'promotionCode': submission.promotionCode,
           'items': [
             for (final line in submission.lines)
               {

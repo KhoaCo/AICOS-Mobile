@@ -142,6 +142,17 @@ class PickupController extends ChangeNotifier {
   bool get hasDraft => _cart.isNotEmpty;
   String note = '';
 
+  /// The voucher the member picked for this pre-order, '' for none, and the server's preview of what it takes off (display only).
+  String promotionCode = '';
+  int promotionDiscount = 0;
+
+  void setPromotion(String code, {int discount = 0}) {
+    if (!cartEditable) return;
+    promotionCode = code.trim().toUpperCase();
+    promotionDiscount = promotionCode.isEmpty ? 0 : discount;
+    notifyListeners();
+  }
+
   /// The cart is frozen while a submit has an unknown outcome or is running: a changed payload must never reuse the pending key.
   bool get cartEditable => !unknownOutcome && !submitting;
 
@@ -203,6 +214,8 @@ class PickupController extends ChangeNotifier {
     if (!cartEditable) return;
     _cart.clear();
     note = '';
+    promotionCode = '';
+    promotionDiscount = 0;
     _resetSlot();
     _forgetKey();
     notifyListeners();
@@ -346,6 +359,7 @@ class PickupController extends ChangeNotifier {
       lines: draft.lines,
       operationKey: '',
       note: draft.note,
+      promotionCode: promotionCode,
     ).signature;
     if (_key == null || _keySignature != signature) {
       _key = _newKey();
@@ -357,6 +371,7 @@ class PickupController extends ChangeNotifier {
       lines: draft.lines,
       operationKey: _key!,
       note: draft.note,
+      promotionCode: promotionCode,
     );
     submitting = true;
     notifyListeners();
@@ -430,6 +445,8 @@ class PickupController extends ChangeNotifier {
     _upsert(order);
     _cart.clear();
     note = '';
+    promotionCode = '';
+    promotionDiscount = 0;
     _resetSlot();
     _key = _keySignature = null;
   }

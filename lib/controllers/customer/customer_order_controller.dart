@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../models/customer/customer_models.dart';
 import '../../models/order_creation_models.dart';
 import '../../repositories/customer/customer_repository.dart';
+import '../../repositories/customer/main_voucher_repository.dart';
 import 'customer_context_controller.dart';
 
 enum SubmitState { idle, submitting, unknown, failed }
@@ -59,6 +60,22 @@ class CustomerOrderController extends ChangeNotifier {
 
   /// "Ghi chú cho đơn hàng": one note for the whole order, sent with the cart.
   String orderNote = '';
+
+  /// The voucher (code) the signed-in member picked for this order, '' for none. Only an owned voucher can be picked; the server checks it
+  /// again and takes the discount when the order is saved.
+  String promotionCode = '';
+
+  /// The server's preview of [promotionCode] on the cart, for display only.
+  int promotionDiscount = 0;
+
+  void setPromotion(String code, {int discount = 0}) {
+    final next = code.trim().toUpperCase();
+    if (next == promotionCode && discount == promotionDiscount) return;
+    promotionCode = next;
+    promotionDiscount = next.isEmpty ? 0 : discount;
+    if (submitState != SubmitState.unknown) _resetSubmit();
+    notifyListeners();
+  }
   String? _boundSessionId;
 
   final Map<String, GuestOrder> _orders = {};
@@ -407,11 +424,12 @@ class CustomerOrderController extends ChangeNotifier {
   }
 
   String get _cartSignature => sharedMode
-      ? 'v:${_server?.version ?? ''}#${orderNote.trim()}'
+      ? 'v:${_server?.version ?? ''}#${orderNote.trim()}#$promotionCode'
       : [
           for (final item in _cart)
             '${item.configurationKey}x${item.quantity}@${item.unitPrice}',
           '#${orderNote.trim()}',
+          '#$promotionCode',
         ].join(';');
 
   /// Sends the cart once. A repeat tap, retry or lost ACK reuses the same operation key; an UNKNOWN result is
@@ -448,9 +466,14 @@ class CustomerOrderController extends ChangeNotifier {
         lines: [for (final item in cart) GuestOrderLine.fromCart(item)],
         note: orderNote.trim(),
         cartVersion: sharedMode ? _server?.version : null,
+        promotionCode: promotionCode.isEmpty ? null : promotionCode,
       );
       return _accept(order);
-    } on CustomerApiException catch (e) {
+    } on CustomerApiException catch (raw) {
+      final e = MainVoucherRepository.translate(
+        raw,
+        codeSent: promotionCode.isNotEmpty,
+      );
       submitState = e.outcomeUnknown ? SubmitState.unknown : SubmitState.failed;
       submitError = e.outcomeUnknown
           ? '${e.message} Bấm "Kiểm tra và gửi lại" để xác minh trước khi gửi.'
@@ -484,6 +507,8 @@ class CustomerOrderController extends ChangeNotifier {
       cartNotice = null;
     }
     orderNote = '';
+    promotionCode = '';
+    promotionDiscount = 0;
     lastSubmitted = order;
     _resetSubmit();
     return order;

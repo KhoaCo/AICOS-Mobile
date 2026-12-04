@@ -6,6 +6,7 @@ import '../../controllers/customer/customer_hub.dart';
 import '../../models/customer/customer_models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/customer/customer_state_views.dart';
+import 'member_vouchers_view.dart';
 
 /// Vouchers of the signed-in customer. Applying one is the cashier's decision: the app shows the code, it never
 /// computes or applies a discount itself. A guest sees none.
@@ -27,7 +28,11 @@ class _CustomerVouchersScreenState extends State<CustomerVouchersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => hub.vouchers != null
+      ? MemberVouchersView(hub: hub)
+      : _demo(context);
+
+  Widget _demo(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([hub.account, hub.context]),
     builder: (context, _) {
       final account = hub.account;

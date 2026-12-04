@@ -8,8 +8,12 @@ class PickupSubmission {
     required this.lines,
     required this.operationKey,
     this.note = '',
+    this.promotionCode = '',
   });
   final String branchId, operationKey, note;
+
+  /// The voucher the member picked, '' for none (same field as the web's `POST /orders/pickup`).
+  final String promotionCode;
   final DateTime slotStart;
   final List<PickupLine> lines;
 
@@ -18,6 +22,7 @@ class PickupSubmission {
     branchId,
     slotStart.toUtc().toIso8601String(),
     note.trim(),
+    promotionCode,
     for (final line in lines)
       '${line.productId}x${line.quantity}[${([...line.optionIds]..sort()).join(',')}]${line.note.trim()}',
   ].join('|');

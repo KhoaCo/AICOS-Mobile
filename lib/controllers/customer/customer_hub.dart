@@ -12,6 +12,7 @@ import '../../repositories/customer/demo_customer_repository.dart';
 import '../../repositories/customer/demo_pickup_repository.dart';
 import '../../repositories/customer/main_customer_repository.dart';
 import '../../repositories/customer/main_pickup_repository.dart';
+import '../../repositories/customer/main_voucher_repository.dart';
 import '../../repositories/customer/pickup_repository.dart';
 import 'customer_account_controller.dart';
 import 'customer_catalog_controller.dart';
@@ -39,6 +40,9 @@ class CustomerHub {
     );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
+    vouchers = repository is MainCustomerRepository
+        ? MainVoucherRepository(repository as MainCustomerRepository)
+        : null;
     orders.onOrderPlaced = () {
       if (context.identity != null) unawaited(account.load(silent: true));
     };
@@ -113,6 +117,9 @@ class CustomerHub {
   late final CustomerOrderController orders;
   late final CustomerNotificationController notifications;
   late final CustomerAccountController account;
+
+  /// The member's vouchers and the voucher hunt (Main API only; Demo keeps its fixture vouchers on the account controller).
+  late final MainVoucherRepository? vouchers;
 
   /// The pre-order (pickup) flow; null when the repository cannot offer it. It never shares state with the table order controller.
   PickupController? pickup;

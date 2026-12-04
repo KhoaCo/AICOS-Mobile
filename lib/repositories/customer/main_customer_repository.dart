@@ -589,6 +589,7 @@ class MainCustomerRepository implements CustomerRepository {
     required List<GuestOrderLine> lines,
     String note = '',
     String? cartVersion,
+    String? promotionCode,
   }) async {
     // [lines] only describe what the guest saw: the server takes the cart of the table itself.
     final json = await _guest(
@@ -599,6 +600,9 @@ class MainCustomerRepository implements CustomerRepository {
         if (note.trim().isNotEmpty) 'note': note.trim(),
         if (cartVersion != null && cartVersion.isNotEmpty)
           'cartVersion': cartVersion,
+        // The voucher the member picked (the web sends the same field); the server checks it again and takes the discount.
+        if (promotionCode != null && promotionCode.isNotEmpty)
+          'promotionCode': promotionCode,
       },
       idempotencyKey: operationKey,
       mayHaveApplied: true,

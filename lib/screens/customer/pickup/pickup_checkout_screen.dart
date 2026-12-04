@@ -8,6 +8,7 @@ import '../../../theme/app_theme.dart';
 import '../../../utils/display_formatters.dart';
 import '../../../widgets/customer/customer_login_sheet.dart';
 import '../../../widgets/customer/customer_state_views.dart';
+import '../../../widgets/customer/voucher_picker.dart';
 import 'pickup_navigation.dart';
 import 'pickup_order_screen.dart';
 
@@ -174,6 +175,17 @@ class _PickupCheckoutScreenState extends State<PickupCheckoutScreen> {
                                   ),
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 8),
+                            VoucherCartRow(
+                              hub: widget.hub,
+                              amount: _pickup.cartTotal,
+                              branchId: _pickup.branch?.id,
+                              code: _pickup.promotionCode,
+                              discount: _pickup.promotionDiscount,
+                              enabled: _pickup.cartEditable,
+                              onChanged: (code, discount) => _pickup
+                                  .setPromotion(code, discount: discount),
                             ),
                             const SizedBox(height: 4),
                             const Text(
