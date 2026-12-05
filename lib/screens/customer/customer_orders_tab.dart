@@ -184,7 +184,8 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
             icon: Icons.check_circle_outline,
             title: 'Không còn đơn đang xử lý',
             message:
-                'Các đơn của bạn ở bàn ${session.tableCode} đã thanh toán xong. Xem lại ở mục Lịch sử.',
+                'Các đơn của bạn ở bàn ${session.tableCode} đã thanh toán xong. Xem lại ở mục Lịch sử. '
+                'Muốn gọi món mới, hãy quét lại mã QR trên bàn.',
             actionLabel: 'Xem Lịch sử',
             onAction: () => setState(() => _history = true),
           ),

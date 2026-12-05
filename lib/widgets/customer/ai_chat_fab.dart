@@ -1,0 +1,455 @@
+import 'package:flutter/material.dart';
+
+import '../../config/main_backend_config.dart';
+import '../../controllers/customer/customer_hub.dart';
+import '../../models/customer/ai_models.dart';
+import '../../repositories/customer/main_customer_repository.dart';
+import '../../services/customer/ai_chat_service.dart';
+import '../../services/main_backend_client.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/ai_chat_grounding.dart';
+import '../../utils/ai_menu_mapper.dart';
+import '../../utils/display_formatters.dart';
+import 'customer_scope.dart';
+
+/// Floating «Hỏi AI» entry (web `AiChat` FAB) for the Guest/Customer shell.
+class AiChatFab extends StatelessWidget {
+  const AiChatFab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final hub = CustomerScope.of(context).hub;
+    return ListenableBuilder(
+      listenable: Listenable.merge([hub.catalog, hub.context]),
+      builder: (context, _) {
+        return FloatingActionButton.extended(
+          key: const ValueKey('ai-chat-fab'),
+          heroTag: 'customer-ai-chat',
+          backgroundColor: AppColors.primaryContainer,
+          foregroundColor: AppColors.onPrimary,
+          icon: const Icon(Icons.smart_toy_outlined, size: 20),
+          label: const Text(
+            'Hỏi AI',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          onPressed: () => openAiChatSheet(context, hub),
+        );
+      },
+    );
+  }
+}
+
+Future<void> openAiChatSheet(BuildContext context, CustomerHub hub) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surfaceContainerLowest,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => AiChatSheet(hub: hub),
+  );
+}
+
+class AiChatSheet extends StatefulWidget {
+  const AiChatSheet({required this.hub, super.key});
+
+  final CustomerHub hub;
+
+  @override
+  State<AiChatSheet> createState() => _AiChatSheetState();
+}
+
+class _AiChatSheetState extends State<AiChatSheet> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  late final AiChatService _service;
+  final _messages = <AiChatMessage>[
+    const AiChatMessage(role: 'ai', text: AiChatService.greeting),
+  ];
+  var _pending = false;
+  var _cooldown = 0;
+
+  CustomerHub get hub => widget.hub;
+
+  List<AiMenuItem> get _menu => toAiMenuItems(hub.catalog.products);
+  bool get _menuReady => _menu.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = hub.repository;
+    _service = AiChatService(
+      accessToken: repo is MainCustomerRepository
+          ? () => repo.memberAccessToken()
+          : null,
+      // The brand the guest is looking at (picked in the app or from the table QR), else the configured one.
+      tenantCode: () => hub.context.brand?.code ?? MainBackendConfig.tenantCode,
+    );
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(String raw) async {
+    final q = raw.trim();
+    if (q.isEmpty || _pending || _cooldown > 0) return;
+    if (!_menuReady) {
+      setState(() {
+        _messages.add(AiChatMessage(role: 'user', text: q));
+        _messages.add(
+          const AiChatMessage(
+            role: 'ai',
+            text:
+                'Menu chi nhánh chưa sẵn sàng. Đợi món hiện ra rồi hỏi lại nhé — mình chỉ gợi ý đúng món đang bán tại đây.',
+            failed: true,
+          ),
+        );
+        _input.clear();
+      });
+      return;
+    }
+
+    setState(() {
+      _messages.add(AiChatMessage(role: 'user', text: q));
+      _input.clear();
+      _pending = true;
+    });
+    _scrollToEnd();
+
+    try {
+      final history = [
+        for (final m in _messages)
+          if (m.role == 'user') m.text,
+      ];
+      final reply = await _service.chat(
+        message: q,
+        menuItems: _menu,
+        branchId: hub.context.branch?.id,
+        branchName: hub.context.branch?.name,
+        history: history.length > 1
+            ? history.sublist(0, history.length - 1)
+            : const [],
+      );
+      final allow = _menu.map((m) => m.id).toSet();
+      final scoped = reply.suggestions
+          .where((s) => allow.isEmpty || allow.contains(s.productId))
+          .toList();
+      final grounded = groundAiReply(
+        question: q,
+        reply: reply.reply,
+        suggestions: scoped,
+        menu: _menu,
+      );
+      var text = grounded.reply;
+      final draft = reply.orderDraft;
+      if (draft != null) {
+        text +=
+            '\n\nNháp đơn: ${draft.quantity} × ${draft.name} · ~${formatVnd(draft.estimatedLineTotal)} (${draft.note}).';
+      }
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          AiChatMessage(
+            role: 'ai',
+            text: text,
+            suggestions: grounded.suggestions,
+          ),
+        );
+        _pending = false;
+      });
+    } on MainBackendException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(AiChatMessage(role: 'ai', text: e.message, failed: true));
+        _pending = false;
+        if (e.statusCode == 429) _cooldown = 30;
+      });
+      _tickCooldown();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          const AiChatMessage(
+            role: 'ai',
+            text: 'Trợ lý AI tạm thời không khả dụng',
+            failed: true,
+          ),
+        );
+        _pending = false;
+      });
+    }
+    _scrollToEnd();
+  }
+
+  void _tickCooldown() {
+    if (_cooldown <= 0) return;
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() => _cooldown -= 1);
+      _tickCooldown();
+    });
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final branch = hub.context.branch?.name;
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final canSend =
+        _menuReady &&
+        !_pending &&
+        _cooldown == 0 &&
+        _input.text.trim().isNotEmpty;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.78,
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+              decoration: const BoxDecoration(
+                color: AppColors.primaryContainer,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      branch == null || branch.isEmpty
+                          ? 'Trợ lý AICOS'
+                          : 'Trợ lý AICOS · $branch',
+                      style: const TextStyle(
+                        color: AppColors.onPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('ai-chat-close'),
+                    tooltip: 'Đóng',
+                    color: AppColors.onPrimary,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                itemCount: _messages.length + (_pending ? 1 : 0),
+                itemBuilder: (context, i) {
+                  if (_pending && i == _messages.length) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Đang soạn câu trả lời...',
+                        style: TextStyle(
+                          color: AppColors.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                    );
+                  }
+                  return _Bubble(message: _messages[i]);
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!_menuReady)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Đang tải menu chi nhánh — trợ lý chỉ trả lời khi đã có món tại đây.',
+                        style: TextStyle(color: AppColors.error, fontSize: 12),
+                      ),
+                    ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final q in AiChatService.quickPrompts)
+                        ActionChip(
+                          label: Text(q, style: const TextStyle(fontSize: 12)),
+                          onPressed: !_menuReady || _pending || _cooldown > 0
+                              ? null
+                              : () => _send(q),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('ai-chat-input'),
+                          controller: _input,
+                          maxLength: 200,
+                          textInputAction: TextInputAction.send,
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) {
+                            if (canSend) _send(_input.text);
+                          },
+                          decoration: InputDecoration(
+                            counterText: '',
+                            hintText: 'Hỏi về món...',
+                            filled: true,
+                            fillColor: AppColors.surfaceContainerLow,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.outlineVariant,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.outlineVariant,
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        key: const ValueKey('ai-chat-send'),
+                        onPressed: canSend ? () => _send(_input.text) : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryContainer,
+                          foregroundColor: AppColors.onPrimary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                        ),
+                        child: Text(_cooldown > 0 ? '${_cooldown}s' : 'Gửi'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Chỉ gợi ý món của chi nhánh đang xem. Giá cuối do hệ thống tính.',
+                    style: TextStyle(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message});
+  final AiChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = message.role == 'user';
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.86,
+        ),
+        child: Column(
+          crossAxisAlignment: mine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: mine
+                    ? AppColors.primaryContainer
+                    : message.failed
+                    ? AppColors.errorContainer
+                    : AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                message.text,
+                style: TextStyle(
+                  color: mine
+                      ? AppColors.onPrimary
+                      : message.failed
+                      ? AppColors.onErrorContainer
+                      : AppColors.onSurface,
+                  fontSize: 14,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            for (final s in message.suggestions)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 6, bottom: 2),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.outlineVariant),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${s.name} · ${formatVnd(s.price)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    if (s.reason.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        s.reason,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -214,7 +214,13 @@ class CustomerContextController extends ChangeNotifier {
           final otherBrand =
               result.brand != null && result.brand!.code != inUse;
           final otherBranch = otherBrand || result.branch.id != branch?.id;
-          if (current == null && !otherBranch) {
+          // A new sitting at the same table (the last one was paid and closed) needs no "change table" question.
+          final sameTable =
+              current != null &&
+              current.branchId == result.session.branchId &&
+              current.tableCode == result.session.tableCode;
+          if ((current == null || (sameTable && !hasActivity())) &&
+              !otherBranch) {
             return _adopt(result.session, result.branch);
           }
           if (hasActivity()) {

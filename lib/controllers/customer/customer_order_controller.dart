@@ -132,9 +132,10 @@ class CustomerOrderController extends ChangeNotifier {
     );
   }
 
+  // Orders that are all paid are finished business: they never hold the phone at the old table.
   bool get hasActivity =>
       cartCount > 0 ||
-      _orders.isNotEmpty ||
+      (_orders.isNotEmpty && !_paid) ||
       _attempt != null ||
       submitState == SubmitState.unknown ||
       _submitting;

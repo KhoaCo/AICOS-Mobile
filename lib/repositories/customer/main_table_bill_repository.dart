@@ -28,12 +28,17 @@ class MainTableBillRepository {
   static const _malformed = 'Dữ liệu thanh toán không hợp lệ.';
 
   static const _messages = {
-    'payment.method_unavailable': 'Chi nhánh chưa bật hình thức thanh toán này.',
+    'payment.method_unavailable':
+        'Chi nhánh chưa bật hình thức thanh toán này.',
     'payment.already_paid': 'Đơn này đã được thanh toán.',
     'payment.online_pending':
         'Đang có một giao dịch chưa xử lý xong. Hãy bấm Kiểm tra thanh toán.',
     'payment.amount_mismatch':
         'Số tiền của bàn vừa thay đổi. Hãy mở lại để thanh toán đúng số tiền.',
+    'billing.collecting':
+        'Thu ngân đang tính tiền cả bàn. Vui lòng thanh toán với nhân viên.',
+    'billing.session_required':
+        'Bàn này thanh toán chung tại quầy. Hãy gọi nhân viên để thanh toán.',
   };
 
   Future<T> _call<T>(Future<T> Function() run) async {
@@ -93,8 +98,11 @@ class MainTableBillRepository {
       access.token,
     );
     return [
+      // The platform's demo provider only draws a test code that no bank can pay: a real table never offers it.
       for (final m in _items(json))
-        if ((m['providerCode'] as String?)?.isNotEmpty ?? false)
+        if (((m['providerCode'] as String?)?.isNotEmpty ?? false) &&
+            m['providerCode'] != 'Mock' &&
+            m['mode'] != 'Mock')
           TablePayMethod(
             code: m['providerCode'] as String,
             name: (m['displayName'] as String?)?.trim().isNotEmpty ?? false
