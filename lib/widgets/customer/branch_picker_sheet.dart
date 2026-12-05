@@ -7,8 +7,9 @@ import '../../models/customer/customer_models.dart';
 import '../../theme/app_theme.dart';
 import 'customer_state_views.dart';
 
-/// Branch picker. Changing branch is refused while a cart/order/payment exists, and asks for confirmation when it
-/// would leave a table that has no activity yet.
+/// Brand then branch picker. With several brands it opens on the brands (one under the other, scrolling); a brand opens its branches,
+/// and a back arrow returns to the brands. Changing brand or branch is refused while a cart/order/payment exists, and asks for
+/// confirmation when it would leave a table that has no activity yet.
 Future<void> showBranchPicker(
   BuildContext context,
   CustomerContextController controller,
@@ -17,9 +18,18 @@ Future<void> showBranchPicker(
   builder: (sheetContext) => _BranchSheet(controller: controller),
 );
 
-class _BranchSheet extends StatelessWidget {
+class _BranchSheet extends StatefulWidget {
   const _BranchSheet({required this.controller});
   final CustomerContextController controller;
+
+  @override
+  State<_BranchSheet> createState() => _BranchSheetState();
+}
+
+class _BranchSheetState extends State<_BranchSheet> {
+  CustomerContextController get controller => widget.controller;
+  bool get _hasBrands => controller.multiBrand && controller.brands.length > 1;
+  late bool _brandsStep = _hasBrands;
 
   Future<void> _choose(BuildContext context, CustomerBranch branch) async {
     if (branch.id == controller.branch?.id) {
@@ -72,7 +82,10 @@ class _BranchSheet extends StatelessWidget {
 
   /// Same guards as a branch change: refused while a cart/order/payment exists, confirmed when it would leave an idle table.
   Future<void> _chooseBrand(BuildContext context, CustomerBrand brand) async {
-    if (brand.code == controller.brand?.code) return;
+    if (brand.code == controller.brand?.code) {
+      setState(() => _brandsStep = false);
+      return;
+    }
     final blocked = controller.brandChangeBlockedReason();
     if (blocked != null) {
       await showDialog<void>(
@@ -115,10 +128,85 @@ class _BranchSheet extends StatelessWidget {
     }
     try {
       await controller.selectBrand(brand);
+      if (mounted) setState(() => _brandsStep = false);
     } on CustomerApiException catch (e) {
       if (context.mounted) showCustomerMessage(context, e.message);
     }
   }
+
+  Widget _title(String text) => Text(
+    text,
+    style: const TextStyle(
+      color: AppColors.primary,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+
+  List<Widget> _brands(BuildContext context) => [
+    _title('Chọn thương hiệu'),
+    const SizedBox(height: 10),
+    if (controller.switchingBrand)
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      )
+    else
+      Flexible(
+        child: ListView(
+          key: const ValueKey('brand-list'),
+          shrinkWrap: true,
+          children: [
+            for (final brand in controller.brands)
+              _BrandTile(
+                brand: brand,
+                selected: brand.code == controller.brand?.code,
+                onTap: () => _chooseBrand(context, brand),
+              ),
+          ],
+        ),
+      ),
+  ];
+
+  List<Widget> _branches(BuildContext context) => [
+    Row(
+      children: [
+        if (_hasBrands)
+          IconButton(
+            key: const ValueKey('brand-back'),
+            tooltip: 'Chọn thương hiệu khác',
+            onPressed: () => setState(() => _brandsStep = true),
+            icon: const Icon(Icons.arrow_back, color: AppColors.primary),
+          ),
+        Expanded(
+          child: _title(
+            controller.brand == null
+                ? 'Chọn chi nhánh'
+                : 'Chi nhánh của ${controller.brand!.name}',
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 10),
+    Flexible(
+      child: controller.branches.isEmpty
+          ? CustomerErrorView(
+              message: controller.error ?? 'Chưa có chi nhánh nào.',
+              onRetry: controller.load,
+            )
+          : ListView(
+              shrinkWrap: true,
+              children: [
+                for (final branch in controller.branches)
+                  _BranchTile(
+                    branch: branch,
+                    selected: branch.id == controller.branch?.id,
+                    onTap: () => _choose(context, branch),
+                  ),
+              ],
+            ),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -129,71 +217,9 @@ class _BranchSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (controller.multiBrand && controller.brands.length > 1) ...[
-              const Text(
-                'Chọn thương hiệu',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 104,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final brand in controller.brands)
-                      _BrandTile(
-                        brand: brand,
-                        selected: brand.code == controller.brand?.code,
-                        onTap: controller.switchingBrand
-                            ? null
-                            : () => _chooseBrand(context, brand),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            Text(
-              controller.brand == null
-                  ? 'Chọn chi nhánh'
-                  : 'Chi nhánh của ${controller.brand!.name}',
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (controller.switchingBrand)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else
-            Flexible(
-              child: controller.branches.isEmpty
-                  ? CustomerErrorView(
-                      message: controller.error ?? 'Chưa có chi nhánh nào.',
-                      onRetry: controller.load,
-                    )
-                  : ListView(
-                      shrinkWrap: true,
-                      children: [
-                        for (final branch in controller.branches)
-                          _BranchTile(
-                            branch: branch,
-                            selected: branch.id == controller.branch?.id,
-                            onTap: () => _choose(context, branch),
-                          ),
-                      ],
-                    ),
-            ),
-          ],
+          children: _brandsStep && _hasBrands
+              ? _brands(context)
+              : _branches(context),
         ),
       ),
     ),
@@ -211,40 +237,27 @@ class _BrandTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 10),
-    child: InkWell(
-      key: ValueKey('brand-${brand.code}'),
+  Widget build(BuildContext context) => Card(
+    elevation: 0,
+    color: selected ? AppColors.primaryFixed : AppColors.surfaceContainerLow,
+    shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        width: 96,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primaryFixed
-              : AppColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? AppColors.primary : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BrandLogo(brand: brand, size: 48),
-            const SizedBox(height: 6),
-            Text(
-              brand.name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
+      side: BorderSide(
+        color: selected ? AppColors.primary : Colors.transparent,
+        width: 1.5,
       ),
+    ),
+    child: ListTile(
+      key: ValueKey('brand-${brand.code}'),
+      minVerticalPadding: 12,
+      onTap: onTap,
+      leading: BrandLogo(brand: brand, size: 44),
+      title: Text(
+        brand.name,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      ),
+      subtitle: selected ? const Text('Đang xem') : null,
+      trailing: const Icon(Icons.chevron_right, color: AppColors.primary),
     ),
   );
 }
