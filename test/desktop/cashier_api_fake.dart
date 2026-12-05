@@ -1,0 +1,1540 @@
+import 'dart:convert';
+import 'dart:io' show FileSystemException;
+import 'dart:typed_data';
+
+import 'package:aicos_mobile/desktop/desktop_app.dart';
+import 'package:aicos_mobile/models/cashier_dashboard_data.dart';
+import 'package:aicos_mobile/utils/vietqr_payload.dart';
+import 'package:aicos_mobile/desktop/desktop_auth.dart';
+import 'package:aicos_mobile/desktop/desktop_session.dart';
+import 'package:aicos_mobile/desktop/desktop_workbench.dart';
+import 'package:aicos_mobile/desktop/realtime/realtime_link.dart';
+import 'package:aicos_mobile/desktop/receipts/desktop_receipt_printer.dart';
+import 'package:aicos_mobile/desktop/receipts/receipt_files.dart';
+import 'package:aicos_mobile/desktop/recovery_journal.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../fixtures/main_operations_fixtures.dart';
+import '../main_identity_repository_test.dart'
+    show authResponse, repository, userJson;
+import 'desktop_test_helpers.dart' show setWindow;
+
+String _f(String tag, String value) =>
+    '$tag${value.length.toString().padLeft(2, '0')}$value';
+
+/// A structurally valid dynamic VietQR (with the right CRC) for [amount].
+String dynamicQr(int amount, {String description = 'AICOS1234'}) {
+  final body =
+      '${_f('00', '01')}${_f('01', '12')}'
+      '${_f('38', _f('00', 'A000000727') + _f('01', _f('00', '970415') + _f('01', '0123456789')) + _f('02', 'QRIBFTTA'))}'
+      '${_f('53', '704')}${_f('54', '$amount')}${_f('58', 'VN')}${_f('62', _f('08', description))}6304';
+  return body + vietQrCrc(body);
+}
+
+/// A structurally valid fixed (static) VietQR of the branch account, with no amount.
+String staticQr() {
+  final body =
+      '${_f('00', '01')}${_f('01', '11')}'
+      '${_f('38', _f('00', 'A000000727') + _f('01', _f('00', '970415') + _f('01', '0123456789')) + _f('02', 'QRIBFTTA'))}'
+      '${_f('53', '704')}${_f('58', 'VN')}6304';
+  return body + vietQrCrc(body);
+}
+
+/// A fake Backend for the Cashier workspace, read side only. It records every request so the tests can prove that nothing but GETs left
+/// the app.
+class CashierApi {
+  final writes = <String>[];
+  final reads = <String>[];
+  String role = 'Cashier';
+  bool floorPlanFails = false;
+
+  /// The floor plan carries places: S01 (0,0), S02 (1,0), S03 (0,1) and a bar; S04 has none. The bar entry without a size is ignored.
+  bool placedTables = false;
+
+  /// A plan like the design: a bar row, 3 rows of 4 tables, toilets and the entrance (for screenshots).
+  bool mockupPlan = false;
+
+  /// A second area ('Tầng 2') with one table (T201) and no places.
+  bool secondArea = false;
+  bool unauthorizedSessions = false;
+  bool hasOpenShift = true;
+
+  /// A closed shift is listed too (the cashier's last shift) once the fake closed one.
+  bool hasClosedShift = false;
+  int openingCash = 100000;
+
+  /// The open shift has a payment that needs reconciling before it can be closed.
+  bool shiftNeedsReview = false;
+
+  /// Cash/shift writes, with the Idempotency-Key the app sent.
+  final cashPosts = <({String? key, Map<String, dynamic> body})>[];
+  final shiftPosts =
+      <({String path, String? key, Map<String, dynamic> body})>[];
+
+  /// The discount already on the bill of every session (the subtotal is 90.000đ).
+  int billDiscount = 0;
+
+  /// The bill of session s1 has been paid in cash (the fake Backend recorded it).
+  bool s1Paid = false;
+  int s1Tendered = 0;
+
+  /// Bumped by a test to make the bill of s1 a different bill (new fingerprint), like a new order arriving.
+  int billVersion = 0;
+
+  /// The next cash / shift POST is applied but its answer is lost.
+  bool loseNextCashAnswer = false;
+
+  /// The next cash / order POST never reaches the Backend (nothing is recorded), and the app sees no answer.
+  bool dropNextCashBeforeApply = false;
+  bool dropNextOrderBeforeApply = false;
+  bool loseNextShiftAnswer = false;
+  int? refuseNextCashWith;
+  int? refuseNextShiftWith;
+
+  /// How the bill of s1 was paid (the method the Backend recorded).
+  String s1Method = 'Cash';
+
+  /// The QR channel of the branch: available or not, payOS or the test provider, with or without a bank payload.
+  bool qrAvailable = true;
+  bool mockProvider = false;
+  bool omitBankQr = false;
+  bool transferQrAvailable = true;
+
+  /// The invoice read fails (the receipt preview then shows the error).
+  bool invoiceFails = false;
+  final invoiceReads = <String>[];
+
+  /// The current QR attempt of s1: null, 'PENDING', 'FAILED' (payOS unreachable, no link) or 'RELEASED' (cancelled); and whether its time ran out.
+  String? qrState;
+  bool qrExpired = false;
+
+  /// payOS says the QR was paid the next time the app asks.
+  bool payosPaidOnQuery = false;
+
+  /// The next cancel is refused by payOS with this error code.
+  String? cancelRefuseCode;
+
+  final transferPosts = <({String? key, Map<String, dynamic> body})>[];
+  final qrPosts = <({String? key, Map<String, dynamic> body})>[];
+  final queryPosts = <String>[];
+  final cancelPosts = <String>[];
+  bool loseNextTransferAnswer = false;
+  bool dropNextTransferBeforeApply = false;
+  bool loseNextQrAnswer = false;
+  bool dropNextQrBeforeApply = false;
+  int? refuseNextTransferWith;
+  int? refuseNextQrWith;
+
+  /// Answer of the cash-precheck: allowed, or a shift is required.
+  bool precheckAllowed = true;
+
+  /// Orders the fake Backend saved, by Idempotency-Key (a repeated key returns the same order, like the real one).
+  final orders = <String, Map<String, dynamic>>{};
+  final orderPosts = <({String? key, Map<String, dynamic> body})>[];
+
+  /// The next order POST is saved but its answer is lost.
+  bool loseNextOrderAnswer = false;
+
+  /// The next order POST is refused with this status (nothing saved).
+  int? refuseNextOrderWith;
+  bool menuFails = false;
+
+  /// Every order the fake Backend knows, by id (the seeded takeaway orders and the ones the app created).
+  final allOrders = <String, Map<String, dynamic>>{};
+
+  /// Money the fake Backend recorded for takeaway orders, by order id.
+  final takeawayPayments = <String, List<Map<String, dynamic>>>{};
+  final takeawayPayPosts =
+      <({String path, String? key, Map<String, dynamic> body})>[];
+  final deliverPosts = <String>[];
+  bool loseNextTakeawayPayAnswer = false;
+  bool dropNextTakeawayPayBeforeApply = false;
+  int? refuseNextTakeawayPayWith;
+
+  /// The next money answer carries another amount than the one asked for (a wrong or foreign answer).
+  bool mismatchNextTakeawayReceipt = false;
+  bool loseNextDeliverAnswer = false;
+  bool dropNextDeliverBeforeApply = false;
+  int? refuseNextDeliverWith;
+  bool takeawayListFails = false;
+  bool settlementMissing = false;
+
+  /// Closing the session of s1: the Backend's answer on whether it can close (null: the Backend has no such answer, 404), and the close itself.
+  Map<String, dynamic>? closeEligibilityBody;
+  bool s1Closed = false;
+
+  /// The Backend's count of live orders of session s1 / s2 (cancelled ones are not counted); null leaves the field out.
+  int? s1Orders = 1, s2Orders = 1;
+  final closePosts = <String>[];
+  bool loseNextCloseAnswer = false;
+  bool dropNextCloseBeforeApply = false;
+  int? refuseNextCloseWith;
+  bool ordersListFails = false;
+
+  /// The shift on the first collection is one the shift list does not hold (an old one), so it is read by its id.
+  bool collectionShiftUnlisted = false;
+  bool paymentsListFails = false;
+
+  /// The collections report says nothing was collected today, or fails.
+  bool collectionsEmpty = false;
+  bool collectionsFail = false;
+
+  /// The collections the Backend reports (method, amount, paid at); null = a cash and a QR collection of 25.000đ and 50.000đ, paid now.
+  List<(String, int, DateTime)>? collectionRows;
+
+  /// What the days before today collected (asked for the comparison); null = the same as today.
+  List<(String, int, DateTime)>? earlierCollectionRows;
+
+  /// More collections than the 100 rows sent: the report is partial.
+  int? collectionsMore;
+
+  /// The from/to the Backend was asked for, in order.
+  final collectionQueries = <Map<String, String>>[];
+
+  /// The queries of every order list the app asked for.
+  final orderListQueries = <Map<String, String>>[];
+
+  /// Staff notifications the Backend lists, and whether the read fails.
+  final notificationItems = <Map<String, dynamic>>[];
+  bool notificationsFail = false;
+
+  /// Confirmed transactions of the shifts (by shift id), and whether that read fails.
+  final shiftTransactions = <String, List<Map<String, dynamic>>>{};
+  bool shiftTransactionsFail = false;
+
+  void allowClose() => closeEligibilityBody = {
+    'sessionId': 's1',
+    'branchId': 'branch-id',
+    'canClose': true,
+    'reasons': <String>[],
+  };
+
+  void blockClose(List<String> reasons) => closeEligibilityBody = {
+    'sessionId': 's1',
+    'branchId': 'branch-id',
+    'canClose': false,
+    'reasons': reasons,
+  };
+
+  /// Cancellation requests the fake Backend knows, by order id; and the keys it answered (a repeated key returns the same request).
+  final cancelOps = <String, Map<String, dynamic>>{};
+  final cancelByKey = <String, Map<String, dynamic>>{};
+  final orderCancelPosts = <({String? key, Map<String, dynamic> body})>[];
+  final cancelRetries = <String>[];
+  final lineCancelPosts = <({String? key, Map<String, dynamic> body})>[];
+  final lineCancelChosen = <String, Map<String, int>>{};
+  bool loseNextCancelAnswer = false;
+  bool dropNextCancelBeforeApply = false;
+  int? refuseNextCancelWith;
+
+  Map<String, dynamic> cancelOperation(
+    Map<String, dynamic> order, {
+    String state = 'QUEUED',
+    String reason = 'Khách đổi ý',
+    int version = 0,
+    String scope = 'ORDER',
+  }) {
+    final active = {
+      'QUEUED',
+      'RESERVED',
+      'APPLIED',
+      'ABORTING',
+    }.contains(state);
+    return {
+      'id': 'op-${order['id']}',
+      'orderId': order['id'],
+      'sessionId': 's1',
+      'branchId': 'branch-id',
+      'state': state,
+      'reason': reason,
+      'reasonCode': null,
+      'version': version,
+      'active': active,
+      'scope': scope,
+      'completedAtUtc': active
+          ? null
+          : DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
+  /// The manual discount of session s1: what the Backend holds, the requests it received, and how it can fail.
+  int discountRevision = 0;
+  String? discountMode;
+  num? discountValue;
+  String? discountReasonCode;
+  final discountByKey = <String, Map<String, dynamic>>{};
+  final discountPuts = <({String? key, Map<String, dynamic> body})>[];
+  bool loseNextDiscountAnswer = false;
+  bool dropNextDiscountBeforeApply = false;
+  int? refuseNextDiscountWith;
+
+  Map<String, dynamic> discountView() {
+    const subtotal = 90000;
+    final discount = discountMode == null
+        ? 0
+        : discountMode == 'AMOUNT'
+        ? discountValue!.toInt()
+        : (subtotal * discountValue! / 100).floor();
+    final blocked = s1Paid || s1Closed || discountReasonCode != null;
+    return {
+      'sessionId': 's1',
+      'branchId': 'branch-id',
+      'tableCode': 'S01',
+      'fingerprint': 'c' * 64,
+      'revision': discountRevision,
+      'subtotal': subtotal,
+      'discount': discount,
+      'total': subtotal - discount,
+      'canEdit': !blocked,
+      'reviewRequired': false,
+      'reasonCode': blocked ? (discountReasonCode ?? 'discount.locked') : null,
+      'mode': discountMode,
+      'value': discountValue,
+      'operationId': discountRevision == 0 ? null : 'disc-op-$discountRevision',
+    };
+  }
+
+  /// A dine-in order of the open session s1 at table t1.
+  Map<String, dynamic> addDineIn({
+    String id = 'di-1',
+    String code = 'DI-001',
+    String status = 'Ready',
+    String paymentStatus = 'Unpaid',
+    int amount = 90000,
+    bool delivered = false,
+    String mode = 'WholeOrder',
+    DateTime? readyAt,
+  }) => allOrders[id] = {
+    'id': id,
+    'orderCode': code,
+    'branchId': 'branch-id',
+    'status': status,
+    'paymentStatus': paymentStatus,
+    'type': 'DineIn',
+    'fulfillmentMode': mode,
+    'finalAmount': amount,
+    'tableId': 't1',
+    'tableNumber': 'S01',
+    'tableSessionId': 's1',
+    'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+    if (delivered) 'deliveredAtUtc': DateTime.now().toUtc().toIso8601String(),
+    // The Bar finished it: the order itself says when (the list does not).
+    if (delivered || status == 'Ready' || status == 'Completed')
+      'readyAtUtc': (readyAt ?? DateTime.now()).toUtc().toIso8601String(),
+    'items': [
+      {'productName': 'Phin Sữa Đá', 'quantity': 2},
+    ],
+  };
+
+  /// A takeaway order the customer named at the counter.
+  Map<String, dynamic> addTakeaway({
+    String id = 'ta-1',
+    String code = 'TA-001',
+    String name = 'Minh',
+    String status = 'Ready',
+    String paymentStatus = 'Unpaid',
+    int amount = 90000,
+    bool delivered = false,
+    bool counter = false,
+  }) => allOrders[id] = {
+    'id': id,
+    'orderCode': code,
+    'branchId': 'branch-id',
+    'status': status,
+    'paymentStatus': paymentStatus,
+    'type': 'Takeaway',
+    'finalAmount': amount,
+    'note': counter ? 'Đơn tại quầy' : 'Tên nhận hàng: $name',
+    'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+    if (delivered) 'deliveredAtUtc': DateTime.now().toUtc().toIso8601String(),
+    'items': [
+      {'productName': 'Phin Sữa Đá', 'quantity': 2},
+    ],
+  };
+
+  Iterable<Map<String, dynamic>> get takeawayOrders =>
+      allOrders.values.where((o) => o['type'] == 'Takeaway');
+
+  Map<String, dynamic> takeawayPayment(
+    Map<String, dynamic> order,
+    String method,
+    int tendered,
+  ) => {
+    'id': 'tp-${order['id']}',
+    'transactionRef': 'REF-TA-${order['id']}',
+    'status': 'Succeeded',
+    'method': method,
+    'orderId': order['id'],
+    'branchId': 'branch-id',
+    'cashierUserId': 'user-id',
+    'amount': order['finalAmount'],
+    'amountTendered': tendered,
+  };
+
+  Map<String, dynamic> table(
+    String id,
+    String code,
+    String status, {
+    int? x,
+    int? y,
+  }) => {
+    'positionX': ?x,
+    'positionY': ?y,
+    'id': id,
+    'tableCode': code,
+    'areaId': 'area-1',
+    'areaName': 'Tầng trệt',
+    'branchId': 'branch-id',
+    'capacity': 4,
+    'status': status,
+    'qrToken': 'token-$code',
+  };
+
+  Map<String, dynamic>? _payment(bool paid) {
+    final now = DateTime.now().toUtc();
+    if (paid) {
+      return {
+        'id': s1Method == 'QR' ? 'pay-qr' : 'pay-1',
+        'method': s1Method,
+        'status': 'SUCCEEDED',
+        'transactionRef': 'REF-${s1Method.toUpperCase()}-0001',
+        if (s1Method == 'QR') 'providerCode': 'PayOS',
+        'amount': 90000,
+        if (s1Method != 'QR') 'amountTendered': s1Tendered,
+        if (s1Method != 'QR') 'change': s1Tendered - 90000,
+        'cashierUserId': 'user-id',
+        'paidAtUtc': now.toIso8601String(),
+      };
+    }
+    if (qrState == 'PENDING') {
+      return {
+        'id': 'pay-qr',
+        'method': 'QR',
+        'status': 'PENDING',
+        'transactionRef': 'AICOS-REF-12345678',
+        'providerCode': mockProvider ? 'Mock' : 'PayOS',
+        if (!mockProvider) 'checkoutUrl': 'https://pay.payos.vn/web/abc123',
+        if (!mockProvider && !omitBankQr) 'bankQrPayload': dynamicQr(90000),
+        if (!mockProvider && !omitBankQr) 'bankQrFormat': vietQrFormat,
+        'amount': 90000,
+        'cashierUserId': 'user-id',
+        'expiresAtUtc': now
+            .add(Duration(minutes: qrExpired ? -5 : 10))
+            .toIso8601String(),
+      };
+    }
+    if (qrState == 'FAILED') {
+      // payOS could not be reached: the attempt failed and no link ever existed.
+      return {
+        'id': 'pay-qr',
+        'method': 'QR',
+        'status': 'FAILED',
+        'transactionRef': 'AICOS-REF-12345678',
+        'providerCode': 'PayOS',
+        'amount': 90000,
+        'cashierUserId': 'user-id',
+      };
+    }
+    if (qrState == 'RELEASED') {
+      return {
+        'id': 'pay-qr',
+        'method': 'QR',
+        'status': 'FAILED',
+        'transactionRef': 'AICOS-REF-12345678',
+        'providerCode': 'PayOS',
+        'amount': 90000,
+        'released': true,
+        'cashierUserId': 'user-id',
+      };
+    }
+    return null;
+  }
+
+  Map<String, dynamic> bill(String sessionId, String tableId, String code) {
+    final fingerprint =
+        'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabc$billVersion';
+    final paid = sessionId == 's1' && s1Paid;
+    return {
+      'id': 'bill-$sessionId',
+      'sessionId': sessionId,
+      'branchId': 'branch-id',
+      'status': s1Closed && sessionId == 's1'
+          ? 'CLOSED'
+          : paid
+          ? 'PAID'
+          : 'UNPAID',
+      'fingerprint': fingerprint,
+      'needsReconciliation': false,
+      'orderingAcknowledged': true,
+      'qrAvailable': sessionId == 's1' && qrAvailable,
+      'qrProviderCode': sessionId == 's1' && qrAvailable
+          ? (mockProvider ? 'Mock' : 'PayOS')
+          : null,
+      'payment': sessionId != 's1' ? null : _payment(paid),
+      'quote': {
+        'sessionId': sessionId,
+        'branchId': 'branch-id',
+        'fingerprint': fingerprint,
+        'tableId': tableId,
+        'tableCode': code,
+        'subtotal': 90000,
+        'discount': billDiscount,
+        'tax': 0,
+        'serviceFee': 0,
+        'total': 90000 - billDiscount,
+        'orders': <Object>[],
+        'lines': [
+          {
+            'orderCode': 'ORD-1',
+            'name': 'Phin Sữa Đá',
+            'options': 'Size M · 50% đường',
+            'note': null,
+            'quantity': 2,
+            'unitPrice': 45000,
+            'total': 90000,
+          },
+        ],
+      },
+    };
+  }
+
+  Map<String, dynamic> shiftRow({required bool open}) => {
+    'id': open ? 'shift-1' : 'shift-0',
+    'branchId': 'branch-id',
+    'cashierId': 'user-id',
+    'code': open ? 'CA-TEST' : 'CA-OLD',
+    'status': open ? 'OPEN' : 'CLOSED',
+    'openedAtUtc': DateTime.now()
+        .toUtc()
+        .subtract(const Duration(hours: 1))
+        .toIso8601String(),
+    'closedAtUtc': open ? null : DateTime.now().toUtc().toIso8601String(),
+    'openingCash': openingCash,
+    'cashCollected': open ? 25000 : 0,
+    'expectedCash': open ? openingCash + 25000 : openingCash,
+    'paidBills': open ? 1 : 0,
+    'version': 1,
+    'canClose': open && !shiftNeedsReview,
+    'needsReconciliation': open && shiftNeedsReview,
+    if (!open) 'countedCash': openingCash - 5000,
+    if (!open) 'difference': -5000,
+  };
+
+  Future<http.Response> handle(http.Request request) async {
+    final path = request.url.path;
+    if (path.endsWith('/login')) return authResponse(role: role);
+    if (path.endsWith('/me')) return jsonResponse(userJson(role: role));
+    if (request.method == 'POST' && path.endsWith('/api/v1/orders/')) {
+      writes.add('POST $path');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      orderPosts.add((key: key, body: body));
+      if (dropNextOrderBeforeApply) {
+        dropNextOrderBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextOrderWith case final code?) {
+        refuseNextOrderWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final order = orders.putIfAbsent(key ?? 'none', () {
+        final n = orders.length + 1;
+        final takeaway = body['type'] == 'Takeaway';
+        final lines = (body['items'] as List).cast<Map<String, dynamic>>();
+        final prices = {'prod-1': 45000, 'prod-2': 49000};
+        return {
+          'id': 'order-$n',
+          'orderCode': 'ORD-NEW$n',
+          'branchId': 'branch-id',
+          'status': 'Confirmed',
+          'paymentStatus': 'Unpaid',
+          'type': takeaway ? 'Takeaway' : 'DineIn',
+          'finalAmount': takeaway
+              ? lines.fold<int>(
+                  0,
+                  (s, l) =>
+                      s + prices[l['productId']]! * (l['quantity'] as int),
+                )
+              : 45000,
+          'tableId': body['tableId'],
+          'tableNumber': body['tableNumber'],
+          'note': body['note'],
+          'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+          'items': takeaway
+              ? [
+                  for (final l in lines)
+                    {
+                      'productName': l['productId'] == 'prod-1'
+                          ? 'Phin Sữa Đá'
+                          : 'Trà đào',
+                      'quantity': l['quantity'],
+                    },
+                ]
+              : <Object>[],
+        };
+      });
+      allOrders[order['id'] as String] = order;
+      if (loseNextOrderAnswer) {
+        loseNextOrderAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(order);
+    }
+    if (request.method == 'POST' && path.contains('/payments/bills/')) {
+      if (path.endsWith('/payments/transfer')) {
+        writes.add('POST $path');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        transferPosts.add((
+          key: request.headers['Idempotency-Key'],
+          body: body,
+        ));
+        if (dropNextTransferBeforeApply) {
+          dropNextTransferBeforeApply = false;
+          throw http.ClientException('request lost');
+        }
+        if (refuseNextTransferWith case final code?) {
+          refuseNextTransferWith = null;
+          return http.Response(
+            jsonEncode({'errorCode': 'conflict'}),
+            code,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (!s1Paid) {
+          s1Paid = true;
+          s1Method = 'Transfer';
+          s1Tendered = body['amountTendered'] as int;
+        }
+        if (loseNextTransferAnswer) {
+          loseNextTransferAnswer = false;
+          throw http.ClientException('answer lost');
+        }
+        return jsonResponse(bill('s1', 't1', 'S01'));
+      }
+      if (path.endsWith('/payments/qr')) {
+        writes.add('POST $path');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        qrPosts.add((key: request.headers['Idempotency-Key'], body: body));
+        if (dropNextQrBeforeApply) {
+          dropNextQrBeforeApply = false;
+          throw http.ClientException('request lost');
+        }
+        if (refuseNextQrWith case final code?) {
+          refuseNextQrWith = null;
+          return http.Response(
+            jsonEncode({'errorCode': 'conflict'}),
+            code,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        qrState ??= 'PENDING';
+        if (loseNextQrAnswer) {
+          loseNextQrAnswer = false;
+          throw http.ClientException('answer lost');
+        }
+        return jsonResponse(bill('s1', 't1', 'S01'));
+      }
+      if (path.endsWith('/payments/pay-qr/query')) {
+        queryPosts.add(path);
+        if (payosPaidOnQuery && !s1Paid) {
+          s1Paid = true;
+          s1Method = 'QR';
+          qrState = null;
+        }
+        return jsonResponse(bill('s1', 't1', 'S01'));
+      }
+      if (path.endsWith('/payments/pay-qr/cancel')) {
+        writes.add('POST $path');
+        cancelPosts.add(path);
+        if (cancelRefuseCode case final code?) {
+          return http.Response(
+            jsonEncode({'errorCode': code}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        qrState = 'RELEASED';
+        return jsonResponse(bill('s1', 't1', 'S01'));
+      }
+    }
+    if (request.method == 'POST' &&
+        path.contains('/payments/bills/') &&
+        path.endsWith('/payments/cash')) {
+      writes.add('POST $path');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      cashPosts.add((key: request.headers['Idempotency-Key'], body: body));
+      if (dropNextCashBeforeApply) {
+        dropNextCashBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextCashWith case final code?) {
+        refuseNextCashWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      // A repeated key answers the same payment; the cash is recorded once.
+      if (!s1Paid) {
+        s1Paid = true;
+        s1Tendered = body['amountTendered'] as int;
+      }
+      if (loseNextCashAnswer) {
+        loseNextCashAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(bill('s1', 't1', 'S01'));
+    }
+    if (request.method == 'POST' && path.contains('/payments/cashier-shifts')) {
+      writes.add('POST $path');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      shiftPosts.add((
+        path: path,
+        key: request.headers['Idempotency-Key'],
+        body: body,
+      ));
+      if (refuseNextShiftWith case final code?) {
+        refuseNextShiftWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final closing = path.endsWith('/close');
+      if (closing) {
+        hasOpenShift = false;
+        hasClosedShift = true;
+      } else {
+        hasOpenShift = true;
+        openingCash = body['openingCash'] as int;
+      }
+      if (loseNextShiftAnswer) {
+        loseNextShiftAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(shiftRow(open: !closing));
+    }
+    if (request.method == 'POST' &&
+        (path.endsWith('/payments/transactions/cash') ||
+            path.endsWith('/payments/transactions/transfer'))) {
+      writes.add('POST $path');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      takeawayPayPosts.add((path: path, key: key, body: body));
+      if (dropNextTakeawayPayBeforeApply) {
+        dropNextTakeawayPayBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextTakeawayPayWith case final code?) {
+        refuseNextTakeawayPayWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final order = allOrders[body['orderId']]!;
+      final method = path.endsWith('/cash') ? 'Cash' : 'Transfer';
+      final tendered = body['amountTendered'] as int;
+      // A repeated key answers the same payment; the money is recorded once.
+      if (order['paymentStatus'] != 'Paid') {
+        order['paymentStatus'] = 'Paid';
+        takeawayPayments[order['id'] as String] = [
+          takeawayPayment(order, method, tendered),
+        ];
+      }
+      if (loseNextTakeawayPayAnswer) {
+        loseNextTakeawayPayAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      final answer = takeawayPayment(order, method, tendered);
+      if (mismatchNextTakeawayReceipt) {
+        mismatchNextTakeawayReceipt = false;
+        answer['amount'] = 1;
+      }
+      return jsonResponse({
+        'payment': answer,
+        'change': tendered - (order['finalAmount'] as int),
+      });
+    }
+    if (request.method == 'POST' &&
+        path.contains('/qr/sessions/') &&
+        path.endsWith('/close')) {
+      writes.add('POST $path');
+      closePosts.add(path);
+      if (dropNextCloseBeforeApply) {
+        dropNextCloseBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextCloseWith case final code?) {
+        refuseNextCloseWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      s1Closed = true;
+      if (loseNextCloseAnswer) {
+        loseNextCloseAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse({});
+    }
+    if (request.method == 'PUT' && path.endsWith('/manual-discount')) {
+      writes.add('PUT $path');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      discountPuts.add((key: key, body: body));
+      if (dropNextDiscountBeforeApply) {
+        dropNextDiscountBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextDiscountWith case final code?) {
+        refuseNextDiscountWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final answer = discountByKey.putIfAbsent(key ?? 'none', () {
+        discountRevision += 1;
+        final value = body['value'] as num;
+        // A removed discount is kept as a revision with value 0, like the real Backend's history.
+        discountMode = body['mode'] as String;
+        discountValue = value;
+        return discountView();
+      });
+      if (loseNextDiscountAnswer) {
+        loseNextDiscountAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(answer);
+    }
+    final linePost = RegExp(
+      r'/api/v1/orders/([^/]+)/line-cancellation$',
+    ).firstMatch(path);
+    if (request.method == 'POST' && linePost != null) {
+      writes.add('POST $path');
+      final order = allOrders[linePost.group(1)]!;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      lineCancelPosts.add((key: key, body: body));
+      if (dropNextCancelBeforeApply) {
+        dropNextCancelBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextCancelWith case final code?) {
+        refuseNextCancelWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final op = cancelByKey.putIfAbsent(key ?? 'none', () {
+        final created = cancelOperation(
+          order,
+          reason: body['reason'] as String,
+          scope: 'LINES',
+        );
+        cancelOps[order['id'] as String] = created;
+        lineCancelChosen[order['id'] as String] = {
+          for (final l in (body['lines'] as List).cast<Map>())
+            l['itemId'] as String: l['quantity'] as int,
+        };
+        return created;
+      });
+      if (loseNextCancelAnswer) {
+        loseNextCancelAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(op);
+    }
+    final cancelPost = RegExp(
+      r'/api/v1/orders/([^/]+)/cancellation(?:/([^/]+)/retry)?$',
+    ).firstMatch(path);
+    if (request.method == 'POST' && cancelPost != null) {
+      writes.add('POST $path');
+      final order = allOrders[cancelPost.group(1)]!;
+      if (cancelPost.group(2) != null) {
+        cancelRetries.add(order['id'] as String);
+        final op = cancelOps[order['id']]!;
+        final lines = op['scope'] == 'LINES';
+        cancelOps[order['id'] as String] = cancelOperation(
+          order,
+          state: 'COMPLETED',
+          reason: op['reason'] as String,
+          version: (op['version'] as int) + 1,
+          scope: lines ? 'LINES' : 'ORDER',
+        );
+        if (lines) {
+          for (final e in (lineCancelChosen[order['id']] ?? {}).entries) {
+            for (final item in (order['items'] as List).cast<Map>()) {
+              if ((item['itemId'] ?? 'item-${order['id']}') == e.key) {
+                item['originalQuantity'] ??= item['quantity'];
+                item['quantity'] = (item['quantity'] as int) - e.value;
+              }
+            }
+          }
+        } else {
+          order['status'] = 'Cancelled';
+        }
+        return jsonResponse(cancelOps[order['id']]!);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      orderCancelPosts.add((key: key, body: body));
+      if (dropNextCancelBeforeApply) {
+        dropNextCancelBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextCancelWith case final code?) {
+        refuseNextCancelWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final op = cancelByKey.putIfAbsent(key ?? 'none', () {
+        final created = cancelOperation(
+          order,
+          reason: body['reason'] as String,
+        );
+        cancelOps[order['id'] as String] = created;
+        return created;
+      });
+      if (loseNextCancelAnswer) {
+        loseNextCancelAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(op);
+    }
+    if (request.method == 'POST' && path.endsWith('/deliver')) {
+      writes.add('POST $path');
+      final id = path.split('/').reversed.elementAt(1);
+      deliverPosts.add(id);
+      if (dropNextDeliverBeforeApply) {
+        dropNextDeliverBeforeApply = false;
+        throw http.ClientException('request lost');
+      }
+      if (refuseNextDeliverWith case final code?) {
+        refuseNextDeliverWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      allOrders[id]!['deliveredAtUtc'] ??= DateTime.now()
+          .toUtc()
+          .toIso8601String();
+      if (loseNextDeliverAnswer) {
+        loseNextDeliverAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse({});
+    }
+    if (request.method != 'GET') {
+      writes.add('${request.method} $path');
+      return jsonResponse({});
+    }
+    reads.add('$path${request.url.hasQuery ? '?${request.url.query}' : ''}');
+    if (path.endsWith('/branches/active')) {
+      return jsonResponse([
+        {'id': 'branch-id', 'name': 'Chi nhánh thử', 'status': 'Active'},
+      ]);
+    }
+    if (path.contains('/identity/branches/')) {
+      return jsonResponse({
+        'id': 'branch-id',
+        'name': 'Chi nhánh thử',
+        'status': 'Active',
+      });
+    }
+    if (path.contains('/payments/bills/') && path.endsWith('/invoice')) {
+      invoiceReads.add(path);
+      if (invoiceFails) return http.Response('{}', 503);
+      return jsonResponse(bill('s1', 't1', 'S01'));
+    }
+    if (path.endsWith('/staff/transfer-qr')) {
+      return jsonResponse(
+        transferQrAvailable
+            ? {'available': true, 'payload': staticQr()}
+            : {'available': false},
+      );
+    }
+    if (path.endsWith('/cashier-shifts/cash-precheck')) {
+      return jsonResponse({
+        'cashierId': 'user-id',
+        'branchId': 'branch-id',
+        'allowed': precheckAllowed,
+        'requiresOpenShift': true,
+        'shiftStatus': precheckAllowed ? 'OPEN' : 'MISSING',
+        'reasonCode': precheckAllowed
+            ? 'cashier.allowed'
+            : 'cashier.open_shift_required',
+      });
+    }
+    if (path.endsWith('/close-eligibility')) {
+      final body = closeEligibilityBody;
+      if (body == null) return http.Response('{}', 404);
+      return jsonResponse({
+        ...body,
+        'canClose': s1Closed ? false : body['canClose'],
+        'reasons': s1Closed ? ['qr.session_closed'] : body['reasons'],
+      });
+    }
+    if (path.endsWith('/orders/qr/sessions/s1/bill')) {
+      if (ordersListFails) return http.Response('{}', 503);
+      return jsonResponse({
+        'sessionId': 's1',
+        'status': s1Closed ? 'Closed' : 'Open',
+        'due': 0,
+        // The rounds of the session (as the real bill names its orders); the order list itself carries no session.
+        'orders': [
+          for (final o in allOrders.values)
+            if (o['tableSessionId'] == 's1')
+              {
+                'orderId': o['id'],
+                'orderCode': o['orderCode'],
+                'status': o['status'],
+                'finalAmount': o['finalAmount'],
+                'createdAtUtc': o['createdAtUtc'],
+                'deliveredAtUtc': o['deliveredAtUtc'],
+                'items': o['items'],
+              },
+        ],
+      });
+    }
+    if (path.endsWith('/customers/staff/notifications')) {
+      if (notificationsFail) return http.Response('{}', 503);
+      return jsonResponse({'items': notificationItems});
+    }
+    final shiftRead = RegExp(
+      r'/cashier-shifts/([^/]+?)(/transactions)?$',
+    ).firstMatch(path);
+    if (shiftRead != null && shiftRead.group(1) != 'cash-precheck') {
+      final id = shiftRead.group(1)!;
+      final open = id == 'shift-1';
+      if (shiftRead.group(2) != null) {
+        if (shiftTransactionsFail) return http.Response('{}', 503);
+        return jsonResponse([
+          for (final row in shiftTransactions[id] ?? <Map<String, dynamic>>[])
+            {...row, 'shiftId': id, 'branchId': 'branch-id'},
+        ]);
+      }
+      return jsonResponse({...shiftRow(open: open), 'id': id});
+    }
+    if (path.endsWith('/cashier-shifts')) {
+      return jsonResponse([
+        if (hasOpenShift) shiftRow(open: true),
+        if (hasClosedShift) shiftRow(open: false),
+      ]);
+    }
+    if (path.endsWith('/reporting/collections')) {
+      if (collectionsFail) return http.Response('{}', 503);
+      final q = request.url.queryParameters;
+      collectionQueries.add(q);
+      final earlier =
+          earlierCollectionRows != null &&
+          !DateTime.parse(q['to']!).isAfter(CashierPeriod.today().from);
+      final rows = collectionsEmpty
+          ? <(String, int, DateTime)>[]
+          : (earlier ? earlierCollectionRows : collectionRows) ??
+                [
+                  ('Cash', 25000, DateTime.now()),
+                  ('QR', 50000, DateTime.now()),
+                ];
+      int sum(bool Function(String) isMethod) =>
+          rows.where((r) => isMethod(r.$1)).fold<int>(0, (s, r) => s + r.$2);
+      final cash = sum((m) => m == 'Cash');
+      final qr = sum({'QR', 'VietQR', 'Mock'}.contains);
+      final other = sum(
+        (m) => m != 'Cash' && !{'QR', 'VietQR', 'Mock'}.contains(m),
+      );
+      final more = collectionsMore;
+      return jsonResponse({
+        'branchId': 'branch-id',
+        'from': q['from'],
+        'to': q['to'],
+        'confirmedCollected': cash + qr + other + (more == null ? 0 : 1000000),
+        'cashCollected': cash + (more == null ? 0 : 1000000),
+        'qrCollected': qr,
+        'otherCollected': other,
+        'transactions': more ?? rows.length,
+        'metric': 'CONFIRMED_COLLECTIONS_NOT_NET_SALES',
+        'hasMore': more != null,
+        'rows': [
+          for (final (i, row) in rows.indexed)
+            {
+              'eventId': 'event-$i',
+              'branchId': 'branch-id',
+              'method': row.$1,
+              'amount': row.$2,
+              'reference': 'REF-$i',
+              'paidAtUtc':
+                  (earlier
+                          ? DateTime.parse(
+                              q['from']!,
+                            ).add(const Duration(hours: 1))
+                          : row.$3)
+                      .toUtc()
+                      .toIso8601String(),
+              'status': 'SUCCEEDED',
+              // Event 0 is a table bill, 1 an order, 2 is neither and was recovered by the reconciliation.
+              if (i % 3 == 0) 'billId': 'bill-$i',
+              if (i % 3 == 0)
+                'shiftId': collectionShiftUnlisted ? 'shift-9' : 'shift-1',
+              if (i % 3 == 0 || i % 3 == 2) 'cashierId': 'user-id',
+              if (i % 3 == 1) 'orderId': 'order-$i',
+              if (i % 3 == 2) 'recovered': true,
+            },
+        ],
+      });
+    }
+    if (path.endsWith('/floor-plan')) {
+      if (floorPlanFails) return http.Response('{}', 503);
+      return jsonResponse({
+        'branchId': 'branch-id',
+        'areas': [
+          if (mockupPlan)
+            {
+              'id': 'area-1',
+              'name': 'Tầng 1',
+              'tables': [
+                for (var i = 0; i < 12; i++)
+                  table(
+                    't${i + 1}',
+                    'S${(i + 1).toString().padLeft(2, '0')}',
+                    [0, 1, 3, 5, 7, 8].contains(i) ? 'Occupied' : 'Available',
+                    x: i % 4,
+                    y: 1 + i ~/ 4,
+                  ),
+              ],
+              'facilities': [
+                {
+                  'type': 'Bar',
+                  'positionX': 0,
+                  'positionY': 0,
+                  'width': 4,
+                  'height': 1,
+                },
+                {
+                  'type': 'AirConditioned',
+                  'positionX': 0,
+                  'positionY': 1,
+                  'width': 4,
+                  'height': 3,
+                },
+                {
+                  'type': 'Wc',
+                  'positionX': 4,
+                  'positionY': 1,
+                  'width': 1,
+                  'height': 2,
+                },
+                {
+                  'type': 'Entrance',
+                  'positionX': 1,
+                  'positionY': 4,
+                  'width': 2,
+                  'height': 1,
+                },
+              ],
+            }
+          else
+            {
+              'id': 'area-1',
+              'name': 'Tầng trệt',
+              'tables': [
+                table(
+                  't1',
+                  'S01',
+                  'Occupied',
+                  x: placedTables ? 0 : null,
+                  y: placedTables ? 0 : null,
+                ),
+                table(
+                  't2',
+                  'S02',
+                  'Occupied',
+                  x: placedTables ? 1 : null,
+                  y: placedTables ? 0 : null,
+                ),
+                table(
+                  't3',
+                  'S03',
+                  'Available',
+                  x: placedTables ? 0 : null,
+                  y: placedTables ? 1 : null,
+                ),
+                table('t4', 'S04', 'OutOfService'),
+              ],
+              if (placedTables)
+                'facilities': [
+                  {
+                    'type': 'Bar',
+                    'positionX': 2,
+                    'positionY': 0,
+                    'width': 1,
+                    'height': 2,
+                  },
+                  {'type': 'Wc', 'positionX': 3, 'positionY': 0},
+                ],
+            },
+          if (secondArea)
+            {
+              'id': 'area-2',
+              'name': 'Tầng 2',
+              'tables': [
+                {
+                  ...table('t5', 'T201', 'Available'),
+                  'areaId': 'area-2',
+                  'areaName': 'Tầng 2',
+                },
+              ],
+            },
+        ],
+      });
+    }
+    if (path.endsWith('/qr/sessions')) {
+      if (unauthorizedSessions) return http.Response('{}', 401);
+      return jsonResponse([
+        if (!s1Closed)
+          {
+            'id': 's1',
+            'tableId': 't1',
+            'tableCode': 'S01',
+            'openedAtUtc': DateTime.now()
+                .toUtc()
+                .subtract(const Duration(minutes: 30))
+                .toIso8601String(),
+            'due': 90000,
+            'orders': ?s1Orders,
+            'billRequestedAtUtc': DateTime.now().toUtc().toIso8601String(),
+          },
+        {
+          'id': 's2',
+          'tableId': 't2',
+          'tableCode': 'S02',
+          'openedAtUtc': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(minutes: 5))
+              .toIso8601String(),
+          'due': 0,
+          'orders': ?s2Orders,
+          'billRequestedAtUtc': null,
+        },
+      ]);
+    }
+    if (path.endsWith('/payments/bills')) {
+      final id = request.url.queryParameters['sessionId'];
+      if (id == 's1') return jsonResponse(bill('s1', 't1', 'S01'));
+      return http.Response(
+        jsonEncode({'errorCode': 'billing.empty'}),
+        409,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (path.endsWith('/orders/staff/takeaway-summary')) {
+      final open = takeawayOrders.where(
+        (o) =>
+            !{'Completed', 'Cancelled', 'NoShow'}.contains(o['status']) &&
+            !(o['paymentStatus'] == 'Paid' && o['deliveredAtUtc'] != null),
+      );
+      return jsonResponse({
+        'branchId': 'branch-id',
+        'activeOrders': open.length,
+        'readyOrders': open.where((o) => o['status'] == 'Ready').length,
+        'readyOrdersKnown': true,
+      });
+    }
+    if (path.endsWith('/payments/staff/capabilities')) {
+      return jsonResponse({
+        'cashCollectionVersion': 1,
+        'cashIdempotency': true,
+        'cashBlocksPendingOnline': true,
+      });
+    }
+    if (path.endsWith('/api/v1/orders/')) {
+      orderListQueries.add({...request.url.queryParameters});
+      if (takeawayListFails) return http.Response('{}', 503);
+      if (ordersListFails) return http.Response('{}', 503);
+      final type = request.url.queryParameters['type'];
+      final tableId = request.url.queryParameters['tableId'];
+      final limit = int.parse(request.url.queryParameters['limit'] ?? '30');
+      final offset = int.parse(request.url.queryParameters['offset'] ?? '0');
+      final rows = [
+        for (final o in allOrders.values.toList().reversed)
+          if ((type == null || o['type'] == type) &&
+              (tableId == null || o['tableId'] == tableId))
+            {...o}
+              ..remove('tableSessionId')
+              ..remove('note'),
+      ];
+      return jsonResponse(rows.skip(offset).take(limit).toList());
+    }
+    if (path.endsWith('/manual-discount')) {
+      return jsonResponse(discountView());
+    }
+    final lineView = RegExp(
+      r'/api/v1/orders/([^/]+)/line-cancellation$',
+    ).firstMatch(path);
+    if (lineView != null) {
+      final order = allOrders[lineView.group(1)];
+      if (order == null) return http.Response('{}', 404);
+      final op = cancelOps[order['id']];
+      final items = (order['items'] as List).cast<Map<String, dynamic>>();
+      final units = items.fold<int>(0, (s, i) => s + (i['quantity'] as int));
+      final can =
+          {'Pending', 'Confirmed'}.contains(order['status']) &&
+          (op == null || op['active'] != true) &&
+          units >= 2;
+      return jsonResponse({
+        'orderId': order['id'],
+        'branchId': 'branch-id',
+        'sessionId': 's1',
+        'orderCode': order['orderCode'],
+        'fingerprint': 'b' * 64,
+        'canRequest': can,
+        'reasonCode': can ? null : 'cancel.order_in_progress',
+        'items': [
+          for (final i in items)
+            {
+              'itemId': i['itemId'] ?? 'item-${order['id']}',
+              'productName': i['productName'],
+              'quantity': i['quantity'],
+              'originalQuantity': i['originalQuantity'],
+              'unitPrice': i['unitPrice'] ?? 45000,
+            },
+        ],
+        'operation': op?['scope'] == 'LINES' ? op : null,
+      });
+    }
+    final cancelView = RegExp(
+      r'/api/v1/orders/([^/]+)/cancellation$',
+    ).firstMatch(path);
+    if (cancelView != null) {
+      final order = allOrders[cancelView.group(1)];
+      if (order == null) return http.Response('{}', 404);
+      final op = cancelOps[order['id']];
+      final can =
+          {'Pending', 'Confirmed'}.contains(order['status']) &&
+          (op == null || op['active'] != true) &&
+          op?['state'] != 'COMPLETED';
+      return jsonResponse({
+        'orderId': order['id'],
+        'branchId': 'branch-id',
+        'sessionId': 's1',
+        'orderCode': order['orderCode'],
+        'fingerprint': 'a' * 64,
+        'canRequest': can,
+        'reasonCode': can ? null : 'cancel.order_in_progress',
+        'operation': op,
+      });
+    }
+    final orderRead = RegExp(r'/api/v1/orders/([^/]+)$').firstMatch(path);
+    if (orderRead != null && orderRead.group(1) != 'staff') {
+      final order = allOrders[orderRead.group(1)];
+      if (order == null) return http.Response('{}', 404);
+      return jsonResponse(order);
+    }
+    final settlementRead = RegExp(
+      r'/payments/orders/([^/]+)/settlement$',
+    ).firstMatch(path);
+    if (settlementRead != null) {
+      if (settlementMissing) return http.Response('{}', 404);
+      final order = allOrders[settlementRead.group(1)]!;
+      final paid = order['paymentStatus'] == 'Paid';
+      return jsonResponse({
+        'orderId': order['id'],
+        'branchId': 'branch-id',
+        'state': paid ? 'Settled' : 'AwaitingPayment',
+        'hasPendingPayments': false,
+        'hasUnresolvedRefunds': false,
+        'netReceived': paid ? order['finalAmount'] : 0,
+      });
+    }
+    if (path.endsWith('/payments/transactions/')) {
+      if (paymentsListFails) return http.Response('{}', 503);
+      return jsonResponse(
+        takeawayPayments[request.url.queryParameters['orderId']] ?? <Object>[],
+      );
+    }
+    if (path.endsWith('/orders/staff/capabilities')) {
+      return jsonResponse({
+        'durableTableTransfer': false,
+        'counterIdempotency': true,
+        'counterTableSessions': true,
+        'tableOrderFilter': true,
+        'expectedTableSession': true,
+      });
+    }
+    if (path.endsWith('/menu')) {
+      if (menuFails) return http.Response('{}', 503);
+      return jsonResponse({
+        'branchId': 'branch-id',
+        'categories': [
+          {
+            'id': 'cat-coffee',
+            'name': 'Cà phê',
+            'products': [
+              {
+                'id': 'prod-1',
+                'name': 'Phin Sữa Đá',
+                'description': '',
+                'price': 45000,
+                'isAvailable': true,
+                'tags': <Object>[],
+                'optionGroups': <Object>[],
+              },
+            ],
+          },
+          {
+            'id': 'cat-tea',
+            'name': 'Trà',
+            'products': [
+              {
+                'id': 'prod-2',
+                'name': 'Trà đào',
+                'description': '',
+                'price': 49000,
+                'isAvailable': true,
+                'tags': <Object>[],
+                'optionGroups': <Object>[],
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (path.endsWith('/staff/display-names')) return jsonResponse(<Object>[]);
+    throw StateError('Unexpected GET $path');
+  }
+}
+
+Future<(CashierApi, DesktopSession)> pumpCashier(
+  WidgetTester tester, {
+  CashierApi? api,
+  Size size = const Size(1366, 768),
+  double textScale = 1.0,
+  bool payments = false,
+  RecoveryJournal? journal,
+  RealtimeSetup? realtime,
+  DesktopReceiptPrinter? receiptPrinter,
+  ReceiptFileSaver? receiptFiles,
+}) async {
+  setWindow(tester, size, textScale: textScale);
+  final fake = api ?? CashierApi();
+  // A run without its own journal gets an empty in-memory one; a test that restarts passes the journal of its disk.
+  final recovery = journal ?? RecoveryJournal(MemoryJournalStore());
+  await recovery.load();
+  final auth = MainDesktopAuth(
+    repository(MockClient(fake.handle)),
+    tenantCode: 't',
+  );
+  final session = DesktopSession(auth);
+  addTearDown(session.dispose);
+  await session.loadBranches();
+  expect(
+    await session.signIn(account: 'a', password: 'b', branchId: 'branch-id'),
+    isTrue,
+  );
+  await tester.pumpWidget(
+    DesktopApp(
+      session: session,
+      journal: recovery,
+      realtime: realtime,
+      receiptPrinter: receiptPrinter ?? const UnavailableReceiptPrinter(),
+      // The money features are off in a default build; these tests turn them on for the workbench they open.
+      workbenchFor: (user) => DesktopWorkbench.main(
+        user,
+        auth.operations,
+        journal: recovery,
+        realtime: realtime,
+        receiptPrinter: receiptPrinter ?? const UnavailableReceiptPrinter(),
+        receiptFiles: receiptFiles ?? MemoryReceiptSaver(),
+        onExpired: session.expire,
+        paymentsEnabled: payments,
+      ),
+    ),
+  );
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  return (fake, session);
+}
+
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
+Future<(CashierApi, DesktopSession)> pumpCashierAt(
+  WidgetTester tester,
+  Size size,
+  double textScale,
+) => pumpCashier(tester, size: size, textScale: textScale);
+
+/// Opens a tab of the table detail ("overview", "orders" or "history") when the detail is on screen.
+Future<void> showDetailTab(WidgetTester tester, String tab) async {
+  final chip = find.byKey(Key('cashier-detail-tab-$tab'));
+  if (chip.evaluate().isEmpty) return;
+  await tester.ensureVisible(chip);
+  await tester.pump();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
+/// The ways to collect are items of the "Thanh toán" menu.
+const payMenuItems = {
+  'cashier-collect-cash',
+  'cashier-collect-transfer',
+  'cashier-create-qr',
+};
+
+/// Opens the "Thanh toán" menu unless it is open already, so its items can be found and tapped.
+Future<void> openPayMenu(WidgetTester tester) async {
+  if (find.byKey(const Key('cashier-collect-cash')).evaluate().isNotEmpty) {
+    return;
+  }
+  final menu = find.byKey(const Key('cashier-pay-menu'));
+  await tester.ensureVisible(menu);
+  await tester.pump();
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+}
+
+/// Taps a table of the map, scrolling the map first when the table is below the visible part (a short window).
+Future<void> tapTable(WidgetTester tester, Key key) async {
+  final table = find.byKey(key);
+  await tester.ensureVisible(table);
+  await tester.pump();
+  await tester.tap(table);
+}
+
+/// Keeps the saved receipts in memory (name → bytes) so a test never writes to the disk of the machine.
+class MemoryReceiptSaver implements ReceiptFileSaver {
+  final saved = <String, Uint8List>{};
+  bool fail = false;
+
+  @override
+  Future<String> savePdf(String fileName, Uint8List bytes) async {
+    if (fail) throw const FileSystemException('disk full');
+    saved[fileName] = bytes;
+    return 'C:/Memory/$fileName.pdf';
+  }
+}
