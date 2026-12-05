@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+
+import '../../desktop/demo/demo_kitchen.dart';
+import '../../desktop/desktop_kds_controller.dart';
+import '../../desktop/desktop_layout.dart';
+import '../../desktop/realtime/realtime_coordinator.dart';
+import 'desktop_state_views.dart';
+import 'kds_ticket_detail.dart';
+import 'realtime_chip.dart';
+import 'kds_ticket_tile.dart';
+
+/// The Barista workspace body. The window width picks the layout; the controller (not these widgets) owns the selection and filters.
+class KdsBoard extends StatelessWidget {
+  const KdsBoard({required this.controller, this.realtime, super.key});
+
+  final DesktopKdsController controller;
+  final RealtimeCoordinator? realtime;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final size = DesktopSize.of(context);
+      final c = controller;
+      if (c.loading && c.tickets.isEmpty) {
+        return const DesktopMessageView(
+          icon: Icons.hourglass_empty,
+          title: 'Đang tải phiếu pha chế…',
+          busy: true,
+        );
+      }
+      if (c.error != null && c.tickets.isEmpty) {
+        return DesktopMessageView(
+          icon: Icons.cloud_off_outlined,
+          title: 'Chưa tải được phiếu',
+          message: c.error,
+          actionLabel: 'Thử lại',
+          onAction: c.load,
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Toolbar(controller: c, size: size, realtime: realtime),
+            if (c.error != null)
+              DesktopBanner(
+                message: c.error!,
+                isError: true,
+                actionLabel: 'Thử lại',
+                onAction: c.load,
+              ),
+            if (c.uncertain != null)
+              DesktopBanner(
+                message: c.uncertain!,
+                isError: true,
+                actionLabel: 'Gửi lại đúng yêu cầu cũ',
+                onAction: c.busy ? null : c.retryUncertain,
+              ),
+            if (c.hasMore)
+              DesktopBanner(
+                message:
+                    'Chỉ hiển thị phiếu đầu tiên; còn phiếu khác chưa tải.',
+                isError: true,
+                actionLabel: 'Tải thêm',
+                onAction: c.loading ? null : c.loadMore,
+              ),
+            if (c.problem != null)
+              DesktopBanner(
+                message: c.problem!,
+                isError: true,
+                onClose: c.dismissNotice,
+              ),
+            if (c.notice != null)
+              DesktopBanner(message: c.notice!, onClose: c.dismissNotice),
+            Expanded(
+              child: switch (size) {
+                DesktopSize.wide => _Wide(controller: c),
+                DesktopSize.medium => _Medium(controller: c),
+                DesktopSize.compact => _Compact(controller: c),
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _Toolbar extends StatelessWidget {
+  const _Toolbar({
+    required this.controller,
+    required this.size,
+    required this.realtime,
+  });
+  final DesktopKdsController controller;
+  final DesktopSize size;
+  final RealtimeCoordinator? realtime;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text(
+            'Hàng chờ pha chế',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          DropdownMenu<String?>(
+            key: const Key('kds-table-filter'),
+            width: 190,
+            initialSelection: c.tableFilter,
+            label: const Text('Bàn / khu'),
+            dropdownMenuEntries: [
+              const DropdownMenuEntry(value: null, label: 'Tất cả'),
+              for (final table in c.tables)
+                DropdownMenuEntry(
+                  value: table,
+                  label: table.isEmpty ? 'Mang về' : 'Bàn $table',
+                ),
+            ],
+            onSelected: c.filterTable,
+          ),
+          RealtimeChip(coordinator: realtime),
+          IconButton.outlined(
+            key: const Key('kds-refresh'),
+            tooltip: 'Tải lại phiếu',
+            onPressed: c.loading || c.busy ? null : c.load,
+            icon: c.loading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Wide extends StatelessWidget {
+  const _Wide({required this.controller});
+  final DesktopKdsController controller;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final column in KdsColumn.values)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _Column(controller: controller, column: column),
+          ),
+        ),
+      SizedBox(
+        width: 380,
+        child: DesktopPanel(child: KdsTicketDetail(controller: controller)),
+      ),
+    ],
+  );
+}
+
+class _Medium extends StatelessWidget {
+  const _Medium({required this.controller});
+  final DesktopKdsController controller;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _ColumnTabs(controller: controller),
+      const SizedBox(height: 8),
+      Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _Column(
+                controller: controller,
+                column: controller.column,
+                header: false,
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 340,
+              child: DesktopPanel(
+                child: KdsTicketDetail(controller: controller),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _Compact extends StatelessWidget {
+  const _Compact({required this.controller});
+  final DesktopKdsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.selected != null) {
+      return DesktopPanel(
+        child: KdsTicketDetail(
+          controller: controller,
+          onBack: () => controller.select(null),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ColumnTabs(controller: controller),
+        const SizedBox(height: 8),
+        Expanded(
+          child: _Column(
+            controller: controller,
+            column: controller.column,
+            header: false,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ColumnTabs extends StatelessWidget {
+  const _ColumnTabs({required this.controller});
+  final DesktopKdsController controller;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      for (final column in KdsColumn.values)
+        ChoiceChip(
+          key: Key('kds-tab-${column.name}'),
+          selected: controller.column == column,
+          onSelected: (_) => controller.showColumn(column),
+          label: Text('${column.label} (${controller.count(column)})'),
+        ),
+    ],
+  );
+}
+
+class _Column extends StatelessWidget {
+  const _Column({
+    required this.controller,
+    required this.column,
+    this.header = true,
+  });
+  final DesktopKdsController controller;
+  final KdsColumn column;
+  final bool header;
+
+  @override
+  Widget build(BuildContext context) {
+    final tickets = controller.inColumn(column);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    column.label,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                DesktopChip('${tickets.length}'),
+              ],
+            ),
+          ),
+        Expanded(
+          child: tickets.isEmpty
+              ? DesktopMessageView(
+                  icon: Icons.inbox_outlined,
+                  title: 'Không có phiếu',
+                  message: controller.tableFilter == null
+                      ? null
+                      : 'Đang lọc theo một bàn. Chọn Tất cả để xem hết.',
+                )
+              : Scrollbar(
+                  child: ListView(
+                    children: [
+                      for (final KdsTicket t in tickets)
+                        KdsTicketTile(
+                          key: Key('kds-ticket-${t.ticket.code}'),
+                          ticket: t,
+                          selected: controller.selectedId == t.id,
+                          onSelect: () => controller.select(t.id),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
