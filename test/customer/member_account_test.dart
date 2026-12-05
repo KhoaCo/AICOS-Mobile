@@ -476,7 +476,7 @@ void main() {
 
   group('logout and the table', () {
     test(
-      'logout drops personal data at once, revokes the session and keeps table and cart',
+      'logout drops personal data at once, revokes the session and leaves the table',
       () async {
         final (backend, hub) = await _hub(seat: true);
         backend.vouchers.add(_voucher());
@@ -504,8 +504,13 @@ void main() {
         expect(hub.account.vouchers, isEmpty);
         expect(hub.account.history, isEmpty);
         expect(backend.loggedOut, hasLength(1));
-        expect(hub.context.session?.id, table);
-        expect(hub.orders.cartCount, 2);
+        expect(
+          hub.context.session,
+          isNull,
+          reason: 'a guest again: another table can be scanned',
+        );
+        expect(hub.orders.cartCount, 0);
+        expect(table, isNotEmpty);
         await expectLater(
           hub.repository.vouchers('anyone'),
           throwsA(isA<CustomerApiException>()),

@@ -33,7 +33,7 @@ class CustomerProfileTab extends StatelessWidget {
         title: const Text('Đăng xuất?'),
         content: Text(
           'Ưu đãi, lịch sử và hồ sơ của bạn sẽ được ẩn khỏi thiết bị này.'
-          '${hub.context.session == null ? '' : ' Bàn ${hub.context.session!.tableCode} và giỏ hàng hiện tại vẫn được giữ.'}',
+          '${hub.context.session == null ? '' : ' Bạn sẽ rời bàn ${hub.context.session!.tableCode}: đơn của bàn vẫn ở quán, đăng nhập lại để xem tiếp. Sau khi đăng xuất bạn có thể quét QR bàn khác như khách vãng lai.'}',
         ),
         actions: [
           TextButton(

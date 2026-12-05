@@ -192,7 +192,7 @@ void main() {
     );
 
     testWidgets(
-      'edit profile and logout clears personal data but keeps the table',
+      'edit profile and logout clears personal data and leaves the table',
       (tester) async {
         setViewport(tester, const Size(390, 844));
         final hub = newTestHub();
@@ -212,7 +212,7 @@ void main() {
         expect(hub.context.isCustomer, isFalse);
         expect(hub.account.vouchers, isEmpty);
         expect(hub.account.history, isEmpty);
-        expect(hub.context.session?.tableCode, 'T05');
+        expect(hub.context.session, isNull, reason: 'a guest again');
         expect(find.text('Trần Bảo Ngọc'), findsNothing);
       },
     );

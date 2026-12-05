@@ -292,13 +292,38 @@ class CustomerContextController extends ChangeNotifier {
 
   Future<void> login(String email, String password) async {
     identity = await _repository.login(email, password);
+    // The table this member left when signing out comes back, with its orders, if they sign in again on this phone at the same branch.
+    final parked = _parked;
+    if (parked != null &&
+        _parkedFor == identity?.id &&
+        session == null &&
+        parked.branchId == branch?.id) {
+      session = parked;
+      _repository.watchSession(parked.id);
+    }
+    _parked = null;
+    _parkedFor = null;
     notifyListeners();
   }
 
-  /// Personal data is dropped at once and the server session is ended in the background; the public table context (table, cart, orders of
-  /// the table) is untouched.
+  /// The table a member was at when they signed out, kept in memory only for that member.
+  TableSession? _parked;
+  String? _parkedFor;
+
+  /// Signing out makes the phone a guest again: personal data and the member's table (its cart and orders) leave the phone, so another
+  /// table can be scanned. The orders stay at the shop; the same member gets the table back by signing in again. The server session is
+  /// ended in the background.
   void logout() {
+    final member = identity?.id;
+    if (member != null && session != null) {
+      _parked = session;
+      _parkedFor = member;
+    }
     identity = null;
+    if (member != null && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
     notifyListeners();
     unawaited(_repository.logout());
   }

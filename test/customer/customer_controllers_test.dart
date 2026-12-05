@@ -430,7 +430,7 @@ void main() {
 
   group('customer account (G7)', () {
     test(
-      'login keeps cart, session and keys; logout drops personal data',
+      'login keeps cart, session and keys; logout drops personal data and the table, signing in again brings the table back',
       () async {
         final repo = newDemoRepository();
         final hub = await _hub(repo: repo);
@@ -454,10 +454,16 @@ void main() {
         expect(hub.context.isCustomer, isFalse);
         expect(hub.account.vouchers, isEmpty);
         expect(hub.account.history, isEmpty);
+        expect(hub.context.session, isNull, reason: 'a guest again');
+        expect(hub.orders.orders, isEmpty);
+        await hub.context.login(
+          CustomerDemoFixtures.customer.email,
+          CustomerDemoFixtures.customerPassword,
+        );
         expect(
           hub.context.session?.id,
           sessionId,
-          reason: 'public table context stays',
+          reason: 'the same member gets the table back',
         );
       },
     );

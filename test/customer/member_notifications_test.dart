@@ -216,7 +216,7 @@ void main() {
     );
 
     test(
-      'never sees the notifications this phone made for a guest, and the guest ones come back after sign-out',
+      'never sees the notifications this phone made for a guest, and signing out leaves the table',
       () async {
         final backend = FakeTableBackend();
         backend.notifyMember(
@@ -242,9 +242,12 @@ void main() {
 
         hub.context.logout();
         await pumpEventQueue();
-        expect(_titles(hub), [
-          'Đã nhận đơn',
-        ], reason: 'the table part stays, the member inbox goes');
+        expect(
+          _titles(hub),
+          isNot(contains('Hộp thư thành viên')),
+          reason: 'the member inbox goes',
+        );
+        expect(hub.context.session, isNull, reason: 'a guest again');
       },
     );
 
