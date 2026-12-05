@@ -31,6 +31,8 @@ class MainTableBillRepository {
     'payment.method_unavailable':
         'Chi nhánh chưa bật hình thức thanh toán này.',
     'payment.already_paid': 'Đơn này đã được thanh toán.',
+    'payment.payos_failed':
+        'Cổng payOS chưa tạo được mã QR. Hãy thử lại sau ít phút hoặc gọi nhân viên thanh toán.',
     'payment.online_pending':
         'Đang có một giao dịch chưa xử lý xong. Hãy bấm Kiểm tra thanh toán.',
     'payment.amount_mismatch':

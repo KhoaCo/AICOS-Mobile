@@ -105,6 +105,8 @@ class MainPickupRepository implements PickupRepository {
       'pickup.invalid_slot' ||
       'pickup.too_far_ahead' => 'Khung giờ không hợp lệ. Hãy chọn lại giờ lấy.',
       'payment.already_paid' => 'Đơn này đã được thanh toán.',
+      'payment.payos_failed' =>
+        'Cổng payOS chưa tạo được mã QR. Hãy thử lại sau ít phút.',
       'payment.order_cancelled' || 'payment.order_closed' =>
         'Đơn đã hết hạn hoặc đã hủy, không thể thanh toán.',
       'payment.method_unavailable' =>
