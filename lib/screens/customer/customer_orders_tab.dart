@@ -172,6 +172,25 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
     }
     final paid = bill?.paid ?? false;
     final canOrderMore = hub.orders.canOrderMore;
+    // Orders that are paid for are done: they move to "Lịch sử", and only what is still open stays here.
+    if (paid && list.isNotEmpty) {
+      return [
+        CustomerTableBanner(controller: hub.context),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 260,
+          child: CustomerEmptyView(
+            key: const ValueKey('orders-all-paid'),
+            icon: Icons.check_circle_outline,
+            title: 'Không còn đơn đang xử lý',
+            message:
+                'Các đơn của bạn ở bàn ${session.tableCode} đã thanh toán xong. Xem lại ở mục Lịch sử.',
+            actionLabel: 'Xem Lịch sử',
+            onAction: () => setState(() => _history = true),
+          ),
+        ),
+      ];
+    }
     return [
       CustomerTableBanner(controller: hub.context),
       _LiveChip(status: hub.live.value),
@@ -390,7 +409,27 @@ class _History extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The orders of this table that are paid for: a guest has no account history, but still sees what it paid at the table.
+    final tablePaid =
+        hub.context.session != null && (hub.orders.bill?.paid ?? false)
+        ? hub.orders.orders
+        : const <GuestOrder>[];
+    final paidHere = [
+      for (final order in tablePaid)
+        _OrderCard(
+          hub: hub,
+          order: order,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  CustomerOrderDetailScreen(hub: hub, orderId: order.id),
+            ),
+          ),
+        ),
+    ];
+    final shown = {for (final order in tablePaid) order.code};
     if (!hub.context.isCustomer) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return SizedBox(
         height: 320,
         child: CustomerEmptyView(
@@ -404,6 +443,7 @@ class _History extends StatelessWidget {
     }
     final account = hub.account;
     if (account.status == LoadStatus.error) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return SizedBox(
         height: 260,
         child: CustomerErrorView(
@@ -413,9 +453,15 @@ class _History extends StatelessWidget {
       );
     }
     if (account.status != LoadStatus.ready) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return const SizedBox(height: 200, child: CustomerLoadingView());
     }
-    if (account.history.isEmpty) {
+    final history = [
+      for (final order in account.history)
+        if (!shown.contains(order.code)) order,
+    ];
+    if (history.isEmpty) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return const SizedBox(
         height: 240,
         child: CustomerEmptyView(
@@ -427,7 +473,8 @@ class _History extends StatelessWidget {
     }
     return Column(
       children: [
-        for (final order in account.history)
+        ...paidHere,
+        for (final order in history)
           Card(
             elevation: 0,
             color: Colors.white,

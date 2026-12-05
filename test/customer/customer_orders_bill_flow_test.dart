@@ -81,15 +81,12 @@ void main() {
       // the simulated cashier settles at the counter → PAID, session NOT closed
       repo.settleAtCounter(hub.context.session!.id);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('payment-paid')), findsOneWidget);
+      // paid orders leave "Đang xử lý" and are found under "Lịch sử"
+      expect(find.byKey(const ValueKey('orders-all-paid')), findsOneWidget);
       expect(hub.context.session!.status, TableSessionStatus.paid);
-      expect(
-        tester
-            .widget<OutlinedButton>(find.byKey(const ValueKey('bill-add-more')))
-            .onPressed,
-        isNull,
-      );
-      expect(find.byKey(const ValueKey('bill-blocked')), findsOneWidget);
+      await tester.tap(find.text('Xem Lịch sử'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(hub.orders.orders.first.code), findsOneWidget);
       expect(repo.settleAtCounter(hub.context.session!.id), isNotNull);
     },
   );

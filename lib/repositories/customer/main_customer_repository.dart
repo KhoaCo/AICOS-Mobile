@@ -442,6 +442,9 @@ class MainCustomerRepository implements CustomerRepository {
       if (e.errorCode == 'qr.ordering_closed') {
         return const QrScanFailed(QrFailure.orderingClosed);
       }
+      if (e.errorCode == 'qr.table_has_guest') {
+        return const QrScanFailed(QrFailure.tableHasGuest);
+      }
       throw _guestError(e);
     }
     try {
@@ -759,6 +762,7 @@ class MainCustomerRepository implements CustomerRepository {
     final code = e.errorCode;
     final unknown = mayHaveApplied && (status == null || status >= 500);
     final message = switch (code) {
+      'qr.table_has_guest' => kTableHasGuestMessage,
       'qr.session_invalid' =>
         'Phiên bàn không còn hiệu lực. Hãy quét lại mã QR trên bàn.',
       'qr.session_closed' || 'qr.session_changed' =>

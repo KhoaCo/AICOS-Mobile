@@ -124,6 +124,9 @@ enum QrFailure {
 
   /// The Backend knows the table but it cannot take orders right now (`qr.ordering_closed`).
   orderingClosed,
+
+  /// A guest at this table has ordered and not paid yet (`qr.table_has_guest`): only that guest phone can order until the cashier takes the money.
+  tableHasGuest,
 }
 
 sealed class QrScanResult {
@@ -138,6 +141,10 @@ class QrScanOk extends QrScanResult {
   /// The brand that owns the table, when the server said which one (Main API). Null in Demo, which has one brand.
   final CustomerBrand? brand;
 }
+
+/// Shown when a guest at the table has not paid yet and somebody else scans or orders there.
+const kTableHasGuestMessage =
+    "Bàn này đang có khách chưa thanh toán. Vui lòng báo thu ngân thanh toán trước rồi quét lại.";
 
 class QrScanFailed extends QrScanResult {
   const QrScanFailed(this.failure);
@@ -155,6 +162,7 @@ class QrScanFailed extends QrScanResult {
       'Bàn này đã thanh toán nên chưa thể gọi thêm món. Hãy nhờ nhân viên mở lại bàn.',
     QrFailure.orderingClosed =>
       'Bàn này tạm thời chưa nhận món qua QR. Vui lòng báo nhân viên.',
+    QrFailure.tableHasGuest => kTableHasGuestMessage,
   };
 }
 
