@@ -68,6 +68,9 @@ class MainCustomerRepository implements CustomerRepository {
   final Map<String, String> _tokens = {};
   final Map<String, TableSession> _sessions = {};
 
+  /// True after signing out until the next scan: that scan is a new guest, not the guest this phone was before.
+  var _newGuest = false;
+
   @override
   bool get isDemo => false;
   @override
@@ -424,6 +427,11 @@ class MainCustomerRepository implements CustomerRepository {
           'POST',
           '$_qr/scan',
           body: {'qrToken': token},
+          // The token this phone already has: scanning its own table again keeps it the same guest, so it still sees its orders.
+          headers: {
+            if (!_newGuest && _tokens.isNotEmpty)
+              sessionHeader: _tokens.values.last,
+          },
         ),
       );
     } on MainBackendException catch (e) {
@@ -454,6 +462,7 @@ class MainCustomerRepository implements CustomerRepository {
           ? await _branchById(branchId)
           : await _branchOfBrand(brand.code, branchId);
       _tokens[sessionId] = json['sessionToken'] as String;
+      _newGuest = false;
       _sessions[sessionId] = session;
       return QrScanOk(session, branch, brand: brand);
     } on FormatException {
@@ -606,7 +615,6 @@ class MainCustomerRepository implements CustomerRepository {
       },
       idempotencyKey: operationKey,
       mayHaveApplied: true,
-      asMember: true,
     );
     return _orderOf(json, session.id, operationKey);
   }
@@ -683,12 +691,11 @@ class MainCustomerRepository implements CustomerRepository {
     Map<String, dynamic>? body,
     String? idempotencyKey,
     bool mayHaveApplied = false,
-    bool asMember = false,
   }) async {
     final token = _token(sessionId);
-    // Only the checkout carries the member's token (so the order is linked to the member and earns points); the table-session token still
-    // identifies the table. A member whose session ended orders as a guest instead of failing.
-    final bearer = asMember ? await _memberBearerOrNull() : null;
+    // A signed-in member always sends their token: the server then shows them only their own cart and orders at the table (and links
+    // their orders to them for points). A guest sends only the table token, which names this phone. A member whose session ended is a guest.
+    final bearer = await _memberBearerOrNull();
     try {
       return await _client.requestJson(
         method,
@@ -1184,6 +1191,8 @@ class MainCustomerRepository implements CustomerRepository {
   Future<void> logout() async {
     final token = _refresh;
     _clearAuth();
+    // After signing out the phone is a new guest: its next scan must not take back the guest it was before.
+    _newGuest = true;
     await _revoke(token);
   }
 

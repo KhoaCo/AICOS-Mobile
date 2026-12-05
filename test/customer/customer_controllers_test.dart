@@ -430,7 +430,7 @@ void main() {
 
   group('customer account (G7)', () {
     test(
-      'login keeps cart, session and keys; logout drops personal data and the table, signing in again brings the table back',
+      "login keeps the table but not the guest's cart; logout drops personal data and the table, signing in again brings the table back",
       () async {
         final repo = newDemoRepository();
         final hub = await _hub(repo: repo);
@@ -444,10 +444,15 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(hub.context.isCustomer, isTrue);
         expect(hub.context.session?.id, sessionId);
-        expect(hub.orders.cart, hasLength(1));
+        expect(
+          hub.orders.cart,
+          isEmpty,
+          reason: "the cart was the guest's, not the member's",
+        );
         expect(hub.account.vouchers, isNotEmpty);
         expect(hub.account.history, isNotEmpty);
-        // Submitting after login still creates exactly one order.
+        // The member orders from their own cart.
+        hub.orders.addToCart(_drink(hub));
         await hub.orders.submit();
         expect(hub.orders.orders, hasLength(1));
         hub.context.logout();

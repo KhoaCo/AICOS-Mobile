@@ -137,7 +137,7 @@ void main() {
     });
 
     testWidgets(
-      'login keeps the cart and table, shows vouchers/history/Demo suggestions',
+      "login keeps the table (not the guest's cart), shows vouchers/history/Demo suggestions",
       (tester) async {
         setViewport(tester, const Size(390, 844));
         final repo = newDemoRepository();
@@ -150,7 +150,7 @@ void main() {
         await _login(tester);
         expect(hub.context.isCustomer, isTrue);
         expect(hub.context.session!.id, sessionId);
-        expect(hub.orders.cart, hasLength(1));
+        expect(hub.orders.cart, isEmpty, reason: "the cart was the guest's");
         expect(
           (await repo.bill(sessionId)).orders,
           isEmpty,
@@ -185,7 +185,8 @@ void main() {
         expect(find.textContaining('LS-0912'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        // submit once after login: still exactly one order
+        // the member orders from their own cart: exactly one order
+        hub.orders.addToCart(CartItemFixture.drink(hub));
         await hub.orders.submit();
         expect(hub.orders.orders, hasLength(1));
       },

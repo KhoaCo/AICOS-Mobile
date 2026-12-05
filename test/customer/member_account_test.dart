@@ -574,6 +574,7 @@ void main() {
 
         await orderOne();
         final guestHeaders = backend.requestsTo('/checkout').last.headers;
+        final guestCartCalls = backend.requestsTo('/cart/items', 'PUT').length;
         expect(guestHeaders.containsKey('Authorization'), isFalse);
         expect(guestHeaders['X-Table-Session'], sessionToken);
 
@@ -587,12 +588,21 @@ void main() {
           sessionToken,
           reason: 'the table is still identified by its session token',
         );
+        final cartCalls = backend.requestsTo('/cart/items', 'PUT');
         expect(
-          backend
-              .requestsTo('/cart/items', 'PUT')
+          cartCalls
+              .take(guestCartCalls)
               .every((r) => !r.headers.containsKey('Authorization')),
           isTrue,
-          reason: 'only the checkout carries the member token',
+          reason: "a guest's cart calls carry no member token",
+        );
+        expect(
+          cartCalls
+              .skip(guestCartCalls)
+              .every((r) => r.headers.containsKey('Authorization')),
+          isTrue,
+          reason:
+              "a member's cart is their own, so every call says who they are",
         );
       },
     );

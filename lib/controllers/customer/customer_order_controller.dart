@@ -76,7 +76,9 @@ class CustomerOrderController extends ChangeNotifier {
     if (submitState != SubmitState.unknown) _resetSubmit();
     notifyListeners();
   }
+
   String? _boundSessionId;
+  String? _boundIdentity;
 
   final Map<String, GuestOrder> _orders = {};
   PaymentAttempt? _attempt;
@@ -148,8 +150,11 @@ class CustomerOrderController extends ChangeNotifier {
 
   void _onContextChanged() {
     final id = _context.session?.id;
-    if (id == _boundSessionId) return;
+    final who = _context.identity?.id;
+    // Each person at the table sees only their own cart and orders: signing in or out at the same table shows another person's.
+    if (id == _boundSessionId && who == _boundIdentity) return;
     _boundSessionId = id;
+    _boundIdentity = who;
     _cart.clear();
     _server = null;
     cartNotice = null;
