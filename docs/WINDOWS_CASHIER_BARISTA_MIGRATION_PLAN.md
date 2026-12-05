@@ -2,6 +2,10 @@
 
 Ngày: 30/11/2026. Trạng thái: **đã đọc source và lập kế hoạch; chưa triển khai**.
 
+**Cập nhật 02/12/2026:** đã có KDS thật, Thu ngân đọc thật, gọi món thật, thu tiền mặt + ca (tắt mặc định) và sổ khôi phục qua khởi động lại; chi tiết ở tài liệu tiến độ. **Chưa chạy trên Backend thật, chưa chứng minh trên Windows thật.**
+
+**Cập nhật 01/12/2026:** D0–D2 đã làm trên nhánh `feature/windows-cashier-barista`: xem [WINDOWS_DESKTOP_PROGRESS_D0_D2.md](WINDOWS_DESKTOP_PROGRESS_D0_D2.md). Runner Windows và hai workspace Demo responsive có test; **build/run Windows còn BLOCKED vì máy thiếu workload C++**. D3 trở đi chưa bắt đầu.
+
 Người dùng đã chọn **Windows trước**. Những lựa chọn kiến trúc và thay đổi quyền dưới đây là đề xuất cần duyệt, không phải quyết định đã triển khai. Lượt này chỉ tạo tài liệu, không chạy app, build, API nghiệp vụ, migration hoặc thao tác trên aicos-main; không commit/push.
 
 ## 1. Đích đến và cách làm đề xuất

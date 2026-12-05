@@ -1,5 +1,252 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-12-06: Sơ đồ bàn: nút "Thanh toán" không mất khi lần tạo QR payOS bị lỗi
+
+- **Triệu chứng:** nút "Thanh toán" chỉ hiện lúc đơn mới tạo; quay lại tab khác thì mất, bill ghi "Bill này chưa thể thu tiền.".
+- **Nguyên nhân (đọc log/DB aicos-main, chỉ đọc):** thu ngân chọn "QR payOS" khi payOS chưa gọi được (Payment trả 503, `DependencyUnavailableException: payos-checkout`). Backend để lại một lần thử QR/PayOS trạng thái FAILED, chưa có link thanh toán. App coi mọi lần thử payOS chưa "released" là đang giữ bill nên ẩn nút thu tiền.
+- **Sửa:** `SessionBillPayment.neverLinked` (FAILED, không có `checkoutUrl` lẫn `bankQrPayload`: chưa có link nào thì khách không thể đã trả) và `SessionBackendBill.canCollect` cho phép thu tiền mặt/chuyển khoản trong trường hợp đó. Lần thử FAILED có link, PENDING, hết hạn vẫn chặn như cũ.
+- **Test:** `desktop_qr_transfer_test.dart` (nút hiện khi QR payOS FAILED không link), fake có `qrState = 'FAILED'`; test mobile `payos_*`, `order_cancellation_test` vẫn đạt. 772 test desktop đạt, analyze sạch.
+
+## 2026-12-06: Tờ in là "BILL" (không còn "PHIẾU TẠM TÍNH")
+
+- `customer_receipt.dart`: thêm `billTitle` và `asBill()`; slip dựng bằng `asBill()` có tiêu đề **"BILL"** cho cả bill đã trả lẫn chưa trả. Bill chưa trả có khung trạng thái **"CHƯA THANH TOÁN"** (bill đã trả vẫn "ĐÃ THANH TOÁN" + các dòng thanh toán) nên tờ chưa thu tiền không bị nhầm là hóa đơn. Mặc định `billTitle = false` nên app điện thoại và các test của nó không đổi.
+- `receipt_preview_dialog.dart`: bản xem trước, in, lưu PDF, sao chép của Windows đều dùng `asBill()`. Test: bản xem trước chưa trả có "BILL", "CHƯA THANH TOÁN", không có "PHIẾU TẠM TÍNH". 801 test (desktop + test K80/ước tính/QR của app điện thoại) qua.
+- **Giảm giá (đã kiểm lại, bản ghi trước đó của mình sai)**: mã nguồn AICOS-BE trong máy không có route `manual-discount` nhưng **Backend đang chạy trên aicos-main có** (`/qr/sessions/{id}/manual-discount`, chuỗi nằm trong dll của order; log có GET 200 từ app Windows và PUT 200 từ app điện thoại hôm trước). Vậy Backend dùng được; phiên S09 (bill 64.000đ, UNPAID, không khuyến mãi) mở hộp giảm giá được nhưng chưa có lần lưu (PUT) nào từ Windows. Nguyên nhân phía app chưa xác định, cần chữ báo lỗi / hành vi trên màn hình.
+
+## 2026-12-06: Bỏ chip trạng thái trong hộp Bill và chữ "tạm tính" trên nút / tiêu đề
+
+- `bill_summary.dart`: hộp "Xem chi tiết Bill" bỏ chip "Đã thanh toán / Chưa thanh toán" ở tiêu đề (trạng thái đã có ở chi tiết bàn; bill đã trả vẫn hiện khối "đã thanh toán bằng…" ở cuối).
+- `receipt_preview_dialog.dart`: tiêu đề bản xem trước luôn là **"Xem trước bill"**; `order_cart_panel.dart`: nút "In phiếu tạm tính" ở trang Bán hàng đổi thành **"In bill"**.
+- Không đổi **nội dung tờ in**: `customer_receipt.dart` (dùng chung với app điện thoại, có test riêng) vẫn ghi "PHIẾU TẠM TÍNH – CHƯA THANH TOÁN" cho bill chưa trả, để tờ chưa trả không bị nhầm là hóa đơn đã thu tiền.
+- Test đổi theo; 771 test qua.
+
+## 2026-12-06: Một nút "In bill", nút Giảm giá ngay dòng Giảm giá, In bill trong hộp chi tiết Bill
+
+- **Một nút "In bill"** (`table_action_bar.dart`, `takeaway_detail.dart`): bỏ cặp "In tạm tính" / "In bill" mà lúc nào cũng có một nút xám (nhìn không thực tế). Giờ chỉ một nút "In bill" luôn bấm được; Backend cho bản tạm tính khi bill chưa trả và hóa đơn khi đã trả, và tiêu đề bản xem trước nói rõ ("Xem trước tạm tính" / "Xem trước bill"). Key `cashier-receipt` (bàn), `takeaway-print` (đơn mang về); `cashier-invoice` bỏ.
+- **Giảm giá** (`bill_overview_totals.dart`, `table_overview_tab.dart`, `open_session_discount.dart`): dòng "Giảm giá" của Bill ở Tổng quan bàn có nút **"Áp dụng"** (hoặc **"Sửa"** khi đã có giảm giá) mở hộp giảm giá, chỉ khi bill chưa thanh toán; nút "Áp dụng giảm giá" ở thanh nút vẫn còn. Hai nơi dùng chung `openSessionDiscount`.
+- **Hộp "Xem chi tiết Bill"** (`bill_summary.dart`): thêm nút **"In bill"** (`bill-detail-print`).
+- Chữ ở Cài đặt máy in theo tên nút mới. **Kiểm thử**: 3 test mới (nút giảm giá khi chưa trả, không có khi đã trả, in từ hộp Bill), các test in cũ đổi sang một nút; 771 test qua.
+
+## 2026-12-06: Nút "In bill" dễ thấy hơn
+
+- **Đơn hàng → đơn mang về** (`takeaway_detail.dart`): trước đây trang này không có nút in (chỉ trang Hóa đơn có). Giờ thanh nút dưới khung chi tiết có `takeaway-print`: **"In tạm tính"** khi chưa thanh toán, **"In bill"** khi đã thanh toán (bỏ qua đơn đã hủy); mở cùng bản xem trước K80 / Lưu PDF như nơi khác.
+- **Sơ đồ bàn** (`table_action_bar.dart`): khi bill đã thanh toán, "In bill" là nút **đặc (nổi bật)**, "In tạm tính" mờ; khi chưa thanh toán thì ngược lại. Cả hai nút mờ có chú thích khi rê chuột ("In bill chỉ mở sau khi bill được thanh toán") để người dùng biết vì sao chưa bấm được.
+- **Kiểm thử**: thêm 1 test in từ trang Đơn hàng; 2 test cũ đọc loại nút đổi sang `ButtonStyleButton`. 768 test qua.
+
+## 2026-12-06: Trang Đơn hàng sát mockup 14.webp (thanh lọc một dòng)
+
+- `work_orders_toolbar.dart`: từ 1040 px trở lên, ô tìm, các chip trạng thái (nhỏ gọn hơn) và ô chọn ngày nằm **trên một dòng** như mockup (ngày ở bên phải; nút tải lại đã có ở đầu trang). Hẹp hơn thì dùng thẻ hai dòng chung (`toolbar_card.dart`), có nút tải lại.
+- `work_order_detail_panel.dart`: dòng vị trí thêm **"Phiên #…"** khi đơn thuộc một phiên bàn; nguồn đơn QR ghi "Quét QR tại bàn" như mockup. Cột "Bàn / Loại" rộng hơn nên "Bàn S01 • Tại chỗ" không dính cột Số món.
+- **Chưa làm**: trạng thái từng món ("Đang pha", "Chờ pha") của mockup; danh sách đơn của Backend không có trạng thái theo món (nó nằm ở phiếu của Bar), nên không có số liệu thật để hiện.
+- 767 test qua, analyze sạch; đã xem ảnh chụp 1366 px.
+
+## 2026-12-06: Đơn mang về không bắt buộc nhập tên khách
+
+- `desktop_order_controller.dart`: `nameValid` chỉ còn kiểm độ dài (≤ 60); đơn mang về để trống tên vẫn gửi được. Đơn không tên **không có ghi chú** (`note` null); có tên thì ghi `Tên nhận hàng: <tên>` như cũ; đơn tại quầy vẫn luôn ghi "Đơn tại quầy". Đổi quyết định ngày 2026-12-02 (giữ bắt buộc) theo yêu cầu mới của người dùng.
+- Chữ trên giao diện (`order_cart_panel.dart`, `sales_mode_tiles.dart`): ô nhập là "Tên khách (không bắt buộc)", dòng phụ "Đơn mang về · tên khách không bắt buộc"; hộp xác nhận gửi đơn không còn "cho …" khi không có tên. Đơn không tên hiện "Khách không để tên" trong chi tiết đơn mang về (`takeaway_detail.dart`).
+- Sửa lỗi lộ ra khi qua nửa đêm: khung chi tiết bàn có phiên mở từ hôm qua bị tràn dòng (giờ mở dài hơn vì có ngày); `table_detail_panel.dart` giới hạn khối giờ tối đa nửa chiều rộng.
+- **Kiểm thử**: thêm test đơn mang về không tên gửi không có ghi chú; 3 test cũ đổi theo; 767 test qua.
+
+## 2026-12-05: Đơn tại chỗ "Chờ nhận" nói rõ thu ngân không phải nhận
+
+- Đọc Backend (chỉ đọc): **không có bước "nhận đơn" cho thu ngân**. Đơn tại chỗ do khách quét QR tạo ở trạng thái `Pending` và chỉ sang `Confirmed` khi có tiền vào; phiếu Bar được tạo riêng ngay khi có đơn, Bar tự nhận trên màn hình pha chế (`/api/v1/orders` chỉ có hủy, giao, không đến, không thể làm). Nên **không thêm nút "Nhận đơn"** (sẽ phải sửa Backend).
+- `work_order_detail_panel.dart`: đơn đang "Chờ nhận" hiện dòng `work-detail-hint`: "Đang chờ Bar nhận trên màn hình pha chế. Thu ngân không cần bấm nhận đơn." Đơn ở trạng thái khác không có dòng này. Thêm 1 test; 766 test qua.
+
+## 2026-12-05: Lịch sử giao dịch dùng chung thẻ lọc với Đơn hàng và Hóa đơn
+
+- `transactions_toolbar.dart` dùng `ToolbarCard` (`toolbar_card.dart`): dòng trên là ô tìm, khoảng ngày và nút tải lại; dòng dưới là các nút phương thức có đếm số. Ba trang danh sách giờ cùng một khung; các `Key` giữ nguyên. 765 test qua, analyze sạch.
+
+## 2026-12-05: Hóa đơn hủy ghi rõ tiền đã đi đâu
+
+- Trước đây đơn hủy có cột "Thanh toán" là "—" và chip luôn "Đã hủy" (kể cả khách không nhận). Giờ (`orders_table.dart`, `order_detail_panel.dart`): chip là đúng trạng thái đơn (**Đã hủy / Khách không nhận / Không thể phục vụ**) và cột Thanh toán nói tiền ra sao: **Không thu tiền** (chưa thu đồng nào), **Đã hoàn tiền**, hoặc **Đã thu · chưa hoàn** (đã thu mà Backend chưa ghi hoàn, để thu ngân biết còn phải xử lý).
+- Khung chi tiết của đơn hủy: chip trên cùng là tình trạng tiền, trạng thái đơn nằm dưới giờ tạo, không lặp hai chip giống nhau.
+- **Kiểm thử**: thêm 1 test (4 đơn hủy: chưa thu, đã thu, khách không nhận, đã hoàn tiền); 765 test qua.
+
+## 2026-12-05: Trang chủ, Đơn hàng, Hóa đơn: giãn khoảng cách, gọn thanh lọc và bảng
+
+- **Trang chủ** (`cashier_home_view.dart`): các khung cách nhau 20 px (trước 14) và dùng cùng một kiểu thẻ (khung "Ca thu ngân của bạn" trước đây kiểu khác). "Ca thu ngân" và "Thao tác nhanh" nằm cạnh nhau một hàng; **"Đơn hàng cần xử lý" chiếm cả chiều ngang** bên dưới, không còn bị kẹp cạnh cột trái cao hơn nên hết khoảng trống và hết cảm giác sát nhau. Cửa sổ rộng: nút thao tác nhanh xếp 2 cột; cửa sổ vừa: một cột; cửa sổ hẹp: các khung xếp dọc như cũ.
+- **Thanh lọc dùng chung** (`toolbar_card.dart`): một thẻ có viền, dòng trên là ô tìm (rộng tối đa 440 px) cùng ngày và nút tải lại ở bên phải, dòng dưới là các chip trạng thái. Dùng cho **Đơn hàng** (`work_orders_toolbar.dart`) và **Hóa đơn** (`orders_toolbar.dart`); các `Key` giữ nguyên.
+- **Bảng**: giữa cột Tổng tiền và Trạng thái có khoảng cách 24 px (trước chip sát số tiền); Đơn hàng chia lại cột (Bàn / Loại rộng hơn nên "Bàn S01 • Tại chỗ" không bị cắt, Số món và Thời gian thoáng hơn).
+- Sửa cảnh báo `unnecessary_brace_in_string_interps` ở `work_order_detail_panel.dart`.
+- **Kiểm thử**: 764 test trong `test/desktop` qua, `flutter analyze` sạch; xem ảnh chụp 1366 và 1000 px. Chưa xem trên dữ liệu thật của aicos-main.
+
+## 2026-12-05: Trang Ca thu ngân dựng lại theo mockup 13.webp (Ca hiện tại / Lịch sử ca)
+
+- **Hai tab** (`cashier_shifts_view.dart`): "Ca hiện tại" (mở sẵn) và "Lịch sử ca"; trên cùng là nút **Làm mới** (đọc lại mọi thứ của trang) và **Kiểm đếm & Kết ca** (chỉ khi có ca mở và bản này bật thu tiền; đưa con trỏ vào ô tiền kiểm đếm).
+- **Ca hiện tại** (`current_shift_view.dart`, `current_shift_table.dart`, `shift_count_panel.dart`): 4 thẻ Tiền đầu ca (giờ mở), Thu tiền mặt (số giao dịch tiền mặt • Vào két), Dự kiến trong két (Đầu ca + Tiền mặt), Thanh toán QR; bảng "Giao dịch trong ca hiện tại" (Mã GD, Hóa đơn / Bàn, Phương thức, Thời gian, Số tiền, 6 dòng một trang); bên phải "Thông tin ca đang mở" (mã ca, thu ngân, giờ mở) và khối **Kiểm đếm két tiền mặt**: ô tiền thực tế, dự kiến, chênh lệch tính ngay khi gõ, ghi chú không bắt buộc, nút **Xác nhận kết ca**. Bấm xác nhận có thêm một câu hỏi ghi rõ số kiểm đếm và chênh lệch; chỉ sau khi đồng ý mới gửi lệnh kết ca (cùng lệnh có ghi sổ khôi phục như trên Trang chủ, kèm phiên bản ca). Ca đang chờ đối soát hoặc Backend nói chưa kết được thì nút bị khóa; chưa mở ca thì trang nói rõ và có nút **Mở ca**.
+- **Chỗ khác mockup**: Backend không gán khoản QR vào ca, nên thẻ QR là QR hôm nay của cả chi nhánh (ghi rõ trên thẻ). Cột "Hóa đơn / Bàn" chỉ nói Bill phiên bàn / Đơn hàng vì giao dịch của ca không mang mã hóa đơn hay bàn. Không điền sẵn số tiền kiểm đếm như ảnh để tránh bấm kết ca mà chưa đếm.
+- **Lịch sử ca** (`shift_history_view.dart`): giữ nguyên bảng, bộ lọc và khung chi tiết cũ, bỏ khối 4 thẻ "ca của bạn" (đã chuyển sang tab kia). `DesktopShiftsController` có thêm tab, danh sách giao dịch ca đang mở (đọc lại khi ca đổi hoặc tiền mặt thay đổi) và phân trang.
+- **Kiểm thử**: 11 test mới cho tab "Ca hiện tại" (số liệu, phân trang, lỗi đọc, chưa mở ca, mở ca, chênh lệch, hỏi lại trước khi kết ca, quá hạn mức, chờ đối soát, tắt thu tiền, nút Kiểm đếm, Làm mới và chuyển tab); sửa test lịch sử ca và 2 file test khung cho khớp; làm hỏng thử 3 chỗ đều bị bắt.
+
+## 2026-12-05: Trang Đơn hàng dựng lại theo mockup 12.webp
+
+- **Trang** (`cashier_work_orders_view.dart`, `work_orders_toolbar.dart`, `work_orders_table.dart`, `work_order_detail_panel.dart`): thay danh sách đơn mang về cũ bằng bảng đơn của chi nhánh, gồm cả đơn tại chỗ và mang đi. Có tiêu đề "Theo dõi và xử lý đơn tại chỗ, mang đi theo phiên làm việc", ô tìm (mã đơn, bàn, tên món), các nút lọc có đếm số (Tất cả, Chờ nhận, Đang pha chế, Chờ phục vụ, Chờ thanh toán, Mang đi), chọn ngày (mặc định Hôm nay), bảng Mã đơn · Bàn / Loại · Số món · Thời gian · Tổng tiền · Trạng thái · nút xem, 7 đơn một trang, "Hiển thị a–b / n đơn hàng" và nút "Tải thêm đơn cũ" khi Backend còn đơn (mỗi lần đọc 30 đơn).
+- **Trạng thái** (`work_orders.dart`): mỗi đơn có một trạng thái duy nhất: đã hủy; đơn mang về chưa trả tiền là "Chờ thanh toán"; còn lại theo đồ uống (Chờ nhận, Đang pha chế, Chờ phục vụ); đã giao mà chưa trả là "Chờ thanh toán"; xong là "Hoàn thành".
+- **Khung chi tiết**: đơn tại chỗ hiện món, tổng đơn, ghi chú "thanh toán theo Bill phiên bàn" và hai nút **Mở Bill phiên bàn** (sang Sơ đồ bàn, chọn đúng bàn) và **Gọi thêm món** (sang Bán hàng cho bàn đó; không có ở đơn đã hủy). Đơn mang về giữ nguyên khung cũ (tách thành `takeaway_detail.dart`) với thu tiền mặt / chuyển khoản và giao món. Hai nút tạo đơn mang về / tại quầy nằm trên tiêu đề bảng. Dòng "Nguồn" (thêm sau): đơn tại chỗ không có thu ngân là khách quét QR tại bàn, có thu ngân thì ghi "Thu ngân … tạo đơn".
+- **Dữ liệu**: `DesktopWorkBoardController` dùng một danh sách đơn riêng (không chung bộ lọc với trang Hóa đơn). Cửa sổ nhỏ chỉ hiện chi tiết kèm nút quay lại; cửa sổ thấp hoặc chữ to thì cả trang cuộn. Chỉ đọc, ngoài các nút của đơn mang về.
+- **Dùng chung**: tách `TablePager` (bộ nút trang) cho Lịch sử giao dịch và trang này; ô tìm của trang Hóa đơn cũng tìm theo tên món.
+- **Kiểm thử**: file mới `desktop_work_orders_test.dart` (21 test: trạng thái, chip đếm số, tìm, phân trang, chọn ngày, chi tiết đơn tại chỗ, hai nút, đơn mang về, cửa sổ hẹp, lỗi đọc, vừa khung 10 cỡ); sửa 4 test cũ của đơn mang về cho đúng giao diện mới; làm hỏng thử 3 chỗ đều bị bắt. 754 test desktop đạt.
+
+## 2026-12-05: Lịch sử giao dịch: dòng "Ca thu ngân" và "Thu ngân" không còn trống
+
+- **Nguyên nhân** (đối chiếu với dữ liệu aicos-main, chỉ đọc): giao dịch QR, chuyển khoản và PayOS không có ca và không có thu ngân; tiền mặt nhận lúc chưa mở ca có thu ngân nhưng không có ca (máy local đang để `RequireOpenForCash=false`). Trước đây khung chi tiết chỉ lấy ca từ danh sách ca đã đọc, nên các dòng đó hiện "—". Ca cũ không nằm trong danh sách (hoặc bị bộ lọc ở trang Ca thu ngân che) cũng hiện "—".
+- **Sửa**: `transaction_owners.dart` (mới) tìm chủ của giao dịch đang mở: dùng danh sách ca đã đọc; nếu không có thì đọc ca theo mã; nếu không có ca thì lấy tên thu ngân theo mã thu ngân trên giao dịch. Khung chi tiết ghi rõ: "Không thuộc ca nào", "Không có (khách trả qua cổng thanh toán)", "Đang đọc…", "Chưa đọc được" thay vì "—". Kết quả chỉ nhớ khi đọc đủ; đọc lỗi thì lần sau thử lại.
+- **Kiểm thử**: sửa test cũ và thêm 2 test (tiền mặt không ca vẫn có tên thu ngân; ca không có trong danh sách được đọc theo mã). Chỉ đọc, không ghi gì.
+
+## 2026-12-05: Nút "In" xuất thẳng file PDF khi chưa có máy in
+
+- **Xem trước bill** (`receipt_preview_dialog.dart`): bấm **In** mà bản này chưa nối máy in K80 thì không còn báo "chưa in gì" nữa, mà xuất luôn file PDF (cùng cách và cùng thư mục Tài liệu với nút Lưu PDF) rồi ghi "Đã lưu PDF: <đường dẫn>". Khi có máy in thì vẫn chuyển cho máy in, không tạo PDF. Nút Lưu PDF vẫn giữ để lưu riêng.
+- Gộp ba việc (sao chép HTML, in, lưu PDF) về một hàm `_export` đọc lại bill từ Backend trước khi làm, nên cả ba luôn dùng số liệu mới nhất; vẫn chỉ đọc, không đổi bill hay thanh toán.
+- **Kiểm thử**: thêm 2 test (In không máy in ra PDF; In có máy in không ra PDF), bỏ test cũ "In báo chưa in gì"; làm hỏng thử nhánh chuyển sang PDF thì bị bắt. 731 test desktop đạt.
+
+## 2026-12-05: Chi tiết Bill ở Sơ đồ bàn đủ trạng thái, đổi tên nút "In bill"
+
+- **Hộp "Xem chi tiết Bill"** (`bill_summary.dart`, `showBillDetailDialog`): trước chỉ có dòng món, Tạm tính và Tổng cộng nên bàn đã trả tiền trông như chưa trả. Nay có thẻ trạng thái (Đã thanh toán / Chưa thanh toán), các món nằm dưới đơn của chúng cùng trạng thái đơn, bảng tiền giống tab Tổng quan (Tổng tiền món, Giảm giá, Tổng Bill, Còn phải thu) và, khi đã trả, khối cách trả (phương thức, giờ, khách đưa, tiền thối). `_PaidSummary` thành `BillPaidSummary` để dùng chung; xóa `BillLineCard` và `BillTotals` không còn ai dùng.
+- **Tên nút**: bỏ "K80" khỏi chữ trên màn hình: "In tạm tính", "In bill", tiêu đề xem trước "Xem trước bill" / "Xem trước tạm tính". Khổ giấy K80 vẫn nằm ở dòng ghi chú và phần Cài đặt máy in.
+- **Kiểm thử**: thêm 2 test (bàn chưa trả; bàn đã trả có "Còn phải thu 0đ" và khối cách trả); làm hỏng thử 3 chỗ (bỏ `due`, bỏ khối đã trả, đổi khóa thẻ trạng thái) đều bị bắt. 730 test desktop đạt.
+
+## 2026-12-05: Hộp xem trước hóa đơn / tạm tính có nút "Lưu PDF"
+
+- Khung xem trước K80 (`receipt_preview_dialog.dart`) thêm nút **Lưu PDF** cạnh "Sao chép HTML" và "In". Bấm thì đọc lại hóa đơn từ Backend, chụp đúng hình xem trước (gấp 3 lần độ phân giải) rồi ghi một file PDF **rộng 80 mm, cao theo hình**, vào `Tài liệu\AICOS\Hoa-don` với tên `hoa-don_yyyymmdd-hhmmss.pdf` (hoặc `tam-tinh_…` cho phiếu tạm tính); tên đã có thì thêm `-2`, `-3`, không ghi đè. Hộp thoại ghi rõ đường dẫn đã lưu, hoặc báo "Chưa lưu được PDF" khi không ghi được.
+- PDF là **hình chụp** của bản xem trước (không chọn / sao chép chữ được) nên giữ nguyên dấu tiếng Việt, mã QR và bố cục, không cần thêm gói PDF hay font; `receipt_pdf.dart` tự viết một trang PDF 1.4 (ảnh nén Flate), `receipt_files.dart` là chỗ ghi file (`ReceiptFileSaver`, bản thử nghiệm giữ trong bộ nhớ nên test không ghi ra đĩa).
+- Lưu PDF không gửi gì đi in, không đổi bill, thanh toán hay trạng thái in. Chưa có máy in K80 thật nên "In" vẫn như cũ.
+- **Kiểm thử**: file hợp lệ (bảng offset, ảnh giải nén ra đúng từng điểm ảnh, khổ 80 mm giữ tỉ lệ), từ chối ảnh sai kích thước, điểm trong suốt thành nền trắng, không ghi đè file cũ và tên an toàn, hộp thoại lưu / báo lỗi; làm hỏng thử 4 chỗ đều bị bắt. Chưa mở file bằng trình đọc PDF thật trong test (máy không có).
+
+## 2026-12-05: Báo cáo thêm "Món bán chạy" (món nào bán nhiều, bao nhiêu ly)
+
+- Trước đây ghi "Backend không có báo cáo theo món" là **chưa đúng**: báo cáo theo món của Reporting dành cho quản lý, nhưng danh sách đơn của nhân viên `GET /api/v1/orders/?branchId&from&to&limit&offset` có kèm các dòng món (`productId`, `productName`, `quantity`, `totalPrice`), nên app tự cộng được.
+- `lib/models/product_sales.dart` (`ProductSales`, `ProductSale`): chỉ tính đơn đã thanh toán hoặc đã hoàn thành và không bị hủy / không đến / không làm được (đúng quy tắc món bán chạy của Backend), gộp theo `productId`, xếp theo số ly rồi theo tên; tiền là giá các dòng món, chưa trừ giảm giá cả đơn.
+- `MainOperationsRepository.ordersInRange` đọc từng trang 200 đơn, tối đa 5 trang; nhiều hơn thì `partial` và panel ghi rõ "chỉ tính các đơn mới nhất". `DesktopReportsController.readSales / sales / loadSales` đọc riêng với khoản thu nên lỗi chỉ hiện trong panel (có "Thử lại"), không làm hỏng báo cáo; chỉ đọc khi mở trang Báo cáo, không đọc ở Lịch sử giao dịch.
+- `report_products.dart`: panel **Món bán chạy** dưới biểu đồ cột, 6 món đầu với hạng, tên, thanh so với món số 1, số ly, tiền, dòng "Tổng n ly · m món · k đơn".
+- **Kiểm thử**: thêm `desktop_report_products_test.dart` (quy tắc đơn tính, thứ tự, dòng gộp, hiển thị, khoảng ngày gửi lên, lỗi và thử lại, nhiều hơn 5 trang, không đọc ở Lịch sử giao dịch); làm hỏng thử 6 chỗ đều bị bắt. Bản Backend giả ghi lại `orderListQueries`.
+
+## 2026-12-05: Lịch sử giao dịch làm lại theo mockup 11.webp
+
+- **Bỏ** 4 thẻ tổng và nhóm theo ngày của bản trước. **Thanh lọc** là một thẻ: ô tìm (mã giao dịch hoặc số tiền), nút phương thức có đếm số (`Tất cả (14)`, `Tiền mặt (6)`, `QR (8)`; nút `Khác` chỉ hiện khi có giao dịch trả cách khác), và một nút thả xuống chọn khoảng ngày (Hôm nay / 7 ngày / 30 ngày / Tháng này / Chọn khoảng ngày…) cộng nút tải lại.
+- **Bảng** `Mã GD · Thu cho · Phương thức · Thời gian · Số tiền · Trạng thái · Xem` (nút con mắt mở chi tiết), **7 dòng một trang** với `Hiển thị 1–7 / 14 giao dịch` và nút trang (`DesktopReportsController.page / pageRows / setPage`, về trang đầu khi đổi tìm kiếm, phương thức hoặc khoảng ngày). Cột Thời gian là giờ cho hôm nay, `dd/MM giờ` cho ngày trước. Cửa sổ hẹp dưới 700 px của bảng dùng cột gọn (giờ và mã trên một ô, không có con mắt).
+- **Chi tiết** `Chi tiết giao dịch #mã` kèm chip trạng thái; Thu cho (Bill phiên bàn / Đơn hàng / —), **Ca thu ngân** và **Thu ngân** (tra từ danh sách ca đã đọc, `—` khi không có), thời gian, phương thức, mã tham chiếu, khối **Số tiền thanh toán**, ghi chú QR "chỉ chuyển thành công khi Payment Backend xác nhận", ghi chú "Phục hồi đối soát". Nút `Xem hóa đơn` (mở trang Hóa đơn, chỉ khi giao dịch có hóa đơn hoặc đơn) và `Sao chép mã`.
+- **Không có trong mockup vì Backend không cho**: lọc `Chờ xác nhận` (danh sách thu chỉ gồm giao dịch đã xác nhận, mọi dòng là `Thành công`), `Khách đưa` / `Tiền thừa` (không nằm trong dòng thu), mã hóa đơn và số bàn (chỉ có `billId` / `orderId`), `In biên lai (K80)` (cần hóa đơn đầy đủ, in từ trang Hóa đơn).
+- Mở trang này cũng đọc nhẹ danh sách ca để có mã ca và tên thu ngân. Bỏ `groupedByDay` / `ReportDay` (không còn dùng). Cột ghi chú hẹp của chi tiết: khối số tiền dùng `Wrap` nên số lớn xuống dòng thay vì tràn khi chữ to.
+- **Kiểm thử**: thêm test cho phân trang (bộ điều khiển và màn hình), nút khoảng ngày, con mắt và `Xem hóa đơn`, ca và thu ngân trong chi tiết, nút `Khác`; làm hỏng thử 5 chỗ đều bị bắt.
+
+## 2026-12-05: Lịch sử giao dịch dựng lại thành bảng, cùng kiểu Hóa đơn / Ca thu ngân
+
+- **Trang** (`cashier_transactions_view.dart`, `transactions_toolbar.dart`, `transactions_table.dart`, `transaction_detail_panel.dart`): 4 thẻ tổng của cả khoảng (Tổng thu, Tiền mặt, QR chuyển khoản, Số giao dịch; số của Backend, không phải chỉ 100 dòng bên dưới); thanh công cụ có ô tìm, các khoảng có sẵn, chọn ngày, tải lại và nút phương thức **có đếm số** (`Tất cả (3)`, `Tiền mặt (1)`…); bảng Giờ · Mã tham chiếu · Loại · Phương thức · Số tiền chia theo ngày (mỗi ngày có số giao dịch và tổng), dòng chọn được tô màu, dưới bảng là `n giao dịch · tổng` của danh sách đang lọc.
+- **Loại** lấy từ Backend: có `billId` là "Bill phiên bàn", có `orderId` là "Đơn hàng", không có thì "—". Khung chi tiết thêm "Thu cho" và ghi chú "Phục hồi đối soát" khi `recovered`; nút sao chép mã tham chiếu nằm cố định dưới phần cuộn nên không bị đẩy ra ngoài ở cửa sổ thấp.
+- Cửa sổ hẹp dưới 620 px của bảng dùng cột gọn (giờ và mã trên một ô); cửa sổ thấp hơn 600 px hoặc chữ to thì cả trang cuộn. Cửa sổ nhỏ chọn một giao dịch thì chỉ hiện chi tiết, có nút quay lại. Đọc cùng khoảng ngày với Báo cáo nên hai trang không lệch nhau; vẫn chỉ đọc, không ghi gì.
+- Xóa `report_filters.dart` (bộ lọc cũ không còn dùng). Thêm `countOf` cho bộ điều khiển báo cáo và tách `pickReportRange` để thanh Báo cáo và trang này dùng chung.
+- **Kiểm thử**: thêm test cho 4 thẻ tổng, số đếm trên nút phương thức, cột Loại, ghi chú phục hồi; làm hỏng thử 3 chỗ đều bị bắt. Bản Backend giả: mỗi giao dịch có `billId` / `orderId` / `recovered` theo thứ tự.
+
+## 2026-12-05: Ca thu ngân và Thông báo dựng lại; mọi trang đều có tiêu đề trang
+
+- **Tiêu đề trang**: Ca thu ngân, Lịch sử giao dịch, Thông báo, Cài đặt dùng `DesktopPageHeader` (tiêu đề, dòng mô tả, ca / làm mới / chuông) thay cho dòng chào "Xin chào…".
+- **Ca thu ngân** (`cashier_shifts_view.dart`, `shifts_table.dart`, `shifts_toolbar.dart`, `shift_detail_panel.dart`, `kpi_card.dart`): 4 thẻ về ca bạn đang mở (mã ca, tiền đầu ca, tiền mặt đã thu, dự kiến trong két; chưa mở ca thì nói rõ); ô tìm theo mã ca hoặc thu ngân và 3 nút Tất cả / Đang mở / Đã kết ca; bảng ca (mã, thu ngân, mở lúc, kết lúc, tiền mặt, chênh lệch "Khớp / Thừa / Thiếu", trạng thái, thêm "Cần đối soát" khi Backend báo); khung chi tiết có khối tiền đầu ca / đã thu / dự kiến / kiểm đếm / chênh lệch có màu, số giao dịch và danh sách giao dịch trong ca. Cửa sổ rộng dưới 760 px của bảng dùng cột gọn; cửa sổ thấp hoặc chữ to thì cả trang cuộn.
+- **Thông báo** (`cashier_notifications_view.dart`, `notifications_list.dart`, `notification_detail_panel.dart`): các nút lọc Tất cả / Chưa đọc / Món sẵn sàng / Xin tính tiền / Dịch vụ có đếm số; danh sách chia theo ngày giờ Việt Nam (Hôm nay, Hôm qua, ngày), mỗi dòng có biểu tượng theo loại, giờ và chấm đỏ cho thông báo chưa đọc; khung chi tiết có nút mở trang xử lý ("Mở Sơ đồ bàn" cho xin tính tiền, "Mở Đơn hàng" cho món sẵn sàng). Backend vẫn chưa cho đánh dấu đã đọc nên app chỉ đọc.
+- Không bịa dữ liệu: mọi trường lấy từ Backend (`needsReconciliation`, `difference`, `isRead`, `kind`…); không có mockup nên bố cục theo trang Hóa đơn / Báo cáo.
+- **Kiểm thử**: thêm test cho nhóm theo ngày (kể cả qua nửa đêm giờ Việt Nam), bộ lọc và đếm, thẻ ca, chênh lệch trong bảng, ô tìm, ca cần đối soát, chấm chưa đọc, nút mở trang; làm hỏng thử 6 chỗ đều bị bắt. Bản Backend giả: ca đã kết có `countedCash` / `difference` ngay ở danh sách, thêm `shiftNeedsReview`.
+
+## 2026-12-05: Báo cáo: thêm "Giờ cao điểm" và "Két tiền mặt của ca" dưới biểu đồ
+
+- Khung dưới biểu đồ cột trước đây để trống. Thêm `report_insights.dart`: **Giờ cao điểm** (3 giờ thu nhiều nhất, khoảng nhiều ngày thì "Ngày thu nhiều nhất"; kèm số tiền, số giao dịch, thanh so sánh và giao dịch lớn nhất / nhỏ nhất) và **Két tiền mặt của ca** (dự kiến trong két, tiền đầu ca, tiền mặt đã thu của ca đang mở, lấy từ số liệu ca của Trang chủ; chưa mở ca thì nói rõ, không hiện số).
+- Giờ cao điểm và giao dịch lớn nhất/nhỏ nhất tính từ tối đa 100 giao dịch Backend gửi, có dòng báo khi khoảng có nhiều hơn. Két của ca không đổi theo khoảng ngày (ca là một kỳ riêng) và ghi rõ QR không nằm trong két.
+- Không làm ô "tình hình đơn" vì số đơn chỉ đúng với các đơn đã tải, dễ gây hiểu lầm. Trục biểu đồ có thêm bước 2,5 (835.000đ nay chia 250k thay vì 500k).
+- Kiểm thử: 7 test mới (thứ tự và hòa nhau của cột cao điểm, lớn/nhỏ nhất, nhãn giờ, tiêu đề đổi theo khoảng, báo thiếu dữ liệu, két có/không có ca, két không đổi khi đổi khoảng); làm hỏng thử 5 chỗ đều bị bắt.
+
+## 2026-12-05: Trang Báo cáo dựng lại theo mockup (10.webp)
+
+- **Giao diện**: tiêu đề "Báo cáo" có dòng mô tả và cụm ca/làm mới/chuông (`DesktopPageHeader`); thanh chọn khoảng ngày (`report_range_bar.dart`: Hôm nay / 7 ngày / 30 ngày / Tháng này, chọn ngày, tải lại); 4 thẻ số liệu (`report_kpis.dart`) có tỷ lệ tiền mặt/QR và "TB / giao dịch"; biểu đồ cột chồng tiền mặt + QR theo giờ hoặc theo ngày có trục giá trị (`report_charts.dart`); biểu đồ tròn tỷ trọng thanh toán; khung "Giao dịch gần đây" (5 giao dịch mới nhất, nút sang Lịch sử giao dịch). Cửa sổ hẹp xếp dọc.
+- **Dữ liệu thật, không tự bịa**: tổng và tỷ trọng lấy từ số tổng của Backend cho cả khoảng. Biểu đồ cột và danh sách gần đây chỉ có tối đa 100 giao dịch mới nhất, có dòng báo khi khoảng dài hơn. Mức tăng/giảm "so với hôm qua / kỳ trước" đọc thêm khoảng ngay trước đó có độ dài bằng khoảng đang xem (chỉ ở trang Báo cáo, `reports.compare`); đọc lỗi hoặc kỳ trước bằng 0 thì không hiện phần trăm, không báo lỗi.
+- **Khác mockup, có chủ ý**: nhãn là "Tổng thu đã xác nhận" và "Giao dịch đã thu" (Backend chỉ có khoản thu đã xác nhận, không phải doanh thu thuần, và một hóa đơn có thể có nhiều giao dịch). Không có ô "Tất cả ca hôm nay" vì Backend chưa chia khoản thu theo ca (QR vốn không thuộc ca). Không có "Món bán chạy" vì báo cáo khoản thu không có món; thay bằng "Giao dịch gần đây". "Xuất báo cáo" thành "Sao chép báo cáo": app chưa có chỗ lưu file, nên chép CSV (tổng + giao dịch) vào bộ nhớ tạm để dán vào Excel.
+- **Bộ lọc phương thức** chỉ còn ở Lịch sử giao dịch; biểu đồ trang Báo cáo không còn theo bộ lọc đó (trước đây đổi bộ lọc ở trang khác sẽ làm biểu đồ lệch mà không thấy).
+- **Kiểm thử**: 18 test mới/sửa trong `desktop_reports_test.dart` (tách tiền mặt/QR theo cột, % tỷ trọng, so sánh kỳ trước đúng độ dài và chỉ đọc khi bật, dấu của % thay đổi, CSV, trục 1/2/2.5/5, vừa khung ở 3 cỡ cửa sổ với chữ x1.6); làm hỏng thử 6 chỗ đều bị bắt. Bản Backend giả có thêm `earlierCollectionRows`.
+
+## 2026-12-05: Hủy hết đơn của bàn thì bàn không còn hiện "Có khách"
+
+- **Nguyên nhân (đọc mã Backend)**: hủy đơn không đóng phiên bàn. Phiên chỉ đóng khi nhân viên bấm Đóng phiên với bill đã thanh toán, hoặc tự hết hạn sau vài giờ **chỉ khi phiên chưa từng có đơn nào**. Phiên mà mọi đơn đã bị hủy thì có đơn trong phiên nên không tự hết hạn, và nhân viên cũng không đóng được (Backend đòi bằng chứng thanh toán / xác minh bill). Bàn có phiên mở nên Backend báo "Occupied", app cũng coi là "Có khách" mãi. Đây là giới hạn của Backend; app không sửa được Backend.
+- **Cách xử lý ở app**: danh sách phiên của Backend có số đơn còn sống (`orders`, không tính đơn đã hủy). `MainTableSession.orderCount` đọc số này; khi bằng 0 (`hasNoOrders`) thì bàn được tính là **Trống** ở sơ đồ và bộ đếm "Bàn đang có khách", ở trang Bán hàng bàn hiện là bàn để tạo đơn mới (ô chọn bàn không ghi "đang có khách", ô "Tạo đơn mới" được chọn), và gọi món mới vẫn dùng đúng phiên đang mở. Khung chi tiết bàn có chip xám "Phiên không còn đơn" và dòng giải thích (`table-empty-session`). Backend không nói số đơn thì giữ như cũ (vẫn "Có khách"), không đoán.
+- Việc còn lại thuộc Backend: cho phép đóng (hoặc tự đóng) phiên mà mọi đơn đã hủy và không có tiền phải thu.
+- Kiểm thử: 3 test mới (`desktop_tables_test.dart` 2, `desktop_sales_test.dart` 1) cùng ô `s1Orders/s2Orders` ở bản Backend giả; làm hỏng thử 5 chỗ (trạng thái, đếm bàn, ô tạo đơn mới, chip, đọc số đơn) đều bị bắt.
+
+## 2026-12-05: Hóa đơn: nút "In hóa đơn (K80)" cho đơn mang về / tại quầy; dọn bản build cũ
+
+- Chi tiết hóa đơn của đơn mang về hoặc đơn tại quầy có nút "In hóa đơn (K80)" mở bản xem trước K80 có sẵn: "tạm tính" khi chưa thanh toán, "hóa đơn" khi đã thanh toán. Dữ liệu dựng từ đơn, bảng đối soát và giao dịch Backend đang báo (dùng lại `TakeawayReceiptDocument` của Mobile), **không gọi** endpoint biên lai của Backend vì endpoint đó tăng số lần in; chỉ đọc, không ghi gì. Thiếu bằng chứng thanh toán thì hiện lỗi chứ không in bừa. Bản tạm tính chưa có mã QR thanh toán.
+- Đơn tại bàn không có nút này (bill thuộc về cả phiên): thay bằng dòng nhắc in ở chi tiết bàn.
+- Kiểm thử: 2 test mới ở `desktop_history_test.dart`; làm hỏng thử (nút hiện cho mọi loại đơn, luôn dựng bản tạm tính) đều bị bắt. Toàn bộ `test/desktop` qua (669), 71 test Mobile dùng `MainOrder` qua, `flutter analyze` sạch; không còn TODO, mã chết hay tệp không ai dùng trong `lib/desktop` và `lib/widgets/desktop`.
+- Dọn: xóa các bản build cũ `dist/live-session` đến `live-session21`, `dist/verify-runner` và `build13..22.log` (đều do tôi tạo, dựng lại được). Giữ `live-session22` (để quay lại) và `live-session23`, cùng `aicos-counter-1.0.0-1`, bản demo và tệp zip.
+
+## 2026-12-05: Trang Hóa đơn làm lại theo hình mẫu 9.webp
+
+- Trang có tiêu đề riêng ("Hóa đơn" + dòng phụ) với nút ca/tải lại/thông báo ở cùng hàng (như Bán hàng); lời chào ở đầu trang không còn. Tệp mới `page_header.dart`.
+- Thanh công cụ (`orders_toolbar.dart`): ô tìm, ba nút lọc thanh toán có số đơn (Tất cả / Đã thanh toán / Chờ thanh toán, nút đang chọn là viên thuốc nâu), chọn Loại đơn (Tất cả / Tại bàn / Mang về, vẫn hỏi Backend theo loại) và chọn Ngày (Tất cả ngày / Hôm nay / 7 ngày qua, lọc trên các đơn đã tải). Bộ đếm lấy từ các đơn đã tải sau khi lọc ngày và tìm.
+- Bảng đơn (`orders_table.dart`): cột Mã HĐ, Bàn / Loại, Thanh toán, Thời gian (giờ trên, ngày dưới), Tổng tiền, Trạng thái (chip xanh "Đã thanh toán", tím "Chờ thanh toán", hổ phách "một phần", xám "hoàn tiền", đỏ "Đã hủy"), biểu tượng xem; hàng cao bằng nhau, hàng đang chọn tô nền. Cửa sổ hẹp (< 620 px bảng) bỏ cột Thanh toán và Thời gian. Dòng chân "Hiển thị N hóa đơn đã tải" và nút "Tải thêm đơn cũ hơn" thay cho phân trang số (Backend phân trang theo "tải thêm").
+- Chi tiết (`order_detail_panel.dart`): "Chi tiết hóa đơn #mã" + chip thanh toán, dòng "Bàn S01 • Tại chỗ • Phiên #…", Thu ngân, Thời gian, món "2x Tên (tùy chọn)", Tạm tính / Giảm giá / Tổng cộng, khung "Phương thức: …" (Tiền mặt, QR, Chuyển khoản, Thẻ; "Chưa rõ" khi Backend không nêu, không đoán), danh sách Giao dịch như cũ. Nút "Xem đơn gốc" mở đơn mang về ở mục Đơn hàng hoặc đơn tại bàn ở Sơ đồ bàn.
+- `MainOrder` có thêm `paidWith` và `methodLabel` (đọc `paymentMethod` + `paymentProvider`; danh sách của Backend chỉ có provider).
+- Cố ý khác hình: không có nút "In hóa đơn (K80)" (chưa có biên lai theo từng đơn; chỉ in được bill của bàn ở chi tiết bàn); không có nút lọc Tiền mặt / QR (danh sách Backend không nói phương thức đáng tin); không có "Khách đưa / Tiền thừa" (Backend không trả); mã đơn là mã thật, không phải #HD1008.
+- Cửa sổ thấp (< 560 px): cả trang cuộn thay vì ép bảng.
+- Kiểm thử: 6 test mới ở `desktop_history_test.dart` (tiêu đề + nút, chip đếm và lọc, lọc ngày, cột thanh toán và phương thức, tiêu đề thẳng cột + hàng đều, "Xem đơn gốc"); cập nhật các test cũ theo trang mới. Làm hỏng thử 7 chỗ (lọc đã thanh toán, lọc ngày, nhận phương thức, độ rộng cột, nút xem đơn gốc, nhãn "Chưa thu") đều bị bắt.
+
+## 2026-12-05: Đối chiếu các màn mới với mã nguồn Backend (chỉ đọc, không đổi mã app)
+
+- Đơn tại quầy: Backend không có loại này; danh sách đơn không có `Note`, chi tiết đơn có; ghi chú tối đa 500 ký tự. Cách đánh dấu bằng ghi chú và đọc ghi chú từng đơn là đúng với API.
+- Mặt bằng bàn: `/floor-plan` có tọa độ bàn nhưng Backend không có `facilities`, nên mặt bằng sẽ không có nhà vệ sinh/quầy bar như hình mẫu cho tới khi Backend bổ sung. Ghi ở mục 30 của `WINDOWS_DESKTOP_PROGRESS_D0_D2.md`.
+
+## 2026-12-05: Bảng "Đơn hàng cần xử lý" ở Trang chủ xếp ngay ngắn lại
+
+- Hàng và tiêu đề cột tách thành `lib/widgets/desktop/home_order_row.dart` (`HomeOrdersHeader`, `HomeOrderRow`), dùng chung một bảng độ rộng cột nên tiêu đề luôn thẳng hàng với dữ liệu.
+- Mọi hàng cao bằng nhau (tối thiểu 56), nội dung căn giữa theo chiều dọc; cột Thời gian có giờ ở trên, ngày ở dưới (không còn xuống dòng lộn xộn); mã đơn, bàn/loại và tiền không tràn dòng; tổng tiền và biểu tượng xem căn phải thẳng cột.
+- Kiểm thử: 1 test mới ở `desktop_home_test.dart` (chiều cao hàng bằng nhau, mép trái các cột và mép phải Tổng tiền khớp tiêu đề ở 1920 và 1366); làm lệch độ rộng một cột thì test bắt được.
+
+## 2026-12-05: Đơn tại quầy hiện "Tại quầy" (không còn "Mang về") ở Trang chủ và mục Đơn hàng
+
+- Cột "Bàn / Phiên" của Trang chủ, danh sách và chi tiết đơn ở mục Đơn hàng (Hóa đơn) ghi "Tại quầy" cho đơn tại quầy, "Mang về" cho đơn mang về.
+- Backend chỉ có loại Takeaway và danh sách không kèm ghi chú, nên `DesktopOrdersController` đọc ghi chú từng đơn mang về một lần (5 đơn một lúc, đơn đọc lỗi thử lại ở lần tải sau) rồi nhớ lại; đơn có ghi chú bắt đầu bằng "Đơn tại quầy" là đơn tại quầy. Đọc xong mới đổi nhãn, nên lúc đầu có thể thấy "Mang về" trong giây lát. Chỉ đọc, không ghi gì.
+- Kiểm thử: 1 test mới ở `desktop_home_test.dart`, 1 test mới ở `desktop_history_test.dart`; làm hỏng thử `isCounter` thì cả hai bị bắt. Toàn bộ `test/desktop` qua (660), `flutter analyze` sạch.
+
+## 2026-12-05: Trang chủ chỉnh theo hình mẫu 6.webp; thêm "Tạo đơn tại quầy" vào Thao tác nhanh
+
+- Thao tác nhanh có thêm "Tạo đơn tại quầy" (mở đơn tại quầy, tên khách không bắt buộc).
+- Hàng thẻ trên cửa sổ rộng cao bằng nhau (thẻ Đơn hàng cần xử lý không còn hụt xuống so với cột trái; biểu đồ và Hoạt động gần đây cũng vậy).
+- Bảng "Đơn hàng cần xử lý" có tiêu đề cột (Đơn hàng, Bàn / Phiên, Trạng thái, Thời gian, Tổng tiền), vạch ngăn nhạt giữa các dòng, nhãn trạng thái có màu: hổ phách khi đang pha, xanh dương khi chờ phục vụ, tím khi đã giao món nhưng chưa thanh toán, xanh lá khi xong. Nút lọc đang chọn là viên thuốc nâu đậm.
+- Cố ý giữ khác hình: "Tổng thu đã xác nhận" thay "Tổng doanh thu", "Khoản thu theo giờ" thay "Tổng quan doanh thu" (chỉ là tiền đã nhận, không phải doanh thu thuần); không có "Quét QR tại bàn" và dòng so sánh cùng kỳ vì chưa có dữ liệu từ Backend.
+- Kiểm thử: 2 test mới ở `desktop_home_test.dart` cộng 1 đoạn trong test thao tác nhanh; toàn bộ `test/desktop` qua, `flutter analyze` sạch; làm hỏng thử 3 chỗ (đơn tại quầy, màu tím, tiêu đề cột) đều bị bắt.
+
+## 2026-12-05: Trang Bán hàng chỉnh theo hình mẫu 7.webp; ô bàn của đơn tại quầy
+
+- Trang có tiêu đề riêng: bỏ dòng chào, tiêu đề "Bán hàng" kèm ghi chú thanh toán và các nút ca/tải lại/thông báo nằm cùng hàng (cửa sổ thấp chỉ còn tiêu đề và nút).
+- Ba ô chế độ (Tạo đơn mới, Gọi thêm món, Đơn tại quầy/mang về) chuyển lên đầu cột món, thành tệp `sales_mode_tiles.dart`; thanh bàn còn ô chọn bàn, nhãn phiên và các thông tin phiên có vạch ngăn.
+- Ô tìm món ghi "Tìm món (ví dụ: Latte, Matcha, Bánh...)"; danh mục là viên thuốc nâu đậm khi chọn.
+- Đơn tại quầy: ô chọn bàn ghi "Tại quầy" (trước đó ghi "Mang về", rồi "Bàn mang về" và người dùng báo vẫn sai).
+- Chưa làm (cần dữ liệu hoặc hỗ trợ của Backend): ảnh món, bộ đếm số lượng ngay trong giỏ, ô mã ưu đãi.
+- Kiểm thử: 3 test mới ở `desktop_sales_test.dart`; toàn bộ `test/desktop` qua, `flutter analyze` sạch; làm hỏng thử 2 chỗ (dòng chào, dấu tick danh mục) đều bị bắt.
+
+## 2026-12-05: "Tạo đơn tại quầy" là loại đơn riêng, tên khách không bắt buộc
+
+- Theo yêu cầu người dùng: nút "Tạo đơn tại quầy" ở mục Đơn hàng mở một đơn khác đơn mang về. Màn Bán hàng ghi "Đơn tại quầy · tên khách không bắt buộc", ô tên ghi "Tên khách (không bắt buộc)", gửi được khi để trống tên. Đơn mang về vẫn bắt buộc tên.
+- Backend chỉ có Tại bàn, Mang về và Giao hàng, nên đơn tại quầy được gửi như đơn Mang về (không gắn bàn) với ghi chú "Đơn tại quầy" (kèm dòng "Tên nhận hàng: …" nếu có tên). Danh sách đọc ghi chú này: có tên thì hiện tên, không có thì hiện "Tại quầy". Muốn Backend phân biệt thật sự thì cần Backend thêm loại đơn.
+- Tệp: `desktop_order_controller.dart` (cờ `counter`), `desktop_takeaway_controller.dart` (`counterNote`, `pickupNameFromNote`), `desktop_cashier_controller.dart`, `order_flow.dart`, `order_cart_panel.dart`, `sales_bar.dart`, `cashier_takeaway_view.dart`, `desktop_takeaway_test.dart` (4 test mới). Toàn bộ `test/desktop` qua, `flutter analyze` sạch; làm hỏng thử 3 chỗ (tên bắt buộc, ghi chú, đọc ghi chú) đều bị test bắt.
+## 2026-12-05: Thanh bên: "Đơn mang về" đổi tên thành "Đơn hàng"
+
+- Theo yêu cầu người dùng và hình mẫu: mục thứ tư của thanh bên (và chip ở màn hẹp) gọi là "Đơn hàng". Nội dung mục không đổi (vẫn là các đơn mang về); chữ chỉ dẫn ở giỏ hàng "ở mục Đơn hàng" sửa theo.
+- Tệp: `desktop_cashier_controller.dart`, `order_cart_panel.dart`, `desktop_frame_test.dart`. Toàn bộ `test/desktop` qua, `flutter analyze` sạch.
+
+## 2026-12-05: Khung chi tiết bàn sửa theo hình mẫu
+
+- Nhãn "Phiên đang mở", tab "Chi tiết đơn (N)", dòng món có cột số lượng, ô "Tổng Bill phiên bàn" và ô ghi chú đứng cạnh nhau, nút "Áp dụng giảm giá", khung chi tiết rộng hơn trên cửa sổ rộng, chú giải ẩn "Ngừng phục vụ" khi không có bàn nào ngừng.
+- Tệp: `table_detail_panel.dart`, `table_overview_tab.dart`, `bill_overview_totals.dart` (mới), `order_group_card.dart`, `table_state_style.dart`, `table_action_bar.dart`, `table_map_panel.dart`, `cashier_tables_view.dart`.
+- Kiểm thử: toàn bộ `test/desktop` qua, `flutter analyze` sạch. Chi tiết ở mục 29 của `WINDOWS_DESKTOP_PROGRESS_D0_D2.md`.
+
+## 2026-12-05 - Windows desktop: Sơ đồ bàn làm lại theo mockup
+
+- Header toàn chiều ngang thay lời chào, thẻ bản đồ (tab khu + chú thích + chuyển Sơ đồ/Lưới một hàng), sơ đồ to theo bề rộng, ô bàn có biểu tượng và màu theo mockup, khung chi tiết (tab chia đều, giờ căn phải, đơn gom theo mã đơn, nút xếp hàng ghim ở đáy). Mã: table_card.dart, order_group_card.dart (mới), sửa tables_header, table_map_panel, table_floor_plan_view, table_detail_panel, table_action_bar, cashier_main_board, cashier_tables_view; bỏ table_tile.dart.
+- 31 test mới (desktop_tables_design_test.dart) + sửa test cũ; 11 đột biến, 10 bị bắt, 1 trang trí. Chi tiết: docs/WINDOWS_DESKTOP_PROGRESS_D0_D2.md mục 28.
+- Không commit/push, không đổi Backend/DB.
+
+## 2026-12-05 - Windows desktop: mục Cài đặt
+
+- Thêm mục *Cài đặt* cho Cashier (tài khoản + đăng xuất, kết nối, máy in/thu tiền/yêu cầu chờ, phiên bản). Chỉ đọc dữ liệu app đã có, không gọi Backend. Mã: desktop_settings_info.dart, cashier_settings_view.dart, settings_card.dart; sửa CashierSection, desktop_style.dart, cashier_main_board.dart, desktop_shell.dart.
+- 40 test mới (desktop_settings_test.dart) gồm ma trận 5 cỡ × 3 cỡ chữ; 8 đột biến, 7 bị bắt, 1 tương đương. Chi tiết: docs/WINDOWS_DESKTOP_PROGRESS_D0_D2.md mục 27.
+- Không commit/push, không đổi Backend/DB.
+
 ## 2026-11-30 - Codex: Customer Pickup local commit validation
 
 - Worktree `aicos-mobile-pickup-20261130`, branch `feature/customer-pickup-preorder-20261130`, base `083b7f6`. Only the paths listed in `CODEX_CUSTOMER_PICKUP_COMMIT_HANDOFF_20261130.md` are included.
@@ -3953,3 +4200,113 @@ lib/
 - R0: đọc source Backend `main` 5cfea68 (PickupOrderEndpoints, PickupSlotEndpoints, PickupOrderExpiryWorker, OrderDeliveryEndpoints, Payment `OnlinePaymentCreation`/`OrderChecks`, Kitchen admission/queue, thông báo) và Mobile; tạo `docs/CUSTOMER_PICKUP_PREORDER_PLAN.md`, `docs/CUSTOMER_PICKUP_API_MAPPING.md`, `docs/CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md`. Phát hiện 6 khoảng trống Backend (slot cần đăng nhập, idempotency không gắn payload, advisory lock không ổn định giữa tiến trình, giờ mở cửa theo cấu hình chung, expiry bỏ qua QR đang PENDING, đơn hẹn xa vào hàng pha ngay); chưa sửa Backend.
 - Mobile: thêm luồng "Đặt trước đến lấy" (chi nhánh, menu/tùy chọn, giỏ riêng, chọn giờ, xác nhận, chi tiết đơn, nhóm "Đặt trước / Mang về" ở tab Đơn hàng). Demo tương tác đủ (slot, đầy, khóa, mất ACK, thanh toán thử, hết hạn, no-show). Main API chỉ đọc slot và đơn của tôi; tạo đơn/thanh toán/hủy tắt cho đến khi duyệt chính sách tiền.
 - Không migration, không seed, không deploy, không đụng `aicos-main`, không commit/push. Kiểm thử: xem `CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md` mục 3.
+
+## 2026-12-01 — Windows Cashier/Barista: D0–D2 (runner, shell, hai workspace Demo responsive)
+
+- Worktree sạch `feature/windows-cashier-barista` từ `origin/main` cc8c97a (Backend main 128a21d chỉ đọc). Cây chính và WIP không bị đụng.
+- D0: ma trận tái sử dụng và phạm vi file trong `docs/WINDOWS_DESKTOP_PROGRESS_D0_D2.md`. Phát hiện: `SignalRKitchenRefreshChannel` chỉ join `JoinPosGroup` (KDS cần `JoinKitchenGroup`, D5); `CustomerReceiptPrinter` chỉ Android.
+- D1: bật `flutter config --enable-windows-desktop`, sinh `windows/` (15 tệp), `.metadata` thêm mục windows. Không có plugin native nào cho Windows; đồ thị import của `lib/main_desktop.dart` (86 tệp) chỉ dùng flutter và http. Ban đầu build/run Windows BLOCKED vì thiếu workload C++. **02/12:** theo yêu cầu của người dùng đã cài workload *Desktop development with C++* vào VS 2022 (sau khi chuyển 11 thư mục cache VS hỏng sang `Packages_corrupt_20261202`); `flutter doctor` sạch, `flutter build windows` debug và release PASS, bản release mở được cửa sổ và hiện đúng màn đăng nhập ở 4 cỡ cửa sổ (125% DPI). Hai workspace chưa thao tác tay trên Windows.
+- D2: `lib/main_desktop.dart`, `lib/desktop/`, `lib/widgets/desktop/`. Đăng nhập chi nhánh/tài khoản (Demo và Main qua `MainIdentityRepository`), workspace theo vai trò, đăng xuất có xác nhận, hết phiên về đăng nhập. POS Demo (bàn, menu, giỏ, gửi đơn đến Bar, thu tiền mặt Demo) và KDS Demo (tiếp nhận, hoàn thành có xác nhận, 409, lọc bàn, lỗi/Thử lại) dùng bố cục 3 lớp theo chiều rộng 960/1280; trạng thái giữ qua resize. Phiên Main hiện "chưa nối API thật", không dùng dữ liệu Demo.
+- Kiểm tra: `flutter analyze` 0 issue; `flutter test --dart-define=AICOS_MAIN_API=false` 1486 PASS / 10 SKIP / 0 FAIL ở D0–D2; sau D3 là 1500 PASS / 10 SKIP / 0 FAIL (88 test mới trong test/desktop, gồm ma trận 5 cỡ cửa sổ × 3 text scale × 3 màn). Kiểm chứng đột biến 3 chỗ (chân giỏ, khóa gửi đơn, khóa nhấp đúp KDS) đều làm test FAIL, đã hoàn nguyên. Đây là widget test, **chưa phải Windows E2E**; chưa chụp ảnh Windows hay kiểm DPI.
+- Chưa commit/push, deploy, đổi database hoặc đụng aicos-main.
+
+## 2026-12-02 — Windows Barista/KDS (D3): hàng chờ pha chế trên API thật
+
+- Tách `KdsSource` (Demo/Main); `MainKdsSource` dùng lại `MainBaristaRepository`, `BaristaTicketRepository`, `updateKitchen`, `MainCupServingRepository`. Phiên Main mở hàng chờ thật cho Barista/Manager; Cashier Main vẫn "chưa nối API thật" (D4).
+- Tiếp nhận có `Idempotency-Key` và expectedStatus/cycle; mất ACK khóa mọi lệnh và chỉ cho gửi lại đúng yêu cầu cũ; 409 giải thích và đọc lại; 401 về đăng nhập; phiếu hủy/khóa phục hồi bị chặn; ly (CupV1) có Bắt đầu/Hoàn thành kèm version; quá 30 phiếu có "Tải thêm".
+- Phát hiện: `BaristaTicketRepository.retry()` xóa thông báo 409 do `refresh()` chạy sau; desktop tránh bằng lệnh nhận phiếu riêng. Mobile chưa sửa.
+- Sửa UI: sidebar giãn hết chiều cao (Row căn giữa làm sidebar trôi xuống), chip viền nhạt, tiêu đề cửa sổ "AICOS Quầy".
+- Test: test/desktop thêm 14 test KDS thật (đã kiểm chứng đột biến: đổi key khi retry làm test đỏ). Chưa chạy Backend thật, chưa Windows E2E, không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows Thu ngân (D4a): Trang chủ + Bàn trên API thật, chỉ đọc
+
+- `DesktopCashierController` bọc `CashierDashboardController` hiện có và đọc sơ đồ bàn, phiên, Bill của bàn đang chọn (`/payments/bills?sessionId=`, kiểm tra khớp phiên/chi nhánh/bàn). Giao diện: Trang chủ (ca, khoản thu, Bill chờ, hoạt động) và Bàn (sơ đồ + chi tiết Bill), bố cục theo chiều rộng; trạng thái giữ qua resize.
+- Chỉ GET: không tạo Bill/đơn/thanh toán/ca. Lỗi 401/403/404/503, bàn không phiên, billing.empty đều có thông báo.
+- Test: 15 test mới với API giả (kiểm tra không có request ghi, resize, text scale 1.6); toàn bộ 1515 PASS / 10 SKIP / 0 FAIL, analyze sạch. Chưa chạy trên Backend thật, chưa Windows E2E; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows Thu ngân (D4b-1): gọi món thật tại bàn
+
+- `DesktopOrderController` + mục "Gọi món": menu thật của chi nhánh, giỏ (CreateOrderController), gửi bằng `submitCart` với Idempotency-Key theo giỏ và `expectedSessionId` khi bàn đã có phiên. Mất phản hồi khóa giỏ; chỉ gửi lại đúng đơn cũ, kiểm tra bill bàn, hoặc bỏ khóa có xác nhận. 4xx giữ giỏ và giải thích; 401 về đăng nhập.
+- `PosMenuPanel` nhận `CreateOrderController` (Demo và Main dùng chung, danh mục Backend, trạng thái tải/lỗi); `PosCartLine` dùng chung có `locked`.
+- Nút "Gọi món" chuyển lên đầu chi tiết bàn vì bị che ở cửa sổ thấp.
+- Test: 18 test mới (API giả có idempotency; đột biến khóa giỏ và key đều làm test đỏ); toàn bộ 1533 PASS / 10 SKIP / 0 FAIL, analyze sạch. Chưa gửi đơn thật, chưa Windows E2E; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows Thu ngân (D4b-2a): thu tiền mặt trên Bill bàn và ca thu ngân (tắt mặc định)
+
+- `DesktopPaymentController` (dùng lại `MainSessionBillRepository`, `MainCashPrecheckRepository`, `MainCashierShiftRepository`) + hộp thoại số tiền/ca + vùng thanh toán dưới bill. Cờ `AICOS_DESKTOP_PAYMENTS` (mặc định tắt). Thu tiền mặt: precheck ca, tick "đã nhận đủ", đọc lại bill (fingerprint/tổng phải khớp), POST có Idempotency-Key; mất phản hồi khóa việc thu của bàn đó, chỉ gửi lại đúng yêu cầu cũ hoặc kiểm tra bill. Mở/kết ca có yêu cầu idempotent tương tự.
+- Chi tiết bàn: vùng cuộn + chân ghim chứa Gọi món/Thu tiền mặt.
+- Test: 21 test mới (API giả có idempotency; hai đột biến tiền đều làm test đỏ); toàn bộ 1554 PASS / 10 SKIP / 0 FAIL, analyze sạch, build release PASS. Chưa thu tiền thật, chưa Windows E2E, chưa có recovery qua restart; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows D5a: sổ khôi phục qua khởi động lại (tiền mặt, ca, đơn)
+
+- `RecoveryJournal` (tệp trong %LOCALAPPDATA%, ghi nguyên tử + checksum, tệp hỏng được cách ly): yêu cầu được ghi **trước khi gửi**, xóa khi có đáp án dứt khoát; ghi sổ lỗi thì không gửi. Không có mật khẩu/token/QR bàn trong sổ.
+- `DesktopPaymentController` tự gửi lệnh tiền mặt và ca (bỏ `MainSessionBillRepository`/`MainCashierShiftRepository` ở đường ghi vì key riêng tư không ghi sổ được); `DesktopOrderController` ghi sổ trước khi `createOrder`. Banner khôi phục: Kiểm tra với Backend (chỉ đọc) / Gửi lại đúng yêu cầu cũ / Bỏ sau khi kiểm tra; bill đổi thì yêu cầu cũ bị vô hiệu; chặn tạo yêu cầu trùng cho cùng phiên/bàn/ca.
+- Mở app chỉ đọc sổ, không gửi gì. Test: 22 test mới (đột biến tự gửi lại và bỏ ghi trước đều làm test đỏ); toàn bộ 1576 PASS / 10 SKIP / 0 FAIL, analyze sạch, build release PASS, bản release mở được cửa sổ. Chưa chạy Backend thật, chưa kill tiến trình thật trên Windows; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows D5b: realtime, nối lại, polling dự phòng, sleep/wake
+
+- `SignalRRealtimeLink` (JoinKitchenGroup cho Pha chế, JoinPosGroup cho Thu ngân, vào lại nhóm sau khi nối lại) và `RealtimeCoordinator`: gộp gợi ý thành một lần đọc, polling dự phòng 60 s/15 s, nối lại lùi thời gian, dừng khi thu nhỏ cửa sổ và đọc ngay khi quay lại, phát hiện sleep/wake bằng khoảng trễ nhịp đồng hồ. `refreshLive` đọc im lặng ở KDS và Thu ngân. Chip trạng thái kết nối kèm giờ cập nhật.
+- Chỉ đọc: nối lại/wake/gợi ý không bao giờ gửi lệnh hay phát lại yêu cầu trong sổ khôi phục. Test: 19 test mới (đột biến wake và tạm dừng đều làm test đỏ); toàn bộ 1595 PASS / 10 SKIP / 0 FAIL, analyze sạch, build release PASS, bản release mở được. Chưa nối SignalR thật, chưa Windows sleep/wake thật; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows D4b-2b: thu QR payOS và chuyển khoản (tắt mặc định)
+
+- `DesktopPaymentController` tổng quát hóa lệnh trên bill (tiền mặt, chuyển khoản, tạo QR) qua sổ khôi phục; thêm `pollQr` (hỏi Backend mỗi 5 s), `queryQr`, `cancelQr`, `transferQr`. UI: nút Chuyển khoản và Tạo QR payOS, hộp thoại xác nhận chuyển khoản có tick "đã thấy tiền", panel QR chờ (mã ngân hàng do Backend trả về, hết hạn, đối soát, hủy). Không vẽ đường dẫn thanh toán thành QR ngân hàng; chỉ Backend xác nhận đã thanh toán.
+- `PendingKind` thêm `transfer` và `qrCreate`; khôi phục sau restart kiểm tra bằng đọc bill. Hộp thoại dùng QR trong khung cố định (QR dùng LayoutBuilder làm AlertDialog lỗi).
+- Test: 25 test mới (đột biến vẽ link thanh toán thành QR và bỏ tick đều làm test đỏ); toàn bộ 1620 PASS / 10 SKIP / 0 FAIL, analyze sạch, build release PASS, bản release mở được. Chưa thử payOS thật, chưa Windows E2E; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows D6: preview K80, in qua Backend, đóng gói
+
+- Biên lai: nút Xem tạm tính/hóa đơn K80 ở chi tiết bàn (dùng lại `SessionEstimateDocument`, `SessionPaidInvoiceDocument`, `CustomerReceiptPaper`); sao chép HTML; in qua giao diện `DesktopReceiptPrinter` (mặc định không có adapter, kết quả chỉ `unavailable`/`handedOff`, không bao giờ "đã in"). Mỗi lần xuất đọc lại bill. Đánh giá 4 phương án máy in, chưa chọn, chưa có máy.
+- Pha chế: danh sách print job theo Backend, xem trước, yêu cầu tem và in lại qua Backend (Idempotency-Key, khóa khi mất phản hồi, xác nhận rủi ro job chưa xác minh); app không đánh dấu đã in.
+- Đóng gói: `scripts/Build-WindowsBundle.ps1` (build, chép cả thư mục, DLL runtime kèm theo, quét phụ thuộc bằng dumpbin, SHA256, zip, chạy thử từ bản sao với môi trường tối thiểu). Bản `-Demo` 29,8 MB PASS trên máy này; chưa thử máy Windows sạch.
+- Test: 19 test mới (13 biên lai, 6 in Pha chế; đột biến "đã in xong" và bỏ confirmUnknownRisk đều làm test đỏ); toàn bộ 1639 PASS / 10 SKIP / 0 FAIL, analyze sạch, bundle `-Demo` PASS lần cuối sau khi sửa chân ghim. Chưa máy in thật, chưa Windows sạch; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows: đơn mang về
+
+- Mục *Mang về* trong Cashier: danh sách + tóm tắt + chi tiết (đối soát), tạo đơn mang về (tên khách, Idempotency-Key theo giỏ, ghi sổ trước khi gửi), thu tiền mặt/chuyển khoản theo đơn qua `/payments/transactions/cash|transfer` (cash-precheck cho tiền mặt, `prepare` của repository Mobile, kiểm phản hồi khớp), giao món (đọc lại đơn sau khi gửi). Mất phản hồi/khởi động lại dùng chung sổ khôi phục (`takeawayCash`/`takeawayTransfer`): kiểm tra = đọc đơn, gửi lại đúng key+body, bỏ sau xác nhận.
+- Test: 42 test mới (đột biến: ghi sổ, precheck, so số tiền, 409, phản hồi sai, mất phản hồi, chuyển khoản qua precheck). QR payOS cho đơn mang về chưa làm. Chưa Backend thật; không đụng aicos-main/DB, không commit/push.
+
+## 2026-12-02 — Windows: đơn của phiên, giao món bàn, kết thúc phiên
+
+- Chi tiết bàn có mục *Đơn của phiên* (đọc `orders?tableId` lọc theo phiên), nút *Giao món* cho đơn Ready (xác nhận, đọc lại sau khi gửi), nút *Kết thúc phiên* chỉ bật khi Backend trả `canClose` (dùng `MainSessionBillRepository`, xác minh cả hai service đã đóng). Không ghi sổ khôi phục (không chuyển tiền, lặp lại an toàn).
+- Test: 27 test mới, 4 đột biến làm test đỏ. Phát hiện khi kiểm Backend thật: đơn S14 tạo từ app Windows, thu QR rồi hủy (payOS xác nhận nhả bill) và thu tiền mặt đều khớp Payment/Ordering/Reporting; phiên S14 còn mở do app chưa có nút đóng (nay đã có). Không đụng cơ sở dữ liệu.
+
+## 2026-12-02 — Windows: hủy cả đơn của bàn
+
+- Nút *Hủy đơn* trong *Đơn của phiên* + hộp thoại dùng `MainOrderCancellationRepository`: Backend quyết định, lý do 5–250 ký tự, xác nhận, key + body giữ đến khi có phản hồi, chỉ kiểm tra/tiếp tục yêu cầu cũ. 19 test (3 đột biến đỏ). Chưa Backend thật, không commit/push.
+
+## 2026-12-03 — Windows: Hóa đơn, Ca thu ngân, Thông báo; sửa tên khách ở Mang về
+
+- 3 mục chỉ đọc mới trong Cashier (mục 19). Sửa: tên khách ở danh sách Mang về lấy từ từng đơn (danh sách Backend không có ghi chú). 39 test mới. Đổi mật khẩu không làm: Mobile cũng không có. Chưa Backend thật, không commit/push.
+
+## 2026-12-03 — Windows: khôi phục thư mục runner (lần 3)
+
+- `windows/` lại mất 11 file runner mẫu (nguyên nhân chưa rõ, `windows/` chưa được commit). Tạo lại bằng `flutter create --platforms=windows --no-pub .` (main.cpp, Runner.rc, windows/CMakeLists.txt, .metadata giữ nguyên), 18 file, sao lưu ngoài worktree; build bundle PASS, analyze sạch, 1766 test đạt. Chi tiết và danh sách commit ở mục 20 của tài liệu tiến độ. Không commit/push, không đụng aicos-main.
+
+## 2026-12-04 — Windows: hủy bớt món và giảm giá phiên
+
+- Hộp thoại hủy bớt món (từ *Hủy đơn*) và hộp thoại giảm giá (nút ở chân chi tiết bàn), dùng repository và form của Mobile; key + body giữ đến khi có phản hồi; chỉ kiểm tra/tiếp tục yêu cầu cũ. 39 test mới, 8 đột biến đỏ. Thư mục `windows/` lại mất 11 file runner (lần 4): khôi phục từ bản sao lưu `%LOCALAPPDATA%\AICOS\private-backups\windows-runner-20261203` và đặt thuộc tính chỉ đọc. Chưa Backend thật, không commit/push.
+
+## 2026-12-04 — Windows: giao diện theo mẫu (khung + Trang chủ)
+
+- Thanh bên nâu với các mục Cashier, tiêu đề (chào, chip ca, kết nối, tải lại, chuông có số), Trang chủ 4 thẻ + thao tác nhanh + bảng đơn cần xử lý + biểu đồ theo giờ + hoạt động. 40 test mới, 3 đột biến đỏ. Nhãn "Tổng thu đã xác nhận" thay "Tổng doanh thu". Giai đoạn 3 (Báo cáo, Lịch sử giao dịch, Cài đặt, gộp Bán hàng) chưa làm. Chưa Backend thật, không commit/push.
+
+## 2026-12-04 — Windows: trang Bán hàng theo mẫu
+
+- Sơ đồ bàn / Bán hàng; thanh bàn và phiên; menu dạng lưới ảnh; đơn của phiên với đơn đã gửi và tiến trình; nút Gửi Barista / In phiếu tạm tính / Quay lại sơ đồ bàn; responsive nhiều tầng (thấp, chữ lớn). 21 test mới. Không có Lưu đơn, mã giảm giá (xem mục 23). Chưa Backend thật, không commit/push.
+
+## 2026-12-04 — Windows: hoàn thiện panel "Đơn hàng của phiên bàn"
+
+- Ô chọn đơn "Đơn #mã" ở đầu panel; thanh 4 bước có đường nối và giờ từng bước (`MainOrder.readyAt` mới); sửa tùy chọn dòng giỏ; tổng phiên (tạm tính, giảm giá, tổng sau giảm giá). Tách `sent_order_card.dart` và `session_totals_card.dart` khỏi `order_cart_panel.dart`. 8 test mới; đột biến (giờ sai bước, tổng lấy nhầm tạm tính, đường nối lệch) đều làm test đỏ. Chưa Backend thật, không commit/push.
+
+## 2026-12-04 — Windows: mục Báo cáo
+
+- Mục *Báo cáo* (khoản thu đã xác nhận theo khoảng ngày, tối đa 93 ngày, lọc phương thức, biểu đồ theo giờ/ngày, danh sách giao dịch, ghi rõ khi chỉ có 100 giao dịch gần nhất). Dùng lại API và kiểm tra của Mobile, chỉ đọc. 29 test mới, 7 đột biến đều làm test đỏ. Chưa Backend thật, không commit/push.
+
+## 2026-12-04 — Windows: mục Lịch sử giao dịch
+
+- Mục *Lịch sử giao dịch*: từng khoản thu đã xác nhận gom theo ngày Việt Nam, tìm theo mã tham chiếu hoặc số tiền, chi tiết + sao chép mã; dùng chung dữ liệu và khoảng ngày với *Báo cáo* (không có API tìm giao dịch toàn chi nhánh, tối đa 100 giao dịch gần nhất mỗi khoảng, nói rõ trên màn hình). Tách `report_filters.dart` dùng chung. 25 test mới; 6 đột biến đều làm test đỏ (một đột biến sống sót đã được bổ sung test). Chưa Backend thật, không commit/push.
+
+## 2026-12-05 — Windows: Sơ đồ bàn theo mẫu
+
+- Header + 3 thẻ (bàn đang mở, giao dịch, thu đã xác nhận), tab khu vực, chú thích 5 màu, mặt bằng 2D từ `positionX/Y` + `facilities` (bàn chưa đặt vị trí không bị ẩn, khu không tọa độ tự hiện lưới), chi tiết bàn 3 tab (Tổng quan, Chi tiết đơn, Lịch sử thao tác từ dữ liệu có giờ), cụm nút với menu *Thanh toán ▾* (giữ nguyên luồng tiền mặt/QR/chuyển khoản), *Xem chi tiết Bill*, in tạm tính/hóa đơn K80, *Đóng phiên*. Tách widget vào `lib/widgets/desktop/`, logic thuần vào `lib/desktop/table_*.dart`. Model có thêm trường tùy chọn (`positionX/Y`, `facilities`, `billRequestedAt`, `methodLabel`). Test mới `desktop_tables_test.dart`, ma trận 5 cỡ × chữ 1.0/1.3/1.6; test cũ cập nhật theo menu/tab mới. Chưa Backend thật, chưa so ảnh mockup, không commit/push.
