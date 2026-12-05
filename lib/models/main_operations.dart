@@ -21,10 +21,16 @@ class MainDiningTable {
       branchId = json['branchId'] as String,
       capacity = json['capacity'] as int,
       status = json['status'] as String,
-      qrToken = json['qrToken'] as String;
+      qrToken = json['qrToken'] as String,
+      positionX = json['positionX'] is int ? json['positionX'] as int : null,
+      positionY = json['positionY'] is int ? json['positionY'] as int : null;
 
   final String id, code, areaId, areaName, branchId, status, qrToken;
   final int capacity;
+
+  /// Where the manager put the table on the floor grid (cells), when the Backend says so; null = not placed yet.
+  final int? positionX, positionY;
+  bool get placed => positionX != null && positionY != null;
   bool get canOrder => status == 'Available' || status == 'Occupied';
   String get statusLabel => switch (status) {
     'Available' => 'Trống',
@@ -55,15 +61,58 @@ class MainDiningTable {
       );
 }
 
+/// A thing on the floor that is not a table (bar, cashier, toilets, stairs, entrance, zones), placed on the same grid as the tables.
+class MainAreaFacility {
+  const MainAreaFacility({
+    required this.type,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    this.note,
+  });
+  final String type;
+  final int x, y, width, height;
+  final String? note;
+
+  /// A facility the Backend described completely; anything else is left out rather than guessed.
+  static MainAreaFacility? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final type = raw['type'];
+    final x = raw['positionX'], y = raw['positionY'];
+    final w = raw['width'], h = raw['height'];
+    if (type is! String || x is! int || y is! int || w is! int || h is! int) {
+      return null;
+    }
+    if (w < 1 || h < 1) return null;
+    final note = (raw['note'] as String?)?.trim();
+    return MainAreaFacility(
+      type: type,
+      x: x,
+      y: y,
+      width: w,
+      height: h,
+      note: note == null || note.isEmpty ? null : note,
+    );
+  }
+}
+
 class MainTableArea {
   MainTableArea.fromJson(JsonObject json)
     : id = json['id'] as String,
       name = json['name'] as String,
       tables = jsonObjects(
         json['tables'],
-      ).map(MainDiningTable.fromJson).toList();
+      ).map(MainDiningTable.fromJson).toList(),
+      facilities = [
+        for (final raw in (json['facilities'] as List<Object?>? ?? const []))
+          ?MainAreaFacility.tryParse(raw),
+      ];
   final String id, name;
   final List<MainDiningTable> tables;
+
+  /// Facilities with a place on the grid (optional: older Backends send none).
+  final List<MainAreaFacility> facilities;
 }
 
 class MainTableSession {
@@ -73,10 +122,24 @@ class MainTableSession {
       tableCode = json['tableCode'] as String,
       openedAt = DateTime.parse(json['openedAtUtc'] as String).toLocal(),
       due = money(json['due']),
-      billRequested = json['billRequestedAtUtc'] != null;
+      orderCount = json['orders'] is int ? json['orders'] as int : null,
+      billRequested = json['billRequestedAtUtc'] != null,
+      billRequestedAt = DateTime.tryParse(
+        json['billRequestedAtUtc']?.toString() ?? '',
+      )?.toLocal();
   final String id, tableId, tableCode;
   final DateTime openedAt;
+
+  /// When the guest asked for the bill, when the Backend says when.
+  final DateTime? billRequestedAt;
   final int due;
+
+  /// How many orders of the session are still alive (cancelled ones are not counted), when the Backend says.
+  final int? orderCount;
+
+  /// The Backend says the session has no live order left (all were cancelled, or none was placed). It stays open: a session that ever
+  /// had an order cannot be closed by the staff unless its bill was paid.
+  bool get hasNoOrders => orderCount == 0;
   final bool billRequested;
 }
 
@@ -94,6 +157,9 @@ class MainOrder {
       branchId = json['branchId'] as String?,
       status = json['status'] as String,
       paymentStatus = json['paymentStatus'] as String,
+      paidWith =
+          '${json['paymentMethod'] ?? ''} ${json['paymentProvider'] ?? ''}'
+              .trim(),
       fulfillmentMode = json['fulfillmentMode'] as String? ?? 'WholeOrder',
       type = json['type'] as String,
       amount = wholeVnd(json['finalAmount']),
@@ -114,8 +180,15 @@ class MainOrder {
       deliveredAt = json['deliveredAtUtc'] == null
           ? null
           : DateTime.parse(json['deliveredAtUtc'] as String).toLocal(),
+      readyAt = DateTime.tryParse(
+        json['readyAtUtc']?.toString() ?? '',
+      )?.toLocal(),
       items = jsonObjects(json['items'] ?? []);
   final String id, code, status, paymentStatus, type;
+
+  /// The payment method and provider the Backend reports, as one text (the list has only the provider, the order has both); empty when
+  /// unpaid or not reported.
+  final String paidWith;
   final String fulfillmentMode;
   final String? branchId;
   final String? cashierName;
@@ -124,6 +197,9 @@ class MainOrder {
   final int? originalAmount, discountAmount;
   final DateTime createdAt;
   final DateTime? deliveredAt;
+
+  /// When the Bar finished the order, when the Backend says so (the order list does not carry it, the order itself does).
+  final DateTime? readyAt;
   final List<JsonObject> items;
   bool get canDeliver =>
       fulfillmentMode == 'WholeOrder' &&
@@ -152,6 +228,25 @@ class MainOrder {
     'Unfulfillable' => 'Không thể phục vụ',
     _ => 'Chưa xác định',
   };
+
+  /// How the order was paid, in words, when the Backend says: cash, QR (payOS and other e-wallets), bank transfer or card. Null when unpaid
+  /// or when the text is not one of those (nothing is guessed).
+  String? get methodLabel {
+    if (!{'Paid', 'PartiallyPaid'}.contains(paymentStatus)) return null;
+    final text = paidWith.toLowerCase();
+    if (text.contains('cash') || text.contains('tiền mặt')) return 'Tiền mặt';
+    if (text.contains('payos') ||
+        text.contains('qr') ||
+        text.contains('ewallet')) {
+      return 'QR';
+    }
+    if (text.contains('transfer') || text.contains('bank')) {
+      return 'Chuyển khoản';
+    }
+    if (text.contains('card')) return 'Thẻ';
+    return null;
+  }
+
   String get paymentLabel => switch (paymentStatus) {
     'Unpaid' => 'Chưa thanh toán',
     'PartiallyPaid' => 'Thanh toán một phần',

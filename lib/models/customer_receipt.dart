@@ -21,6 +21,7 @@ class CustomerReceipt {
     Map<String, String> paymentDetails = const {},
     this.paid = false,
     this.testOutput = false,
+    this.billTitle = false,
     String? bankQrPayload,
     this.qrExpiresAt,
     String? staticQrPayload,
@@ -68,8 +69,15 @@ class CustomerReceipt {
   final ReceiptStore store;
   final Map<String, String> details, paymentDetails;
   final bool paid, testOutput;
-  String get title =>
-      paid ? 'HÓA ĐƠN THANH TOÁN' : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
+
+  /// The Windows counter prints every slip as a plain "BILL" (paid or not); the phone app keeps the long titles. An unpaid one then says so
+  /// in the status stamp instead of in its title.
+  final bool billTitle;
+  String get title => billTitle
+      ? 'BILL'
+      : paid
+      ? 'HÓA ĐƠN THANH TOÁN'
+      : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
   Map<String, int?> get totals => {
     'Tạm tính': amounts.subtotal,
     if (amounts.discount != null) 'Giảm giá': amounts.discount,
@@ -82,9 +90,30 @@ class CustomerReceipt {
     ...details,
   };
 
-  /// A paid slip says so: a "Trạng thái: ĐÃ THANH TOÁN" stamp, then the payment lines (method, time). An unpaid slip has none.
-  Map<String, String> get payment =>
-      paid ? {'Trạng thái': 'ĐÃ THANH TOÁN', ...paymentDetails} : const {};
+  /// A paid slip says so: a "Trạng thái: ĐÃ THANH TOÁN" stamp, then the payment lines (method, time). An unpaid slip has none (a "BILL" one
+  /// has "CHƯA THANH TOÁN").
+  Map<String, String> get payment => paid
+      ? {'Trạng thái': 'ĐÃ THANH TOÁN', ...paymentDetails}
+      : billTitle
+      ? const {'Trạng thái': 'CHƯA THANH TOÁN'}
+      : const {};
+
+  /// The same slip titled "BILL".
+  CustomerReceipt asBill() => CustomerReceipt(
+    lines: lines,
+    amounts: amounts,
+    printedAt: printedAt,
+    details: details,
+    store: store,
+    paymentDetails: paymentDetails,
+    paid: paid,
+    testOutput: testOutput,
+    bankQrPayload: bankQr,
+    qrExpiresAt: qrExpiresAt,
+    staticQrPayload: staticQr,
+    staticQrContent: staticQrContent,
+    billTitle: true,
+  );
 
   String get html => toHtml();
   String toHtml({String? logoDataUri}) {

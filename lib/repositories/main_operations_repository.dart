@@ -364,6 +364,39 @@ class MainOperationsRepository {
     ).map(MainOrder.fromJson).toList();
   }
 
+  /// How many pages of orders [ordersInRange] reads at most (200 orders each).
+  static const rangePages = 5;
+
+  /// The orders taken between the Vietnamese dates [first] and [last] (both included), page after page, newest first. [partial] when
+  /// the range had more than [rangePages] pages: what is returned are then the newest ones. The list carries the lines of each order.
+  Future<({List<MainOrder> orders, bool partial})> ordersInRange(
+    String branchId, {
+    required DateTime first,
+    required DateTime last,
+  }) async {
+    String day(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    const pageSize = 200;
+    final all = <MainOrder>[];
+    for (var page = 0; page < rangePages; page++) {
+      final rows = jsonObjects(
+        await _get(
+          '/api/v1/orders/',
+          query: {
+            'branchId': branchId,
+            'from': day(first),
+            'to': day(last),
+            'limit': '$pageSize',
+            'offset': '${page * pageSize}',
+          },
+        ),
+      ).map(MainOrder.fromJson).toList();
+      all.addAll(rows);
+      if (rows.length < pageSize) return (orders: all, partial: false);
+    }
+    return (orders: all, partial: true);
+  }
+
   Future<MainOrder> order(String id, {bool resolveActor = true}) async {
     final json = jsonObject(await _get('/api/v1/orders/$id'));
     if (json['id'] != id) {

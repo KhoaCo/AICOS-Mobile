@@ -67,11 +67,24 @@ class SessionBillPayment {
   /// A payOS QR staff cancelled after payOS confirmed it held no money: the bill may be collected another way.
   final bool released;
 
+  /// A payOS attempt that failed before any payment link existed (payOS could not be reached): no customer can have paid it, so the bill may
+  /// be collected another way, like a [released] one.
+  bool get neverLinked =>
+      status == 'FAILED' && checkoutUrl == null && bankQrPayload == null;
+
   /// When a pending payOS QR stops being payable.
   final DateTime? expiresAt;
   final int amount;
   final int? tendered, change;
   final DateTime? paidAt;
+
+  /// How the cashier says it: cash, QR or bank transfer.
+  String get methodLabel => switch (method) {
+    'Cash' => 'Tiền mặt',
+    'QR' => 'QR',
+    'Transfer' => 'Chuyển khoản',
+    _ => method,
+  };
 
   /// A pending payOS QR whose time ran out: it can no longer be scanned, but it still blocks cash until it is cancelled.
   bool get qrExpired =>
@@ -193,7 +206,9 @@ class SessionBackendBill {
       !pending &&
       !needsReconciliation &&
       !discountReviewRequired &&
-      (payment?.providerCode != 'PayOS' || payment!.released) &&
+      (payment?.providerCode != 'PayOS' ||
+          payment!.released ||
+          payment!.neverLinked) &&
       quote['orderCancellationPending'] != true &&
       total > 0;
   bool get canAdd => status == 'DRAFT';
