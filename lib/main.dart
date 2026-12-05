@@ -5,7 +5,8 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const AicosApp());
+  // Customers open the app straight into the guest area (menu, QR scan); signing in or signing up is offered on the Cá nhân tab.
+  runApp(const AicosApp(initialRoute: AppRoutes.guest));
 }
 
 class AicosApp extends StatelessWidget {
@@ -16,7 +17,7 @@ class AicosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AICOS Staff',
+      title: 'AICOS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialRoute: initialRoute,

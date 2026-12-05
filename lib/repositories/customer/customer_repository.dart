@@ -134,6 +134,7 @@ abstract interface class CustomerRepository {
     required List<GuestOrderLine> lines,
     String note = '',
     String? cartVersion,
+    String? promotionCode,
   });
   Future<GuestOrder?> findOrderByKey(String sessionId, String operationKey);
 
@@ -228,6 +229,7 @@ class UnavailableCustomerRepository implements CustomerRepository {
     required List<GuestOrderLine> lines,
     String note = '',
     String? cartVersion,
+    String? promotionCode,
   }) async => _unavailable();
   @override
   Future<GuestOrder?> findOrderByKey(String s, String k) async =>

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../models/customer/customer_models.dart';
 import '../../models/order_creation_models.dart';
 import '../../repositories/customer/customer_repository.dart';
+import '../../repositories/customer/main_voucher_repository.dart';
 import 'customer_context_controller.dart';
 
 enum SubmitState { idle, submitting, unknown, failed }
@@ -59,7 +60,25 @@ class CustomerOrderController extends ChangeNotifier {
 
   /// "Ghi chú cho đơn hàng": one note for the whole order, sent with the cart.
   String orderNote = '';
+
+  /// The voucher (code) the signed-in member picked for this order, '' for none. Only an owned voucher can be picked; the server checks it
+  /// again and takes the discount when the order is saved.
+  String promotionCode = '';
+
+  /// The server's preview of [promotionCode] on the cart, for display only.
+  int promotionDiscount = 0;
+
+  void setPromotion(String code, {int discount = 0}) {
+    final next = code.trim().toUpperCase();
+    if (next == promotionCode && discount == promotionDiscount) return;
+    promotionCode = next;
+    promotionDiscount = next.isEmpty ? 0 : discount;
+    if (submitState != SubmitState.unknown) _resetSubmit();
+    notifyListeners();
+  }
+
   String? _boundSessionId;
+  String? _boundIdentity;
 
   final Map<String, GuestOrder> _orders = {};
   PaymentAttempt? _attempt;
@@ -100,6 +119,36 @@ class CustomerOrderController extends ChangeNotifier {
   List<GuestOrder> get orders =>
       (_orders.values.toList()..sort((a, b) => b.round.compareTo(a.round)));
 
+  /// Paid orders of tables this person has already left on this phone, newest first (memory only).
+  final List<GuestOrder> _finished = [];
+  List<GuestOrder> get finishedOrders => List.unmodifiable(_finished);
+
+  /// The tables (sessions) this person left on this phone after they were paid: their notifications stay readable.
+  final Set<String> _finishedSessions = {};
+  var _leavingDone = false;
+  Set<String> get finishedSessions => Set.unmodifiable(_finishedSessions);
+
+  /// Once the cashier (or the guest online) has been paid for everything and every drink is on the table, or the table was closed, the
+  /// phone is done with this table: it leaves it, so the next scan (this table or another one) starts a new sitting.
+  void _leaveIfDone() {
+    final session = _context.session;
+    if (session == null || session.id != _boundSessionId) return;
+    if (_submitting || submitState == SubmitState.unknown) return;
+    final closed = session.status == TableSessionStatus.closed;
+    final settled =
+        _paid &&
+        _orders.isNotEmpty &&
+        _orders.values.every(
+          (o) =>
+              o.status == GuestOrderStatus.served ||
+              o.status == GuestOrderStatus.cancelled,
+        );
+    if (!closed && !settled) return;
+    if (closed && _orders.isNotEmpty && !_paid) return;
+    _leavingDone = true;
+    _context.leavePaidTable();
+  }
+
   SessionBill? get bill {
     final id = _boundSessionId;
     if (id == null) return null;
@@ -113,10 +162,11 @@ class CustomerOrderController extends ChangeNotifier {
     );
   }
 
+  // Orders that are all paid are finished business: they never hold the phone at the old table.
   bool get hasActivity =>
       cartCount > 0 ||
-      _orders.isNotEmpty ||
-      _attempt != null ||
+      (_orders.isNotEmpty && !_paid) ||
+      (_attempt != null && !_paid) ||
       submitState == SubmitState.unknown ||
       _submitting;
 
@@ -131,8 +181,26 @@ class CustomerOrderController extends ChangeNotifier {
 
   void _onContextChanged() {
     final id = _context.session?.id;
-    if (id == _boundSessionId) return;
+    final who = _context.identity?.id;
+    // Each person at the table sees only their own cart and orders: signing in or out at the same table shows another person's.
+    if (id == _boundSessionId && who == _boundIdentity) {
+      _leaveIfDone();
+      return;
+    }
+    // The paid orders of the table this person just left stay on the phone under "Lịch sử"; another person never sees them.
+    final leftDone = _leavingDone;
+    _leavingDone = false;
+    if (who != _boundIdentity) {
+      _finished.clear();
+      _finishedSessions.clear();
+    } else if (_paid && _orders.isNotEmpty) {
+      _finished.insertAll(0, orders);
+    }
+    if (who == _boundIdentity && leftDone && _boundSessionId != null) {
+      _finishedSessions.add(_boundSessionId!);
+    }
     _boundSessionId = id;
+    _boundIdentity = who;
     _cart.clear();
     _server = null;
     cartNotice = null;
@@ -407,11 +475,12 @@ class CustomerOrderController extends ChangeNotifier {
   }
 
   String get _cartSignature => sharedMode
-      ? 'v:${_server?.version ?? ''}#${orderNote.trim()}'
+      ? 'v:${_server?.version ?? ''}#${orderNote.trim()}#$promotionCode'
       : [
           for (final item in _cart)
             '${item.configurationKey}x${item.quantity}@${item.unitPrice}',
           '#${orderNote.trim()}',
+          '#$promotionCode',
         ].join(';');
 
   /// Sends the cart once. A repeat tap, retry or lost ACK reuses the same operation key; an UNKNOWN result is
@@ -448,9 +517,14 @@ class CustomerOrderController extends ChangeNotifier {
         lines: [for (final item in cart) GuestOrderLine.fromCart(item)],
         note: orderNote.trim(),
         cartVersion: sharedMode ? _server?.version : null,
+        promotionCode: promotionCode.isEmpty ? null : promotionCode,
       );
       return _accept(order);
-    } on CustomerApiException catch (e) {
+    } on CustomerApiException catch (raw) {
+      final e = MainVoucherRepository.translate(
+        raw,
+        codeSent: promotionCode.isNotEmpty,
+      );
       submitState = e.outcomeUnknown ? SubmitState.unknown : SubmitState.failed;
       submitError = e.outcomeUnknown
           ? '${e.message} Bấm "Kiểm tra và gửi lại" để xác minh trước khi gửi.'
@@ -484,6 +558,8 @@ class CustomerOrderController extends ChangeNotifier {
       cartNotice = null;
     }
     orderNote = '';
+    promotionCode = '';
+    promotionDiscount = 0;
     lastSubmitted = order;
     _resetSubmit();
     return order;
@@ -522,6 +598,7 @@ class CustomerOrderController extends ChangeNotifier {
       ordersError = e.message;
     }
     notifyListeners();
+    _leaveIfDone();
   }
 
   void _applyAttempt(PaymentAttempt? incoming) {
@@ -645,9 +722,17 @@ class CustomerOrderController extends ChangeNotifier {
         return;
     }
     notifyListeners();
+    _leaveIfDone();
   }
 
-  GuestOrder? orderById(String id) => _orders[id];
+  GuestOrder? orderById(String id) {
+    final here = _orders[id];
+    if (here != null) return here;
+    for (final o in _finished) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
 
   @override
   void dispose() {

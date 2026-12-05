@@ -5,6 +5,7 @@ import '../../controllers/customer/customer_hub.dart';
 import '../../controllers/customer/customer_notification_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/aicos_logo.dart';
+import '../../widgets/customer/ai_chat_fab.dart';
 import '../../widgets/customer/branch_picker_sheet.dart';
 import '../../widgets/customer/customer_cart_bar.dart';
 import '../../widgets/customer/customer_info_sheets.dart';
@@ -61,6 +62,8 @@ class CustomerHomeTab extends StatelessWidget {
                   controller: ctx,
                   onMap: () => openIndoorMap(context, hub),
                 ),
+              const SizedBox(height: 10),
+              _AiCard(onTap: () => openAiChatSheet(context, hub)),
               if (hub.pickup != null) ...[
                 const SizedBox(height: 10),
                 _PickupCard(onTap: () => openPickupFlow(context, hub)),
@@ -137,7 +140,9 @@ class _Header extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          ctx.branch!.name,
+                          ctx.brand == null || ctx.brands.length < 2
+                              ? ctx.branch!.name
+                              : '${ctx.brand!.name} · ${ctx.branch!.name}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -282,6 +287,57 @@ class _ScanCard extends StatelessWidget {
               ),
             ),
             Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Home entry to the Smart Barista chat (`POST /api/v1/ai/chat`), the same chat as the floating "Hỏi AI" button.
+class _AiCard extends StatelessWidget {
+  const _AiCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.primaryContainer,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      key: const ValueKey('home-ai-card'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.all(14),
+        child: const Row(
+          children: [
+            Icon(
+              Icons.smart_toy_outlined,
+              size: 32,
+              color: AppColors.onPrimary,
+            ),
+            SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hỏi Smart Barista (AI)',
+                    style: TextStyle(
+                      color: AppColors.onPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Gợi ý món theo khẩu vị, từ menu chi nhánh bạn đang xem',
+                    style: TextStyle(color: AppColors.onPrimary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: AppColors.onPrimary),
           ],
         ),
       ),

@@ -4,6 +4,7 @@ import '../../controllers/customer/customer_context_controller.dart';
 import '../../models/customer/customer_models.dart';
 import '../../theme/app_theme.dart';
 import 'customer_state_views.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Edit name, phone and birthday of the signed-in customer (kept in the app session in Demo).
 Future<void> showProfileEditSheet(
@@ -99,6 +100,7 @@ class _EditSheetState extends State<_EditSheet> {
             const SizedBox(height: 12),
             TextFormField(
               key: const ValueKey('profile-name'),
+              inputFormatters: const [TelexInputFormatter()],
               controller: _name,
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(

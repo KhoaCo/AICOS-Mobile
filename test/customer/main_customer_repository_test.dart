@@ -64,7 +64,7 @@ void main() {
     });
 
     test(
-      'tenant code is URL-encoded and a blank code makes no request',
+      'tenant code is URL-encoded and a blank code asks for the brand list first',
       () async {
         final log = RequestLog();
         await _repo(publicApi(log), tenant: 'a b&c=d').branches();
@@ -73,12 +73,15 @@ void main() {
           'a b&c=d',
         );
         expect(log.requests.single.url.query, isNot(contains('&c=d')));
+        // No brand in the build: like the web's shop list, the app reads the public brands; with none open it says so and asks nothing else.
         final none = RequestLog();
         await expectLater(
           _repo(publicApi(none), tenant: '  ').branches(),
           throwsA(isA<CustomerApiException>()),
         );
-        expect(none.requests, isEmpty);
+        expect(none.requests.map((r) => r.url.path), [
+          '/api/v1/identity/public/brands',
+        ]);
       },
     );
 

@@ -176,7 +176,7 @@ Finder _labelled(Pattern label) => find.byWidgetPredicate((widget) {
 void main() {
   group('the repository reads the public floor plan', () {
     test(
-      'one anonymous GET; areas become floors; tables stand on the grid; unplaced tables are not drawn; an area with none placed is no floor',
+      'one anonymous GET; areas become floors; tables stand on the grid; unplaced tables are not drawn; an area with none placed is still a floor',
       () async {
         final server = _Server();
         final layout = (await _repo(server).indoorLayout(branchQ3))!;
@@ -195,7 +195,12 @@ void main() {
         );
 
         expect(layout.branchId, branchQ3);
-        expect(layout.floors.map((f) => f.label), ['Tầng trệt', 'Sân vườn']);
+        expect(layout.floors.map((f) => f.label), [
+          'Tầng trệt',
+          'Sân vườn',
+          'Khu chưa đặt bàn',
+        ]);
+        expect(layout.floors.last.tables, isEmpty);
         final ground = layout.floors.first;
         expect(ground.id, 'a0000000-0000-4000-8000-000000000001');
         expect(ground.tables.map((t) => t.code), ['T01', 'T02', 'T03', 'T04']);
@@ -206,7 +211,7 @@ void main() {
         );
         expect(ground.aspectRatio, 1);
         expect(ground.tableByCode('T05'), isNull);
-        final garden = layout.floors.last;
+        final garden = layout.floors[1];
         expect([(garden.tables.single.x, garden.tables.single.y)], [(.5, .5)]);
         expect(ground.facilities, isEmpty);
         expect(layout.occupancyKnown, isFalse);
@@ -248,10 +253,10 @@ void main() {
     );
 
     test(
-      'no placed table anywhere, or a branch with no plan, is "no map" and not an error',
+      'an area with no placed table is an empty floor; a branch with no plan is "no map" and not an error',
       () async {
         expect(
-          await _repo(
+          (await _repo(
             _Server(
               body: _plan(
                 areas: [
@@ -264,8 +269,8 @@ void main() {
                 ],
               ),
             ),
-          ).indoorLayout(branchQ3),
-          isNull,
+          ).indoorLayout(branchQ3))!.floors.single.tables,
+          isEmpty,
         );
         expect(
           await _repo(
@@ -324,6 +329,29 @@ void main() {
       },
     );
 
+    test(
+      'places saved by the website editor (layout units, 40 a cell) are read as cells',
+      () async {
+        final layout = (await _repo(
+          _Server(
+            body: _plan(
+              areas: [
+                {
+                  'id': 'a0000000-0000-4000-8000-000000000004',
+                  'name': 'Tầng 4',
+                  'sortOrder': 3,
+                  'tables': [_table('T1', 40, 0), _table('T2', 120, 0)],
+                },
+              ],
+            ),
+          ),
+        ).indoorLayout(branchQ3))!;
+        final floor = layout.floors.single;
+        expect([for (final t in floor.tables) t.x], [.5 / 3, 2.5 / 3]);
+        expect(floor.aspectRatio, 1.6);
+      },
+    );
+
     test('a branch id is encoded so it can never change the path', () async {
       final server = _Server(status: 404, body: {});
       await _repo(server).indoorLayout('x/../y');
@@ -347,7 +375,7 @@ void main() {
         final layout = (await _repo(
           _Server(body: _planWithFacilities()),
         ).indoorLayout(branchQ3))!;
-        expect(layout.floors.map((f) => f.label), ['Tầng trệt', 'Gác']);
+        expect(layout.floors.map((f) => f.label), ['Tầng trệt', 'Gác', 'Kho']);
         final ground = layout.floors.first;
         // the used grid is 4 columns (the toilet is in column 3) by 3 rows (the cashier is in row 2)
         expect(ground.aspectRatio, closeTo(4 / 3, 1e-9));
@@ -372,10 +400,11 @@ void main() {
           reason: 'tables use the same grid',
         );
 
-        final attic = layout.floors.last;
+        final attic = layout.floors[1];
         expect(attic.tables, isEmpty);
         expect(attic.facilities.single.type, FacilityType.stairs);
-        expect(layout.floors.any((f) => f.label == 'Kho'), isFalse);
+        expect(layout.floors.last.tables, isEmpty);
+        expect(layout.floors.last.facilities, isEmpty);
       },
     );
 
@@ -456,7 +485,7 @@ void main() {
         expect(find.text('Bản đồ quán'), findsOneWidget);
         expect(find.text('Tầng trệt'), findsWidgets);
         expect(find.text('Sân vườn'), findsOneWidget);
-        expect(find.text('Khu chưa đặt bàn'), findsNothing);
+        expect(find.text('Khu chưa đặt bàn'), findsOneWidget);
         expect(_labelled('Bàn T01'), findsOneWidget);
         expect(_labelled('Bàn T02, bạn đang ở đây'), findsOneWidget);
         expect(_labelled(RegExp('còn trống|đang sử dụng')), findsNothing);

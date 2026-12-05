@@ -3,6 +3,7 @@ import '../../models/customer/customer_models.dart';
 import '../../models/customer/pickup_models.dart';
 import '../../models/main_operations.dart';
 import 'main_customer_repository.dart';
+import 'main_voucher_repository.dart';
 import 'pickup_repository.dart';
 
 /// Pre-order (pickup) against the real Backend: real slots (`GET /orders/pickup-slots/available`) and the customer's own pickup orders
@@ -104,6 +105,8 @@ class MainPickupRepository implements PickupRepository {
       'pickup.invalid_slot' ||
       'pickup.too_far_ahead' => 'Khung giờ không hợp lệ. Hãy chọn lại giờ lấy.',
       'payment.already_paid' => 'Đơn này đã được thanh toán.',
+      'payment.payos_failed' =>
+        'Cổng payOS chưa tạo được mã QR. Hãy thử lại sau ít phút.',
       'payment.order_cancelled' || 'payment.order_closed' =>
         'Đơn đã hết hạn hoặc đã hủy, không thể thanh toán.',
       'payment.method_unavailable' =>
@@ -127,7 +130,8 @@ class MainPickupRepository implements PickupRepository {
     try {
       return await call();
     } on CustomerApiException catch (e) {
-      throw _vietnamese(e);
+      final voucher = MainVoucherRepository.translate(e, codeSent: false);
+      throw identical(voucher, e) ? _vietnamese(e) : voucher;
     }
   }
 
@@ -144,6 +148,8 @@ class MainPickupRepository implements PickupRepository {
           'branchId': submission.branchId,
           'slotStartUtc': submission.slotStart.toUtc().toIso8601String(),
           if (submission.note.isNotEmpty) 'note': submission.note,
+          if (submission.promotionCode.isNotEmpty)
+            'promotionCode': submission.promotionCode,
           'items': [
             for (final line in submission.lines)
               {
@@ -327,6 +333,10 @@ class MainPickupMappers {
       createdAt: DateTime.parse(map['createdAtUtc'] as String).toLocal(),
       paymentDueAt: stage == PickupStage.awaitingPayment ? due : null,
       total: money(map['finalAmount']),
+      discount: map['discountAmount'] == null
+          ? 0
+          : money(map['discountAmount']),
+      promotionCode: (map['promotionCode'] as String?)?.trim(),
       payment: payment,
       stage: stage,
       note: (map['note'] as String?) ?? '',

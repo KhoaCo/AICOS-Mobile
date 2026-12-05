@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/customer/customer_models.dart';
 import '../../repositories/customer/customer_repository.dart';
+import '../../repositories/customer/main_customer_repository.dart';
 
 enum LoadStatus { idle, loading, ready, error }
 
@@ -27,10 +28,14 @@ class ScanNeedsConfirm extends ScanOutcome {
     this.session,
     this.branch, {
     required this.otherBranch,
+    this.brand,
   });
   final TableSession session;
   final CustomerBranch branch;
   final bool otherBranch;
+
+  /// Set when the table belongs to another brand than the one in use: accepting it switches the brand too.
+  final CustomerBrand? brand;
 }
 
 /// A valid QR for another table/branch while a cart, order or payment is in progress: refused, nothing is cleared.
@@ -67,6 +72,21 @@ class CustomerContextController extends ChangeNotifier {
 
   List<CustomerBranch> branches = const [];
   CustomerBranch? branch;
+
+  /// Every public brand (Main API only; Demo has one brand and leaves this empty) and the one in use.
+  List<CustomerBrand> brands = const [];
+  CustomerBrand? brand;
+
+  /// True while the brand is being switched (its branches and, for a member, the member profile at that brand are read).
+  bool switchingBrand = false;
+
+  MainCustomerRepository? get _main {
+    final repository = _repository;
+    return repository is MainCustomerRepository ? repository : null;
+  }
+
+  /// Brand-aware features (brand list, sign-up) exist only against the real Backend.
+  bool get multiBrand => _main != null;
   TableSession? session;
   CustomerIdentity? identity;
   LoadStatus status = LoadStatus.idle;
@@ -93,6 +113,15 @@ class CustomerContextController extends ChangeNotifier {
     try {
       branches = await _repository.branches();
       branch ??= branches.isEmpty ? null : branches.first;
+      final main = _main;
+      if (main != null) {
+        try {
+          brands = await main.brands();
+          brand = main.currentBrand;
+        } on CustomerApiException {
+          // The branches of the build brand already loaded: the brand list only adds the choice of another brand.
+        }
+      }
       status = LoadStatus.ready;
     } on CustomerApiException catch (e) {
       status = LoadStatus.error;
@@ -117,6 +146,61 @@ class CustomerContextController extends ChangeNotifier {
     return true;
   }
 
+  /// Why the brand cannot change right now, or null when it can (same rule as changing branch).
+  String? brandChangeBlockedReason() => branchChangeBlockedReason();
+
+  /// Uses [next] from now on: its branches (the first is selected until the guest picks one), its menu and, for a signed-in member, the
+  /// member profile at that brand. Refused (false) while a cart, order or payment is in progress. Throws [CustomerApiException] when the
+  /// server refuses.
+  Future<bool> selectBrand(CustomerBrand next) async {
+    final main = _main;
+    if (main == null) return false;
+    if (next.code == brand?.code && branches.isNotEmpty) return true;
+    if (brandChangeBlockedReason() != null) return false;
+    switchingBrand = true;
+    notifyListeners();
+    try {
+      final member = await main.useBrand(next.code);
+      final list = await main.branches();
+      brand = next;
+      branches = list;
+      branch = list.isEmpty ? null : list.first;
+      session = null;
+      _repository.watchSession(null);
+      if (member != null && identity != null) identity = member;
+      return true;
+    } finally {
+      switchingBrand = false;
+      notifyListeners();
+    }
+  }
+
+  /// Creates a customer account (Main API) and signs it in at the brand in use.
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng ký chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    final wasGuest = identity == null;
+    identity = await main.register(
+      fullName: fullName,
+      email: email,
+      password: password,
+    );
+    // The new member is not the guest who scanned the table: the guest's table stays with the guest and the cashier.
+    if (wasGuest && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
+    notifyListeners();
+  }
+
   Future<ScanOutcome> scan(String code) async {
     if (scanning) return const ScanBlocked('Đang kiểm tra mã QR…');
     scanning = true;
@@ -132,8 +216,20 @@ class CustomerContextController extends ChangeNotifier {
             session = result.session;
             return ScanAccepted(result.session);
           }
-          final otherBranch = result.branch.id != branch?.id;
-          if (current == null && !otherBranch) {
+          final inUse = _main?.tenantCode ?? brand?.code;
+          final otherBrand =
+              result.brand != null && result.brand!.code != inUse;
+          final otherBranch = otherBrand || result.branch.id != branch?.id;
+          // A new sitting at the same table, or any table once the old one is paid or closed, needs no "change table" question.
+          final sameTable =
+              current != null &&
+              current.branchId == result.session.branchId &&
+              current.tableCode == result.session.tableCode;
+          final finished =
+              current != null && current.status != TableSessionStatus.open;
+          if ((current == null ||
+                  ((sameTable || finished) && !hasActivity())) &&
+              !otherBranch) {
             return _adopt(result.session, result.branch);
           }
           if (hasActivity()) {
@@ -146,6 +242,7 @@ class CustomerContextController extends ChangeNotifier {
             result.session,
             result.branch,
             otherBranch: otherBranch,
+            brand: otherBrand ? result.brand : null,
           );
       }
     } on CustomerApiException catch (e) {
@@ -159,14 +256,53 @@ class CustomerContextController extends ChangeNotifier {
 
   ScanOutcome confirmScan(ScanNeedsConfirm pending) => hasActivity()
       ? const ScanBlocked('Đang có giỏ hàng hoặc đơn, không thể đổi bàn.')
-      : _adopt(pending.session, pending.branch);
+      : _adopt(pending.session, pending.branch, brand: pending.brand);
 
-  ScanOutcome _adopt(TableSession next, CustomerBranch nextBranch) {
+  ScanOutcome _adopt(
+    TableSession next,
+    CustomerBranch nextBranch, {
+    CustomerBrand? brand,
+  }) {
     session = next;
     branch = nextBranch;
+    if (brand != null) unawaited(_enterBrandOf(brand, nextBranch));
     _repository.watchSession(next.id);
     notifyListeners();
     return ScanAccepted(next);
+  }
+
+  /// The accepted table belongs to [next]: the app now works with that brand (its branch list, the member profile there). The table session
+  /// is already open and works with its own token, so ordering never waits for this.
+  Future<void> _enterBrandOf(
+    CustomerBrand next,
+    CustomerBranch tableBranch,
+  ) async {
+    final main = _main;
+    if (main == null) return;
+    try {
+      // The brand is set only once the member token is for it, so personal data is never read at the old brand under the new name.
+      final member = await main.useBrand(next.code);
+      final list = await main.branches();
+      if (_disposed) return;
+      branches = list.any((b) => b.id == tableBranch.id)
+          ? list
+          : [tableBranch, ...list];
+      if (member != null && identity != null) identity = member;
+    } on CustomerApiException {
+      // The table still works; only the member profile at the new brand could not be read (the account screen reads it again).
+    }
+    if (_disposed) return;
+    brand = next;
+    notifyListeners();
+  }
+
+  /// The table is paid and served (or closed by staff): the phone is done with it. Unlike [leaveTable] it is not refused by orders, which
+  /// are all settled by then.
+  void leavePaidTable() {
+    if (session == null) return;
+    session = null;
+    _repository.watchSession(null);
+    notifyListeners();
   }
 
   /// Leaves the table context; refused while anything is in progress.
@@ -179,14 +315,46 @@ class CustomerContextController extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
+    final wasGuest = identity == null;
     identity = await _repository.login(email, password);
+    // A guest and a member are two different people: the table the guest scanned (with its cart and orders) stays with the guest and the
+    // cashier, and the member starts without a table.
+    if (wasGuest && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
+    // The table this member left when signing out comes back, with its orders, if they sign in again on this phone at the same branch.
+    final parked = _parked;
+    if (parked != null &&
+        _parkedFor == identity?.id &&
+        session == null &&
+        parked.branchId == branch?.id) {
+      session = parked;
+      _repository.watchSession(parked.id);
+    }
+    _parked = null;
+    _parkedFor = null;
     notifyListeners();
   }
 
-  /// Personal data is dropped at once and the server session is ended in the background; the public table context (table, cart, orders of
-  /// the table) is untouched.
+  /// The table a member was at when they signed out, kept in memory only for that member.
+  TableSession? _parked;
+  String? _parkedFor;
+
+  /// Signing out makes the phone a guest again: personal data and the member's table (its cart and orders) leave the phone, so another
+  /// table can be scanned. The orders stay at the shop; the same member gets the table back by signing in again. The server session is
+  /// ended in the background.
   void logout() {
+    final member = identity?.id;
+    if (member != null && session != null) {
+      _parked = session;
+      _parkedFor = member;
+    }
     identity = null;
+    if (member != null && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
     notifyListeners();
     unawaited(_repository.logout());
   }

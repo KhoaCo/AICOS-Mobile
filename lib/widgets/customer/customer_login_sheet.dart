@@ -84,7 +84,7 @@ class _LoginSheetState extends State<_LoginSheet> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Đăng nhập không làm mất giỏ hàng hay bàn bạn đang ngồi, và không tạo thêm đơn.',
+              'Tài khoản tách riêng với khách: bàn và giỏ hàng của khách không chuyển sang tài khoản. Sau khi đăng nhập, quét lại QR trên bàn để gọi món.',
               style: TextStyle(
                 color: AppColors.onSurfaceVariant,
                 fontSize: 12,

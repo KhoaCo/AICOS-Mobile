@@ -8,8 +8,10 @@ import '../../../theme/app_theme.dart';
 import '../../../utils/display_formatters.dart';
 import '../../../widgets/customer/customer_login_sheet.dart';
 import '../../../widgets/customer/customer_state_views.dart';
+import '../../../widgets/customer/voucher_picker.dart';
 import 'pickup_navigation.dart';
 import 'pickup_order_screen.dart';
+import '../../../utils/telex_input_formatter.dart';
 
 /// Step 3: review the cart, choose the pickup time, confirm. The total shown here is the sum of the menu prices the app knows; the shop
 /// confirms the real total when the order is created and the order screen shows that one.
@@ -175,6 +177,17 @@ class _PickupCheckoutScreenState extends State<PickupCheckoutScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 8),
+                            VoucherCartRow(
+                              hub: widget.hub,
+                              amount: _pickup.cartTotal,
+                              branchId: _pickup.branch?.id,
+                              code: _pickup.promotionCode,
+                              discount: _pickup.promotionDiscount,
+                              enabled: _pickup.cartEditable,
+                              onChanged: (code, discount) => _pickup
+                                  .setPromotion(code, discount: discount),
+                            ),
                             const SizedBox(height: 4),
                             const Text(
                               'Tổng cuối cùng do cửa hàng xác nhận khi tạo đơn.',
@@ -194,6 +207,7 @@ class _PickupCheckoutScreenState extends State<PickupCheckoutScreen> {
                         title: 'Ghi chú cho đơn',
                         child: TextField(
                           key: const ValueKey('pickup-note'),
+                          inputFormatters: const [TelexInputFormatter()],
                           controller: _note,
                           enabled: _pickup.cartEditable,
                           maxLength: 200,

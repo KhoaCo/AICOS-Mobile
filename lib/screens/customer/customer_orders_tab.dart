@@ -14,6 +14,7 @@ import '../../widgets/customer/order_status_widgets.dart';
 import '../../widgets/customer/product_thumb.dart';
 import 'customer_order_detail_screen.dart';
 import 'pickup/pickup_orders_section.dart';
+import 'table_bill_pay_screen.dart';
 
 /// Orders tab: "Đang xử lý" (the table's rounds, the running total and the session state) and "Lịch sử" (a signed-in
 /// customer's past orders). The app has no payment: it only says to tell staff when the guest wants to pay.
@@ -122,9 +123,12 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
                           height: 320,
                           child: CustomerEmptyView(
                             icon: Icons.table_restaurant_outlined,
-                            title: 'Bạn chưa chọn bàn',
-                            message:
-                                'Quét QR trên bàn để gọi món. Đơn của bàn sẽ hiện ở đây.',
+                            title: hub.orders.finishedOrders.isEmpty
+                                ? 'Bạn chưa chọn bàn'
+                                : 'Bàn đã thanh toán xong',
+                            message: hub.orders.finishedOrders.isEmpty
+                                ? 'Quét QR trên bàn để gọi món. Đơn của bàn sẽ hiện ở đây.'
+                                : 'Đơn đã thanh toán nằm ở mục Lịch sử. Quét QR trên bàn để gọi món mới.',
                             actionLabel: 'Quét QR',
                             onAction: () => scope.goToTab(CustomerTab.scan),
                           ),
@@ -171,6 +175,26 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
     }
     final paid = bill?.paid ?? false;
     final canOrderMore = hub.orders.canOrderMore;
+    // Orders that are paid for are done: they move to "Lịch sử", and only what is still open stays here.
+    if (paid && list.isNotEmpty) {
+      return [
+        CustomerTableBanner(controller: hub.context),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 260,
+          child: CustomerEmptyView(
+            key: const ValueKey('orders-all-paid'),
+            icon: Icons.check_circle_outline,
+            title: 'Không còn đơn đang xử lý',
+            message:
+                'Các đơn của bạn ở bàn ${session.tableCode} đã thanh toán xong. Xem lại ở mục Lịch sử. '
+                'Muốn gọi món mới, hãy quét lại mã QR trên bàn.',
+            actionLabel: 'Xem Lịch sử',
+            onAction: () => setState(() => _history = true),
+          ),
+        ),
+      ];
+    }
     return [
       CustomerTableBanner(controller: hub.context),
       _LiveChip(status: hub.live.value),
@@ -207,6 +231,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
         const SizedBox(height: 4),
         _Summary(
           total: bill?.total ?? 0,
+          discount: bill?.discount ?? 0,
           count: list.length,
           sessionLabel: switch (session.status) {
             TableSessionStatus.open => 'Phiên đang mở',
@@ -215,6 +240,11 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
           },
           paid: paid,
         ),
+        if (hub.tableBill != null &&
+            !paid &&
+            session.status == TableSessionStatus.open &&
+            (bill?.total ?? 0) > 0)
+          TableBillPayCard(hub: hub),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           key: const ValueKey('bill-add-more'),
@@ -288,8 +318,9 @@ class _Summary extends StatelessWidget {
     required this.count,
     required this.sessionLabel,
     required this.paid,
+    this.discount = 0,
   });
-  final int total, count;
+  final int total, count, discount;
   final String sessionLabel;
   final bool paid;
 
@@ -326,6 +357,15 @@ class _Summary extends StatelessWidget {
             ),
           ],
         ),
+        if (discount > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Đã trừ voucher -${formatVnd(discount)} (tiền món ${formatVnd(total + discount)})',
+              key: const ValueKey('bill-discount'),
+              style: const TextStyle(color: AppColors.primary, fontSize: 12),
+            ),
+          ),
         Text(
           '$count lượt gọi món · $sessionLabel',
           style: const TextStyle(color: AppColors.outline, fontSize: 12),
@@ -373,7 +413,29 @@ class _History extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The orders of this table that are paid for: a guest has no account history, but still sees what it paid at the table.
+    // Tables this phone already left once they were paid are kept here too.
+    final tablePaid = [
+      if (hub.context.session != null && (hub.orders.bill?.paid ?? false))
+        ...hub.orders.orders,
+      ...hub.orders.finishedOrders,
+    ];
+    final paidHere = [
+      for (final order in tablePaid)
+        _OrderCard(
+          hub: hub,
+          order: order,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  CustomerOrderDetailScreen(hub: hub, orderId: order.id),
+            ),
+          ),
+        ),
+    ];
+    final shown = {for (final order in tablePaid) order.code};
     if (!hub.context.isCustomer) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return SizedBox(
         height: 320,
         child: CustomerEmptyView(
@@ -387,6 +449,7 @@ class _History extends StatelessWidget {
     }
     final account = hub.account;
     if (account.status == LoadStatus.error) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return SizedBox(
         height: 260,
         child: CustomerErrorView(
@@ -396,9 +459,15 @@ class _History extends StatelessWidget {
       );
     }
     if (account.status != LoadStatus.ready) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return const SizedBox(height: 200, child: CustomerLoadingView());
     }
-    if (account.history.isEmpty) {
+    final history = [
+      for (final order in account.history)
+        if (!shown.contains(order.code)) order,
+    ];
+    if (history.isEmpty) {
+      if (paidHere.isNotEmpty) return Column(children: paidHere);
       return const SizedBox(
         height: 240,
         child: CustomerEmptyView(
@@ -410,7 +479,8 @@ class _History extends StatelessWidget {
     }
     return Column(
       children: [
-        for (final order in account.history)
+        ...paidHere,
+        for (final order in history)
           Card(
             elevation: 0,
             color: Colors.white,

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:aicos_mobile/controllers/customer/customer_hub.dart';
 import 'package:aicos_mobile/models/customer/ai_models.dart';
+import 'package:aicos_mobile/repositories/customer/customer_demo_fixtures.dart';
 import 'package:aicos_mobile/models/order_creation_models.dart';
 import 'package:aicos_mobile/services/customer/ai_chat_service.dart';
 import 'package:aicos_mobile/services/main_backend_client.dart';
@@ -22,19 +24,18 @@ Product _product(
   String? categoryName,
   String description = '',
   ProductCategory category = ProductCategory.coffee,
-}) =>
-    Product(
-      id: id,
-      name: name,
-      category: category,
-      price: price,
-      description: description,
-      icon: '☕',
-      available: available,
-      sizes: const [ProductSize(name: 'M', extraPrice: 0)],
-      allowedToppingIds: const [],
-      categoryName: categoryName,
-    );
+}) => Product(
+  id: id,
+  name: name,
+  category: category,
+  price: price,
+  description: description,
+  icon: '☕',
+  available: available,
+  sizes: const [ProductSize(name: 'M', extraPrice: 0)],
+  allowedToppingIds: const [],
+  categoryName: categoryName,
+);
 
 void main() {
   group('toAiMenuItems', () {
@@ -76,10 +77,7 @@ void main() {
         menu: menu,
       );
       expect(grounded.suggestions, isNotEmpty);
-      expect(
-        grounded.suggestions.every((s) => s.name != 'Cà phê đen'),
-        isTrue,
-      );
+      expect(grounded.suggestions.every((s) => s.name != 'Cà phê đen'), isTrue);
       expect(grounded.reply, contains('êm'));
     });
 
@@ -131,9 +129,7 @@ void main() {
       );
       final reply = await service.chat(
         message: 'Món ít ngọt?',
-        menuItems: [
-          const AiMenuItem(id: 'latte', name: 'Latte', price: 45000),
-        ],
+        menuItems: [const AiMenuItem(id: 'latte', name: 'Latte', price: 45000)],
         branchId: 'b1',
         branchName: 'Q3',
         history: const ['Xin chào'],
@@ -167,17 +163,12 @@ void main() {
         accessToken: () async => 'member-jwt',
         tenantCode: () => 'demo',
       );
-      await service.chat(
-        message: 'hi',
-        menuItems: const [],
-      );
+      await service.chat(message: 'hi', menuItems: const []);
       expect(seen!.headers['Authorization'], 'Bearer member-jwt');
     });
 
     test('maps 429 to rate-limit message', () async {
-      final client = MockClient(
-        (_) async => http.Response('too many', 429),
-      );
+      final client = MockClient((_) async => http.Response('too many', 429));
       final service = AiChatService(
         client: client,
         baseUrl: Uri.parse('https://gateway.test/'),
@@ -213,6 +204,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('ai-chat-input')), findsOneWidget);
       expect(find.textContaining('Trợ lý AICOS'), findsOneWidget);
+    });
+  });
+
+  group('AI chat history', () {
+    test('keeps the last 30 messages for the person using the app', () {
+      final hub = newTestHub();
+      for (var i = 0; i < 35; i++) {
+        hub.keepAiChat(AiChatMessage(role: 'user', text: 'q${i}'));
+      }
+      expect(hub.aiChat, hasLength(CustomerHub.aiChatLimit));
+      expect(hub.aiChat.first.text, 'q5');
+      expect(hub.aiChat.last.text, 'q34');
+    });
+
+    test('drops the chat when someone signs in or out', () async {
+      final hub = newTestHub();
+      hub.keepAiChat(const AiChatMessage(role: 'user', text: 'guest question'));
+      await hub.context.login(
+        CustomerDemoFixtures.customer.email,
+        CustomerDemoFixtures.customerPassword,
+      );
+      expect(hub.aiChat, isEmpty);
+      hub.keepAiChat(
+        const AiChatMessage(role: 'user', text: 'member question'),
+      );
+      hub.context.logout();
+      expect(hub.aiChat, isEmpty);
+    });
+
+    testWidgets('reopening the chat shows the earlier conversation', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      hub.keepAiChat(
+        const AiChatMessage(role: 'user', text: 'Có trà sữa không?'),
+      );
+      await pumpShell(tester, hub);
+      await tester.tap(find.byKey(const ValueKey('ai-chat-fab')));
+      await tester.pumpAndSettle();
+      expect(find.text('Có trà sữa không?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ai-chat-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ai-chat-fab')));
+      await tester.pumpAndSettle();
+      expect(find.text('Có trà sữa không?'), findsOneWidget);
     });
   });
 }

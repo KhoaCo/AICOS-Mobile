@@ -83,8 +83,18 @@ Future<void> _signIn(
   String email = _member,
   String pw = 'Matkhau-123',
 ]) async {
+  final seated = hub.context.session != null;
   await hub.context.login(email, pw);
   await pumpEventQueue();
+  // Signing in leaves the guest's table (a member is someone else): a member who sits there scans it again.
+  if (seated) {
+    expect(hub.context.session, isNull);
+    expect(
+      await hub.context.scan('https://shop.example/q/$tableToken'),
+      isA<ScanAccepted>(),
+    );
+    await pumpEventQueue();
+  }
 }
 
 List<String> _titles(CustomerHub hub) =>
@@ -216,7 +226,7 @@ void main() {
     );
 
     test(
-      'never sees the notifications this phone made for a guest, and the guest ones come back after sign-out',
+      'never sees the notifications this phone made for a guest, and signing out leaves the table',
       () async {
         final backend = FakeTableBackend();
         backend.notifyMember(
@@ -242,9 +252,12 @@ void main() {
 
         hub.context.logout();
         await pumpEventQueue();
-        expect(_titles(hub), [
-          'Đã nhận đơn',
-        ], reason: 'the table part stays, the member inbox goes');
+        expect(
+          _titles(hub),
+          isNot(contains('Hộp thư thành viên')),
+          reason: 'the member inbox goes',
+        );
+        expect(hub.context.session, isNull, reason: 'a guest again');
       },
     );
 

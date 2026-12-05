@@ -34,13 +34,17 @@ import 'table_qr_content.dart';
 class MainCustomerRepository implements CustomerRepository {
   MainCustomerRepository(
     this._client, {
-    required this.tenantCode,
+    required String tenantCode,
     GuestLiveChannelFactory? liveChannel,
     this.liveTiming = const LiveTiming(),
-  }) : _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
+  }) : _tenantCode = tenantCode.trim(),
+       _liveChannel = liveChannel ?? SignalRGuestLiveChannel.new;
 
   final MainBackendClient _client;
-  final String tenantCode;
+
+  /// Code of the brand in use. It starts as the build's `AICOS_MAIN_TENANT_CODE` (may be empty) and changes with [useBrand].
+  String get tenantCode => _tenantCode;
+  String _tenantCode;
   final GuestLiveChannelFactory _liveChannel;
   final LiveTiming liveTiming;
 
@@ -63,6 +67,9 @@ class MainCustomerRepository implements CustomerRepository {
   /// session id → table-session token. Memory only.
   final Map<String, String> _tokens = {};
   final Map<String, TableSession> _sessions = {};
+
+  /// True after signing out until the next scan: that scan is a new guest, not the guest this phone was before.
+  var _newGuest = false;
 
   @override
   bool get isDemo => false;
@@ -223,10 +230,100 @@ class MainCustomerRepository implements CustomerRepository {
   Future<List<CustomerBranch>> branches() async {
     final code = tenantCode.trim();
     if (code.isEmpty) {
-      throw const CustomerApiException(
-        'Chưa cấu hình mã thương hiệu (AICOS_MAIN_TENANT_CODE).',
-      );
+      // No brand chosen yet (a build without AICOS_MAIN_TENANT_CODE): the first public brand is used, as the web's shop list does.
+      final all = await brands();
+      if (all.isEmpty) {
+        throw const CustomerApiException('Chưa có thương hiệu nào đang mở.');
+      }
+      _tenantCode = all.first.code;
     }
+    final result = await _branchesOf(tenantCode.trim());
+    _knownBranches = result;
+    return result;
+  }
+
+  // ---- Brands (one account, many brands) ------------------------------------------------------------------------
+
+  List<CustomerBrand>? _brands;
+
+  /// The public brand list, the same `GET /identity/public/brands` the web's shop list reads. Cached for the app session; [fresh] reads again.
+  Future<List<CustomerBrand>> brands({bool fresh = false}) async {
+    final cached = _brands;
+    if (cached != null && !fresh) return cached;
+    final json = await _get('/api/v1/identity/public/brands');
+    try {
+      final list = json is List ? json : jsonObjects(jsonObject(json)['items']);
+      final result = <CustomerBrand>[
+        for (final raw in list)
+          if (raw is Map<String, dynamic> &&
+              raw['id'] is String &&
+              raw['code'] is String &&
+              (raw['code'] as String).trim().isNotEmpty)
+            CustomerBrand(
+              id: raw['id'] as String,
+              code: (raw['code'] as String).trim(),
+              name: _text(raw['name']) ?? (raw['code'] as String).trim(),
+              description: _text(raw['description']),
+              logoUrl: _text(raw['logoUrl']),
+            ),
+      ];
+      _brands = result;
+      return result;
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  /// The brand the app is using now, or null before the brand list was read.
+  CustomerBrand? get currentBrand {
+    for (final b in _brands ?? const <CustomerBrand>[]) {
+      if (b.code == tenantCode) return b;
+    }
+    return null;
+  }
+
+  /// Uses [code] from now on: its branches, its menu and, for a signed-in member, the member profile at that brand (the web's
+  /// `POST /identity/auth/select-brand`). Returns the member as that brand knows them, or null for a guest.
+  Future<CustomerIdentity?> useBrand(String code) async {
+    final next = code.trim();
+    if (next.isEmpty) return null;
+    void switchTo() {
+      if (next == tenantCode) return;
+      _tenantCode = next;
+      _knownBranches = const [];
+    }
+
+    if (_refresh == null) {
+      switchTo();
+      return null;
+    }
+    // A member switches only once the server gave a token for the new brand: a refusal leaves the app at the old brand, consistently.
+    try {
+      final branded = jsonObject(
+        await _client.requestJson(
+          'POST',
+          '$_auth/select-brand',
+          body: {'refreshToken': _refresh, 'tenantCode': next},
+          accessToken: await _memberBearerOrNull(),
+        ),
+      );
+      _store(branded);
+      switchTo();
+      return await _loadIdentity(jsonObject(branded['user']));
+    } on MainBackendException catch (e) {
+      throw _accountError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
+  Future<List<CustomerBranch>> _branchesOf(String code) async {
     final json = await _get(
       '/api/v1/identity/branches/active?tenantCode=${Uri.encodeQueryComponent(code)}',
     );
@@ -252,7 +349,6 @@ class MainCustomerRepository implements CustomerRepository {
           ),
         );
       }
-      _knownBranches = result;
       return result;
     } on FormatException {
       throw const CustomerApiException(_malformed);
@@ -331,6 +427,11 @@ class MainCustomerRepository implements CustomerRepository {
           'POST',
           '$_qr/scan',
           body: {'qrToken': token},
+          // The token this phone already has: scanning its own table again keeps it the same guest, so it still sees its orders.
+          headers: {
+            if (!_newGuest && _tokens.isNotEmpty)
+              sessionHeader: _tokens.values.last,
+          },
         ),
       );
     } on MainBackendException catch (e) {
@@ -340,6 +441,9 @@ class MainCustomerRepository implements CustomerRepository {
       }
       if (e.errorCode == 'qr.ordering_closed') {
         return const QrScanFailed(QrFailure.orderingClosed);
+      }
+      if (e.errorCode == 'qr.table_has_guest') {
+        return const QrScanFailed(QrFailure.tableHasGuest);
       }
       throw _guestError(e);
     }
@@ -354,15 +458,45 @@ class MainCustomerRepository implements CustomerRepository {
         floorLabel: ((json['areaName'] as String?) ?? '').trim(),
         zoneLabel: '',
       );
-      final branch = await _branchById(branchId);
+      // The token alone says which table, branch and brand it is: the scan answer carries the brand (tenantId), so a QR of another brand
+      // opens that brand's branch instead of being refused. The brand is only switched once the guest accepts the table.
+      final brand = await _brandById(json['tenantId'] as String?);
+      final branch = brand == null || brand.code == tenantCode
+          ? await _branchById(branchId)
+          : await _branchOfBrand(brand.code, branchId);
       _tokens[sessionId] = json['sessionToken'] as String;
+      _newGuest = false;
       _sessions[sessionId] = session;
-      return QrScanOk(session, branch);
+      return QrScanOk(session, branch, brand: brand);
     } on FormatException {
       throw const CustomerApiException(_malformed);
     } on TypeError {
       throw const CustomerApiException(_malformed);
     }
+  }
+
+  Future<CustomerBrand?> _brandById(String? id) async {
+    if (id == null || id.isEmpty) return null;
+    try {
+      for (final fresh in [false, true]) {
+        for (final b in await brands(fresh: fresh)) {
+          if (b.id == id) return b;
+        }
+      }
+    } on CustomerApiException {
+      // The brand list could not be read: the table is treated as one of the brand in use, as before brands were known.
+    }
+    return null;
+  }
+
+  Future<CustomerBranch> _branchOfBrand(String code, String branchId) async {
+    final list = await _branchesOf(code);
+    return list.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => throw const CustomerApiException(
+        'Bàn này thuộc chi nhánh chưa mở trên ứng dụng. Vui lòng báo nhân viên.',
+      ),
+    );
   }
 
   Future<CustomerBranch> _branchById(String id) async {
@@ -467,6 +601,7 @@ class MainCustomerRepository implements CustomerRepository {
     required List<GuestOrderLine> lines,
     String note = '',
     String? cartVersion,
+    String? promotionCode,
   }) async {
     // [lines] only describe what the guest saw: the server takes the cart of the table itself.
     final json = await _guest(
@@ -477,10 +612,12 @@ class MainCustomerRepository implements CustomerRepository {
         if (note.trim().isNotEmpty) 'note': note.trim(),
         if (cartVersion != null && cartVersion.isNotEmpty)
           'cartVersion': cartVersion,
+        // The voucher the member picked (the web sends the same field); the server checks it again and takes the discount.
+        if (promotionCode != null && promotionCode.isNotEmpty)
+          'promotionCode': promotionCode,
       },
       idempotencyKey: operationKey,
       mayHaveApplied: true,
-      asMember: true,
     );
     return _orderOf(json, session.id, operationKey);
   }
@@ -557,12 +694,11 @@ class MainCustomerRepository implements CustomerRepository {
     Map<String, dynamic>? body,
     String? idempotencyKey,
     bool mayHaveApplied = false,
-    bool asMember = false,
   }) async {
     final token = _token(sessionId);
-    // Only the checkout carries the member's token (so the order is linked to the member and earns points); the table-session token still
-    // identifies the table. A member whose session ended orders as a guest instead of failing.
-    final bearer = asMember ? await _memberBearerOrNull() : null;
+    // A signed-in member always sends their token: the server then shows them only their own cart and orders at the table (and links
+    // their orders to them for points). A guest sends only the table token, which names this phone. A member whose session ended is a guest.
+    final bearer = await _memberBearerOrNull();
     try {
       return await _client.requestJson(
         method,
@@ -570,6 +706,44 @@ class MainCustomerRepository implements CustomerRepository {
         body: body,
         accessToken: bearer,
         headers: {sessionHeader: token, 'Idempotency-Key': ?idempotencyKey},
+      );
+    } on MainBackendException catch (e) {
+      throw _guestError(e, mayHaveApplied: mayHaveApplied);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  /// For the table bill adapter ([MainTableBillRepository]): a request of the table session, with its `X-Table-Session` token.
+  Future<Object?> tableJson(
+    String method,
+    String path,
+    String sessionId, {
+    Map<String, dynamic>? body,
+    bool mayHaveApplied = false,
+  }) => _guest(
+    method,
+    path,
+    sessionId,
+    body: body,
+    mayHaveApplied: mayHaveApplied,
+  );
+
+  /// A request with the short-lived token the server issued to this table to pay its own orders
+  /// (`POST /orders/qr/session/payment-access`). Never a member or Staff credential.
+  Future<Object?> tablePaymentJson(
+    String method,
+    String path,
+    String tableToken, {
+    Map<String, dynamic>? body,
+    bool mayHaveApplied = false,
+  }) async {
+    try {
+      return await _client.requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: tableToken,
       );
     } on MainBackendException catch (e) {
       throw _guestError(e, mayHaveApplied: mayHaveApplied);
@@ -588,6 +762,7 @@ class MainCustomerRepository implements CustomerRepository {
     final code = e.errorCode;
     final unknown = mayHaveApplied && (status == null || status >= 500);
     final message = switch (code) {
+      'qr.table_has_guest' => kTableHasGuestMessage,
       'qr.session_invalid' =>
         'Phiên bàn không còn hiệu lực. Hãy quét lại mã QR trên bàn.',
       'qr.session_closed' || 'qr.session_changed' =>
@@ -765,6 +940,21 @@ class MainCustomerRepository implements CustomerRepository {
     return CustomerApiException(message, code: e.errorCode);
   }
 
+  static CustomerApiException _registerError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'user.duplicate_email' =>
+        'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email khác.',
+      'auth.email_send_failed' =>
+        'Chưa gửi được email xác minh. Hãy thử lại sau.',
+      _ when e.statusCode == 400 || e.statusCode == 422 =>
+        'Thông tin đăng ký chưa hợp lệ. Mật khẩu cần từ 8 ký tự, có chữ cái và chữ số.',
+      _ => null,
+    };
+    return message == null
+        ? _accountError(e)
+        : CustomerApiException(message, code: e.errorCode);
+  }
+
   Future<void> _revoke(String? refreshToken) async {
     if (refreshToken == null) return;
     try {
@@ -784,15 +974,56 @@ class MainCustomerRepository implements CustomerRepository {
     if (address.isEmpty || password.isEmpty) {
       throw const CustomerApiException('Nhập email và mật khẩu.');
     }
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/login',
+        body: {'login': address, 'password': password},
+      ),
+    );
+  }
+
+  /// Creates a customer account with the web's `POST /identity/auth/register` (it signs the customer in at once), then enters the brand in
+  /// use like [login] does.
+  Future<CustomerIdentity> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final name = fullName.trim(), address = email.trim();
+    if (name.isEmpty || address.isEmpty || password.isEmpty) {
+      throw const CustomerApiException('Nhập họ tên, email và mật khẩu.');
+    }
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/register',
+        body: {
+          'fullName': name,
+          'email': address,
+          'password': password,
+          'confirmPassword': password,
+        },
+      ),
+      registering: true,
+    );
+  }
+
+  /// Login or register answer → the member at the brand in use (`select-brand`). Anything that fails ends the session it opened.
+  Future<CustomerIdentity> _signIn(
+    Future<Object?> Function() authenticate, {
+    bool registering = false,
+  }) async {
     String? refreshToken;
     try {
-      final first = jsonObject(
-        await _client.requestJson(
-          'POST',
-          '$_auth/login',
-          body: {'login': address, 'password': password},
-        ),
-      );
+      if (tenantCode.isEmpty) await branches();
+      final first = jsonObject(await authenticate());
+      if (first['accessToken'] is! String) {
+        // A server that still asks for an email code before the first sign-in.
+        throw const CustomerApiException(
+          'Đã tạo tài khoản. Hãy xác minh email rồi đăng nhập.',
+        );
+      }
       refreshToken = first['refreshToken'] as String;
       final user = jsonObject(first['user']);
       if (user['role'] != 'Customer') {
@@ -811,10 +1042,12 @@ class MainCustomerRepository implements CustomerRepository {
         ),
       );
       _store(branded);
+      // A member is never the guest this phone was before: the next scan starts fresh, and the guest's orders stay the cashier's.
+      _newGuest = true;
       return await _loadIdentity(jsonObject(branded['user']));
     } on MainBackendException catch (e) {
       await _revoke(refreshToken);
-      throw _accountError(e);
+      throw registering ? _registerError(e) : _accountError(e);
     } on AuthenticationException catch (e) {
       await _revoke(refreshToken);
       throw CustomerApiException(e.message);
@@ -967,6 +1200,8 @@ class MainCustomerRepository implements CustomerRepository {
   Future<void> logout() async {
     final token = _refresh;
     _clearAuth();
+    // After signing out the phone is a new guest: its next scan must not take back the guest it was before.
+    _newGuest = true;
     await _revoke(token);
   }
 

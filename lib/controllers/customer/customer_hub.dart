@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:http/http.dart' as http;
 
 import '../../config/main_backend_config.dart';
+import '../../models/customer/ai_models.dart' show AiChatMessage;
 import '../../models/customer/customer_models.dart' show LiveStatus;
 import '../../services/main_backend_client.dart';
 import '../../repositories/customer/customer_repository.dart';
@@ -12,6 +13,9 @@ import '../../repositories/customer/demo_customer_repository.dart';
 import '../../repositories/customer/demo_pickup_repository.dart';
 import '../../repositories/customer/main_customer_repository.dart';
 import '../../repositories/customer/main_pickup_repository.dart';
+import '../../repositories/customer/main_engage_repository.dart';
+import '../../repositories/customer/main_table_bill_repository.dart';
+import '../../repositories/customer/main_voucher_repository.dart';
 import '../../repositories/customer/pickup_repository.dart';
 import 'customer_account_controller.dart';
 import 'customer_catalog_controller.dart';
@@ -39,6 +43,15 @@ class CustomerHub {
     );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
+    vouchers = repository is MainCustomerRepository
+        ? MainVoucherRepository(repository as MainCustomerRepository)
+        : null;
+    engage = repository is MainCustomerRepository
+        ? MainEngageRepository(repository as MainCustomerRepository)
+        : null;
+    tableBill = repository is MainCustomerRepository
+        ? MainTableBillRepository(repository as MainCustomerRepository)
+        : null;
     orders.onOrderPlaced = () {
       if (context.identity != null) unawaited(account.load(silent: true));
     };
@@ -55,14 +68,15 @@ class CustomerHub {
         newKey: newKey,
         clock: clock,
       );
-      // Signing in loads the customer's pickup orders; signing out drops them (the draft cart stays on the phone, unsent).
-      _lastIdentity = context.identity?.id;
-      context.addListener(_onIdentityChanged);
       if (pickupRepo is Listenable) {
         _pickupListenable = pickupRepo as Listenable;
         _pickupListenable!.addListener(_onPickupRepositoryChanged);
       }
     }
+    // Signing in loads the customer's pickup orders; signing out drops them (the draft cart stays on the phone, unsent).
+    // Either way the AI chat of the previous person is dropped.
+    _lastIdentity = context.identity?.id;
+    context.addListener(_onIdentityChanged);
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
       orders.onEvent(event);
@@ -114,6 +128,29 @@ class CustomerHub {
   late final CustomerNotificationController notifications;
   late final CustomerAccountController account;
 
+  /// The Smart Barista chat of whoever uses the app now (guest or member), kept while the app runs so closing the chat loses nothing.
+  /// It is dropped when the person changes (sign-in or sign-out): a member never sees the guest's chat, nor the next person theirs.
+  final List<AiChatMessage> aiChat = [];
+
+  /// How many chat messages are kept; older ones fall off the top.
+  static const aiChatLimit = 30;
+
+  void keepAiChat(AiChatMessage message) {
+    aiChat.add(message);
+    if (aiChat.length > aiChatLimit) {
+      aiChat.removeRange(0, aiChat.length - aiChatLimit);
+    }
+  }
+
+  /// The member's vouchers and the voucher hunt (Main API only; Demo keeps its fixture vouchers on the account controller).
+  late final MainVoucherRepository? vouchers;
+
+  /// Order feedback and taste preferences (Main API only).
+  late final MainEngageRepository? engage;
+
+  /// Calling staff to pay and paying the whole table bill online (Main API only).
+  late final MainTableBillRepository? tableBill;
+
   /// The pre-order (pickup) flow; null when the repository cannot offer it. It never shares state with the table order controller.
   PickupController? pickup;
   PickupRepository? _pickupRepository;
@@ -149,6 +186,7 @@ class CustomerHub {
     final id = context.identity?.id;
     if (id == _lastIdentity) return;
     _lastIdentity = id;
+    aiChat.clear();
     if (id == null) {
       pickup?.onSignedOut();
     } else {

@@ -267,7 +267,7 @@ void main() {
     );
 
     test(
-      'PAID does not close the session; closing needs everything served',
+      'PAID does not close the session; once everything is served the phone leaves the paid table',
       () async {
         final (hub, repo) = await ordered();
         final id = hub.context.session!.id;
@@ -280,9 +280,11 @@ void main() {
         for (var i = 0; i < 3; i++) {
           repo.advanceAllOrders(id);
         }
-        expect(hub.orders.orders.single.status, GuestOrderStatus.served);
+        // Paid and served: the phone is done with the table, the orders move to Lịch sử.
+        expect(hub.context.session, isNull);
+        expect(hub.orders.finishedOrders.single.status, GuestOrderStatus.served);
         expect(repo.closeSession(id), isNull);
-        expect(hub.context.session?.status, TableSessionStatus.closed);
+        expect(hub.orders.orders, isEmpty);
       },
     );
 
@@ -430,7 +432,7 @@ void main() {
 
   group('customer account (G7)', () {
     test(
-      'login keeps cart, session and keys; logout drops personal data',
+      "login leaves the guest's table and cart (the member scans again); logout drops personal data and the table, signing in again brings the table back",
       () async {
         final repo = newDemoRepository();
         final hub = await _hub(repo: repo);
@@ -443,21 +445,34 @@ void main() {
         );
         await Future<void>.delayed(Duration.zero);
         expect(hub.context.isCustomer, isTrue);
+        expect(hub.context.session, isNull, reason: "the table was the guest's");
+        await _scan(hub);
         expect(hub.context.session?.id, sessionId);
-        expect(hub.orders.cart, hasLength(1));
+        expect(
+          hub.orders.cart,
+          isEmpty,
+          reason: "the cart was the guest's, not the member's",
+        );
         expect(hub.account.vouchers, isNotEmpty);
         expect(hub.account.history, isNotEmpty);
-        // Submitting after login still creates exactly one order.
+        // The member orders from their own cart.
+        hub.orders.addToCart(_drink(hub));
         await hub.orders.submit();
         expect(hub.orders.orders, hasLength(1));
         hub.context.logout();
         expect(hub.context.isCustomer, isFalse);
         expect(hub.account.vouchers, isEmpty);
         expect(hub.account.history, isEmpty);
+        expect(hub.context.session, isNull, reason: 'a guest again');
+        expect(hub.orders.orders, isEmpty);
+        await hub.context.login(
+          CustomerDemoFixtures.customer.email,
+          CustomerDemoFixtures.customerPassword,
+        );
         expect(
           hub.context.session?.id,
           sessionId,
-          reason: 'public table context stays',
+          reason: 'the same member gets the table back',
         );
       },
     );

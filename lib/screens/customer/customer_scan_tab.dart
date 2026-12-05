@@ -56,23 +56,29 @@ class _CustomerScanTabState extends State<CustomerScanTab> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(
-              outcome.otherBranch
+              outcome.brand != null
+                  ? 'Chuyển sang ${outcome.brand!.name}?'
+                  : outcome.otherBranch
                   ? 'Chuyển sang ${outcome.branch.name}?'
                   : 'Chuyển sang bàn ${outcome.session.tableCode}?',
             ),
             content: Text(
-              'Bạn đang ở bàn ${hub.context.session?.tableCode ?? '—'}. '
-              'Bàn mới: ${outcome.session.tableCode} · ${outcome.session.floorLabel} · ${outcome.branch.name}.',
+              '${hub.context.session == null ? 'Bạn đang xem ${[?hub.context.brand?.name, ?hub.context.branch?.name].join(' · ')}. ' : 'Bạn đang ở bàn ${hub.context.session!.tableCode}. '}'
+              'Bàn mới: ${[outcome.session.tableCode, if (outcome.session.floorLabel.isNotEmpty) outcome.session.floorLabel, ?outcome.brand?.name, outcome.branch.name].join(' · ')}.',
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Giữ bàn hiện tại'),
+                child: Text(
+                  hub.context.session == null ? 'Huỷ' : 'Giữ bàn hiện tại',
+                ),
               ),
               FilledButton(
                 key: const ValueKey('scan-confirm-switch'),
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Chuyển bàn'),
+                child: Text(
+                  hub.context.session == null ? 'Vào bàn này' : 'Chuyển bàn',
+                ),
               ),
             ],
           ),

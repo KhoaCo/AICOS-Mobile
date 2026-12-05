@@ -9,22 +9,31 @@ abstract final class MainCustomerMappers {
   /// `GET /api/v1/tables/public/branches/{id}/floor-plan` → the map a guest sees. Each area is a floor. Tables and facilities (toilets, bar,
   /// cashier, stairs, entrance, zones) stand on one grid the manager set (cells, not metres), so their places are normalised over the part of
   /// the grid actually used, and the floor takes the shape of that part (kept readable: never thinner than 3:4 or wider than 8:5). A table nobody
-  /// placed is not drawn, never guessed; a facility of a kind this app does not know is left out. An area with nothing to draw is no floor.
-  /// No occupancy and no version exist on the server: the layout says so. Null when nothing can be drawn.
+  /// placed is not drawn, never guessed; a facility of a kind this app does not know is left out. Every area is a floor, as on the website,
+  /// even one with nothing to draw yet. The website's floor editor saves places in layout units (one cell = 40), older plans in cells: an area
+  /// whose tables all sit below 40 is read as cells, as the website does. No occupancy and no version exist on the server: the layout says
+  /// so. Null when the branch has no area.
   static IndoorLayout? indoorLayout(Object? json, String branchId) {
     final map = jsonObject(json);
     final floors = <MapFloor>[];
     for (final item in (map['areas'] as List<Object?>? ?? const [])) {
       final area = jsonObject(item);
-      final placed = <(String, int, int)>[];
+      final given = <(String, int, int)>[];
       for (final raw in (area['tables'] as List<Object?>? ?? const [])) {
         final table = jsonObject(raw);
         final x = table['positionX'];
         final y = table['positionY'];
         if (x is int && y is int) {
-          placed.add(((table['tableCode'] as String).trim(), x, y));
+          given.add(((table['tableCode'] as String).trim(), x, y));
         }
       }
+      final asCells = given.every((t) => t.$2 < _cell && t.$3 < _cell);
+      final placed = [
+        for (final (code, x, y) in given)
+          asCells
+              ? (code, x.toDouble(), y.toDouble())
+              : (code, x / _cell, y / _cell),
+      ];
       final facilities = <(FacilityType, int, int, int, int, String?)>[];
       for (final raw in (area['facilities'] as List<Object?>? ?? const [])) {
         final facility = jsonObject(raw);
@@ -47,24 +56,35 @@ abstract final class MainCustomerMappers {
           note == null || note.isEmpty ? null : note,
         ));
       }
-      if (placed.isEmpty && facilities.isEmpty) continue;
+      if (placed.isEmpty && facilities.isEmpty) {
+        floors.add(
+          MapFloor(
+            id: area['id'] as String,
+            label: (area['name'] as String).trim(),
+            aspectRatio: 1.6,
+            facilities: const [],
+            tables: const [],
+          ),
+        );
+        continue;
+      }
 
       // The part of the grid that is used: every placed table and every cell a facility covers.
       final xs = [
         for (final t in placed) t.$2,
-        for (final f in facilities) f.$2,
+        for (final f in facilities) f.$2.toDouble(),
       ];
       final ys = [
         for (final t in placed) t.$3,
-        for (final f in facilities) f.$3,
+        for (final f in facilities) f.$3.toDouble(),
       ];
       final endXs = [
         for (final t in placed) t.$2,
-        for (final f in facilities) f.$2 + f.$4 - 1,
+        for (final f in facilities) (f.$2 + f.$4 - 1).toDouble(),
       ];
       final endYs = [
         for (final t in placed) t.$3,
-        for (final f in facilities) f.$3 + f.$5 - 1,
+        for (final f in facilities) (f.$3 + f.$5 - 1).toDouble(),
       ];
       final minX = xs.reduce((a, b) => a < b ? a : b);
       final minY = ys.reduce((a, b) => a < b ? a : b);
@@ -102,6 +122,9 @@ abstract final class MainCustomerMappers {
       versioned: false,
     );
   }
+
+  /// One cell of the website's floor editor, in layout units.
+  static const _cell = 40;
 
   static FacilityType? _facilityType(Object? value) => switch (value) {
     'Wc' => FacilityType.wc,
@@ -193,6 +216,10 @@ abstract final class MainCustomerMappers {
       createdAt: created,
       status: status,
       note: ((map['note'] as String?) ?? '').trim(),
+      discount: map['discountAmount'] == null
+          ? 0
+          : money(map['discountAmount']),
+      promotionCode: (map['promotionCode'] as String?)?.trim(),
       statusTimes: {
         GuestOrderStatus.received: created,
         GuestOrderStatus.ready: ?readyAt,

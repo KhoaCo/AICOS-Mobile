@@ -13,10 +13,13 @@ import '../../widgets/customer/customer_login_sheet.dart';
 import '../../widgets/customer/customer_product_card.dart';
 import '../../widgets/customer/customer_product_flow.dart';
 import '../../widgets/customer/customer_profile_edit_sheet.dart';
+import '../../widgets/customer/customer_register_sheet.dart';
 import '../../widgets/customer/customer_scope.dart';
 import '../../widgets/customer/customer_state_views.dart';
 import '../../widgets/customer/customer_tab_header.dart';
+import 'customer_feedback_screen.dart';
 import 'customer_history_screen.dart';
+import 'customer_preferences_screen.dart';
 import 'customer_vouchers_screen.dart';
 
 /// Account tab. Guests see sign-in and help; signed-in customers see profile, vouchers, history and Demo suggestions.
@@ -30,7 +33,7 @@ class CustomerProfileTab extends StatelessWidget {
         title: const Text('Đăng xuất?'),
         content: Text(
           'Ưu đãi, lịch sử và hồ sơ của bạn sẽ được ẩn khỏi thiết bị này.'
-          '${hub.context.session == null ? '' : ' Bàn ${hub.context.session!.tableCode} và giỏ hàng hiện tại vẫn được giữ.'}',
+          '${hub.context.session == null ? '' : ' Bạn sẽ rời bàn ${hub.context.session!.tableCode}: đơn của bàn vẫn ở quán, đăng nhập lại để xem tiếp. Sau khi đăng xuất bạn có thể quét QR bàn khác như khách vãng lai.'}',
         ),
         actions: [
           TextButton(
@@ -77,6 +80,9 @@ class CustomerProfileTab extends StatelessWidget {
                                 context,
                                 'Đăng nhập khách hàng',
                               ),
+                        onRegister: hub.context.multiBrand
+                            ? () => showCustomerRegister(context, hub)
+                            : null,
                       )
                     else ...[
                       if (!identity.detailsKnown)
@@ -90,7 +96,9 @@ class CustomerProfileTab extends StatelessWidget {
                       _Row(
                         key: const ValueKey('profile-vouchers'),
                         icon: Icons.card_giftcard,
-                        title: 'Voucher của tôi',
+                        title: hub.vouchers == null
+                            ? 'Voucher của tôi'
+                            : 'Ưu đãi của tôi',
                         subtitle: hub.account.status == LoadStatus.ready
                             ? '${hub.account.vouchers.length} ưu đãi'
                             : 'Đang tải…',
@@ -113,6 +121,31 @@ class CustomerProfileTab extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (hub.engage != null) ...[
+                        _Row(
+                          key: const ValueKey('profile-feedback'),
+                          icon: Icons.star_outline,
+                          title: 'Đánh giá đơn hàng',
+                          subtitle: 'Chấm sao các đơn đã nhận',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CustomerFeedbackScreen(hub: hub),
+                            ),
+                          ),
+                        ),
+                        _Row(
+                          key: const ValueKey('profile-preferences'),
+                          icon: Icons.tune,
+                          title: 'Khẩu vị',
+                          subtitle: 'Mức đường, mức đá, ghi chú',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  CustomerPreferencesScreen(hub: hub),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (hub.account.vouchers.any((v) => v.birthday))
                         const _BirthdayCard(),
                       _Suggestions(hub: hub),
@@ -168,8 +201,15 @@ class CustomerProfileTab extends StatelessWidget {
 }
 
 class _GuestCard extends StatelessWidget {
-  const _GuestCard({required this.onLogin, required this.ordering});
+  const _GuestCard({
+    required this.onLogin,
+    required this.ordering,
+    this.onRegister,
+  });
   final VoidCallback onLogin;
+
+  /// Null when sign-up is not available (Demo Mode has a fixed demo account).
+  final VoidCallback? onRegister;
 
   /// False on the real Backend R1: only browsing is available, so the copy must not promise ordering or sign-in.
   final bool ordering;
@@ -211,7 +251,7 @@ class _GuestCard extends StatelessWidget {
         Text(
           ordering
               ? 'Khách vẫn xem menu, quét QR và gọi món bình thường. Đăng nhập để xem ưu đãi cá nhân, '
-                    'lịch sử mua hàng và quà sinh nhật. Đăng nhập không làm mất giỏ hàng hay bàn hiện tại.'
+                    'lịch sử mua hàng và quà sinh nhật. Tài khoản tách riêng với khách: sau khi đăng nhập, bạn quét lại QR trên bàn để gọi món.'
               : 'Hiện bạn xem được thực đơn và thông tin chi nhánh. Đặt món bằng QR và đăng nhập khách hàng chưa khả dụng ở bản này.',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -228,6 +268,18 @@ class _GuestCard extends StatelessWidget {
           icon: const Icon(Icons.login),
           label: const Text('Đăng nhập'),
         ),
+        if (onRegister != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('profile-register'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: onRegister,
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            label: const Text('Đăng ký tài khoản'),
+          ),
+        ],
       ],
     ),
   );

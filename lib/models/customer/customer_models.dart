@@ -40,6 +40,23 @@ class CustomerIdentity {
   );
 }
 
+/// A coffee brand listed publicly (`GET /identity/public/brands`). One customer account works at every brand; the brand picks the branches,
+/// the menu and which member profile (points, vouchers) is used.
+class CustomerBrand {
+  const CustomerBrand({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.description,
+    this.logoUrl,
+  });
+  final String id, code, name;
+  final String? description;
+
+  /// An http(s) link or a `data:image/...;base64,` picture; null when the brand has no logo.
+  final String? logoUrl;
+}
+
 class CustomerBranch {
   const CustomerBranch({
     required this.id,
@@ -107,6 +124,9 @@ enum QrFailure {
 
   /// The Backend knows the table but it cannot take orders right now (`qr.ordering_closed`).
   orderingClosed,
+
+  /// A guest at this table has ordered and not paid yet (`qr.table_has_guest`): only that guest phone can order until the cashier takes the money.
+  tableHasGuest,
 }
 
 sealed class QrScanResult {
@@ -114,10 +134,17 @@ sealed class QrScanResult {
 }
 
 class QrScanOk extends QrScanResult {
-  const QrScanOk(this.session, this.branch);
+  const QrScanOk(this.session, this.branch, {this.brand});
   final TableSession session;
   final CustomerBranch branch;
+
+  /// The brand that owns the table, when the server said which one (Main API). Null in Demo, which has one brand.
+  final CustomerBrand? brand;
 }
+
+/// Shown when a guest at the table has not paid yet and somebody else scans or orders there.
+const kTableHasGuestMessage =
+    "Bàn này đang có khách chưa thanh toán. Vui lòng báo thu ngân thanh toán trước rồi quét lại.";
 
 class QrScanFailed extends QrScanResult {
   const QrScanFailed(this.failure);
@@ -135,6 +162,7 @@ class QrScanFailed extends QrScanResult {
       'Bàn này đã thanh toán nên chưa thể gọi thêm món. Hãy nhờ nhân viên mở lại bàn.',
     QrFailure.orderingClosed =>
       'Bàn này tạm thời chưa nhận món qua QR. Vui lòng báo nhân viên.',
+    QrFailure.tableHasGuest => kTableHasGuestMessage,
   };
 }
 
@@ -240,18 +268,25 @@ class GuestOrder {
     this.status = GuestOrderStatus.received,
     this.statusTimes = const {},
     this.note = '',
+    this.discount = 0,
+    this.promotionCode,
   });
   final String id, code, sessionId, operationKey;
 
   /// Whole-order note the guest typed in the cart ("Ghi chú cho đơn hàng").
   final String note;
+
+  /// What the voucher [promotionCode] took off this round; [total] is after it.
+  final int discount;
+  final String? promotionCode;
   final int round;
   final List<GuestOrderLine> lines;
   final DateTime createdAt;
   final GuestOrderStatus status;
   final Map<GuestOrderStatus, DateTime> statusTimes;
 
-  int get total => lines.fold(0, (sum, line) => sum + line.total);
+  int get subtotal => lines.fold(0, (sum, line) => sum + line.total);
+  int get total => subtotal - discount;
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
 
   GuestOrder withStatus(GuestOrderStatus next, DateTime at) => GuestOrder(
@@ -265,6 +300,8 @@ class GuestOrder {
     status: next,
     statusTimes: {...statusTimes, next: at},
     note: note,
+    discount: discount,
+    promotionCode: promotionCode,
   );
 }
 
@@ -323,6 +360,11 @@ class SessionBill {
   int get total => orders
       .where((o) => o.status != GuestOrderStatus.cancelled)
       .fold(0, (sum, o) => sum + o.total);
+
+  /// What vouchers took off the bill (cancelled rounds not counted).
+  int get discount => orders
+      .where((o) => o.status != GuestOrderStatus.cancelled)
+      .fold(0, (sum, o) => sum + o.discount);
 
   bool get hasPendingPayment => attempt?.isPending == true;
   bool get unservedItems => orders.any(

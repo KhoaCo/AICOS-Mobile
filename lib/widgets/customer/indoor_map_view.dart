@@ -196,6 +196,17 @@ class _Floor extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
+          if (floor.tables.isEmpty && floor.facilities.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Quán chưa xếp bàn trên sơ đồ của tầng này.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.onSurfaceVariant),
+                ),
+              ),
+            ),
           for (final f in zones) _facility(f, zone: true),
           for (final f in points) _facility(f, zone: false),
           for (final plant in floor.plants)

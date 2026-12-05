@@ -9,6 +9,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
 import 'customer_product_flow.dart';
 import 'product_thumb.dart';
+import 'voucher_picker.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Cart for the current table session: edit/remove lines, add an order note, then "Đặt món (tổng)". Used as a bottom
 /// sheet on phones and as a side pane on wide screens; [onSubmitted] runs after a successful submit (the caller shows
@@ -153,6 +155,16 @@ class CustomerCartPanel extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  VoucherCartRow(
+                    hub: hub,
+                    amount: orders.cartTotal,
+                    branchId: hub.context.branch?.id,
+                    code: orders.promotionCode,
+                    discount: orders.promotionDiscount,
+                    enabled: orders.cartEditable,
+                    onChanged: (code, discount) =>
+                        orders.setPromotion(code, discount: discount),
+                  ),
                   _SubmitArea(hub: hub, onSubmitted: onSubmitted),
                 ],
               ],
@@ -220,6 +232,7 @@ class _OrderNoteState extends State<_OrderNote> {
   @override
   Widget build(BuildContext context) => TextField(
     key: const ValueKey('cart-note'),
+    inputFormatters: const [TelexInputFormatter()],
     controller: _controller,
     enabled: widget.hub.orders.cartEditable,
     onChanged: widget.hub.orders.setOrderNote,
@@ -456,7 +469,8 @@ class _SubmitArea extends StatelessWidget {
             SubmitState.submitting => 'Đang gửi…',
             SubmitState.unknown => 'Kiểm tra và gửi lại',
             SubmitState.failed => 'Thử lại',
-            SubmitState.idle => 'Đặt món (${formatVnd(orders.cartTotal)})',
+            SubmitState.idle =>
+              'Đặt món (${formatVnd((orders.cartTotal - orders.promotionDiscount).clamp(0, orders.cartTotal))})',
           }),
         ),
       ],

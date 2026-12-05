@@ -132,20 +132,21 @@ class _FloorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final floors = map.layout!.floors;
-    return Padding(
+    // As many floors as the shop has: the row scrolls sideways when they do not fit.
+    return SingleChildScrollView(
+      key: const ValueKey('floor-picker'),
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
           for (final floor in floors)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: _FloorPill(
-                  key: ValueKey('floor-${floor.id}'),
-                  label: floor.label,
-                  selected: floor.id == map.selectedFloorId,
-                  onTap: () => map.selectFloor(floor.id),
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: _FloorPill(
+                key: ValueKey('floor-${floor.id}'),
+                label: floor.label,
+                selected: floor.id == map.selectedFloorId,
+                onTap: () => map.selectFloor(floor.id),
               ),
             ),
         ],
@@ -182,10 +183,10 @@ class _FloorPill extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 88),
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(
                 label,
                 textAlign: TextAlign.center,

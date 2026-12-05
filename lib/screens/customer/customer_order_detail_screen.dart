@@ -66,6 +66,35 @@ class CustomerOrderDetailScreen extends StatelessWidget {
                           ),
                         ),
                       const Divider(height: 20),
+                      if (order.discount > 0) ...[
+                        Row(
+                          children: [
+                            const Expanded(child: Text('Tạm tính')),
+                            Text(formatVnd(order.subtotal)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                order.promotionCode?.isNotEmpty ?? false
+                                    ? 'Voucher ${order.promotionCode}'
+                                    : 'Voucher',
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '-${formatVnd(order.discount)}',
+                              key: const ValueKey('order-discount'),
+                              style: const TextStyle(color: AppColors.primary),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         children: [
                           const Expanded(
