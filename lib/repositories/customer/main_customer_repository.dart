@@ -938,6 +938,9 @@ class MainCustomerRepository implements CustomerRepository {
     }
   }
 
+  /// Public alias for Smart Barista / AI chat (optional Bearer). Null when guest or session ended.
+  Future<String?> memberAccessToken() => _memberBearerOrNull();
+
   /// The member's token for the checkout, refreshed first when it is about to expire; null when nobody is signed in or the session ended.
   Future<String?> _memberBearerOrNull() async {
     if (_access == null) return null;

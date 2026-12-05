@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/customer/customer_hub.dart';
 import '../../repositories/customer/customer_repository.dart';
+import '../../widgets/customer/ai_chat_fab.dart';
 import '../../widgets/customer/customer_bottom_navigation.dart';
 import '../../widgets/customer/customer_cart_bar.dart';
 import '../../widgets/customer/customer_scope.dart';
@@ -105,6 +106,10 @@ class _CustomerShellState extends State<CustomerShell>
               ],
             ),
           ),
+          floatingActionButton: _tab == CustomerTab.scan
+              ? null
+              : const AiChatFab(),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

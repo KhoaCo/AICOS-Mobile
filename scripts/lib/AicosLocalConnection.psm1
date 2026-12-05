@@ -38,14 +38,14 @@ function Get-AicosDevices {
 }
 
 function Test-AicosReverseMapping {
-    param([string[]]$Lines, [int]$DevicePort = 8081, [int]$HostPort = 8081)
+    param([string[]]$Lines, [int]$DevicePort = 8080, [int]$HostPort = 8080)
     [bool]@($Lines | Where-Object { $_ -match "^\S+\s+tcp:$DevicePort\s+tcp:$HostPort\s*$" }).Count
 }
 
 function Ensure-AicosReverse {
     param([string]$Adb, [string]$DeviceId,
-        [ValidateRange(1, 65535)][int]$DevicePort = 8081,
-        [ValidateRange(1, 65535)][int]$HostPort = 8081)
+        [ValidateRange(1, 65535)][int]$DevicePort = 8080,
+        [ValidateRange(1, 65535)][int]$HostPort = 8080)
     $result = Invoke-AicosAdb -Adb $Adb -Arguments @('-s', $DeviceId, 'reverse', '--list')
     if ($result.ExitCode -ne 0) { throw 'Cannot read port mappings. Check USB authorization.' }
     if (Test-AicosReverseMapping -Lines $result.Lines -DevicePort $DevicePort -HostPort $HostPort) { return $false }
@@ -62,7 +62,7 @@ function Ensure-AicosReverse {
 }
 
 function Test-AicosGateway {
-    param([ValidateRange(1, 65535)][int]$Port = 8081, [string]$TenantCode = 'aicos-cashier-local')
+    param([ValidateRange(1, 65535)][int]$Port = 8080, [string]$TenantCode = 'aicos-cashier-local')
     $paths = @('/health/live', ('/api/v1/identity/branches/active?tenantCode=' + [Uri]::EscapeDataString($TenantCode)))
     for ($index = 0; $index -lt $paths.Count; $index++) {
         try {
@@ -76,7 +76,7 @@ function Test-AicosGateway {
 }
 
 function Test-AicosAndroidHttp {
-    param([string]$Adb, [string]$DeviceId, [ValidateRange(1, 65535)][int]$DevicePort = 8081)
+    param([string]$Adb, [string]$DeviceId, [ValidateRange(1, 65535)][int]$DevicePort = 8080)
     $tool = Invoke-AicosAdb -Adb $Adb -Arguments @('-s', $DeviceId, 'shell', '-T', 'command -v curl')
     if ($tool.ExitCode -ne 0 -and @($tool.Lines).Count -gt 0) {
         return [pscustomobject]@{ State = 'Fail'; StatusCode = $null }

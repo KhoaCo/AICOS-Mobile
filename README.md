@@ -1,9 +1,16 @@
 # aicos_mobile
 
-Ứng dụng AICOS Staff mặc định kết nối Backend main qua Gateway local
-`http://127.0.0.1:8081`. Đã có adapter cho Identity, bàn, menu, order và Kitchen.
+Ứng dụng AICOS Staff mặc định kết nối Backend trên Railway
+`https://gateway-production-1cc8bc43.up.railway.app`, mã thương hiệu `caphenha`.
+Đã có adapter cho Identity, bàn, menu, order và Kitchen.
 
-Bật Backend, kết nối thiết bị Android hoặc máy ảo, rồi chạy:
+Chạy trên thiết bị Android (Railway, không cần Docker local):
+
+```powershell
+.\scripts\run-railway.ps1
+```
+
+Chạy với Backend Docker local trên máy:
 
 ```powershell
 .\scripts\run-local.ps1

@@ -2,9 +2,9 @@ Import-Module (Join-Path $PSScriptRoot '../lib/AicosLocalConnection.psm1') -Forc
 
 Describe 'Exact AICOS reverse mapping' {
     It 'accepts only the requested source and destination ports' {
-        Test-AicosReverseMapping -Lines @('UsbFfs tcp:8081 tcp:8081') | Should Be $true
-        Test-AicosReverseMapping -Lines @('UsbFfs tcp:18081 tcp:8081') | Should Be $false
-        Test-AicosReverseMapping -Lines @('UsbFfs tcp:8081 tcp:9999') | Should Be $false
+        Test-AicosReverseMapping -Lines @('UsbFfs tcp:8080 tcp:8080') | Should Be $true
+        Test-AicosReverseMapping -Lines @('UsbFfs tcp:18080 tcp:8080') | Should Be $false
+        Test-AicosReverseMapping -Lines @('UsbFfs tcp:8080 tcp:9999') | Should Be $false
         Test-AicosReverseMapping -Lines @() | Should Be $false
     }
 }
@@ -23,22 +23,22 @@ InModuleScope AicosLocalConnection {
         }
 
         It 'does not rewrite an already correct mapping' {
-            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8081 tcp:8081') })
+            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8080 tcp:8080') })
             Ensure-AicosReverse -Adb 'adb' -DeviceId 'phone' | Should Be $false
             $script:calls.Count | Should Be 1
         }
 
         It 'restores and verifies a missing mapping for the selected device' {
             $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @() })
-            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('8081') })
-            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8081 tcp:8081') })
+            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('8080') })
+            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8080 tcp:8080') })
             Ensure-AicosReverse -Adb 'adb' -DeviceId 'phone' | Should Be $true
-            $script:calls[1] | Should Be '-s phone reverse tcp:8081 tcp:8081'
+            $script:calls[1] | Should Be '-s phone reverse tcp:8080 tcp:8080'
             $script:calls.Count | Should Be 3
         }
 
         It 'does not replace a conflicting mapping' {
-            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8081 tcp:9999') })
+            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:8080 tcp:9999') })
             { Ensure-AicosReverse -Adb 'adb' -DeviceId 'phone' } | Should Throw
             $script:calls.Count | Should Be 1
         }
@@ -58,7 +58,7 @@ InModuleScope AicosLocalConnection {
         It 'does not claim success if post-write verification differs' {
             $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @() })
             $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @() })
-            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:18081 tcp:8081') })
+            $script:replies.Enqueue([pscustomobject]@{ ExitCode = 0; Lines = @('UsbFfs tcp:18080 tcp:8080') })
             { Ensure-AicosReverse -Adb 'adb' -DeviceId 'phone' } | Should Throw
         }
 

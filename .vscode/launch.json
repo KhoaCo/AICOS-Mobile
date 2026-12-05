@@ -4,15 +4,25 @@
     // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
-    
         {
             "name": "AICOS-Mobile",
+            "request": "launch",
+            "type": "dart",
+            "toolArgs": [
+                "--dart-define=AICOS_MAIN_API=true",
+                "--dart-define=AICOS_MAIN_BASE_URL=https://gateway-production-1cc8bc43.up.railway.app",
+                "--dart-define=AICOS_MAIN_TENANT_CODE=caphenha"
+            ]
+        },
+        {
+            "name": "AICOS-Mobile (local Docker)",
             "request": "launch",
             "type": "dart",
             "preLaunchTask": "Watch AICOS local API",
             "toolArgs": [
                 "--dart-define=AICOS_MAIN_API=true",
-                "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"
+                "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8080",
+                "--dart-define=AICOS_MAIN_TENANT_CODE=caphenha"
             ]
         },
         {
@@ -20,16 +30,22 @@
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile",
-            "preLaunchTask": "Watch AICOS local API",
-            "toolArgs": ["--dart-define=AICOS_MAIN_API=true", "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"]
+            "toolArgs": [
+                "--dart-define=AICOS_MAIN_API=true",
+                "--dart-define=AICOS_MAIN_BASE_URL=https://gateway-production-1cc8bc43.up.railway.app",
+                "--dart-define=AICOS_MAIN_TENANT_CODE=caphenha"
+            ]
         },
         {
             "name": "AICOS-Mobile (release mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release",
-            "preLaunchTask": "Watch AICOS local API",
-            "toolArgs": ["--dart-define=AICOS_MAIN_API=true", "--dart-define=AICOS_MAIN_BASE_URL=http://127.0.0.1:8081"]
+            "toolArgs": [
+                "--dart-define=AICOS_MAIN_API=true",
+                "--dart-define=AICOS_MAIN_BASE_URL=https://gateway-production-1cc8bc43.up.railway.app",
+                "--dart-define=AICOS_MAIN_TENANT_CODE=caphenha"
+            ]
         },
         {
             "name": "AICOS-Mobile (Demo)",
