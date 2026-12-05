@@ -331,6 +331,10 @@ class MainPickupMappers {
       createdAt: DateTime.parse(map['createdAtUtc'] as String).toLocal(),
       paymentDueAt: stage == PickupStage.awaitingPayment ? due : null,
       total: money(map['finalAmount']),
+      discount: map['discountAmount'] == null
+          ? 0
+          : money(map['discountAmount']),
+      promotionCode: (map['promotionCode'] as String?)?.trim(),
       payment: payment,
       stage: stage,
       note: (map['note'] as String?) ?? '',

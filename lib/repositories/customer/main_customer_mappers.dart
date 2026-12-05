@@ -216,6 +216,10 @@ abstract final class MainCustomerMappers {
       createdAt: created,
       status: status,
       note: ((map['note'] as String?) ?? '').trim(),
+      discount: map['discountAmount'] == null
+          ? 0
+          : money(map['discountAmount']),
+      promotionCode: (map['promotionCode'] as String?)?.trim(),
       statusTimes: {
         GuestOrderStatus.received: created,
         GuestOrderStatus.ready: ?readyAt,

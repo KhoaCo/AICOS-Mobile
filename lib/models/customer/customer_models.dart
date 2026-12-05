@@ -260,18 +260,25 @@ class GuestOrder {
     this.status = GuestOrderStatus.received,
     this.statusTimes = const {},
     this.note = '',
+    this.discount = 0,
+    this.promotionCode,
   });
   final String id, code, sessionId, operationKey;
 
   /// Whole-order note the guest typed in the cart ("Ghi chú cho đơn hàng").
   final String note;
+
+  /// What the voucher [promotionCode] took off this round; [total] is after it.
+  final int discount;
+  final String? promotionCode;
   final int round;
   final List<GuestOrderLine> lines;
   final DateTime createdAt;
   final GuestOrderStatus status;
   final Map<GuestOrderStatus, DateTime> statusTimes;
 
-  int get total => lines.fold(0, (sum, line) => sum + line.total);
+  int get subtotal => lines.fold(0, (sum, line) => sum + line.total);
+  int get total => subtotal - discount;
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
 
   GuestOrder withStatus(GuestOrderStatus next, DateTime at) => GuestOrder(
@@ -285,6 +292,8 @@ class GuestOrder {
     status: next,
     statusTimes: {...statusTimes, next: at},
     note: note,
+    discount: discount,
+    promotionCode: promotionCode,
   );
 }
 
@@ -343,6 +352,11 @@ class SessionBill {
   int get total => orders
       .where((o) => o.status != GuestOrderStatus.cancelled)
       .fold(0, (sum, o) => sum + o.total);
+
+  /// What vouchers took off the bill (cancelled rounds not counted).
+  int get discount => orders
+      .where((o) => o.status != GuestOrderStatus.cancelled)
+      .fold(0, (sum, o) => sum + o.discount);
 
   bool get hasPendingPayment => attempt?.isPending == true;
   bool get unservedItems => orders.any(

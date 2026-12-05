@@ -691,6 +691,33 @@ class _Lines extends StatelessWidget {
             ),
           ),
         const Divider(),
+        if (order.discount > 0) ...[
+          Row(
+            children: [
+              const Expanded(child: Text('Tạm tính')),
+              Text(formatVnd(order.subtotal)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  order.promotionCode?.isNotEmpty ?? false
+                      ? 'Voucher ${order.promotionCode}'
+                      : 'Voucher',
+                  style: const TextStyle(color: AppColors.primary),
+                ),
+              ),
+              Text(
+                '-${formatVnd(order.discount)}',
+                key: const ValueKey('pickup-discount'),
+                style: const TextStyle(color: AppColors.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+        ],
         Row(
           children: [
             const Expanded(

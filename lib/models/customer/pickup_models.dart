@@ -154,9 +154,16 @@ class PickupOrder {
     this.paymentDueAt,
     this.note = '',
     this.operationKey = '',
+    this.discount = 0,
+    this.promotionCode,
   });
   final String id, code, branchId, note, operationKey;
   final String? branchName;
+
+  /// What the voucher [promotionCode] took off; [total] is already after it.
+  final int discount;
+  final String? promotionCode;
+  int get subtotal => total + discount;
   final DateTime slotStart, createdAt;
 
   /// When the held slot is released if the money has not arrived. Null once paid or closed.
@@ -192,6 +199,8 @@ class PickupOrder {
     paymentDueAt: clearDue ? null : paymentDueAt ?? this.paymentDueAt,
     note: note,
     operationKey: operationKey,
+    discount: discount,
+    promotionCode: promotionCode,
   );
 }
 

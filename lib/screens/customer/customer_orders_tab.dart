@@ -208,6 +208,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
         const SizedBox(height: 4),
         _Summary(
           total: bill?.total ?? 0,
+          discount: bill?.discount ?? 0,
           count: list.length,
           sessionLabel: switch (session.status) {
             TableSessionStatus.open => 'Phiên đang mở',
@@ -294,8 +295,9 @@ class _Summary extends StatelessWidget {
     required this.count,
     required this.sessionLabel,
     required this.paid,
+    this.discount = 0,
   });
-  final int total, count;
+  final int total, count, discount;
   final String sessionLabel;
   final bool paid;
 
@@ -332,6 +334,15 @@ class _Summary extends StatelessWidget {
             ),
           ],
         ),
+        if (discount > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Đã trừ voucher -${formatVnd(discount)} (tiền món ${formatVnd(total + discount)})',
+              key: const ValueKey('bill-discount'),
+              style: const TextStyle(color: AppColors.primary, fontSize: 12),
+            ),
+          ),
         Text(
           '$count lượt gọi món · $sessionLabel',
           style: const TextStyle(color: AppColors.outline, fontSize: 12),
