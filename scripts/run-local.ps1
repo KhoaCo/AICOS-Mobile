@@ -3,8 +3,8 @@ param(
     [string]$DeviceId,
     [switch]$PrepareOnly,
     [switch]$WatchOnly,
-    [ValidateRange(1, 65535)][int]$Port = 8081,
-    [string]$TenantCode = 'aicos-cashier-local',
+    [ValidateRange(1, 65535)][int]$Port = 8080,
+    [string]$TenantCode = 'caphenha',
     [ValidateRange(0, 120)][int]$WaitSeconds = 30
 )
 $ErrorActionPreference = 'Stop'

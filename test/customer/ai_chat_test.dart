@@ -1,0 +1,218 @@
+import 'dart:convert';
+
+import 'package:aicos_mobile/models/customer/ai_models.dart';
+import 'package:aicos_mobile/models/order_creation_models.dart';
+import 'package:aicos_mobile/services/customer/ai_chat_service.dart';
+import 'package:aicos_mobile/services/main_backend_client.dart';
+import 'package:aicos_mobile/utils/ai_chat_grounding.dart';
+import 'package:aicos_mobile/utils/ai_menu_mapper.dart';
+import 'package:aicos_mobile/widgets/customer/customer_scope.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'customer_test_support.dart';
+
+Product _product(
+  String id,
+  String name, {
+  int price = 45000,
+  bool available = true,
+  String? categoryName,
+  String description = '',
+  ProductCategory category = ProductCategory.coffee,
+}) =>
+    Product(
+      id: id,
+      name: name,
+      category: category,
+      price: price,
+      description: description,
+      icon: '☕',
+      available: available,
+      sizes: const [ProductSize(name: 'M', extraPrice: 0)],
+      allowedToppingIds: const [],
+      categoryName: categoryName,
+    );
+
+void main() {
+  group('toAiMenuItems', () {
+    test('maps available products and skips unavailable', () {
+      final items = toAiMenuItems([
+        _product('1', 'Latte', categoryName: 'Cà phê'),
+        _product('2', 'Espresso', available: false),
+        _product(
+          '3',
+          'Croissant',
+          category: ProductCategory.other,
+          categoryName: 'Bánh',
+        ),
+      ]);
+      expect(items.map((m) => m.id), ['1', '3']);
+      expect(items.first.category, 'Cà phê');
+      expect(items.first.sizes.single.label, 'M');
+    });
+  });
+
+  group('groundAiReply', () {
+    final menu = [
+      const AiMenuItem(id: 'latte', name: 'Latte', price: 45000),
+      const AiMenuItem(id: 'bac', name: 'Bạc xỉu', price: 39000),
+      const AiMenuItem(id: 'den', name: 'Cà phê đen', price: 29000),
+      const AiMenuItem(
+        id: 'banh',
+        name: 'Croissant bơ',
+        price: 35000,
+        category: 'Bánh',
+      ),
+    ];
+
+    test('replaces soft-coffee denial with local menu picks', () {
+      final grounded = groundAiReply(
+        question: 'Cà phê không đắng?',
+        reply: 'Chưa có thông tin, hỏi nhân viên tư vấn chi tiết.',
+        suggestions: const [],
+        menu: menu,
+      );
+      expect(grounded.suggestions, isNotEmpty);
+      expect(
+        grounded.suggestions.every((s) => s.name != 'Cà phê đen'),
+        isTrue,
+      );
+      expect(grounded.reply, contains('êm'));
+    });
+
+    test('replaces side-dish leak with food from menu', () {
+      final grounded = groundAiReply(
+        question: 'Có gì ăn kèm?',
+        reply: 'Bạn thử Latte nhé.',
+        suggestions: const [
+          AiSuggestion(
+            productId: 'latte',
+            name: 'Latte',
+            price: 45000,
+            reason: 'sai loại',
+          ),
+        ],
+        menu: menu,
+      );
+      expect(grounded.suggestions.single.productId, 'banh');
+      expect(grounded.reply, contains('ăn kèm'));
+    });
+  });
+
+  group('AiChatService', () {
+    test('POSTs chat payload with tenant + menu and parses reply', () async {
+      http.Request? seen;
+      final client = MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'reply': 'Gợi ý Latte cho bạn.',
+            'suggestions': [
+              {
+                'productId': 'latte',
+                'name': 'Latte',
+                'price': 45000,
+                'reason': 'Êm dịu',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = AiChatService(
+        client: client,
+        baseUrl: Uri.parse('https://gateway.test/'),
+        tenantCode: () => 'CapheNha',
+      );
+      final reply = await service.chat(
+        message: 'Món ít ngọt?',
+        menuItems: [
+          const AiMenuItem(id: 'latte', name: 'Latte', price: 45000),
+        ],
+        branchId: 'b1',
+        branchName: 'Q3',
+        history: const ['Xin chào'],
+      );
+
+      expect(seen!.url.path, '/api/v1/ai/chat');
+      expect(seen!.headers['X-Tenant'], 'caphenha');
+      expect(seen!.headers.containsKey('Authorization'), isFalse);
+      final body = jsonDecode(seen!.body) as Map<String, dynamic>;
+      expect(body['message'], 'Món ít ngọt?');
+      expect(body['tenantCode'], 'caphenha');
+      expect(body['branchId'], 'b1');
+      expect((body['menuItems'] as List).single['id'], 'latte');
+      expect(reply.reply, 'Gợi ý Latte cho bạn.');
+      expect(reply.suggestions.single.productId, 'latte');
+    });
+
+    test('sends Bearer when accessToken is provided', () async {
+      http.Request? seen;
+      final client = MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({'reply': 'ok', 'suggestions': <dynamic>[]}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final service = AiChatService(
+        client: client,
+        baseUrl: Uri.parse('https://gateway.test/'),
+        accessToken: () async => 'member-jwt',
+        tenantCode: () => 'demo',
+      );
+      await service.chat(
+        message: 'hi',
+        menuItems: const [],
+      );
+      expect(seen!.headers['Authorization'], 'Bearer member-jwt');
+    });
+
+    test('maps 429 to rate-limit message', () async {
+      final client = MockClient(
+        (_) async => http.Response('too many', 429),
+      );
+      final service = AiChatService(
+        client: client,
+        baseUrl: Uri.parse('https://gateway.test/'),
+      );
+      expect(
+        () => service.chat(message: 'x', menuItems: const []),
+        throwsA(
+          isA<MainBackendException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            429,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('AiChatFab in CustomerShell', () {
+    testWidgets('shows Hỏi AI on Home and hides on Scan tab', (tester) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub);
+      expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
+      expect(find.text('Hỏi AI'), findsOneWidget);
+
+      await tapTab(tester, CustomerTab.scan);
+      expect(find.byKey(const ValueKey('ai-chat-fab')), findsNothing);
+
+      await tapTab(tester, CustomerTab.menu);
+      expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ai-chat-fab')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-chat-input')), findsOneWidget);
+      expect(find.textContaining('Trợ lý AICOS'), findsOneWidget);
+    });
+  });
+}

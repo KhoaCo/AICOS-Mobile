@@ -2,7 +2,7 @@
 abstract final class MainBackendConfig {
   static const tenantCode = String.fromEnvironment(
     'AICOS_MAIN_TENANT_CODE',
-    defaultValue: 'aicos-cashier-local',
+    defaultValue: 'caphenha',
   );
   static const enabled = bool.fromEnvironment(
     'AICOS_MAIN_API',
@@ -10,7 +10,7 @@ abstract final class MainBackendConfig {
   );
   static const baseUrl = String.fromEnvironment(
     'AICOS_MAIN_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8081',
+    defaultValue: 'https://gateway-production-1cc8bc43.up.railway.app',
   );
 
   /// Pre-order (pickup): placing and paying real orders. Off by default: it is only turned on for an environment where the Backend gaps of

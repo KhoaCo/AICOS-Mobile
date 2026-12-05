@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$DeviceId,
-    [ValidateRange(1, 65535)][int]$DevicePort = 8081,
-    [ValidateRange(1, 65535)][int]$Port = 8081,
+    [ValidateRange(1, 65535)][int]$DevicePort = 8080,
+    [ValidateRange(1, 65535)][int]$Port = 8080,
     [string]$TenantCode = 'aicos-cashier-local',
     [ValidateRange(1, 60)][int]$IntervalSeconds = 3,
     [ValidateRange(0, 1000000)][int]$Iterations = 0
