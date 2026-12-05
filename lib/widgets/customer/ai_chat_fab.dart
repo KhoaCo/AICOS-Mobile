@@ -65,9 +65,9 @@ class _AiChatSheetState extends State<AiChatSheet> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   late final AiChatService _service;
-  final _messages = <AiChatMessage>[
-    const AiChatMessage(role: 'ai', text: AiChatService.greeting),
-  ];
+
+  /// The conversation lives on the hub (last ${CustomerHub.aiChatLimit} messages), so it is still there when the chat is opened again.
+  List<AiChatMessage> get _messages => hub.aiChat;
   var _pending = false;
   var _cooldown = 0;
 
@@ -79,6 +79,12 @@ class _AiChatSheetState extends State<AiChatSheet> {
   @override
   void initState() {
     super.initState();
+    if (hub.aiChat.isEmpty) {
+      hub.keepAiChat(
+        const AiChatMessage(role: 'ai', text: AiChatService.greeting),
+      );
+    }
+    _scrollToEnd(animate: false);
     final repo = hub.repository;
     _service = AiChatService(
       accessToken: repo is MainCustomerRepository
@@ -101,8 +107,8 @@ class _AiChatSheetState extends State<AiChatSheet> {
     if (q.isEmpty || _pending || _cooldown > 0) return;
     if (!_menuReady) {
       setState(() {
-        _messages.add(AiChatMessage(role: 'user', text: q));
-        _messages.add(
+        hub.keepAiChat(AiChatMessage(role: 'user', text: q));
+        hub.keepAiChat(
           const AiChatMessage(
             role: 'ai',
             text:
@@ -116,7 +122,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
     }
 
     setState(() {
-      _messages.add(AiChatMessage(role: 'user', text: q));
+      hub.keepAiChat(AiChatMessage(role: 'user', text: q));
       _input.clear();
       _pending = true;
     });
@@ -152,37 +158,34 @@ class _AiChatSheetState extends State<AiChatSheet> {
         text +=
             '\n\nNháp đơn: ${draft.quantity} × ${draft.name} · ~${formatVnd(draft.estimatedLineTotal)} (${draft.note}).';
       }
+      // Kept even if the chat was closed meanwhile: the answer is there when it is opened again.
+      hub.keepAiChat(
+        AiChatMessage(
+          role: 'ai',
+          text: text,
+          suggestions: grounded.suggestions,
+        ),
+      );
       if (!mounted) return;
-      setState(() {
-        _messages.add(
-          AiChatMessage(
-            role: 'ai',
-            text: text,
-            suggestions: grounded.suggestions,
-          ),
-        );
-        _pending = false;
-      });
+      setState(() => _pending = false);
     } on MainBackendException catch (e) {
+      hub.keepAiChat(AiChatMessage(role: 'ai', text: e.message, failed: true));
       if (!mounted) return;
       setState(() {
-        _messages.add(AiChatMessage(role: 'ai', text: e.message, failed: true));
         _pending = false;
         if (e.statusCode == 429) _cooldown = 30;
       });
       _tickCooldown();
     } catch (_) {
+      hub.keepAiChat(
+        const AiChatMessage(
+          role: 'ai',
+          text: 'Trợ lý AI tạm thời không khả dụng',
+          failed: true,
+        ),
+      );
       if (!mounted) return;
-      setState(() {
-        _messages.add(
-          const AiChatMessage(
-            role: 'ai',
-            text: 'Trợ lý AI tạm thời không khả dụng',
-            failed: true,
-          ),
-        );
-        _pending = false;
-      });
+      setState(() => _pending = false);
     }
     _scrollToEnd();
   }
@@ -196,9 +199,13 @@ class _AiChatSheetState extends State<AiChatSheet> {
     });
   }
 
-  void _scrollToEnd() {
+  void _scrollToEnd({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
+      if (!animate) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        return;
+      }
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: const Duration(milliseconds: 220),
@@ -210,7 +217,14 @@ class _AiChatSheetState extends State<AiChatSheet> {
   @override
   Widget build(BuildContext context) {
     final branch = hub.context.branch?.name;
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    // Above the keyboard when it is open, else above the system navigation bar.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottom = keyboard > 0
+        ? keyboard
+        : MediaQuery.viewPaddingOf(context).bottom;
+    final screen = MediaQuery.sizeOf(context).height;
+    // A compact sheet: about 60% of the screen, and never taller than what the keyboard leaves free.
+    final height = (screen * 0.6).clamp(0.0, screen - bottom - 48).toDouble();
     final canSend =
         _menuReady &&
         !_pending &&
@@ -220,12 +234,12 @@ class _AiChatSheetState extends State<AiChatSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.78,
+        height: height,
         child: Column(
           children: [
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
               decoration: const BoxDecoration(
                 color: AppColors.primaryContainer,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -239,7 +253,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
                           : 'Trợ lý AICOS · $branch',
                       style: const TextStyle(
                         color: AppColors.onPrimary,
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -257,7 +271,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
             Expanded(
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                 itemCount: _messages.length + (_pending ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (_pending && i == _messages.length) {
@@ -277,7 +291,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -289,20 +303,28 @@ class _AiChatSheetState extends State<AiChatSheet> {
                         style: TextStyle(color: AppColors.error, fontSize: 12),
                       ),
                     ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final q in AiChatService.quickPrompts)
-                        ActionChip(
+                  // One scrolling row of quick questions, so they do not take half the sheet.
+                  SizedBox(
+                    height: 34,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: AiChatService.quickPrompts.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (context, i) {
+                        final q = AiChatService.quickPrompts[i];
+                        return ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                           label: Text(q, style: const TextStyle(fontSize: 12)),
                           onPressed: !_menuReady || _pending || _cooldown > 0
                               ? null
                               : () => _send(q),
-                        ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
@@ -332,6 +354,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
                                 color: AppColors.outlineVariant,
                               ),
                             ),
+                            isDense: true,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 10,
@@ -347,15 +370,15 @@ class _AiChatSheetState extends State<AiChatSheet> {
                           backgroundColor: AppColors.primaryContainer,
                           foregroundColor: AppColors.onPrimary,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
+                            horizontal: 14,
+                            vertical: 10,
                           ),
                         ),
                         child: Text(_cooldown > 0 ? '${_cooldown}s' : 'Gửi'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const Text(
                     'Chỉ gợi ý món của chi nhánh đang xem. Giá cuối do hệ thống tính.',
                     style: TextStyle(
@@ -392,8 +415,8 @@ class _Bubble extends StatelessWidget {
               : CrossAxisAlignment.start,
           children: [
             Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               decoration: BoxDecoration(
                 color: mine
                     ? AppColors.primaryContainer
@@ -410,8 +433,8 @@ class _Bubble extends StatelessWidget {
                       : message.failed
                       ? AppColors.onErrorContainer
                       : AppColors.onSurface,
-                  fontSize: 14,
-                  height: 1.35,
+                  fontSize: 13,
+                  height: 1.3,
                 ),
               ),
             ),

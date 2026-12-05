@@ -22,18 +22,16 @@ class TableBillPayCard extends StatefulWidget {
 class _TableBillPayCardState extends State<TableBillPayCard> {
   var _busy = false;
 
-  Future<void> _call(bool transfer) async {
+  Future<void> _callCash() async {
     final session = widget.hub.context.session;
     if (session == null || _busy) return;
     setState(() => _busy = true);
     try {
-      await widget.hub.tableBill!.requestBill(session.id, transfer: transfer);
+      await widget.hub.tableBill!.requestBill(session.id, transfer: false);
       if (mounted) {
         showCustomerMessage(
           context,
-          transfer
-              ? 'Đã báo nhân viên: bạn muốn chuyển khoản. Nhân viên sẽ mang mã đến bàn ${session.tableCode}.'
-              : 'Đã gọi thanh toán. Nhân viên sẽ đến bàn ${session.tableCode} thu tiền.',
+          'Đã gọi thanh toán. Nhân viên sẽ đến bàn ${session.tableCode} thu tiền.',
         );
       }
     } on CustomerApiException catch (e) {
@@ -66,7 +64,7 @@ class _TableBillPayCardState extends State<TableBillPayCard> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Trả online cả bill ngay trên điện thoại, hoặc gọi nhân viên đến bàn.',
+          'Chuyển khoản cả bill bằng mã QR ngay trên điện thoại, hoặc gọi nhân viên đến bàn thu tiền mặt.',
           style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
         ),
         const SizedBox(height: 10),
@@ -84,30 +82,14 @@ class _TableBillPayCardState extends State<TableBillPayCard> {
           label: const Text('Thanh toán online cả bill'),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                key: const ValueKey('table-call-cash'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: _busy ? null : () => _call(false),
-                child: const Text('Gọi trả tiền mặt'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                key: const ValueKey('table-call-transfer'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: _busy ? null : () => _call(true),
-                child: const Text('Gọi chuyển khoản'),
-              ),
-            ),
-          ],
+        // A bank transfer is the online pay above (payOS QR); only cash needs a staff member at the table.
+        OutlinedButton(
+          key: const ValueKey('table-call-cash'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: _busy ? null : _callCash,
+          child: const Text('Gọi trả tiền mặt'),
         ),
       ],
     ),
@@ -380,7 +362,9 @@ class _TableBillPayScreenState extends State<TableBillPayScreen> {
                 key: ValueKey('table-charge-check-$index'),
                 onPressed: checking ? null : () => _check(index),
                 icon: const Icon(Icons.refresh),
-                label: Text(checking ? 'Đang kiểm tra…' : 'Kiểm tra thanh toán'),
+                label: Text(
+                  checking ? 'Đang kiểm tra…' : 'Kiểm tra thanh toán',
+                ),
               ),
             ],
           ],
