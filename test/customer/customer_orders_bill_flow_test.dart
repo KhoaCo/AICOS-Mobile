@@ -104,7 +104,9 @@ void main() {
       expect(find.textContaining('LS-0912'), findsOneWidget);
       await tester.tap(find.text('Đang xử lý'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('bill-card')), findsOneWidget);
+      // A member is not the guest who ordered: the guest's table stays with the guest and the cashier.
+      expect(hub.context.session, isNull);
+      expect(find.text('Bạn chưa chọn bàn'), findsOneWidget);
     },
   );
 

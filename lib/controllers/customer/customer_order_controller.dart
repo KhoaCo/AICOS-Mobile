@@ -119,6 +119,36 @@ class CustomerOrderController extends ChangeNotifier {
   List<GuestOrder> get orders =>
       (_orders.values.toList()..sort((a, b) => b.round.compareTo(a.round)));
 
+  /// Paid orders of tables this person has already left on this phone, newest first (memory only).
+  final List<GuestOrder> _finished = [];
+  List<GuestOrder> get finishedOrders => List.unmodifiable(_finished);
+
+  /// The tables (sessions) this person left on this phone after they were paid: their notifications stay readable.
+  final Set<String> _finishedSessions = {};
+  var _leavingDone = false;
+  Set<String> get finishedSessions => Set.unmodifiable(_finishedSessions);
+
+  /// Once the cashier (or the guest online) has been paid for everything and every drink is on the table, or the table was closed, the
+  /// phone is done with this table: it leaves it, so the next scan (this table or another one) starts a new sitting.
+  void _leaveIfDone() {
+    final session = _context.session;
+    if (session == null || session.id != _boundSessionId) return;
+    if (_submitting || submitState == SubmitState.unknown) return;
+    final closed = session.status == TableSessionStatus.closed;
+    final settled =
+        _paid &&
+        _orders.isNotEmpty &&
+        _orders.values.every(
+          (o) =>
+              o.status == GuestOrderStatus.served ||
+              o.status == GuestOrderStatus.cancelled,
+        );
+    if (!closed && !settled) return;
+    if (closed && _orders.isNotEmpty && !_paid) return;
+    _leavingDone = true;
+    _context.leavePaidTable();
+  }
+
   SessionBill? get bill {
     final id = _boundSessionId;
     if (id == null) return null;
@@ -136,7 +166,7 @@ class CustomerOrderController extends ChangeNotifier {
   bool get hasActivity =>
       cartCount > 0 ||
       (_orders.isNotEmpty && !_paid) ||
-      _attempt != null ||
+      (_attempt != null && !_paid) ||
       submitState == SubmitState.unknown ||
       _submitting;
 
@@ -153,7 +183,22 @@ class CustomerOrderController extends ChangeNotifier {
     final id = _context.session?.id;
     final who = _context.identity?.id;
     // Each person at the table sees only their own cart and orders: signing in or out at the same table shows another person's.
-    if (id == _boundSessionId && who == _boundIdentity) return;
+    if (id == _boundSessionId && who == _boundIdentity) {
+      _leaveIfDone();
+      return;
+    }
+    // The paid orders of the table this person just left stay on the phone under "Lịch sử"; another person never sees them.
+    final leftDone = _leavingDone;
+    _leavingDone = false;
+    if (who != _boundIdentity) {
+      _finished.clear();
+      _finishedSessions.clear();
+    } else if (_paid && _orders.isNotEmpty) {
+      _finished.insertAll(0, orders);
+    }
+    if (who == _boundIdentity && leftDone && _boundSessionId != null) {
+      _finishedSessions.add(_boundSessionId!);
+    }
     _boundSessionId = id;
     _boundIdentity = who;
     _cart.clear();
@@ -553,6 +598,7 @@ class CustomerOrderController extends ChangeNotifier {
       ordersError = e.message;
     }
     notifyListeners();
+    _leaveIfDone();
   }
 
   void _applyAttempt(PaymentAttempt? incoming) {
@@ -676,9 +722,17 @@ class CustomerOrderController extends ChangeNotifier {
         return;
     }
     notifyListeners();
+    _leaveIfDone();
   }
 
-  GuestOrder? orderById(String id) => _orders[id];
+  GuestOrder? orderById(String id) {
+    final here = _orders[id];
+    if (here != null) return here;
+    for (final o in _finished) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
 
   @override
   void dispose() {

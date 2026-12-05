@@ -123,9 +123,12 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
                           height: 320,
                           child: CustomerEmptyView(
                             icon: Icons.table_restaurant_outlined,
-                            title: 'Bạn chưa chọn bàn',
-                            message:
-                                'Quét QR trên bàn để gọi món. Đơn của bàn sẽ hiện ở đây.',
+                            title: hub.orders.finishedOrders.isEmpty
+                                ? 'Bạn chưa chọn bàn'
+                                : 'Bàn đã thanh toán xong',
+                            message: hub.orders.finishedOrders.isEmpty
+                                ? 'Quét QR trên bàn để gọi món. Đơn của bàn sẽ hiện ở đây.'
+                                : 'Đơn đã thanh toán nằm ở mục Lịch sử. Quét QR trên bàn để gọi món mới.',
                             actionLabel: 'Quét QR',
                             onAction: () => scope.goToTab(CustomerTab.scan),
                           ),
@@ -411,10 +414,12 @@ class _History extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The orders of this table that are paid for: a guest has no account history, but still sees what it paid at the table.
-    final tablePaid =
-        hub.context.session != null && (hub.orders.bill?.paid ?? false)
-        ? hub.orders.orders
-        : const <GuestOrder>[];
+    // Tables this phone already left once they were paid are kept here too.
+    final tablePaid = [
+      if (hub.context.session != null && (hub.orders.bill?.paid ?? false))
+        ...hub.orders.orders,
+      ...hub.orders.finishedOrders,
+    ];
     final paidHere = [
       for (final order in tablePaid)
         _OrderCard(

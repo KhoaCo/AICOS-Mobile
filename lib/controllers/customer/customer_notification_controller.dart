@@ -117,7 +117,10 @@ class CustomerNotificationController extends ChangeNotifier {
   bool _visible(CustomerNotification n) {
     // A signed-in member sees only the server inbox: the notifications made on this phone for a guest are hidden, never doubled.
     if (_serverInbox) return n.customerId == _context.identity?.id;
-    return (n.sessionId == null || n.sessionId == _context.session?.id) &&
+    // The table this phone left once it was paid keeps its notifications (payment recorded, order served).
+    return (n.sessionId == null ||
+            n.sessionId == _context.session?.id ||
+            _orders.finishedSessions.contains(n.sessionId)) &&
         (n.customerId == null || n.customerId == _context.identity?.id);
   }
 
@@ -210,6 +213,15 @@ class CustomerNotificationController extends ChangeNotifier {
           : NotificationTarget(NotificationTargetKind.order, order: order);
     }
     final session = _context.session;
+    if (n.sessionId != null &&
+        _orders.finishedSessions.contains(n.sessionId) &&
+        session?.id != n.sessionId) {
+      // The paid table this phone left: its orders are under "Lịch sử", the table itself is over.
+      return const NotificationTarget(
+        NotificationTargetKind.expired,
+        reason: 'Phiên bàn đã đóng. Đơn đã thanh toán nằm ở mục Lịch sử.',
+      );
+    }
     if (session == null || session.id != n.sessionId) {
       return const NotificationTarget(
         NotificationTargetKind.expired,

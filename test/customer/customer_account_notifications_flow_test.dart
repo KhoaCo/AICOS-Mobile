@@ -137,7 +137,7 @@ void main() {
     });
 
     testWidgets(
-      "login keeps the table (not the guest's cart), shows vouchers/history/Demo suggestions",
+      "login leaves the guest's table and cart, shows vouchers/history/Demo suggestions",
       (tester) async {
         setViewport(tester, const Size(390, 844));
         final repo = newDemoRepository();
@@ -149,7 +149,7 @@ void main() {
         final sessionId = hub.context.session!.id;
         await _login(tester);
         expect(hub.context.isCustomer, isTrue);
-        expect(hub.context.session!.id, sessionId);
+        expect(hub.context.session, isNull, reason: "the table was the guest's");
         expect(hub.orders.cart, isEmpty, reason: "the cart was the guest's");
         expect(
           (await repo.bill(sessionId)).orders,
@@ -185,7 +185,9 @@ void main() {
         expect(find.textContaining('LS-0912'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        // the member orders from their own cart: exactly one order
+        // the member scans the table themself, then orders from their own cart: exactly one order
+        await hub.context.scan('AICOS-DEMO-Q3-T05');
+        await tester.pumpAndSettle();
         hub.orders.addToCart(CartItemFixture.drink(hub));
         await hub.orders.submit();
         expect(hub.orders.orders, hasLength(1));

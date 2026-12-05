@@ -40,6 +40,8 @@ void main() {
     expect(find.text('Hồ Con Rùa (Q.3)'), findsOneWidget);
     expect(find.text('Quét QR tại bàn'), findsOneWidget);
     expect(find.text('Để bắt đầu đặt món'), findsOneWidget);
+    expect(find.text('Hỏi Smart Barista (AI)'), findsOneWidget);
+    await _scrollHome(tester, find.text('Món nổi bật'));
     expect(find.text('Món nổi bật'), findsOneWidget);
     expect(find.text('Phin Sữa Đá Đậm Vị'), findsWidgets);
     await _scrollHome(tester, find.text('Tiện ích'));

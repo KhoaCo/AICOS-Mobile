@@ -187,11 +187,17 @@ class CustomerContextController extends ChangeNotifier {
         'Đăng ký chỉ dùng được khi kết nối Backend thật.',
       );
     }
+    final wasGuest = identity == null;
     identity = await main.register(
       fullName: fullName,
       email: email,
       password: password,
     );
+    // The new member is not the guest who scanned the table: the guest's table stays with the guest and the cashier.
+    if (wasGuest && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
     notifyListeners();
   }
 
@@ -214,12 +220,15 @@ class CustomerContextController extends ChangeNotifier {
           final otherBrand =
               result.brand != null && result.brand!.code != inUse;
           final otherBranch = otherBrand || result.branch.id != branch?.id;
-          // A new sitting at the same table (the last one was paid and closed) needs no "change table" question.
+          // A new sitting at the same table, or any table once the old one is paid or closed, needs no "change table" question.
           final sameTable =
               current != null &&
               current.branchId == result.session.branchId &&
               current.tableCode == result.session.tableCode;
-          if ((current == null || (sameTable && !hasActivity())) &&
+          final finished =
+              current != null && current.status != TableSessionStatus.open;
+          if ((current == null ||
+                  ((sameTable || finished) && !hasActivity())) &&
               !otherBranch) {
             return _adopt(result.session, result.branch);
           }
@@ -287,6 +296,15 @@ class CustomerContextController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The table is paid and served (or closed by staff): the phone is done with it. Unlike [leaveTable] it is not refused by orders, which
+  /// are all settled by then.
+  void leavePaidTable() {
+    if (session == null) return;
+    session = null;
+    _repository.watchSession(null);
+    notifyListeners();
+  }
+
   /// Leaves the table context; refused while anything is in progress.
   bool leaveTable() {
     if (hasActivity()) return false;
@@ -297,7 +315,14 @@ class CustomerContextController extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
+    final wasGuest = identity == null;
     identity = await _repository.login(email, password);
+    // A guest and a member are two different people: the table the guest scanned (with its cart and orders) stays with the guest and the
+    // cashier, and the member starts without a table.
+    if (wasGuest && session != null) {
+      session = null;
+      _repository.watchSession(null);
+    }
     // The table this member left when signing out comes back, with its orders, if they sign in again on this phone at the same branch.
     final parked = _parked;
     if (parked != null &&

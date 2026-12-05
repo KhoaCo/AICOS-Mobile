@@ -83,8 +83,18 @@ Future<void> _signIn(
   String email = _member,
   String pw = 'Matkhau-123',
 ]) async {
+  final seated = hub.context.session != null;
   await hub.context.login(email, pw);
   await pumpEventQueue();
+  // Signing in leaves the guest's table (a member is someone else): a member who sits there scans it again.
+  if (seated) {
+    expect(hub.context.session, isNull);
+    expect(
+      await hub.context.scan('https://shop.example/q/$tableToken'),
+      isA<ScanAccepted>(),
+    );
+    await pumpEventQueue();
+  }
 }
 
 List<String> _titles(CustomerHub hub) =>

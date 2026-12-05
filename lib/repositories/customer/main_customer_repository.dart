@@ -1042,6 +1042,8 @@ class MainCustomerRepository implements CustomerRepository {
         ),
       );
       _store(branded);
+      // A member is never the guest this phone was before: the next scan starts fresh, and the guest's orders stay the cashier's.
+      _newGuest = true;
       return await _loadIdentity(jsonObject(branded['user']));
     } on MainBackendException catch (e) {
       await _revoke(refreshToken);

@@ -54,6 +54,17 @@ Future<void> _signIn(CustomerHub hub) async {
   await pumpEventQueue();
 }
 
+/// Signing in leaves the guest's table (a member is someone else): the member scans the table again to order.
+Future<void> _signInAtTable(CustomerHub hub) async {
+  await _signIn(hub);
+  expect(hub.context.session, isNull);
+  expect(
+    await hub.context.scan('https://shop.example/q/$tableToken'),
+    isA<ScanAccepted>(),
+  );
+  await pumpEventQueue();
+}
+
 Map<String, dynamic> _voucher({
   String id = 'v1',
   String code = 'GIAM20K',
@@ -339,7 +350,7 @@ void main() {
       'an order placed after signing in appears in my orders without signing in again',
       () async {
         final (_, hub) = await _hub(seat: true);
-        await _signIn(hub);
+        await _signInAtTable(hub);
         expect(hub.account.history, isEmpty);
         await hub.orders.addItem(
           CartItem(
@@ -419,7 +430,7 @@ void main() {
       'a refused refresh signs the member out and leaves the table and the cart alone',
       () async {
         final (backend, hub) = await _hub(seat: true);
-        await _signIn(hub);
+        await _signInAtTable(hub);
         await pumpEventQueue();
         expect(
           await hub.orders.addItem(
@@ -480,7 +491,7 @@ void main() {
       () async {
         final (backend, hub) = await _hub(seat: true);
         backend.vouchers.add(_voucher());
-        await _signIn(hub);
+        await _signInAtTable(hub);
         await pumpEventQueue();
         expect(hub.account.vouchers, isNotEmpty);
         await hub.orders.addItem(
@@ -518,7 +529,7 @@ void main() {
       },
     );
 
-    test('signing in does not touch the table session or the cart', () async {
+    test("signing in leaves the guest's table and cart, and sends or orders nothing", () async {
       final (backend, hub) = await _hub(seat: true);
       await hub.orders.addItem(
         CartItem(
@@ -543,7 +554,8 @@ void main() {
         cartPuts,
         reason: 'the cart is not sent again',
       );
-      expect(hub.orders.cartCount, 1);
+      expect(hub.context.session, isNull, reason: "the table was the guest's");
+      expect(hub.orders.cartCount, 0, reason: "the cart was the guest's");
       expect(
         backend.requestsTo('/checkout'),
         isEmpty,
@@ -578,7 +590,7 @@ void main() {
         expect(guestHeaders.containsKey('Authorization'), isFalse);
         expect(guestHeaders['X-Table-Session'], sessionToken);
 
-        await _signIn(hub);
+        await _signInAtTable(hub);
         await pumpEventQueue();
         await orderOne();
         final memberHeaders = backend.requestsTo('/checkout').last.headers;
