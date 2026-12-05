@@ -11,6 +11,7 @@ import '../../utils/ai_chat_grounding.dart';
 import '../../utils/ai_menu_mapper.dart';
 import '../../utils/display_formatters.dart';
 import 'customer_scope.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Floating «Hỏi AI» entry (web `AiChat` FAB) for the Guest/Customer shell.
 class AiChatFab extends StatelessWidget {
@@ -330,6 +331,7 @@ class _AiChatSheetState extends State<AiChatSheet> {
                       Expanded(
                         child: TextField(
                           key: const ValueKey('ai-chat-input'),
+                          inputFormatters: const [TelexInputFormatter()],
                           controller: _input,
                           maxLength: 200,
                           textInputAction: TextInputAction.send,

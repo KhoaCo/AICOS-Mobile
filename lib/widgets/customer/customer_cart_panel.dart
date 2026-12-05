@@ -10,6 +10,7 @@ import '../../utils/display_formatters.dart';
 import 'customer_product_flow.dart';
 import 'product_thumb.dart';
 import 'voucher_picker.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Cart for the current table session: edit/remove lines, add an order note, then "Đặt món (tổng)". Used as a bottom
 /// sheet on phones and as a side pane on wide screens; [onSubmitted] runs after a successful submit (the caller shows
@@ -231,6 +232,7 @@ class _OrderNoteState extends State<_OrderNote> {
   @override
   Widget build(BuildContext context) => TextField(
     key: const ValueKey('cart-note'),
+    inputFormatters: const [TelexInputFormatter()],
     controller: _controller,
     enabled: widget.hub.orders.cartEditable,
     onChanged: widget.hub.orders.setOrderNote,

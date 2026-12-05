@@ -5,6 +5,7 @@ import '../../models/customer/customer_models.dart';
 import '../../repositories/customer/main_engage_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/customer/customer_state_views.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// "Khẩu vị tại quán này", the same form as the website's profile: sugar level, ice level and a note. The shop uses it as the default when
 /// the member orders. Toppings saved on the website are kept untouched.
@@ -162,6 +163,7 @@ class _CustomerPreferencesScreenState extends State<CustomerPreferencesScreen> {
                     const SizedBox(height: 16),
                     TextField(
                       key: const ValueKey('pref-notes'),
+                      inputFormatters: const [TelexInputFormatter()],
                       controller: _notes,
                       enabled: !_saving,
                       maxLength: 500,

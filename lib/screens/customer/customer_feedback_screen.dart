@@ -6,6 +6,7 @@ import '../../repositories/customer/main_engage_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
 import '../../widgets/customer/customer_state_views.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Rate received orders, like the website's "Đánh giá đơn hàng": orders waiting for a rating first, then the ratings already sent with the
 /// shop's reply.
@@ -242,6 +243,7 @@ class _FeedbackFormState extends State<_FeedbackForm> {
             ),
             TextField(
               key: ValueKey('feedback-comment-${order.id}'),
+              inputFormatters: const [TelexInputFormatter()],
               controller: _comment,
               enabled: !_busy,
               maxLength: 500,

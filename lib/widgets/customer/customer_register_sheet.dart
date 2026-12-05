@@ -4,6 +4,7 @@ import '../../controllers/customer/customer_hub.dart';
 import '../../models/customer/customer_models.dart';
 import '../../theme/app_theme.dart';
 import 'customer_state_views.dart';
+import '../../utils/telex_input_formatter.dart';
 
 /// Customer sign-up with the same rules as the web form (POST /identity/auth/register): full name, email, a password of 8–100
 /// characters with at least one letter and one digit, and the same password again. A new account is signed in at once; the cart and
@@ -124,6 +125,7 @@ class _RegisterSheetState extends State<_RegisterSheet> {
             const SizedBox(height: 14),
             TextFormField(
               key: const ValueKey('register-name'),
+              inputFormatters: const [TelexInputFormatter()],
               controller: _name,
               textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.words,
