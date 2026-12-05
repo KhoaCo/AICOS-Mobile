@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$DeviceId, [ValidateRange(1, 65535)][int]$Port = 8081,
+param([string]$DeviceId, [ValidateRange(1, 65535)][int]$Port = 8080,
     [string]$TenantCode = 'aicos-cashier-local')
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib/AicosLocalConnection.psm1') -Force -DisableNameChecking
