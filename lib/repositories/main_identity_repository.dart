@@ -104,6 +104,47 @@ class MainIdentityRepository {
     _tokens = tokens;
   }
 
+  /// The Backend gives a staff token its branch only after this second step (POST /identity/auth/active-branch); without it every
+  /// branch call answers 403 "not assigned to a branch". Call it right after [login]. The branch picked at sign-in is sent; none
+  /// means the branch of the account. A Backend that does not know the step yet (404/405) keeps the plain sign-in token.
+  Future<void> activateBranch() async {
+    final tokens = _tokens;
+    if (tokens == null) throw const SessionExpiredException();
+    final generation = _generation;
+    try {
+      final next = _parse(
+        await _client.request(
+          'POST',
+          '/api/v1/identity/auth/active-branch',
+          body: {'branchId': ?_selectedBranchId},
+          accessToken: tokens.accessToken,
+        ),
+      );
+      if (generation != _generation) throw const SessionExpiredException();
+      if (!next.user.isSupportedStaff) {
+        throw const AuthenticationException(
+          'Tài khoản không có vai trò nhân viên hoặc chi nhánh phù hợp.',
+        );
+      }
+      _tokens = next;
+    } on MainBackendException catch (e) {
+      if (e.statusCode == 404 || e.statusCode == 405) return;
+      await _signOutQuietly(tokens);
+      rethrow;
+    } catch (_) {
+      await _signOutQuietly(tokens);
+      rethrow;
+    }
+  }
+
+  Future<void> _signOutQuietly(MainAuthTokens tokens) async {
+    if (identical(_tokens, tokens)) {
+      _tokens = null;
+      _selectedBranchId = null;
+    }
+    await _revoke(tokens);
+  }
+
   Future<MainIdentity> currentUser() async {
     final user = MainIdentity.fromJson(
       (await request('GET', '/api/v1/identity/auth/me'))

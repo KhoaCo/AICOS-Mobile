@@ -179,6 +179,23 @@ class _TableBillPayScreenState extends State<TableBillPayScreen> {
     }
   }
 
+  Future<void> _cancel(int index) async {
+    final id = _sessionId, provider = _provider, charges = _charges;
+    if (id == null || provider == null || charges == null) return;
+    final key = charges[index].attempt.paymentId ?? '$index';
+    setState(() => _checking.add(key));
+    try {
+      final next = await _repo.cancel(id, charges[index], provider);
+      if (!mounted) return;
+      setState(() => _charges = [...charges]..[index] = next);
+      showCustomerMessage(context, 'Đã hủy thanh toán.');
+    } on CustomerApiException catch (e) {
+      if (mounted) showCustomerMessage(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _checking.remove(key));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final methods = _methods, charges = _charges;
@@ -365,6 +382,12 @@ class _TableBillPayScreenState extends State<TableBillPayScreen> {
                 label: Text(
                   checking ? 'Đang kiểm tra…' : 'Kiểm tra thanh toán',
                 ),
+              ),
+              TextButton.icon(
+                key: ValueKey('table-charge-cancel-$index'),
+                onPressed: checking ? null : () => _cancel(index),
+                icon: const Icon(Icons.close),
+                label: const Text('Hủy thanh toán'),
               ),
             ],
           ],

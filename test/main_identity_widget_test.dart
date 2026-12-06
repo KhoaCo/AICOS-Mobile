@@ -59,7 +59,10 @@ void main() {
               headers: {'content-type': 'application/json; charset=utf-8'},
             );
           }
-          if (request.url.path.endsWith('/login')) return authResponse();
+          if (request.url.path.endsWith('/login') ||
+              request.url.path.endsWith('/active-branch')) {
+            return authResponse();
+          }
           if (request.url.path.endsWith('/me')) {
             return http.Response(
               jsonEncode(userJson()),
@@ -115,6 +118,7 @@ void main() {
     expect(calls.where((path) => !path.endsWith('/branches/active')), [
       '/api/v1/identity/auth/login',
       '/api/v1/identity/branches/branch-id',
+      '/api/v1/identity/auth/active-branch',
       '/api/v1/identity/auth/me',
       '/api/v1/identity/auth/logout',
     ]);

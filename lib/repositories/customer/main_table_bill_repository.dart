@@ -180,4 +180,27 @@ class MainTableBillRepository {
       attempt: MainPickupMappers.attempt(tx, provider),
     );
   });
+
+  /// Cancels [charge] before it is paid (`POST /payments/transactions/{id}/cancel`).
+  Future<TableCharge> cancel(
+    String sessionId,
+    TableCharge charge,
+    String provider,
+  ) => _call(() async {
+    final id = charge.attempt.paymentId;
+    if (id == null) return charge;
+    final access = await _access(sessionId);
+    final tx = jsonObject(
+      await _customers.tablePaymentJson(
+        'POST',
+        '$_payments/transactions/${Uri.encodeComponent(id)}/cancel',
+        access.token,
+        body: const {},
+      ),
+    );
+    return TableCharge(
+      orderCode: charge.orderCode,
+      attempt: MainPickupMappers.attempt(tx, provider),
+    );
+  });
 }

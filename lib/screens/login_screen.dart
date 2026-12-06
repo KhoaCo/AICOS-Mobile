@@ -118,6 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _passwordController.text,
           branchId: _selectedBranchId,
         );
+        await _identity.activateBranch();
         _passwordController.clear();
         if (!mounted) return;
         DemoSessionRepository.instance.clear();

@@ -84,6 +84,9 @@ class MainBackendClient {
     }
   }
 
+  /// The answer for a refusal the app has no specific wording for; callers compare with it to add their own.
+  static const genericRefusal = 'Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại.';
+
   String _message(int status, String? code) => switch (code) {
     'order.cancel_pending' =>
       'Đang xác minh hủy đơn với Bar. Chưa thể đổi Bill, thu tiền hoặc chuyển/đóng phiên.',
@@ -141,6 +144,10 @@ class MainBackendClient {
       'Hóa đơn đã thu tiền hoặc cần đối soát. Không thu thêm; kiểm tra tiền khách vừa đưa.',
     'billing.legacy_payment' =>
       'Có giao dịch hoặc đơn cũ cần đối soát. Liên hệ quản lý trước khi thu tiền.',
+    'billing.not_served' =>
+      'Cần pha chế xong và giao món ra bàn trước khi thu tiền. Vào Chi tiết đơn của bàn rồi bấm Giao món.',
+    'dependency_unavailable' =>
+      'Chi nhánh chưa bật kênh này (chuyển khoản hoặc QR payOS cần cấu hình thanh toán). Dùng tiền mặt hoặc báo quản lý.',
     'billing.empty' => 'Phiên chưa có món hợp lệ để lập hóa đơn.',
     'billing.session_required' =>
       'Cần phiên bàn đã được xác minh để gọi món và thanh toán tổng hợp.',
@@ -189,7 +196,7 @@ class MainBackendClient {
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',
       429 => 'Quá nhiều yêu cầu. Vui lòng thử lại sau.',
       >= 500 => 'Backend đang gặp sự cố. Vui lòng thử lại sau.',
-      _ => 'Yêu cầu chưa hợp lệ. Vui lòng kiểm tra lại.',
+      _ => genericRefusal,
     },
   };
 }

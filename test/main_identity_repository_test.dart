@@ -319,4 +319,115 @@ void main() {
     );
     expect(repo.user, isNull);
   });
+
+  group('active branch after sign-in', () {
+    MockClient gateway({
+      required List<http.Request> seen,
+      required http.Response Function(http.Request) activeBranch,
+    }) => MockClient((request) async {
+      seen.add(request);
+      switch (request.url.path) {
+        case '/api/v1/identity/auth/login':
+          return authResponse();
+        case '/api/v1/identity/auth/active-branch':
+          return activeBranch(request);
+        case '/api/v1/identity/branches/branch-id':
+          return http.Response(
+            jsonEncode({
+              'id': 'branch-id',
+              'name': 'Chi nhánh',
+              'code': 'B01',
+              'status': 'Active',
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        case '/api/v1/identity/auth/me':
+          return http.Response(
+            jsonEncode(userJson()),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        case '/api/v1/identity/auth/logout':
+          return http.Response('', 204);
+      }
+      throw StateError('Unexpected endpoint');
+    });
+
+    test('adopts the branch token and sends the chosen branch', () async {
+      final seen = <http.Request>[];
+      final repo = repository(
+        gateway(
+          seen: seen,
+          activeBranch: (request) {
+            expect(request.headers['Authorization'], 'Bearer test-access');
+            expect(jsonDecode(request.body), {'branchId': 'branch-id'});
+            return authResponse(access: 'branch-access');
+          },
+        ),
+      );
+      await repo.login('cashier', 'secret', branchId: 'branch-id');
+      await repo.activateBranch();
+      expect(repo.selectedBranchId, 'branch-id');
+      expect(
+        seen.where((r) => r.url.path.endsWith('/active-branch')),
+        hasLength(1),
+      );
+      await repo.currentUser();
+      final me = seen.lastWhere((r) => r.url.path.endsWith('/me'));
+      expect(me.headers['Authorization'], 'Bearer branch-access');
+    });
+
+    test('without a picked branch the account own branch is used', () async {
+      final seen = <http.Request>[];
+      final repo = repository(
+        gateway(
+          seen: seen,
+          activeBranch: (request) {
+            expect(jsonDecode(request.body), <String, dynamic>{});
+            return authResponse(access: 'branch-access');
+          },
+        ),
+      );
+      await repo.login('cashier', 'secret');
+      await repo.activateBranch();
+      expect(repo.user!.role, 'Cashier');
+    });
+
+    test('an older backend without the step keeps the sign-in token', () async {
+      final seen = <http.Request>[];
+      final repo = repository(
+        gateway(seen: seen, activeBranch: (_) => http.Response('', 404)),
+      );
+      await repo.login('cashier', 'secret', branchId: 'branch-id');
+      await repo.activateBranch();
+      expect(repo.user, isNotNull);
+      await repo.currentUser();
+      final me = seen.lastWhere((r) => r.url.path.endsWith('/me'));
+      expect(me.headers['Authorization'], 'Bearer test-access');
+    });
+
+    test('a refused branch signs the account out again', () async {
+      final seen = <http.Request>[];
+      final repo = repository(
+        gateway(
+          seen: seen,
+          activeBranch: (_) => http.Response(
+            jsonEncode({'errorCode': 'branch.not_assigned'}),
+            403,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+      await expectLater(
+        (() async {
+          await repo.login('cashier', 'secret', branchId: 'branch-id');
+          await repo.activateBranch();
+        })(),
+        throwsA(isA<MainBackendException>()),
+      );
+      expect(repo.user, isNull);
+      expect(seen.any((r) => r.url.path.endsWith('/logout')), isTrue);
+    });
+  });
 }
