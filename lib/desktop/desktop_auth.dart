@@ -53,10 +53,19 @@ class DesktopUser {
 
 /// Sign-in boundary of the desktop app. Demo and Main are separate implementations: a failing Main API is shown as such and never falls
 /// back to Demo data.
+///
+/// Order matches web: [verifyCredentials] first, then [branches], then [signIn] with the chosen branch — never branch before the account.
 abstract interface class DesktopAuthGateway {
   bool get isDemo;
   String get label;
   Future<List<DesktopBranch>> branches();
+
+  /// Step 1 — throws [AuthenticationException] if the account/password is wrong. Does not finish the session.
+  Future<void> verifyCredentials({
+    required String account,
+    required String password,
+  });
+
   Future<DesktopUser> signIn({
     required String account,
     required String password,
@@ -65,21 +74,33 @@ abstract interface class DesktopAuthGateway {
   Future<void> signOut();
 }
 
-/// Demo accounts of the desktop app. NV1024 comes from the shared demo credentials; the others only exist here.
+/// Demo accounts shared with web CapheNha (`Brand@12345`). Codes NV/PC/QL are aliases of the emails.
 abstract final class DesktopDemoAccounts {
-  static const password = '123456';
-  static const cashier = DemoCredentials.account;
+  /// Same as Frontend `VITE_DEMO_PASSWORD` / CapheNha mock.
+  static const password = 'Brand@12345';
+  /// Legacy POS password — still accepted so older demos keep working.
+  static const legacyPassword = '123456';
+
+  static const cashier = 'NV1024';
   static const barista = 'PC3001';
   static const manager = 'QL0001';
+
+  static const cashierEmail = 'cashier@caphenha.local';
+  static const baristaEmail = 'barista@caphenha.local';
+  static const managerEmail = 'manager@caphenha.local';
+
+  static bool passwordOk(String value) =>
+      value == password || value == legacyPassword;
 }
 
 class DemoDesktopAuth implements DesktopAuthGateway {
   const DemoDesktopAuth();
 
+  /// CapheNha branch names (aligned with web mock), ids stay local for demo storage.
   static const _branches = [
-    DesktopBranch(id: 'demo-q3', name: 'Hồ Con Rùa (Q.3)'),
-    DesktopBranch(id: 'demo-q1', name: 'Nguyễn Huệ (Q.1)'),
-    DesktopBranch(id: 'demo-pn', name: 'Phan Xích Long (Phú Nhuận)'),
+    DesktopBranch(id: 'demo-q1', name: 'AICOS Quận 1'),
+    DesktopBranch(id: 'demo-td', name: 'AICOS Thủ Đức'),
+    DesktopBranch(id: 'demo-q3', name: 'AICOS Quận 3'),
   ];
 
   @override
@@ -91,6 +112,64 @@ class DemoDesktopAuth implements DesktopAuthGateway {
   @override
   Future<List<DesktopBranch>> branches() async => _branches;
 
+  /// Resolves the demo POS/web account; throws if wrong password or waiter-only.
+  _DemoIdentity _resolve(String account, String password) {
+    if (!DesktopDemoAccounts.passwordOk(password)) {
+      throw const AuthenticationException('Sai tài khoản hoặc mật khẩu.');
+    }
+    final key = account.trim().toLowerCase();
+    final denied = const AuthenticationException(
+      'Sai tài khoản hoặc mật khẩu.',
+    );
+
+    if (key == DesktopDemoAccounts.barista.toLowerCase() ||
+        key == DesktopDemoAccounts.baristaEmail) {
+      return const _DemoIdentity(
+        'PC3001',
+        'Pha chế Quận 1',
+        'Nhân viên pha chế',
+        {DesktopWorkspace.barista},
+      );
+    }
+    if (key == DesktopDemoAccounts.manager.toLowerCase() ||
+        key == DesktopDemoAccounts.managerEmail) {
+      return _DemoIdentity(
+        'QL0001',
+        'Quản lý Quận 1',
+        'Quản lý chi nhánh',
+        {...DesktopWorkspace.values},
+      );
+    }
+    if (key == DesktopDemoAccounts.cashier.toLowerCase() ||
+        key == DesktopDemoAccounts.cashierEmail ||
+        key == DemoCredentials.account.toLowerCase()) {
+      return const _DemoIdentity(
+        'NV1024',
+        'Thu ngân Quận 1',
+        'Thu ngân',
+        {DesktopWorkspace.cashier},
+      );
+    }
+    final demo = DemoCredentials.authenticate(
+      account: account,
+      password: DesktopDemoAccounts.legacyPassword,
+    );
+    if (demo != null && demo.role != StaffRole.cashier) {
+      throw const AuthenticationException(
+        'Tài khoản này không dùng máy quầy. Phục vụ bàn dùng ứng dụng điện thoại.',
+      );
+    }
+    throw denied;
+  }
+
+  @override
+  Future<void> verifyCredentials({
+    required String account,
+    required String password,
+  }) async {
+    _resolve(account, password);
+  }
+
   @override
   Future<DesktopUser> signIn({
     required String account,
@@ -101,35 +180,8 @@ class DemoDesktopAuth implements DesktopAuthGateway {
     if (branch == null) {
       throw const AuthenticationException('Chọn chi nhánh làm việc.');
     }
-    final code = account.trim().toUpperCase();
-    final denied = const AuthenticationException(
-      'Sai tài khoản hoặc mật khẩu.',
-    );
-    if (code == DesktopDemoAccounts.barista &&
-        password == DesktopDemoAccounts.password) {
-      return _user(code, 'Gia Bảo', 'Nhân viên pha chế', branch, {
-        DesktopWorkspace.barista,
-      });
-    }
-    if (code == DesktopDemoAccounts.manager &&
-        password == DesktopDemoAccounts.password) {
-      return _user(code, 'Quốc Khánh', 'Quản lý chi nhánh', branch, {
-        ...DesktopWorkspace.values,
-      });
-    }
-    final demo = DemoCredentials.authenticate(
-      account: account,
-      password: password,
-    );
-    if (demo == null) throw denied;
-    if (demo.role != StaffRole.cashier) {
-      throw const AuthenticationException(
-        'Tài khoản này không dùng máy quầy. Phục vụ bàn dùng ứng dụng điện thoại.',
-      );
-    }
-    return _user(demo.account, demo.name, 'Thu ngân', branch, {
-      DesktopWorkspace.cashier,
-    });
+    final id = _resolve(account, password);
+    return _user(id.code, id.name, id.roleLabel, branch, id.workspaces);
   }
 
   DesktopUser _user(
@@ -182,11 +234,32 @@ class MainDesktopAuth implements DesktopAuthGateway {
   }
 
   @override
+  Future<void> verifyCredentials({
+    required String account,
+    required String password,
+  }) async {
+    await _identity.login(account, password);
+    final identity = _identity.user;
+    if (identity == null) throw const SessionExpiredException();
+    final workspaces = <DesktopWorkspace>{
+      if (identity.canOperateCounter) DesktopWorkspace.cashier,
+      if (identity.canPrepare) DesktopWorkspace.barista,
+    };
+    if (workspaces.isEmpty) {
+      await _identity.logout();
+      throw const AuthenticationException(
+        'Tài khoản chưa có quyền dùng máy quầy hoặc pha chế.',
+      );
+    }
+  }
+
+  @override
   Future<DesktopUser> signIn({
     required String account,
     required String password,
     required String branchId,
   }) async {
+    // Re-login with the branch so Identity sets ActiveBranchId, then activate (same as web step 2).
     await _identity.login(account, password, branchId: branchId);
     await _identity.activateBranch();
     final MainIdentity? identity = _identity.user;
@@ -200,6 +273,11 @@ class MainDesktopAuth implements DesktopAuthGateway {
       throw const AuthenticationException(
         'Tài khoản chưa có quyền dùng máy quầy hoặc pha chế.',
       );
+    }
+    if (_known.isEmpty) {
+      try {
+        await branches();
+      } catch (_) {}
     }
     final selected = _identity.selectedBranchId ?? identity.branchId;
     return DesktopUser(
@@ -218,4 +296,12 @@ class MainDesktopAuth implements DesktopAuthGateway {
   Future<void> signOut() async {
     await _identity.logout();
   }
+}
+
+class _DemoIdentity {
+  const _DemoIdentity(this.code, this.name, this.roleLabel, this.workspaces);
+  final String code;
+  final String name;
+  final String roleLabel;
+  final Set<DesktopWorkspace> workspaces;
 }

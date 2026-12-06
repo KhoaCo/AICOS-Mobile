@@ -21,6 +21,11 @@ class _MainGateway implements DesktopAuthGateway {
     DesktopBranch(id: 'b1', name: 'Nguyễn Huệ'),
   ];
   @override
+  Future<void> verifyCredentials({
+    required String account,
+    required String password,
+  }) async {}
+  @override
   Future<DesktopUser> signIn({
     required String account,
     required String password,
