@@ -339,9 +339,13 @@ class DesktopPaymentController extends ChangeNotifier {
       onExpired?.call();
       return false;
     } on MainBackendException catch (e) {
-      if ({400, 403, 409, 422}.contains(e.statusCode)) {
+      // A transfer is refused before anything is written when the branch has no verified transfer channel: a definite "not recorded".
+      if ({400, 403, 409, 422}.contains(e.statusCode) ||
+          (c.kind == PendingKind.transfer &&
+              e.errorCode == 'dependency_unavailable')) {
         await journal.remove(c.id);
-        billProblem = e.statusCode == 409
+        billProblem =
+            e.statusCode == 409 && e.message == MainBackendClient.genericRefusal
             ? 'Bill đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra bill.'
             : e.message;
         onChanged?.call();
@@ -727,9 +731,12 @@ class DesktopPaymentController extends ChangeNotifier {
       onExpired?.call();
       return false;
     } on MainBackendException catch (e) {
-      if ({400, 403, 409, 422}.contains(e.statusCode)) {
+      if ({400, 403, 409, 422}.contains(e.statusCode) ||
+          (c.kind == PendingKind.takeawayTransfer &&
+              e.errorCode == 'dependency_unavailable')) {
         await journal.remove(c.id);
-        takeawayProblem = e.statusCode == 409
+        takeawayProblem =
+            e.statusCode == 409 && e.message == MainBackendClient.genericRefusal
             ? 'Đơn đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra đơn.'
             : e.message;
         onChanged?.call();
