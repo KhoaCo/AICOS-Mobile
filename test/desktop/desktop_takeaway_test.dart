@@ -106,7 +106,13 @@ Future<void> addProduct(WidgetTester tester, String id) async {
 Future<void> sendOrder(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('order-send')));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Gửi đơn'));
+  // The cart button is called the same; the confirmation is the one inside the dialog.
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Lưu đơn'),
+    ),
+  );
   await settle(tester);
 }
 
@@ -698,6 +704,29 @@ void main() {
         await payCash(tester);
         expect(api.takeawayPayPosts, hasLength(2));
         expect(api.takeawayPayPosts[1].key, isNot(api.takeawayPayPosts[0].key));
+      },
+    );
+
+    testWidgets(
+      'a transfer refused because the branch has no transfer channel is a clear "not recorded", nothing stays pending',
+      (tester) async {
+        final api = CashierApi()
+          ..addTakeaway()
+          ..transferChannelOff = true;
+        final disk = MemoryJournalStore();
+        await pumpCashier(
+          tester,
+          api: api,
+          payments: true,
+          journal: RecoveryJournal(disk),
+        );
+        await openTakeaway(tester);
+        await selectOrder(tester, 'TA-001');
+        await payTransfer(tester);
+        expect(api.takeawayPayPosts, hasLength(1));
+        expect(find.byKey(const Key('takeaway-uncertain')), findsNothing);
+        expect(find.textContaining('chưa bật kênh'), findsOneWidget);
+        expect(disk.text, isNot(contains(api.takeawayPayPosts.single.key!)));
       },
     );
 

@@ -134,7 +134,8 @@ class KitchenApi {
 
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (path.endsWith('/login')) return authResponse(role: 'Barista');
+    if (path.endsWith('/login') || path.endsWith('/active-branch'))
+      return authResponse(role: 'Barista');
     if (path.endsWith('/me')) return jsonResponse(userJson(role: 'Barista'));
     if (request.method == 'POST' || request.method == 'PUT') {
       writes.add((

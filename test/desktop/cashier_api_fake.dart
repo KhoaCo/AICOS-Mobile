@@ -160,6 +160,9 @@ class CashierApi {
   bool dropNextTakeawayPayBeforeApply = false;
   int? refuseNextTakeawayPayWith;
 
+  /// The next transfer is refused because the branch has no verified transfer channel (the Backend's 503, nothing written).
+  bool transferChannelOff = false;
+
   /// The next money answer carries another amount than the one asked for (a wrong or foreign answer).
   bool mismatchNextTakeawayReceipt = false;
   bool loseNextDeliverAnswer = false;
@@ -537,7 +540,9 @@ class CashierApi {
 
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (path.endsWith('/login')) return authResponse(role: role);
+    if (path.endsWith('/login') || path.endsWith('/active-branch')) {
+      return authResponse(role: role);
+    }
     if (path.endsWith('/me')) return jsonResponse(userJson(role: role));
     if (request.method == 'POST' && path.endsWith('/api/v1/orders/')) {
       writes.add('POST $path');
@@ -745,6 +750,13 @@ class CashierApi {
       if (dropNextTakeawayPayBeforeApply) {
         dropNextTakeawayPayBeforeApply = false;
         throw http.ClientException('request lost');
+      }
+      if (transferChannelOff && path.endsWith('/transfer')) {
+        return http.Response(
+          jsonEncode({'errorCode': 'dependency_unavailable'}),
+          503,
+          headers: {'content-type': 'application/json'},
+        );
       }
       if (refuseNextTakeawayPayWith case final code?) {
         refuseNextTakeawayPayWith = null;

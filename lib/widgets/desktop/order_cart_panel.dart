@@ -116,11 +116,13 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
     final c = controller;
     final t = c.table;
     if (t == null && !c.takeaway) return;
+    // A takeaway / counter order only goes down to the Bar once it is paid (the Backend's rule), so it is saved here, not sent.
+    final saveOnly = t == null;
     final ok = await _confirm(
       context,
-      'Gửi đơn đến Bar?',
-      '${c.menu.totalQuantity} món ${t == null ? '${c.counter ? 'tại quầy' : 'mang về'}${c.customerName.trim().isEmpty ? '' : ' cho ${c.customerName.trim()}'}' : 'cho bàn ${t.code}'}, tổng ${formatVnd(c.menu.totalPrice)}. Đơn được lưu trên Backend và xuống Bar.',
-      'Gửi đơn',
+      saveOnly ? 'Lưu đơn?' : 'Gửi đơn đến Bar?',
+      '${c.menu.totalQuantity} món ${t == null ? '${c.counter ? 'tại quầy' : 'mang về'}${c.customerName.trim().isEmpty ? '' : ' cho ${c.customerName.trim()}'}' : 'cho bàn ${t.code}'}, tổng ${formatVnd(c.menu.totalPrice)}. ${saveOnly ? 'Đơn được lưu trên Backend. Thu tiền ở mục Đơn hàng thì phiếu mới xuống Bar.' : 'Đơn được lưu trên Backend và xuống Bar.'}',
+      saveOnly ? 'Lưu đơn' : 'Gửi đơn',
     );
     if (ok) await c.submit();
   }
@@ -196,7 +198,7 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                 ),
               )
             : const Icon(Icons.send_outlined),
-        label: const Text('Gửi Barista'),
+        label: Text(c.table == null && c.takeaway ? 'Lưu đơn' : 'Gửi Barista'),
       );
       // Print the estimate and go back to the table plan: in the footer when the panel is tall, at the end of the scrolling order when
       // it is short, so the footer keeps only what sending needs.

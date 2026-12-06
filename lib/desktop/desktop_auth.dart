@@ -188,6 +188,7 @@ class MainDesktopAuth implements DesktopAuthGateway {
     required String branchId,
   }) async {
     await _identity.login(account, password, branchId: branchId);
+    await _identity.activateBranch();
     final MainIdentity? identity = _identity.user;
     if (identity == null) throw const SessionExpiredException();
     final workspaces = <DesktopWorkspace>{

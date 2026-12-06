@@ -444,7 +444,11 @@ class DesktopCashierController extends ChangeNotifier {
     if (id != null) unawaited(_readBill());
   }
 
-  Future<void> reloadBill() => _readBill();
+  /// Reads the bill and the orders again and drops the payment message left from an earlier try, so the screen shows the Backend as it is now.
+  Future<void> reloadBill() async {
+    payments.dismissBill();
+    await _readBill();
+  }
 
   Future<SessionBackendBill> _fetchBill(MainTableSession session) async {
     final read = SessionBackendBill.fromJson(
