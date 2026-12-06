@@ -1,0 +1,398 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/authentication_models.dart';
+import '../models/main_cup_serving.dart';
+import '../models/main_operations.dart';
+import 'kds_source.dart';
+
+enum KdsColumn {
+  waiting('Chờ tiếp nhận'),
+  brewing('Đang pha'),
+  ready('Sẵn sàng');
+
+  const KdsColumn(this.label);
+  final String label;
+}
+
+/// State of the Barista workspace. It lives above the layout widgets, so resizing (one column to three, list to list + detail) keeps the
+/// selected ticket, the filters and any message. Every command runs once at a time, checks the status/cycle it was read with, and a command
+/// without an answer blocks every other command until it is settled (retried with the same key, or the ticket re-read).
+class DesktopKdsController extends ChangeNotifier {
+  DesktopKdsController({
+    required this.source,
+    required this.actorName,
+    this.onExpired,
+  });
+
+  final KdsSource source;
+  final String actorName;
+
+  /// The sign-in ended (expired or revoked token): the app goes back to the sign-in screen.
+  final VoidCallback? onExpired;
+
+  List<KdsTicket> tickets = const [];
+  bool loading = false;
+  bool busy = false;
+  bool detailLoading = false;
+  String? error;
+  String? notice;
+
+  /// The last command was refused or did not finish. The list was already re-read, so this only explains; it never locks the buttons.
+  String? problem;
+
+  /// A command was sent and nothing came back: only [retryUncertain] (same key and body) or a re-read can settle it.
+  String? uncertain;
+  String? selectedId;
+  KdsTicket? _detail;
+  MainCupSnapshot? cups;
+  String? cupsError;
+  KdsColumn column = KdsColumn.waiting;
+  String? tableFilter;
+  bool _disposed = false;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  bool get hasMore => source.hasMore;
+
+  KdsColumn? columnOf(KdsTicket t) {
+    final status = t.ticket.status;
+    if (status == 'ReadyForPickup') return KdsColumn.ready;
+    if (status == 'Brewing' && t.ticket.acceptance != null) {
+      return KdsColumn.brewing;
+    }
+    if (status == 'Pending' || status == 'Brewing') return KdsColumn.waiting;
+    return null;
+  }
+
+  List<String> get tables {
+    final seen = <String>{};
+    for (final t in tickets) {
+      seen.add(t.table ?? '');
+    }
+    final list = seen.toList()..sort();
+    return list;
+  }
+
+  List<KdsTicket> inColumn(KdsColumn c) =>
+      [
+        for (final t in tickets)
+          if (columnOf(t) == c &&
+              (tableFilter == null || (t.table ?? '') == tableFilter))
+            t,
+      ]..sort(
+        (a, b) =>
+            (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)),
+      );
+
+  int count(KdsColumn c) => inColumn(c).length;
+
+  /// The selected ticket: the fresh detail when it has been read, else the row of the list.
+  KdsTicket? get selected {
+    final fromList = tickets.where((t) => t.id == selectedId).firstOrNull;
+    if (fromList == null) return null;
+    final d = _detail;
+    return d != null && d.id == selectedId ? d : fromList;
+  }
+
+  /// Runs a source call; a sign-in that ended goes back to the sign-in screen.
+  Future<T?> _guard<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on SessionExpiredException {
+      onExpired?.call();
+      return null;
+    }
+  }
+
+  Future<void> load() async {
+    if (loading || _disposed) return;
+    loading = true;
+    error = null;
+    _notify();
+    try {
+      final next = await _guard(source.fetch);
+      if (_disposed || next == null) return;
+      tickets = next;
+      if (tickets.every((t) => t.id != selectedId)) {
+        selectedId = null;
+        _detail = null;
+        cups = null;
+      }
+    } catch (_) {
+      error = 'Không tải được phiếu pha chế. Kiểm tra kết nối rồi thử lại.';
+    } finally {
+      loading = false;
+      _notify();
+    }
+    if (selectedId != null && error == null) await _loadDetail();
+  }
+
+  bool _quiet = false;
+
+  /// A read triggered by the live connection, the safety poll, a wake or a return to the window. It changes nothing on the Backend and
+  /// is quiet: no spinner, no error banner, no change to what is selected, and what is on screen stays if the read fails (the connection
+  /// indicator says the data may be old). It is skipped while a command or an explicit load is running.
+  Future<void> refreshLive(Set<String> events) async {
+    if (_disposed || loading || busy || _quiet) return;
+    _quiet = true;
+    try {
+      final next = await _guard(source.fetch);
+      if (_disposed || next == null) return;
+      tickets = next;
+      if (selectedId != null && tickets.every((t) => t.id != selectedId)) {
+        selectedId = null;
+        _detail = null;
+        cups = null;
+      }
+      _notify();
+      final id = selectedId;
+      if (id != null) {
+        final fresh = await _guard(() => source.detail(id));
+        if (_disposed || selectedId != id || fresh == null) return;
+        _detail = fresh;
+        if (fresh.ticket.mode == 'CupV1') {
+          try {
+            cups = await _guard<MainCupSnapshot?>(() => source.cups(fresh));
+          } catch (_) {
+            // Keep the cups on screen; the next read tries again.
+          }
+        }
+        _notify();
+      }
+    } catch (_) {
+      // Keep what is on screen.
+    } finally {
+      _quiet = false;
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (loading || !source.hasMore || _disposed) return;
+    loading = true;
+    _notify();
+    try {
+      final more = await _guard(source.fetchMore);
+      if (more != null && !_disposed) {
+        final ids = {for (final t in tickets) t.id};
+        tickets = [...tickets, ...more.where((t) => !ids.contains(t.id))];
+      }
+    } catch (_) {
+      error = 'Không tải thêm được phiếu. Thử lại.';
+    } finally {
+      loading = false;
+      _notify();
+    }
+  }
+
+  void select(String? id) {
+    selectedId = id;
+    notice = null;
+    problem = null;
+    _detail = null;
+    cups = null;
+    cupsError = null;
+    final t = selected;
+    final c = t == null ? null : columnOf(t);
+    if (c != null) column = c;
+    _notify();
+    if (id != null) unawaited(_loadDetail());
+  }
+
+  /// Reads the selected ticket's lines and, for a cup-by-cup ticket, its cups. A failure leaves the list row and says so.
+  Future<void> _loadDetail() async {
+    final id = selectedId;
+    if (id == null || _disposed) return;
+    detailLoading = true;
+    cupsError = null;
+    _notify();
+    try {
+      final fresh = await _guard(() => source.detail(id));
+      if (_disposed || selectedId != id || fresh == null) return;
+      _detail = fresh;
+      cups = null;
+      if (fresh.ticket.mode == 'CupV1') {
+        try {
+          cups = await _guard<MainCupSnapshot?>(() => source.cups(fresh));
+        } catch (_) {
+          cupsError =
+              'Chưa tải được trạng thái từng ly. Không cập nhật theo toàn đơn.';
+        }
+      }
+    } on KdsConflict {
+      // The ticket is gone from the queue (finished or cancelled elsewhere): the next read of the list drops it.
+      _detail = null;
+    } catch (_) {
+      if (selectedId == id) {
+        problem = 'Chưa tải được chi tiết phiếu. Tải lại trước khi thao tác.';
+      }
+    } finally {
+      if (selectedId == id) detailLoading = false;
+      _notify();
+    }
+  }
+
+  void showColumn(KdsColumn next) {
+    column = next;
+    _notify();
+  }
+
+  void filterTable(String? table) {
+    tableFilter = table;
+    _notify();
+  }
+
+  void dismissNotice() {
+    notice = null;
+    problem = null;
+    _notify();
+  }
+
+  bool get _free =>
+      !busy && !loading && error == null && uncertain == null && !detailLoading;
+
+  bool _commandable(KdsTicket? t) =>
+      t != null && !t.ticket.cancellationPending && t.ticket.hold == null;
+
+  bool get canAccept {
+    final t = selected;
+    return _free && _commandable(t) && columnOf(t!) == KdsColumn.waiting;
+  }
+
+  bool get canFinish {
+    final t = selected;
+    return _free &&
+        _commandable(t) &&
+        columnOf(t!) == KdsColumn.brewing &&
+        t.ticket.mode == 'WholeOrder';
+  }
+
+  /// A cup command needs the ticket accepted, no hold, and the Backend's own eligibility for the Bar.
+  bool get canCup {
+    final t = selected;
+    final snapshot = cups;
+    return _free &&
+        _commandable(t) &&
+        t!.ticket.acceptance != null &&
+        snapshot != null &&
+        snapshot.hold == null &&
+        snapshot.eligible;
+  }
+
+  Future<void> accept() => _command(
+    canAccept,
+    'Đã tiếp nhận',
+    (t) => source.accept(t, actorName: actorName),
+  );
+
+  Future<void> markReady() =>
+      _command(canFinish, 'Đã hoàn thành', (t) => source.markReady(t));
+
+  bool get supportsPrinting => source.supportsPrinting;
+
+  /// Labels and reprints need an accepted ticket that is not on hold or under cancellation, and nothing else in flight.
+  bool get canPrint {
+    final t = selected;
+    return _free && _commandable(t) && t!.ticket.acceptance != null;
+  }
+
+  /// The Backend prints; this only asks. The notice says so: nothing here confirms that paper came out.
+  Future<void> requestLabels(List<JsonObject> selection) => _command(
+    canPrint,
+    'Đã gửi lệnh in tem (chưa xác nhận giấy đã in) cho',
+    (t) => source.requestLabels(t, selection),
+  );
+
+  Future<void> reprintSlip(JsonObject job) => _command(
+    canPrint && !{'QUEUED', 'PRINTING'}.contains(job['status']),
+    'Đã gửi lệnh in lại phiếu (chưa xác nhận giấy đã in) cho',
+    (t) => source.reprintSlip(t, job),
+  );
+
+  /// The Backend's preview of one print job; null after a failure (the screen says so).
+  Future<JsonObject?> previewJob(JsonObject job) async {
+    try {
+      return await _guard(() => source.preview(job['id'] as String));
+    } catch (_) {
+      problem = 'Chưa tải được bản xem trước. Thử lại.';
+      _notify();
+      return null;
+    }
+  }
+
+  Future<void> cupAction(MainCup cup) {
+    final action = cup.preparation == 'Pending' ? 'start' : 'ready';
+    return _command(
+      canCup && {'Pending', 'Brewing'}.contains(cup.preparation),
+      action == 'start' ? 'Đã bắt đầu pha ly của' : 'Đã hoàn thành ly của',
+      (t) => source.cupAction(cup, action),
+    );
+  }
+
+  Future<void> _command(
+    bool allowed,
+    String doneLabel,
+    Future<void> Function(KdsTicket) run,
+  ) async {
+    final t = selected;
+    if (!allowed || t == null) return;
+    busy = true;
+    notice = null;
+    problem = null;
+    _notify();
+    try {
+      await _guard(() => run(t));
+      notice = '$doneLabel ${t.ticket.code}.';
+    } on KdsConflict catch (e) {
+      problem =
+          e.message ??
+          'Phiếu ${t.ticket.code} đã thay đổi hoặc người khác đã tiếp nhận. Đã tải lại để kiểm tra.';
+    } on KdsUncertain catch (e) {
+      uncertain = e.toString();
+    } on AuthenticationException catch (e) {
+      problem = e.message;
+    } catch (_) {
+      problem =
+          'Thao tác chưa hoàn tất. Đã tải lại trạng thái; kiểm tra rồi thử lại.';
+    } finally {
+      busy = false;
+      _notify();
+    }
+    // After a stale answer, a failure or a success the screen is re-read, so the ticket shows what really happened.
+    await load();
+  }
+
+  /// Sends the unanswered command again with the very same key and body, or reports that it is still unknown.
+  Future<void> retryUncertain() async {
+    if (uncertain == null || busy || _disposed) return;
+    busy = true;
+    problem = null;
+    _notify();
+    try {
+      await _guard(source.retryUncertain);
+      uncertain = null;
+      notice = 'Đã xác nhận kết quả của yêu cầu trước.';
+    } on KdsUncertain catch (e) {
+      uncertain = e.toString();
+    } on KdsConflict catch (e) {
+      uncertain = null;
+      problem = e.message ?? 'Phiếu đã thay đổi. Đã tải lại để kiểm tra.';
+    } catch (_) {
+      uncertain = 'Vẫn chưa xác minh được kết quả. Kiểm tra mạng rồi thử lại.';
+    } finally {
+      busy = false;
+      _notify();
+    }
+    await load();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    source.dispose();
+    super.dispose();
+  }
+}

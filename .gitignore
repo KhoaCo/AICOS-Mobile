@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Windows desktop bundle output (scripts/Build-WindowsBundle.ps1)
+/dist/

@@ -1,0 +1,298 @@
+import 'dart:convert';
+
+import 'package:aicos_mobile/desktop/desktop_auth.dart';
+import 'package:aicos_mobile/desktop/desktop_layout.dart';
+import 'package:aicos_mobile/desktop/desktop_session.dart';
+import 'package:aicos_mobile/repositories/main_identity_repository.dart';
+import 'package:aicos_mobile/services/main_backend_client.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _branchId = 'branch-q1';
+
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+http.Response _auth(String role) => _json({
+  'accessToken': 'test-access',
+  'refreshToken': 'test-refresh',
+  'tokenType': 'Bearer',
+  'accessTokenExpiresAtUtc': DateTime.now()
+      .toUtc()
+      .add(const Duration(minutes: 15))
+      .toIso8601String(),
+  'user': {
+    'id': 'user-1',
+    'fullName': 'Nhân viên thử',
+    'email': 'staff@example.test',
+    'role': role,
+    'tenantId': 'tenant-1',
+    'branchId': role == 'BrandAdmin' ? null : _branchId,
+    'mustChangePassword': false,
+  },
+});
+
+MainDesktopAuth _main(
+  String role, {
+  List<String>? log,
+  bool loginFails = false,
+}) {
+  final client = MockClient((request) async {
+    log?.add('${request.method} ${request.url.path}');
+    final path = request.url.path;
+    if (path.endsWith('/branches/active')) {
+      return _json([
+        {'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'},
+      ]);
+    }
+    if (path.endsWith('/auth/login')) {
+      return loginFails ? _json({'errorCode': 'invalid'}, 401) : _auth(role);
+    }
+    if (path.endsWith('/auth/logout')) return http.Response('{}', 200);
+    if (path.contains('/branches/')) {
+      return _json({'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'});
+    }
+    return http.Response('{}', 404);
+  });
+  return MainDesktopAuth(
+    MainIdentityRepository(
+      MainBackendClient(
+        baseUrl: Uri.parse('http://gateway.test'),
+        client: client,
+      ),
+    ),
+    tenantCode: 'tenant-code',
+  );
+}
+
+void main() {
+  group('Demo sign-in and workspaces', () {
+    const gateway = DemoDesktopAuth();
+
+    Future<DesktopUser> signIn(String account, [String password = '123456']) =>
+        gateway.signIn(
+          account: account,
+          password: password,
+          branchId: 'demo-q1',
+        );
+
+    test('a cashier gets only the Cashier workspace', () async {
+      final user = await signIn('NV1024');
+      expect(user.orderedWorkspaces, [DesktopWorkspace.cashier]);
+      expect(user.can(DesktopWorkspace.barista), isFalse);
+      expect(user.branchName, 'Nguyễn Huệ (Q.1)');
+    });
+
+    test('a barista gets only the Barista workspace', () async {
+      final user = await signIn('pc3001');
+      expect(user.orderedWorkspaces, [DesktopWorkspace.barista]);
+    });
+
+    test('a manager gets both, in a fixed order', () async {
+      final user = await signIn('QL0001');
+      expect(user.orderedWorkspaces, [
+        DesktopWorkspace.cashier,
+        DesktopWorkspace.barista,
+      ]);
+    });
+
+    test('a waiter account is refused: table service stays on the phone', () {
+      expect(
+        signIn('NV2048'),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'message',
+            contains('điện thoại'),
+          ),
+        ),
+      );
+    });
+
+    test('a wrong password and an unknown branch are refused', () async {
+      await expectLater(signIn('NV1024', 'sai'), throwsA(isA<Exception>()));
+      await expectLater(
+        gateway.signIn(account: 'NV1024', password: '123456', branchId: 'x'),
+        throwsA(isA<Exception>()),
+      );
+    });
+  });
+
+  group('Session', () {
+    test(
+      'signing in selects the first allowed workspace; a forbidden one cannot be opened',
+      () async {
+        final session = DesktopSession(const DemoDesktopAuth());
+        expect(
+          await session.signIn(
+            account: 'NV1024',
+            password: '123456',
+            branchId: 'demo-q3',
+          ),
+          isTrue,
+        );
+        expect(session.workspace, DesktopWorkspace.cashier);
+        expect(session.select(DesktopWorkspace.barista), isFalse);
+        expect(session.workspace, DesktopWorkspace.cashier);
+      },
+    );
+
+    test('a failed sign-in keeps the user out and shows the reason', () async {
+      final session = DesktopSession(const DemoDesktopAuth());
+      expect(
+        await session.signIn(
+          account: 'NV1024',
+          password: 'sai',
+          branchId: 'demo-q3',
+        ),
+        isFalse,
+      );
+      expect(session.signedIn, isFalse);
+      expect(session.error, 'Sai tài khoản hoặc mật khẩu.');
+    });
+
+    test('a branch must be chosen', () async {
+      final session = DesktopSession(const DemoDesktopAuth());
+      expect(
+        await session.signIn(
+          account: 'NV1024',
+          password: '123456',
+          branchId: null,
+        ),
+        isFalse,
+      );
+      expect(session.error, 'Chọn chi nhánh làm việc.');
+    });
+
+    test('a double click sends one sign-in request', () async {
+      final log = <String>[];
+      final session = DesktopSession(_main('Cashier', log: log));
+      await session.loadBranches();
+      final first = session.signIn(
+        account: 'a',
+        password: 'b',
+        branchId: _branchId,
+      );
+      final second = session.signIn(
+        account: 'a',
+        password: 'b',
+        branchId: _branchId,
+      );
+      expect(await second, isFalse);
+      expect(await first, isTrue);
+      expect(log.where((l) => l.endsWith('/auth/login')), hasLength(1));
+    });
+
+    test('sign-out forgets the user and revokes the token', () async {
+      final log = <String>[];
+      final session = DesktopSession(_main('Cashier', log: log));
+      await session.signIn(account: 'a', password: 'b', branchId: _branchId);
+      await session.signOut();
+      expect(session.user, isNull);
+      expect(session.workspace, isNull);
+      expect(log, contains('POST /api/v1/identity/auth/logout'));
+    });
+
+    test('an expired session goes back to sign-in with a reason', () async {
+      final session = DesktopSession(const DemoDesktopAuth());
+      await session.signIn(
+        account: 'NV1024',
+        password: '123456',
+        branchId: 'demo-q1',
+      );
+      session.expire();
+      expect(session.user, isNull);
+      expect(session.error, contains('hết hạn'));
+    });
+  });
+
+  group('Main API sign-in', () {
+    test('workspaces follow the role the Backend returned', () async {
+      final expected = {
+        'Cashier': [DesktopWorkspace.cashier],
+        'Barista': [DesktopWorkspace.barista],
+        'BranchManager': [DesktopWorkspace.cashier, DesktopWorkspace.barista],
+      };
+      for (final entry in expected.entries) {
+        final auth = _main(entry.key);
+        await auth.branches();
+        final user = await auth.signIn(
+          account: 'a',
+          password: 'b',
+          branchId: _branchId,
+        );
+        expect(user.orderedWorkspaces, entry.value, reason: entry.key);
+        expect(user.branchName, 'Nguyễn Huệ');
+        expect(auth.isDemo, isFalse);
+      }
+    });
+
+    test(
+      'a role the desktop does not know is refused and the token revoked',
+      () async {
+        final log = <String>[];
+        final auth = _main('Customer', log: log);
+        await expectLater(
+          auth.signIn(account: 'a', password: 'b', branchId: _branchId),
+          throwsA(isA<Exception>()),
+        );
+        expect(log, contains('POST /api/v1/identity/auth/logout'));
+      },
+    );
+
+    test(
+      'a refused login shows an error and never becomes a Demo session',
+      () async {
+        final session = DesktopSession(_main('Cashier', loginFails: true));
+        expect(
+          await session.signIn(
+            account: 'a',
+            password: 'b',
+            branchId: _branchId,
+          ),
+          isFalse,
+        );
+        expect(session.signedIn, isFalse);
+        expect(session.error, isNotNull);
+      },
+    );
+
+    test('an unreachable server is reported as such', () async {
+      final session = DesktopSession(
+        MainDesktopAuth(
+          MainIdentityRepository(
+            MainBackendClient(
+              baseUrl: Uri.parse('http://gateway.test'),
+              client: MockClient(
+                (_) async => throw http.ClientException('down'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await session.loadBranches();
+      expect(session.branchError, isNotNull);
+      expect(
+        await session.signIn(account: 'a', password: 'b', branchId: 'x'),
+        isFalse,
+      );
+      expect(session.error, contains('máy chủ'));
+    });
+  });
+
+  group('Window classes', () {
+    test('thresholds follow the plan: 960 and 1280', () {
+      expect(DesktopSize.ofWidth(640), DesktopSize.compact);
+      expect(DesktopSize.ofWidth(959.9), DesktopSize.compact);
+      expect(DesktopSize.ofWidth(960), DesktopSize.medium);
+      expect(DesktopSize.ofWidth(1024), DesktopSize.medium);
+      expect(DesktopSize.ofWidth(1279.9), DesktopSize.medium);
+      expect(DesktopSize.ofWidth(1280), DesktopSize.wide);
+      expect(DesktopSize.ofWidth(1920), DesktopSize.wide);
+    });
+  });
+}

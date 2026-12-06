@@ -23,6 +23,10 @@ abstract final class MainBackendConfig {
     defaultValue: 'PayOS',
   );
 
+  /// Money collection and cashier shifts on the Windows app (cash on a table bill, open/close shift). Off by default: it is turned on only
+  /// for a Windows build whose recovery (lost answers, restarts) has been proven against a real run.
+  static const desktopPayments = bool.fromEnvironment('AICOS_DESKTOP_PAYMENTS');
+
   static Uri get endpoint {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null ||
