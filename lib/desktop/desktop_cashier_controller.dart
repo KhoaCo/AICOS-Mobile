@@ -203,6 +203,10 @@ class DesktopCashierController extends ChangeNotifier {
   /// The orders of the selected table's open session (what was ordered, in what state), and whether the Backend lets the session end.
   List<MainOrder> sessionOrders = const [];
   String? ordersError;
+
+  /// The Backend holds the bill of the selected table's session (collection started, paid, or a cancellation waiting): no more drinks, no
+  /// discount change until it is settled. It answers 409 `billing.session_frozen` to those, so the screen does not offer them.
+  bool sessionLocked = false;
   SessionCloseEligibility? eligibility;
 
   bool serving = false;
@@ -575,6 +579,7 @@ class DesktopCashierController extends ChangeNotifier {
     }
     if (session == null) {
       sessionOrders = const [];
+      sessionLocked = false;
       eligibility = null;
       ordersError = null;
       billLoading = false;
@@ -648,6 +653,7 @@ class DesktopCashierController extends ChangeNotifier {
   }) async {
     List<MainOrder>? orders;
     String? failure;
+    var locked = false;
     SessionCloseEligibility? close;
     try {
       // The order list of the Backend carries no session, so the session's own bill names its orders (as the phone does); each is then
@@ -656,6 +662,7 @@ class DesktopCashierController extends ChangeNotifier {
       if (sessionBill['sessionId'] != session.id) {
         throw const FormatException('Hóa đơn phiên không khớp.');
       }
+      locked = sessionBill['checkoutLocked'] == true;
       final rounds = jsonObjects(sessionBill['orders'] ?? []);
       final read = <MainOrder>[];
       var missing = 0;
@@ -703,9 +710,11 @@ class DesktopCashierController extends ChangeNotifier {
     if (_disposed || generation != _billGeneration) return;
     if (orders != null) {
       sessionOrders = orders;
+      sessionLocked = locked;
       ordersError = failure;
     } else if (!quiet) {
       sessionOrders = const [];
+      sessionLocked = false;
       ordersError = failure;
     }
     eligibility = close;

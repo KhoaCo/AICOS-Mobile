@@ -252,6 +252,20 @@ void main() {
     },
   );
 
+  testWidgets('a bill the Backend holds says so instead of "table changed"', (
+    tester,
+  ) async {
+    final api = CashierApi()
+      ..refuseNextOrderWith = 409
+      ..refuseOrderCode = 'billing.session_frozen';
+    await pumpCashier(tester, api: api);
+    await startOrderAt(tester, 'S01');
+    await addProduct(tester, 'prod-1');
+    await send(tester);
+    expect(find.textContaining('Phiên đang thu tiền'), findsOneWidget);
+    expect(find.textContaining('đã thay đổi'), findsNothing);
+  });
+
   testWidgets('an unreachable menu shows the error with retry', (tester) async {
     final api = CashierApi()..menuFails = true;
     await pumpCashier(tester, api: api);

@@ -330,7 +330,7 @@ class DesktopOrderController extends ChangeNotifier {
         await journal.remove(requestId);
         _pendingItems = null;
         uncertain = null;
-        problem = code == 409
+        problem = code == 409 && e.errorCode != 'billing.session_frozen'
             ? 'Bàn hoặc phiên bàn đã thay đổi (có thể người khác vừa gọi món). Kiểm tra bàn rồi gọi lại. Giỏ hàng được giữ.'
             : e.message;
       } else {

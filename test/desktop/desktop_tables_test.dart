@@ -447,6 +447,51 @@ void main() {
     );
 
     testWidgets(
+      'a session the Backend holds offers no more drinks or discount',
+      (tester) async {
+        final api = CashierApi()
+          ..addDineIn(code: 'ORD-1')
+          ..s1Locked = true;
+        await pumpCashier(tester, api: api);
+        await openTables(tester);
+        await tapTable(tester, const Key('cashier-table-S01'));
+        await settle(tester);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('table-locked-note')), findsOneWidget);
+        expect(
+          tester
+              .widget<OutlinedButton>(
+                find.byKey(const Key('cashier-start-order')),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(
+          tester
+              .widget<OutlinedButton>(find.byKey(const Key('cashier-discount')))
+              .onPressed,
+          isNull,
+        );
+        expect(find.byKey(const Key('bill-discount-edit')), findsNothing);
+      },
+    );
+
+    testWidgets('a bill asked for says how the guest will pay', (tester) async {
+      final api = CashierApi()
+        ..addDineIn(code: 'ORD-1')
+        ..billMethod = 'Transfer';
+      await pumpCashier(tester, api: api);
+      await openTables(tester);
+      await tapTable(tester, const Key('cashier-table-S01'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      await showDetailTab(tester, 'history');
+      // The header chip and the history entry both say it; without a method they say only that the guest asked.
+      expect(find.text('Khách xin tính tiền · Chuyển khoản'), findsNWidgets(1));
+      expect(find.text('Khách xin tính tiền · chuyển khoản'), findsOneWidget);
+    });
+
+    testWidgets(
       'the order tab lists the orders; the history tab lists what has a time',
       (tester) async {
         await pumpCashier(tester, api: CashierApi()..addDineIn(code: 'ORD-1'));

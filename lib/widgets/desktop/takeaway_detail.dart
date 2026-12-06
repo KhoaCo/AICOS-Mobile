@@ -8,6 +8,7 @@ import '../../utils/display_formatters.dart';
 import 'desktop_state_views.dart';
 import 'money_dialogs.dart';
 import 'receipt_preview_dialog.dart';
+import 'work_orders_table.dart' show orderWhen;
 
 /// One takeaway order with what the Backend says about its payment, the cash / transfer buttons and the hand-over. The order is the one
 /// the takeaway controller has selected; [onBack] (a narrow window) goes back to the list.
@@ -116,6 +117,11 @@ class TakeawayDetail extends StatelessWidget {
                   children: [
                     DesktopChip(order.statusLabel),
                     DesktopChip(order.paymentLabel),
+                    if (order.pickupSlotStart != null)
+                      DesktopChip(
+                        'Hẹn lấy ${orderWhen(order.pickupSlotStart!)}',
+                        key: const Key('takeaway-pickup-slot'),
+                      ),
                     if (order.deliveredAt != null)
                       DesktopChip('Giao lúc ${mainTime(order.deliveredAt!)}'),
                   ],

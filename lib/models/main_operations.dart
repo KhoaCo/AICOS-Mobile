@@ -126,12 +126,23 @@ class MainTableSession {
       billRequested = json['billRequestedAtUtc'] != null,
       billRequestedAt = DateTime.tryParse(
         json['billRequestedAtUtc']?.toString() ?? '',
-      )?.toLocal();
+      )?.toLocal(),
+      billRequestedMethod = json['billRequestedMethod'] as String?;
   final String id, tableId, tableCode;
   final DateTime openedAt;
 
   /// When the guest asked for the bill, when the Backend says when.
   final DateTime? billRequestedAt;
+
+  /// How the guest said they would pay when asking for the bill: `Cash` or `Transfer`, when the Backend says.
+  final String? billRequestedMethod;
+
+  /// The same in the cashier's words; null when the Backend did not say.
+  String? get billRequestedLabel => switch (billRequestedMethod) {
+    'Cash' => 'Tiền mặt',
+    'Transfer' => 'Chuyển khoản',
+    _ => null,
+  };
   final int due;
 
   /// How many orders of the session are still alive (cancelled ones are not counted), when the Backend says.
@@ -183,6 +194,9 @@ class MainOrder {
       readyAt = DateTime.tryParse(
         json['readyAtUtc']?.toString() ?? '',
       )?.toLocal(),
+      pickupSlotStart = DateTime.tryParse(
+        json['pickupSlotStartUtc']?.toString() ?? '',
+      )?.toLocal(),
       items = jsonObjects(json['items'] ?? []);
   final String id, code, status, paymentStatus, type;
 
@@ -200,6 +214,9 @@ class MainOrder {
 
   /// When the Bar finished the order, when the Backend says so (the order list does not carry it, the order itself does).
   final DateTime? readyAt;
+
+  /// The time a guest chose to collect a pre-order, when the order is one.
+  final DateTime? pickupSlotStart;
   final List<JsonObject> items;
   bool get canDeliver =>
       fulfillmentMode == 'WholeOrder' &&

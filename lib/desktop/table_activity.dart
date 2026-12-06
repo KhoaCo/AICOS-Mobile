@@ -37,7 +37,9 @@ List<TableActivity> tableActivity({
       TableActivity(
         session.billRequestedAt!,
         TableActivityKind.billRequested,
-        'Khách xin tính tiền',
+        session.billRequestedLabel == null
+            ? 'Khách xin tính tiền'
+            : 'Khách xin tính tiền · ${session.billRequestedLabel!.toLowerCase()}',
       ),
     for (final order in orders) ...[
       TableActivity(

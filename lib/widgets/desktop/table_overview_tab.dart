@@ -111,7 +111,7 @@ class _TotalsAndNote extends StatelessWidget {
         bill: bill,
         due: session?.due,
         // The same condition as the button of the action bar: only a bill still to be paid can be discounted.
-        onDiscount: session == null || bill.paid
+        onDiscount: session == null || bill.paid || controller.sessionLocked
             ? null
             : () => openSessionDiscount(
                 context,
