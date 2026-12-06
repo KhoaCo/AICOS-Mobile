@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show protected;
+
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
 import '../models/session_discount.dart';
@@ -14,7 +16,10 @@ class MainSessionDiscountRepository {
   String? _key, _actor;
   bool sending = false;
   bool get uncertain => _pending != null;
-  String get _path => '/api/v1/orders/qr/sessions/$sessionId/manual-discount';
+
+  /// Where the discount lives on the Backend. A takeaway or counter order has its own (see `MainOrderDiscountRepository`).
+  @protected
+  String get path => '/api/v1/orders/qr/sessions/$sessionId/manual-discount';
 
   void _authorize() {
     final user = operations.identity.user;
@@ -28,7 +33,8 @@ class MainSessionDiscountRepository {
     }
   }
 
-  SessionDiscount _read(Object? value) {
+  @protected
+  SessionDiscount parse(Object? value) {
     final result = SessionDiscount.fromJson(jsonObject(value));
     if (result.sessionId != sessionId || result.branchId != branchId) {
       throw const FormatException('Giảm giá không khớp phiên hoặc chi nhánh.');
@@ -39,7 +45,7 @@ class MainSessionDiscountRepository {
   Future<SessionDiscount> refresh() async {
     _authorize();
     view = null;
-    return view = _read(await operations.identity.request('GET', _path));
+    return view = parse(await operations.identity.request('GET', path));
   }
 
   Future<SessionDiscount> save(String mode, num value, String reason) {
@@ -83,10 +89,10 @@ class MainSessionDiscountRepository {
     }
     sending = true;
     try {
-      final result = _read(
+      final result = parse(
         await operations.identity.request(
           'PUT',
-          _path,
+          path,
           body: _pending,
           headers: {'Idempotency-Key': _key!},
         ),

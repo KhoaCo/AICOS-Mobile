@@ -31,6 +31,15 @@ class SessionDiscount {
     }
   }
 
+  /// The discount of one takeaway or counter order: it has the same amounts and rules, with the order standing where the session
+  /// stands ([sessionId] is the order id and [tableCode] the order code).
+  factory SessionDiscount.fromOrderJson(JsonObject json) =>
+      SessionDiscount.fromJson({
+        ...json,
+        'sessionId': json['orderId'],
+        'tableCode': json['orderCode'],
+      });
+
   final String sessionId, branchId, tableCode, fingerprint;
   final int revision, subtotal, discount, total;
   final bool canEdit, reviewRequired;
@@ -44,6 +53,11 @@ class SessionDiscount {
       'Phiên đang chờ đồng bộ chuyển bàn. Kiểm tra lại sau khi hoàn tất.',
     'discount.reconciliation' =>
       'Giảm giá hiện có chưa khớp lịch sử. Cần quản lý đối soát.',
+    'discount.payment_started' =>
+      'Đơn đã có thanh toán hoặc QR đang chờ. Hủy QR (nếu có) rồi mới giảm giá.',
+    'discount.payment_unknown' =>
+      'Chưa kiểm tra được thanh toán của đơn. Thử tải lại sau ít phút.',
+    'discount.not_supported' => 'Loại đơn này không giảm giá thủ công được.',
     _ => 'Bill đang khóa, thu tiền hoặc đã thanh toán. Không thể sửa giảm giá.',
   };
 }

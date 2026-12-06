@@ -8,10 +8,12 @@ import '../../utils/display_formatters.dart';
 import 'desktop_state_views.dart';
 import 'money_dialogs.dart';
 import 'receipt_preview_dialog.dart';
+import 'session_discount_dialog.dart';
+import 'takeaway_qr_panel.dart';
 import 'work_orders_table.dart' show orderWhen;
 
-/// One takeaway order with what the Backend says about its payment, the cash / transfer buttons and the hand-over. The order is the one
-/// the takeaway controller has selected; [onBack] (a narrow window) goes back to the list.
+/// One takeaway or counter order with what the Backend says about its payment, the "Thanh toán" menu (cash, payOS QR, transfer) and the
+/// hand-over. The order is the one the takeaway controller has selected; [onBack] (a narrow window) goes back to the list.
 class TakeawayDetail extends StatelessWidget {
   const TakeawayDetail({required this.controller, this.onBack, super.key});
   final DesktopCashierController controller;
@@ -74,9 +76,65 @@ class TakeawayDetail extends StatelessWidget {
     final entry = pay.takeawayEntry(order.id);
     final mine = pay.takeawayOrderId == order.id;
     final settlement = t.settlement;
-    final payBusy = pay.takeawayBusy || pay.anyBusy;
+    final qr = t.qr;
+    final payBusy = pay.takeawayBusy || pay.anyBusy || qr.busy(order.id);
+    // While a payOS QR waits (or its result is not known) the order is not collected any other way: the customer could pay both.
     final canPay =
-        pay.enabled && order.canCollectCash && entry == null && !payBusy;
+        pay.enabled &&
+        order.canCollectCash &&
+        entry == null &&
+        !payBusy &&
+        !qr.blocks(order.id);
+    Future<void> collectCash() async {
+      final tendered = await showCashCollectDialog(
+        context,
+        total: order.amount,
+      );
+      if (tendered != null) {
+        await pay.collectTakeaway(
+          order: order,
+          transfer: false,
+          tendered: tendered,
+        );
+      }
+    }
+
+    Future<void> confirmTransfer() async {
+      final received = await showTransferConfirmDialog(
+        context,
+        total: order.amount,
+      );
+      if (received != null) {
+        await pay.collectTakeaway(
+          order: order,
+          transfer: true,
+          tendered: received,
+        );
+      }
+    }
+
+    Future<void> createQr() async {
+      final ok = await _confirm(
+        context,
+        'Tạo QR payOS?',
+        'Tạo QR cho ${formatVnd(order.amount)}. Khi QR đang chờ, không thu tiền mặt hay chuyển khoản cho đơn này được cho đến khi khách thanh toán hoặc bạn hủy QR.',
+        'Tạo QR',
+      );
+      if (ok) await qr.create(order);
+    }
+
+    // The discount is the Backend's: it refuses once a payment depends on the amount, and the totals shown are read back from it.
+    final discount = order.discountAmount ?? 0;
+    final showDiscount = discount > 0 || canPay;
+    Future<void> openDiscount() async {
+      await showSessionDiscountDialog(
+        context,
+        repository: c.operations.orderDiscount(order.id, c.branchId),
+        orderCode: order.code,
+      );
+      await t.load(quiet: true);
+    }
+
     // The bill can be printed at any time: an estimate while unpaid, the invoice once paid.
     final canPrint = !order.isVoid;
     final footerHasButtons = canPay || order.canDeliver || canPrint;
@@ -135,6 +193,14 @@ class TakeawayDetail extends StatelessWidget {
                     confirm: (title, body, action) =>
                         _confirm(context, title, body, action),
                   ),
+                if (qr.showsPanel(order.id))
+                  TakeawayQrPanel(qr: qr, order: order),
+                if (qr.notice != null)
+                  DesktopBanner(
+                    key: const Key('takeaway-qr-notice'),
+                    message: qr.notice!,
+                    onClose: qr.dismiss,
+                  ),
                 if (mine && pay.takeawayProblem != null)
                   DesktopBanner(
                     message: pay.takeawayProblem!,
@@ -167,6 +233,37 @@ class TakeawayDetail extends StatelessWidget {
                     ),
                   ),
                 const Divider(height: 24),
+                if (showDiscount) ...[
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Tạm tính')),
+                      Text(
+                        formatVnd(
+                          order.originalAmount ?? order.amount + discount,
+                        ),
+                        key: const Key('takeaway-subtotal'),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Giảm giá')),
+                      Text(
+                        discount == 0 ? '0đ' : '-${formatVnd(discount)}',
+                        key: const Key('takeaway-discount'),
+                      ),
+                      if (canPay)
+                        IconButton(
+                          key: const Key('takeaway-discount-edit'),
+                          tooltip: 'Giảm giá đơn',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: openDiscount,
+                          icon: const Icon(Icons.percent, size: 18),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 Row(
                   children: [
                     const Expanded(
@@ -198,6 +295,20 @@ class TakeawayDetail extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (pay.enabled &&
+                    order.canCollectCash &&
+                    qr.releasedForGood(order.id))
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'QR payOS của đơn này đã hủy và Backend chưa cho tạo QR mới (bản cũ chỉ cho một QR mỗi đơn, hoặc kênh payOS đang tắt). Thu tiền mặt hoặc chuyển khoản; nếu khách muốn quét QR, tạo đơn mới.',
+                      key: Key('takeaway-qr-released'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 10),
                 if (!pay.enabled && order.canCollectCash)
                   const Text(
@@ -217,7 +328,7 @@ class TakeawayDetail extends StatelessWidget {
                   ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Thu QR payOS cho đơn mang về, hủy đơn và hoàn tiền chưa có trên Windows.',
+                  'Hủy đơn và hoàn tiền chưa có trên Windows.',
                   style: TextStyle(fontSize: 12, color: AppColors.outline),
                 ),
               ],
@@ -253,43 +364,56 @@ class TakeawayDetail extends StatelessWidget {
                         icon: const Icon(Icons.print_outlined),
                         label: const Text('In bill'),
                       ),
-                    if (canPay)
-                      FilledButton.icon(
-                        key: const Key('takeaway-cash'),
-                        onPressed: () async {
-                          final tendered = await showCashCollectDialog(
-                            context,
-                            total: order.amount,
-                          );
-                          if (tendered != null) {
-                            await pay.collectTakeaway(
-                              order: order,
-                              transfer: false,
-                              tendered: tendered,
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.payments_outlined),
-                        label: const Text('Thu tiền mặt'),
-                      ),
+                    // The same discount as the % beside the total, as a labelled button like the table's "Áp dụng giảm giá".
                     if (canPay)
                       OutlinedButton.icon(
-                        key: const Key('takeaway-transfer'),
-                        onPressed: () async {
-                          final received = await showTransferConfirmDialog(
-                            context,
-                            total: order.amount,
-                          );
-                          if (received != null) {
-                            await pay.collectTakeaway(
-                              order: order,
-                              transfer: true,
-                              tendered: received,
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.account_balance_outlined),
-                        label: const Text('Xác nhận chuyển khoản'),
+                        key: const Key('takeaway-discount-apply'),
+                        onPressed: openDiscount,
+                        icon: const Icon(Icons.percent),
+                        label: const Text('Áp dụng giảm giá'),
+                      ),
+                    // One button, three ways to collect, like the table's bill. The cash and transfer flows are unchanged (same shift
+                    // check, same recovery journal); the QR is the Backend's staff payOS QR of this order.
+                    if (canPay)
+                      MenuAnchor(
+                        menuChildren: [
+                          MenuItemButton(
+                            key: const Key('takeaway-cash'),
+                            leadingIcon: const Icon(Icons.payments_outlined),
+                            onPressed: collectCash,
+                            child: Text(
+                              'Tiền mặt · ${formatVnd(order.amount)}',
+                            ),
+                          ),
+                          if (qr.canCreate(order.id))
+                            MenuItemButton(
+                              key: const Key('takeaway-qr'),
+                              leadingIcon: const Icon(Icons.qr_code_2),
+                              onPressed: createQr,
+                              child: const Text('QR payOS'),
+                            ),
+                          MenuItemButton(
+                            key: const Key('takeaway-transfer'),
+                            leadingIcon: const Icon(
+                              Icons.account_balance_outlined,
+                            ),
+                            onPressed: confirmTransfer,
+                            child: const Text('Chuyển khoản'),
+                          ),
+                        ],
+                        builder: (context, menu, _) => FilledButton.icon(
+                          key: const Key('takeaway-pay-menu'),
+                          onPressed: () =>
+                              menu.isOpen ? menu.close() : menu.open(),
+                          icon: const Icon(Icons.payments_outlined),
+                          label: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(child: Text('Thanh toán')),
+                              Icon(Icons.arrow_drop_down),
+                            ],
+                          ),
+                        ),
                       ),
                     if (order.canDeliver)
                       FilledButton.icon(

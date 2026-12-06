@@ -105,8 +105,9 @@ class MainTakeawayQrRepository extends ChangeNotifier {
     final attempt = value['attempt'] == null
         ? null
         : jsonObject(value['attempt']);
+    // A new QR may be made when none was ever made or the last one was cancelled (an older Backend allows only the first case).
     if (value['canCreate'] == true &&
-        (value['state'] != 'None' ||
+        (!{'None', 'Released'}.contains(value['state']) ||
             attempt != null ||
             value['available'] != true)) {
       throw const FormatException('Quyền tạo QR không khớp trạng thái.');
@@ -261,7 +262,8 @@ class MainTakeawayQrRepository extends ChangeNotifier {
     if (actor == null) {
       throw const AuthenticationException('Vui lòng đăng nhập lại.');
     }
-    // Stable across app restarts; Backend binds actor/order/branch/amount and never creates a second attempt.
+    // Stable across app restarts; Backend binds actor/order/branch/amount and, while an attempt is live, answers with that one (never a
+    // second live attempt). After a cancelled attempt the same key asks for a new one: the Backend looks at the live attempts, not at the key.
     final key =
         'qr_${orderId.replaceAll('-', '')}_${actor.replaceAll('-', '')}';
     creating = true;

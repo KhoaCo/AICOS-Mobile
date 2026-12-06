@@ -8,6 +8,7 @@ import '../models/main_settlement.dart';
 import '../models/main_takeaway_summary.dart';
 import '../repositories/main_operations_repository.dart';
 import '../services/main_backend_client.dart';
+import 'desktop_takeaway_qr.dart';
 
 /// The note of a counter order ("Đơn tại quầy"): the Backend has no order type for it, so the note says so, with the customer's name on a
 /// second line when one was given.
@@ -36,18 +37,32 @@ String? pickupNameFromNote(String? note) {
 }
 
 /// The takeaway orders of the branch on the real Backend: the list, a short summary, one order in detail with its settlement, and handing
-/// the drinks over. Everything here is a read except [deliver]. Money is moved by `DesktopPaymentController.collectTakeaway`, which is
-/// journaled; this controller only shows what the Backend says.
+/// the drinks over. Everything here is a read except [deliver]. Cash and transfer are moved by `DesktopPaymentController.collectTakeaway`,
+/// which is journaled; the payOS QR of the order on screen is [qr]; this controller only shows what the Backend says.
 class DesktopTakeawayController extends ChangeNotifier {
   DesktopTakeawayController({
     required this.operations,
     required this.branchId,
     this.onExpired,
-  });
+    this.onPaid,
+  }) {
+    qr = DesktopTakeawayQr(
+      operations: operations,
+      branchId: branchId,
+      onExpired: onExpired,
+      onPaid: onPaid,
+    )..addListener(_notify);
+  }
 
   final MainOperationsRepository operations;
   final String branchId;
   final VoidCallback? onExpired;
+
+  /// The payOS QR of a takeaway order was confirmed by the Backend: the totals, the shift and the list are read again.
+  final VoidCallback? onPaid;
+
+  /// The payOS QR of the order on screen.
+  late final DesktopTakeawayQr qr;
 
   List<MainOrder> orders = const [];
   MainTakeawaySummary? summary;
@@ -194,6 +209,7 @@ class DesktopTakeawayController extends ChangeNotifier {
     detailMessage = null;
     deliverNotice = null;
     deliverProblem = null;
+    if (id == null) qr.unbind();
     _notify();
     if (id != null) unawaited(_readDetail());
   }
@@ -228,6 +244,7 @@ class DesktopTakeawayController extends ChangeNotifier {
       _names[read.id] = pickupNameFromNote(read.note) ?? '';
       settlement = snapshot;
       detailMessage = null;
+      unawaited(qr.bind(read));
     } on SessionExpiredException {
       onExpired?.call();
     } catch (e) {
@@ -299,6 +316,7 @@ class DesktopTakeawayController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    qr.dispose();
     super.dispose();
   }
 }

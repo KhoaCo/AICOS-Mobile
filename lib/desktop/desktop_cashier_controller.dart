@@ -79,6 +79,8 @@ class DesktopCashierController extends ChangeNotifier {
       operations: operations,
       branchId: branchId,
       onExpired: onExpired,
+      // A payOS QR was paid: the order, the totals and the shift are read again, like after cash.
+      onPaid: () => unawaited(load()),
     )..addListener(_notify);
     history = DesktopOrdersController(
       operations: operations,

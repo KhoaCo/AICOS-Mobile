@@ -42,9 +42,15 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the "Thanh toán" menu and picks one of its entries (`takeaway-cash`, `takeaway-qr`, `takeaway-transfer`).
+Future<void> payWith(WidgetTester tester, String entry) async {
+  await tapKey(tester, 'takeaway-pay-menu');
+  await tapKey(tester, entry);
+}
+
 /// Cash flow: open the dialog, enter what the customer handed over, tick "received", confirm.
 Future<void> payCash(WidgetTester tester, {String? tendered}) async {
-  await tapKey(tester, 'takeaway-cash');
+  await payWith(tester, 'takeaway-cash');
   if (tendered != null) {
     await tester.enterText(find.byKey(const Key('cash-tendered')), tendered);
     await tester.pump();
@@ -59,7 +65,7 @@ Future<void> payCash(WidgetTester tester, {String? tendered}) async {
 }
 
 Future<void> payTransfer(WidgetTester tester) async {
-  await tapKey(tester, 'takeaway-transfer');
+  await payWith(tester, 'takeaway-transfer');
   await tester.tap(find.byKey(const Key('transfer-seen')));
   await tester.pump();
   await tester.tap(find.byKey(const Key('transfer-confirm')));
@@ -200,8 +206,7 @@ void main() {
         expect(find.byKey(const Key('takeaway-amount')), findsOneWidget);
         expect(find.text('Chưa đủ thanh toán được ghi nhận'), findsOneWidget);
         expect(find.byKey(const Key('takeaway-payments-off')), findsOneWidget);
-        expect(find.byKey(const Key('takeaway-cash')), findsNothing);
-        expect(find.byKey(const Key('takeaway-transfer')), findsNothing);
+        expect(find.byKey(const Key('takeaway-pay-menu')), findsNothing);
         expect(find.byKey(const Key('takeaway-deliver')), findsOneWidget);
         expect(api.writes, isEmpty);
       },
@@ -593,8 +598,7 @@ void main() {
         );
         // What is shown is what the Backend now says.
         expect(api.allOrders['ta-1']!['paymentStatus'], 'Paid');
-        expect(find.byKey(const Key('takeaway-cash')), findsNothing);
-        expect(find.byKey(const Key('takeaway-transfer')), findsNothing);
+        expect(find.byKey(const Key('takeaway-pay-menu')), findsNothing);
         expect(find.byKey(const Key('takeaway-uncertain')), findsNothing);
         expect(find.textContaining('đã ghi nhận 90.000đ'), findsOneWidget);
 
@@ -753,8 +757,7 @@ void main() {
         expect(disk.text, contains(key));
         expect(disk.text, isNot(contains('test-access')));
         // No second charge can be started.
-        expect(find.byKey(const Key('takeaway-cash')), findsNothing);
-        expect(find.byKey(const Key('takeaway-transfer')), findsNothing);
+        expect(find.byKey(const Key('takeaway-pay-menu')), findsNothing);
 
         await tapKey(tester, 'takeaway-check');
         expect(api.takeawayPayPosts, hasLength(1));
@@ -916,7 +919,7 @@ void main() {
       await pumpCashier(tester, api: api, payments: true);
       await openTakeaway(tester);
       await selectOrder(tester, 'TA-001');
-      await tapKey(tester, 'takeaway-cash');
+      await payWith(tester, 'takeaway-cash');
       // "Received" not ticked: confirm is off.
       expect(
         tester
@@ -953,8 +956,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('work-detail-bill-note')), findsOneWidget);
         expect(find.byKey(const Key('work-open-bill')), findsOneWidget);
-        expect(find.byKey(const Key('takeaway-cash')), findsNothing);
-        expect(find.byKey(const Key('takeaway-transfer')), findsNothing);
+        expect(find.byKey(const Key('takeaway-pay-menu')), findsNothing);
       },
     );
   });

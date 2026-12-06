@@ -171,6 +171,27 @@ class CashierApi {
   bool takeawayListFails = false;
   bool settlementMissing = false;
 
+  /// The staff payOS QR of takeaway orders, by order id: 'Pending', 'Failed', 'Released' or 'Confirmed'; absent when none was made.
+  final takeawayQr = <String, String>{};
+  final takeawayQrPosts = <({String path, String? key, Object? amount})>[];
+
+  /// How many QRs were made for an order (each has its own attempt id).
+  final takeawayQrMade = <String, int>{};
+
+  /// An older Backend: one QR per order, so a cancelled QR is never replaced. The newer one allows a new QR after a cancel.
+  bool takeawayQrOnePerOrder = false;
+
+  /// The channel is not configured: the Backend says no QR can be made, and a read answers 404 when [takeawayQrMissing].
+  bool takeawayQrOff = false;
+  bool takeawayQrMissing = false;
+
+  /// The next QR the app asks about (a query) turns out paid; the next creation applies but its answer is lost.
+  bool takeawayQrPaidOnQuery = false;
+  bool loseNextTakeawayQrCreate = false;
+  bool takeawayQrQueryFails = false;
+  bool takeawayQrExpired = false;
+  bool takeawayQrNoBank = false;
+
   /// Closing the session of s1: the Backend's answer on whether it can close (null: the Backend has no such answer, 404), and the close itself.
   Map<String, dynamic>? closeEligibilityBody;
   bool s1Closed = false;
@@ -269,6 +290,44 @@ class CashierApi {
       'completedAtUtc': active
           ? null
           : DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
+  /// The manual discount of takeaway and counter orders (the order discount contract): the revision and kind of each order, the requests
+  /// received, and how it can fail. Like the Backend, an order whose QR waits or failed cannot be discounted.
+  final orderDiscount = <String, ({int revision, String mode, num value})>{};
+  final orderDiscountByKey = <String, Map<String, dynamic>>{};
+  final orderDiscountPuts = <({String? key, Map<String, dynamic> body})>[];
+  bool loseNextOrderDiscountAnswer = false;
+  String? orderDiscountBlockedWith;
+  bool orderDiscountMissing = false;
+
+  Map<String, dynamic> orderDiscountView(Map<String, dynamic> order) {
+    final id = order['id'] as String;
+    final held = orderDiscount[id];
+    final discount = order['discountAmount'] as int? ?? 0;
+    final original = order['originalAmount'] as int? ?? order['finalAmount'];
+    final blocked =
+        orderDiscountBlockedWith ??
+        (order['paymentStatus'] != 'Unpaid'
+            ? 'discount.order_locked'
+            : {'Pending', 'Unknown', 'Failed'}.contains(takeawayQr[id])
+            ? 'discount.payment_started'
+            : null);
+    return {
+      'orderId': id,
+      'branchId': 'branch-id',
+      'orderCode': order['orderCode'],
+      'fingerprint': 'd' * 64,
+      'revision': held?.revision ?? 0,
+      'subtotal': original,
+      'discount': discount,
+      'total': (original as int) - discount,
+      'canEdit': blocked == null,
+      'reasonCode': blocked,
+      'mode': held?.mode,
+      'value': held?.value,
+      'operationId': held == null ? null : 'order-disc-${held.revision}-$id',
     };
   }
 
@@ -372,6 +431,55 @@ class CashierApi {
 
   Iterable<Map<String, dynamic>> get takeawayOrders =>
       allOrders.values.where((o) => o['type'] == 'Takeaway');
+
+  /// What the Backend says about the payOS QR of a takeaway order (the staff takeaway QR contract, version 3).
+  Map<String, dynamic> takeawayQrSnapshot(Map<String, dynamic> order) {
+    final id = order['id'] as String;
+    final amount = order['finalAmount'] as int;
+    final state = takeawayQr[id] ?? 'None';
+    final pending = state == 'Pending';
+    final now = DateTime.now().toUtc();
+    final attempt = state == 'None' || state == 'Released'
+        ? null
+        : {
+            'id': 'tqr-$id-${takeawayQrMade[id] ?? 1}',
+            'orderId': id,
+            'branchId': 'branch-id',
+            'method': 'PayOS',
+            'status': switch (state) {
+              'Confirmed' => 'Succeeded',
+              'Failed' => 'Failed',
+              _ => 'Pending',
+            },
+            'amount': amount,
+            'transactionRef': 'AICOS-TA-$id',
+            if (pending) 'checkoutUrl': 'https://pay.payos.vn/web/abc123',
+            'expiresAtUtc': now
+                .add(Duration(minutes: takeawayQrExpired ? -5 : 10))
+                .toIso8601String(),
+            if (state == 'Confirmed') 'paidAtUtc': now.toIso8601String(),
+            'refundedAmount': 0,
+          };
+    return {
+      'version': 3,
+      'orderId': id,
+      'branchId': 'branch-id',
+      'amount': amount,
+      'providerCode': 'PayOS',
+      'providerIsTest': false,
+      'available': !takeawayQrOff,
+      'state': state,
+      'canCreate':
+          !takeawayQrOff &&
+          (state == 'None' ||
+              (state == 'Released' && !takeawayQrOnePerOrder)) &&
+          order['paymentStatus'] == 'Unpaid',
+      'attempt': attempt,
+      'qrPayload': pending ? 'https://pay.payos.vn/web/abc123' : null,
+      if (pending && !takeawayQrNoBank) 'bankQrPayload': dynamicQr(amount),
+      if (pending && !takeawayQrNoBank) 'bankQrFormat': vietQrFormat,
+    };
+  }
 
   Map<String, dynamic> takeawayPayment(
     Map<String, dynamic> order,
@@ -740,6 +848,46 @@ class CashierApi {
       }
       return jsonResponse(shiftRow(open: !closing));
     }
+    final qrRoute = RegExp(
+      r'/payments/staff/takeaway/([^/]+)/payos(?:/([^/]+)/(query|cancel))?$',
+    ).firstMatch(path);
+    if (qrRoute != null) {
+      final order = allOrders[Uri.decodeComponent(qrRoute.group(1)!)];
+      if (order == null || takeawayQrMissing) {
+        return http.Response('{}', 404);
+      }
+      final id = order['id'] as String;
+      if (request.method == 'GET') {
+        return jsonResponse(takeawayQrSnapshot(order));
+      }
+      writes.add('POST $path');
+      if (qrRoute.group(3) == null) {
+        takeawayQrPosts.add((
+          path: path,
+          key: request.headers['Idempotency-Key'],
+          amount: (jsonDecode(request.body) as Map<String, dynamic>)['amount'],
+        ));
+        // One live QR per order: a repeated key answers the same QR. A cancelled one is replaced by a new one (newer Backend).
+        final now = takeawayQr[id];
+        if (now == null || (now == 'Released' && !takeawayQrOnePerOrder)) {
+          takeawayQr[id] = 'Pending';
+          takeawayQrMade[id] = (takeawayQrMade[id] ?? 0) + 1;
+        }
+        if (loseNextTakeawayQrCreate) {
+          loseNextTakeawayQrCreate = false;
+          throw http.ClientException('answer lost');
+        }
+      } else if (qrRoute.group(3) == 'query') {
+        if (takeawayQrQueryFails) return http.Response('{}', 503);
+        if (takeawayQrPaidOnQuery && takeawayQr[id] == 'Pending') {
+          takeawayQr[id] = 'Confirmed';
+          order['paymentStatus'] = 'Paid';
+        }
+      } else if (takeawayQr[id] == 'Pending') {
+        takeawayQr[id] = 'Released';
+      }
+      return jsonResponse(takeawayQrSnapshot(order));
+    }
     if (request.method == 'POST' &&
         (path.endsWith('/payments/transactions/cash') ||
             path.endsWith('/payments/transactions/transfer'))) {
@@ -813,6 +961,52 @@ class CashierApi {
         throw http.ClientException('answer lost');
       }
       return jsonResponse({});
+    }
+    final orderDiscountPath = RegExp(
+      r'/api/v1/orders/([^/]+)/manual-discount$',
+    ).firstMatch(path);
+    if (orderDiscountPath != null) {
+      final order = allOrders[orderDiscountPath.group(1)];
+      if (order == null || orderDiscountMissing) {
+        return http.Response('{}', 404);
+      }
+      if (request.method == 'PUT') {
+        writes.add('PUT $path');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final key = request.headers['Idempotency-Key'];
+        orderDiscountPuts.add((key: key, body: body));
+        final view = orderDiscountView(order);
+        if (view['canEdit'] != true) {
+          return http.Response(
+            jsonEncode({'errorCode': view['reasonCode']}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final answer = orderDiscountByKey.putIfAbsent(key ?? 'none', () {
+          final original = view['subtotal'] as int;
+          final value = body['value'] as num;
+          final mode = body['mode'] as String;
+          final discount = mode == 'AMOUNT'
+              ? value.toInt()
+              : (original * value / 100).floor();
+          order['originalAmount'] = original;
+          order['discountAmount'] = discount;
+          order['finalAmount'] = original - discount;
+          orderDiscount[order['id'] as String] = (
+            revision: (view['revision'] as int) + 1,
+            mode: mode,
+            value: value,
+          );
+          return orderDiscountView(order);
+        });
+        if (loseNextOrderDiscountAnswer) {
+          loseNextOrderDiscountAnswer = false;
+          throw http.ClientException('answer lost');
+        }
+        return jsonResponse(answer);
+      }
+      return jsonResponse(orderDiscountView(order));
     }
     if (request.method == 'PUT' && path.endsWith('/manual-discount')) {
       writes.add('PUT $path');
