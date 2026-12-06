@@ -84,7 +84,19 @@ void main() {
       final user = await signIn('NV1024');
       expect(user.orderedWorkspaces, [DesktopWorkspace.cashier]);
       expect(user.can(DesktopWorkspace.barista), isFalse);
-      expect(user.branchName, 'Nguyễn Huệ (Q.1)');
+      expect(user.branchName, 'AICOS Quận 1');
+    });
+
+    test('CapheNha email aliases match the POS codes (sync with web)', () async {
+      final byEmail = await signIn('cashier@caphenha.local', 'Brand@12345');
+      expect(byEmail.orderedWorkspaces, [DesktopWorkspace.cashier]);
+      final barista = await signIn('barista@caphenha.local', 'Brand@12345');
+      expect(barista.orderedWorkspaces, [DesktopWorkspace.barista]);
+      final manager = await signIn('manager@caphenha.local');
+      expect(manager.orderedWorkspaces, [
+        DesktopWorkspace.cashier,
+        DesktopWorkspace.barista,
+      ]);
     });
 
     test('a barista gets only the Barista workspace', () async {

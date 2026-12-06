@@ -293,16 +293,12 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // An empty form is refused by the form itself.
+    // Credentials first — no branch field on step 1.
+    expect(find.byKey(const Key('login-branch')), findsNothing);
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pump();
-    expect(find.text('Chọn chi nhánh làm việc.'), findsOneWidget);
     expect(find.text('Nhập tài khoản.'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('login-branch')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nguyễn Huệ (Q.1)').last);
-    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('login-account')), 'nv1024');
     await tester.enterText(find.byKey(const Key('login-password')), 'sai');
     await tester.tap(find.byKey(const Key('login-submit')));
@@ -313,8 +309,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('login-password')), '123456');
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
+    // Step 2: branch after login.
+    expect(find.text('Chọn chi nhánh làm việc'), findsOneWidget);
+    await tester.tap(find.text('AICOS Quận 1').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login-enter')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('desktop-branch')), findsOneWidget);
-    expect(find.text('Nguyễn Huệ (Q.1)'), findsOneWidget);
-    expect(find.text('Thùy Linh'), findsOneWidget);
+    expect(find.text('AICOS Quận 1'), findsOneWidget);
+    expect(find.text('Thu ngân Quận 1'), findsOneWidget);
   });
 }

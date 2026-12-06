@@ -9,7 +9,7 @@ import '../desktop_layout.dart';
 import '../desktop_session.dart';
 import '../desktop_style.dart';
 
-/// Sign-in of the Windows app: branch, account, password. A short or narrow window scrolls the form instead of cutting it.
+/// Windows counter sign-in — same order as web: credentials first, then branch (never branch before login).
 class DesktopLoginScreen extends StatefulWidget {
   const DesktopLoginScreen({required this.session, super.key});
   final DesktopSession session;
@@ -22,21 +22,10 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  String? _branchId;
+  String? _pickedBranchId;
   bool _obscure = true;
 
   DesktopSession get _session => widget.session;
-
-  @override
-  void initState() {
-    super.initState();
-    // After the first frame: the session notifies its listeners, which must not happen while the tree is being built.
-    if (_session.branches.isEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _session.loadBranches();
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -45,16 +34,27 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submitCredentials() async {
     if (_session.busy) return;
     if (!_formKey.currentState!.validate()) return;
-    final password = _password.text;
-    final ok = await _session.signIn(
+    final ok = await _session.beginSignIn(
       account: _account.text,
-      password: password,
-      branchId: _branchId,
+      password: _password.text,
     );
-    if (!ok && mounted) _password.clear();
+    if (!ok && mounted) {
+      _password.clear();
+      setState(() => _pickedBranchId = null);
+    } else if (ok && _session.selectingBranch && mounted) {
+      setState(() {
+        _pickedBranchId = _session.branches.firstOrNull?.id;
+      });
+    }
+  }
+
+  Future<void> _submitBranch() async {
+    if (_session.busy || _pickedBranchId == null) return;
+    final ok = await _session.completeSignIn(_pickedBranchId!);
+    if (!ok && mounted) setState(() {});
   }
 
   @override
@@ -62,7 +62,7 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
     listenable: _session,
     builder: (context, _) {
       final wide = DesktopSize.of(context) != DesktopSize.compact;
-      final form = _form(context);
+      final form = _session.selectingBranch ? _branchStep(context) : _credentialsForm(context);
       return Scaffold(
         body: SafeArea(
           child: wide
@@ -99,7 +99,7 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
     ),
   );
 
-  Widget _form(BuildContext context) {
+  Widget _credentialsForm(BuildContext context) {
     final s = _session;
     return Form(
       key: _formKey,
@@ -113,38 +113,12 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
           const SizedBox(height: 4),
           Text(
             s.gateway.isDemo
-                ? 'Chế độ Demo: dữ liệu mẫu, không gửi lên máy chủ.'
-                : 'Đăng nhập bằng tài khoản nhân viên của chi nhánh.',
+                ? 'Chế độ Demo: đăng nhập trước — chi nhánh chọn sau theo tài khoản (như bản web).'
+                : 'Đăng nhập bằng tài khoản nhân viên. Chi nhánh chọn sau khi hệ thống biết quán của bạn.',
             style: const TextStyle(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           if (s.error != null) DesktopBanner(message: s.error!, isError: true),
-          if (s.branchError != null)
-            DesktopBanner(
-              message: s.branchError!,
-              isError: true,
-              actionLabel: 'Tải lại',
-              onAction: s.branchesLoading ? null : s.loadBranches,
-            ),
-          DropdownButtonFormField<String>(
-            key: const Key('login-branch'),
-            initialValue: _branchId,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Chi nhánh',
-              border: OutlineInputBorder(),
-            ),
-            hint: Text(
-              s.branchesLoading ? 'Đang tải chi nhánh…' : 'Chọn chi nhánh',
-            ),
-            items: [
-              for (final DesktopBranch b in s.branches)
-                DropdownMenuItem(value: b.id, child: Text(b.name)),
-            ],
-            onChanged: s.busy ? null : (v) => setState(() => _branchId = v),
-            validator: (v) => v == null ? 'Chọn chi nhánh làm việc.' : null,
-          ),
-          const SizedBox(height: 12),
           TextFormField(
             key: const Key('login-account'),
             controller: _account,
@@ -165,7 +139,7 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
             enabled: !s.busy,
             obscureText: _obscure,
             autofillHints: const [AutofillHints.password],
-            onFieldSubmitted: (_) => _submit(),
+            onFieldSubmitted: (_) => _submitCredentials(),
             decoration: InputDecoration(
               labelText: 'Mật khẩu',
               border: const OutlineInputBorder(),
@@ -184,7 +158,7 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('login-submit'),
-            onPressed: s.busy ? null : _submit,
+            onPressed: s.busy ? null : _submitCredentials,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: s.busy
@@ -202,11 +176,131 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
           if (s.gateway.isDemo) ...[
             const SizedBox(height: 16),
             const Text(
-              'Tài khoản Demo (mật khẩu 123456): NV1024 thu ngân · PC3001 pha chế · QL0001 quản lý (cả hai).',
-              style: TextStyle(fontSize: 12, color: AppColors.outline),
+              'Đồng bộ web CapheNha — mật khẩu Brand@12345 (hoặc 123456):\n'
+              'NV1024 / cashier@caphenha.local · thu ngân\n'
+              'PC3001 / barista@caphenha.local · pha chế\n'
+              'QL0001 / manager@caphenha.local · quản lý (cả hai).',
+              style: TextStyle(fontSize: 12, color: AppColors.outline, height: 1.35),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _branchStep(BuildContext context) {
+    final s = _session;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Chọn chi nhánh làm việc',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Chọn sau khi đăng nhập — theo tài khoản của quán (giống bản web).',
+          style: TextStyle(color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        if (s.error != null) DesktopBanner(message: s.error!, isError: true),
+        for (final b in s.branches) ...[
+          _BranchTile(
+            key: Key('login-branch-${b.id}'),
+            branch: b,
+            selected: b.id == _pickedBranchId,
+            enabled: !s.busy,
+            onTap: () => setState(() => _pickedBranchId = b.id),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const Key('login-enter'),
+          onPressed: s.busy || _pickedBranchId == null ? null : _submitBranch,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: s.busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Vào hệ thống'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextButton(
+          key: const Key('login-other-account'),
+          onPressed: s.busy
+              ? null
+              : () async {
+                  await s.cancelBranchSelection();
+                  if (mounted) {
+                    _password.clear();
+                    setState(() => _pickedBranchId = null);
+                  }
+                },
+          child: const Text('Đăng nhập tài khoản khác'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BranchTile extends StatelessWidget {
+  const _BranchTile({
+    super.key,
+    required this.branch,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final DesktopBranch branch;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFF8EEE2) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? DesktopColors.sidebarSelected : AppColors.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: selected ? DesktopColors.sidebar : AppColors.outline,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  branch.name,
+                  style: TextStyle(
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -218,7 +312,6 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    // The same dark brown as the sidebar after sign-in, with the logo redrawn for it (no white tile).
     color: DesktopColors.sidebar,
     child: Center(
       child: SingleChildScrollView(
