@@ -271,8 +271,10 @@ class _Header extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   if (session.billRequested)
-                    const DesktopChip(
-                      'Khách xin tính tiền',
+                    DesktopChip(
+                      session.billRequestedLabel == null
+                          ? 'Khách xin tính tiền'
+                          : 'Khách xin tính tiền · ${session.billRequestedLabel}',
                       color: AppColors.secondaryContainer,
                       onColor: AppColors.onSecondaryContainer,
                     ),

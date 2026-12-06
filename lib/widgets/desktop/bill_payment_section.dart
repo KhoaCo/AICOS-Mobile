@@ -68,6 +68,10 @@ class BillPaymentStatus extends StatelessWidget {
           const _Blocked('Giảm giá đang chờ duyệt. Chưa thu tiền.')
         else if (b.quote['orderCancellationPending'] == true)
           const _Blocked('Đang xác minh hủy đơn. Chưa thu tiền.')
+        else if (b.payment?.neverLinked == true && !b.canCollect)
+          const _Blocked(
+            'Lần tạo QR payOS trước bị lỗi (payOS không phản hồi) và Backend vẫn giữ bill này, nên chưa thu được bằng cách nào. Nhờ quản lý hoặc kỹ thuật gỡ lần thử lỗi.',
+          )
         else if (!b.canCollect)
           const _Blocked('Bill này chưa thể thu tiền.'),
         if (payments.enabled &&

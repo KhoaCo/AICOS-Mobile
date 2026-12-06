@@ -264,6 +264,21 @@ void main() {
       },
     );
 
+    testWidgets('a pre-order says when the guest comes for it', (tester) async {
+      final at = DateTime.now().add(const Duration(hours: 2));
+      final api = CashierApi()
+        ..addTakeaway(id: 'ta-1', code: 'TA-001', pickupAt: at)
+        ..addTakeaway(id: 'ta-2', code: 'TA-002');
+      await pumpCashier(tester, api: api);
+      await openOrders(tester);
+      expect(find.byKey(const Key('work-pickup-TA-001')), findsOneWidget);
+      expect(find.byKey(const Key('work-pickup-TA-002')), findsNothing);
+      await pick(tester, 'TA-001');
+      expect(find.byKey(const Key('takeaway-pickup-slot')), findsOneWidget);
+      await pick(tester, 'TA-002');
+      expect(find.byKey(const Key('takeaway-pickup-slot')), findsNothing);
+    });
+
     testWidgets('an order a cashier took says so', (tester) async {
       final api = CashierApi()..addDineIn();
       api.allOrders['di-1']!['cashierId'] = 'user-id';

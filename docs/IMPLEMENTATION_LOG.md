@@ -1,5 +1,29 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-12-06: Bàn bị Backend khóa: không còn nút gọi thêm món / giảm giá và báo đúng lý do
+
+- **Triệu chứng:** ở Bán hàng, gọi thêm món cho bàn đã bấm thu tiền (S06) báo "Bàn hoặc phiên bàn đã thay đổi (có thể người khác vừa gọi món)…", bấm lại vẫn lỗi.
+- **Nguyên nhân:** khi thu tiền bắt đầu (kể cả QR lỗi hoặc đã hủy) Backend tạo "rào" `SessionCheckouts` cho phiên; từ đó mọi thêm, sửa, hủy món và đổi giảm giá trả 409 `billing.session_frozen`. Backend không có đường mở rào trước khi trả xong hoặc đóng phiên (đọc code `main` và dữ liệu aicos-main: S02, S06, S09 đang `Frozen`). Màn gọi món thay mọi 409 bằng câu "đã thay đổi".
+- **Sửa:** `desktop_order_controller.dart` giữ câu của Backend cho `billing.session_frozen` ("Phiên đang thu tiền hoặc đã thanh toán…"). `desktop_cashier_controller.dart` đọc `checkoutLocked` trên bill của phiên (`sessionLocked`). Chi tiết bàn: tắt "Gọi thêm món", "Áp dụng giảm giá" và nút sửa giảm giá ở dòng tổng, kèm dòng `table-locked-note`.
+- **Chưa làm:** trang Bán hàng chọn bàn riêng nên vẫn cho thử, nhưng báo đúng lý do khi Backend từ chối. Muốn mở khóa bàn chưa trả tiền cần Backend thêm đường mở rào.
+- Test: `desktop_tables_test.dart` (bàn khóa tắt hai nút, hiện ghi chú), `desktop_order_main_test.dart` (báo đúng lý do); fake có `s1Locked`, `refuseOrderCode`.
+
+## 2026-12-06: Sửa lại bản sửa "nút Thanh toán" (Backend từ chối mọi cách thu khi còn lần tạo QR payOS lỗi)
+
+- **Bản trước sai một nửa:** cho `canCollect` bỏ qua lần thử payOS FAILED chưa có link làm nút "Thanh toán" hiện lại, nhưng bấm vào thì Backend trả 409 (`payment.online_pending`, "Reconcile the existing bank attempt before another collection", log Payment 10:19:49 UTC, `BillLedgerService.CollectAsync`). Backend chặn mọi cách thu (tiền mặt, QR, chuyển khoản) khi còn một lần thử payOS chưa được "released"; chỉ QR đang PENDING mới hủy được (`BillPayOsService.CancelAsync`), nên lần tạo lỗi (FAILED, `provider_reference` rỗng) không ai gỡ được qua app.
+- **Sửa lại:** `canCollect` về như cũ (không còn nút bị từ chối). Với lần thử lỗi chưa có link, màn Thanh toán ghi rõ: "Lần tạo QR payOS trước bị lỗi (payOS không phản hồi) và Backend vẫn giữ bill này…". `SessionBillPayment.neverLinked` giữ lại để nhận ra trường hợp này.
+- **Gốc rễ ở Backend (chưa sửa, cần chủ Backend quyết):** `CollectAsync` nên bỏ qua lần thử payOS FAILED mà `ProviderReference` rỗng (payOS chưa từng nhận), hoặc `CancelAsync` cho gỡ lần thử đó. Trên aicos-main có 2 bill đang kẹt như vậy (đọc DB, không sửa).
+- Test: `desktop_qr_transfer_test.dart` đổi sang "không có nút, có lời giải thích".
+
+## 2026-12-06: Desktop hiện giờ hẹn lấy hàng và cách khách xin tính tiền
+
+- **Vì sao:** đối chiếu app khách với desktop thấy Backend `main` đã gửi sẵn hai thông tin khách chọn nhưng desktop chưa đọc: `pickupSlotStartUtc` (đơn đặt trước, trong chi tiết đơn và danh sách đơn) và `billRequestedMethod` (`Cash` / `Transfer`, trong danh sách phiên bàn).
+- `main_operations.dart` (additive, Mobile không đổi hành vi): `MainOrder.pickupSlotStart`; `MainTableSession.billRequestedMethod` và `billRequestedLabel` ('Tiền mặt' / 'Chuyển khoản').
+- Giờ hẹn lấy: chip "Hẹn lấy HH:mm" (thêm ngày nếu không phải hôm nay) trong chi tiết đơn mang về (`takeaway-pickup-slot`); dòng nhỏ "Hẹn …" dưới cột Thời gian của bảng Đơn hàng (`work-pickup-<mã>`), và ở bảng hẹp ghi thêm "· hẹn …" sau số món.
+- Xin tính tiền: chip ở chi tiết bàn ghi "Khách xin tính tiền · Chuyển khoản", dòng lịch sử ghi "… · chuyển khoản", huy hiệu trên ô bàn ghi "Xin bill · …". Backend không nói phương thức thì chữ như cũ.
+- Chưa làm được: tên khách của đơn đặt trước. Bảng đơn của Backend chỉ có `customerId`, không có tên hay số điện thoại; cần Backend thêm API tra cứu.
+- Test: `desktop_work_orders_test.dart` (đơn đặt trước có/không giờ hẹn), `desktop_tables_test.dart` (xin tính tiền kèm phương thức); fake có `billMethod` và `pickupAt`.
+
 ## 2026-12-06: Sơ đồ bàn: nút "Thanh toán" không mất khi lần tạo QR payOS bị lỗi
 
 - **Triệu chứng:** nút "Thanh toán" chỉ hiện lúc đơn mới tạo; quay lại tab khác thì mất, bill ghi "Bill này chưa thể thu tiền.".

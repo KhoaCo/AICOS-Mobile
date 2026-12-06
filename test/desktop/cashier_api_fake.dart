@@ -140,6 +140,12 @@ class CashierApi {
 
   /// The next order POST is refused with this status (nothing saved).
   int? refuseNextOrderWith;
+
+  /// The order refusal names this Backend code (`errorCode`) instead of the generic `conflict`.
+  String? refuseOrderCode;
+
+  /// The Backend holds the bill of S01 (collection started or paid): `checkoutLocked` on the session bill.
+  bool s1Locked = false;
   bool menuFails = false;
 
   /// Every order the fake Backend knows, by id (the seeded takeaway orders and the ones the app created).
@@ -171,6 +177,9 @@ class CashierApi {
 
   /// The Backend's count of live orders of session s1 / s2 (cancelled ones are not counted); null leaves the field out.
   int? s1Orders = 1, s2Orders = 1;
+
+  /// How the guest of S01 said they would pay when asking for the bill (`Cash` / `Transfer`); null when the Backend does not say.
+  String? billMethod;
   final closePosts = <String>[];
   bool loseNextCloseAnswer = false;
   bool dropNextCloseBeforeApply = false;
@@ -342,6 +351,7 @@ class CashierApi {
     int amount = 90000,
     bool delivered = false,
     bool counter = false,
+    DateTime? pickupAt,
   }) => allOrders[id] = {
     'id': id,
     'orderCode': code,
@@ -351,6 +361,8 @@ class CashierApi {
     'type': 'Takeaway',
     'finalAmount': amount,
     'note': counter ? 'Đơn tại quầy' : 'Tên nhận hàng: $name',
+    if (pickupAt != null)
+      'pickupSlotStartUtc': pickupAt.toUtc().toIso8601String(),
     'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
     if (delivered) 'deliveredAtUtc': DateTime.now().toUtc().toIso8601String(),
     'items': [
@@ -544,7 +556,7 @@ class CashierApi {
       if (refuseNextOrderWith case final code?) {
         refuseNextOrderWith = null;
         return http.Response(
-          jsonEncode({'errorCode': 'conflict'}),
+          jsonEncode({'errorCode': refuseOrderCode ?? 'conflict'}),
           code,
           headers: {'content-type': 'application/json'},
         );
@@ -1014,6 +1026,7 @@ class CashierApi {
         'sessionId': 's1',
         'status': s1Closed ? 'Closed' : 'Open',
         'due': 0,
+        'checkoutLocked': s1Locked,
         // The rounds of the session (as the real bill names its orders); the order list itself carries no session.
         'orders': [
           for (final o in allOrders.values)
@@ -1236,6 +1249,7 @@ class CashierApi {
             'due': 90000,
             'orders': ?s1Orders,
             'billRequestedAtUtc': DateTime.now().toUtc().toIso8601String(),
+            'billRequestedMethod': ?billMethod,
           },
         {
           'id': 's2',

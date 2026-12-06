@@ -270,7 +270,24 @@ class _Row extends StatelessWidget {
                     ),
                     Expanded(
                       flex: _flexes[3],
-                      child: text(orderWhen(order.createdAt)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          text(orderWhen(order.createdAt)),
+                          if (order.pickupSlotStart != null)
+                            Text(
+                              key: Key('work-pickup-${order.code}'),
+                              'Hẹn ${orderWhen(order.pickupSlotStart!)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.outline,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     Expanded(flex: _flexes[4], child: amount),
                     const SizedBox(width: _amountGap),
@@ -300,7 +317,7 @@ class _Row extends StatelessWidget {
                         children: [
                           text(order.code, weight: FontWeight.w700),
                           Text(
-                            '${orderWhen(order.createdAt)} · ${orderItemCount(order)} món',
+                            '${orderWhen(order.createdAt)} · ${orderItemCount(order)} món${order.pickupSlotStart == null ? '' : ' · hẹn ${orderWhen(order.pickupSlotStart!)}'}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

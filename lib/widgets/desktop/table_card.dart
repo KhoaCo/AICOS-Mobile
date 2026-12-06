@@ -109,7 +109,9 @@ class TableCard extends StatelessWidget {
             top: -7,
             left: -7,
             child: Tooltip(
-              message: 'Xin bill',
+              message: session?.billRequestedLabel == null
+                  ? 'Xin bill'
+                  : 'Xin bill · ${session!.billRequestedLabel}',
               child: Container(
                 key: Key('table-bill-badge-${table.code}'),
                 padding: const EdgeInsets.all(3),

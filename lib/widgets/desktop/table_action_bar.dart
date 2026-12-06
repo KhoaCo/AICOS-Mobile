@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../desktop/desktop_cashier_controller.dart';
 import '../../models/main_operations.dart';
 import '../../models/session_backend_bill.dart';
+import '../../theme/app_theme.dart';
 import 'bar_buttons_theme.dart';
 import 'bill_payment_section.dart';
 import 'bill_summary.dart';
@@ -31,6 +32,7 @@ class TableActionBar extends StatelessWidget {
     final c = controller;
     final session = this.session;
     final SessionBackendBill? bill = c.bill;
+    final locked = session != null && c.sessionLocked;
     void print() => showReceiptPreview(
       context,
       load: () => c.loadReceipt(table),
@@ -42,19 +44,21 @@ class TableActionBar extends StatelessWidget {
         if (table.canOrder)
           OutlinedButton.icon(
             key: const Key('cashier-start-order'),
-            onPressed: () => startOrderFlow(context, c, table),
+            onPressed: locked ? null : () => startOrderFlow(context, c, table),
             icon: const Icon(Icons.add_shopping_cart),
             label: Text(session == null ? 'Tạo đơn' : 'Gọi thêm món'),
           ),
         if (session != null && bill != null && !bill.paid)
           OutlinedButton.icon(
             key: const Key('cashier-discount'),
-            onPressed: () => openSessionDiscount(
-              context,
-              c,
-              sessionId: session.id,
-              tableCode: table.code,
-            ),
+            onPressed: locked
+                ? null
+                : () => openSessionDiscount(
+                    context,
+                    c,
+                    sessionId: session.id,
+                    tableCode: table.code,
+                  ),
             icon: const Icon(Icons.sell_outlined),
             label: const Text('Áp dụng giảm giá'),
           ),
@@ -93,6 +97,15 @@ class TableActionBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (locked)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Phiên đang thu tiền hoặc đã thanh toán nên không gọi thêm món hay đổi giảm giá được. Thu xong hoặc đóng phiên để bàn mở lại.',
+                key: Key('table-locked-note'),
+                style: TextStyle(fontSize: 12, color: AppColors.outline),
+              ),
+            ),
           for (final row in rows)
             if (row.isNotEmpty)
               Padding(

@@ -312,13 +312,17 @@ void main() {
     });
 
     testWidgets(
-      'a payOS QR that failed before it had any link does not take the pay button away',
+      'a payOS QR that failed before it had any link: no refused buttons, the screen says why',
       (tester) async {
         final api = CashierApi()..qrState = 'FAILED';
         await pumpCashier(tester, api: api, payments: true);
         await openTable(tester, 'S01');
-        expect(find.byKey(const Key('cashier-pay-menu')), findsOneWidget);
-        expect(find.text('Bill này chưa thể thu tiền.'), findsNothing);
+        // The Backend refuses every method while that attempt exists (409 payment.online_pending), so no pay button is offered.
+        expect(find.byKey(const Key('cashier-pay-menu')), findsNothing);
+        expect(
+          find.textContaining('Lần tạo QR payOS trước bị lỗi'),
+          findsOneWidget,
+        );
       },
     );
     testWidgets(

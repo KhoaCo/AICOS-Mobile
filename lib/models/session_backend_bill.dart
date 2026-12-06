@@ -67,8 +67,9 @@ class SessionBillPayment {
   /// A payOS QR staff cancelled after payOS confirmed it held no money: the bill may be collected another way.
   final bool released;
 
-  /// A payOS attempt that failed before any payment link existed (payOS could not be reached): no customer can have paid it, so the bill may
-  /// be collected another way, like a [released] one.
+  /// A payOS attempt that failed before any payment link existed (payOS could not be reached). No customer can have paid it, but the
+  /// Backend still holds the bill for it (409 `payment.online_pending` on every method) and only a PENDING QR can be cancelled, so the
+  /// bill is not collectible until the Backend lets go; the screen says so instead of offering buttons that are refused.
   bool get neverLinked =>
       status == 'FAILED' && checkoutUrl == null && bankQrPayload == null;
 
@@ -206,9 +207,7 @@ class SessionBackendBill {
       !pending &&
       !needsReconciliation &&
       !discountReviewRequired &&
-      (payment?.providerCode != 'PayOS' ||
-          payment!.released ||
-          payment!.neverLinked) &&
+      (payment?.providerCode != 'PayOS' || payment!.released) &&
       quote['orderCancellationPending'] != true &&
       total > 0;
   bool get canAdd => status == 'DRAFT';
