@@ -13,6 +13,7 @@ import '../services/main_backend_client.dart';
 import 'main_order_actor_repository.dart';
 import 'main_order_cancellation_repository.dart';
 import 'main_order_line_cancellation_repository.dart';
+import 'main_order_discount_repository.dart';
 import 'main_session_discount_repository.dart';
 
 /// Only this adapter knows main paths/DTOs. No demo repositories or direct DB.
@@ -28,6 +29,8 @@ class MainOperationsRepository {
       >{};
   final _discounts =
       <(String?, String?, String, String), MainSessionDiscountRepository>{};
+  final _orderDiscounts =
+      <(String?, String?, String, String), MainOrderDiscountRepository>{};
 
   MainOrderCancellationRepository orderCancellation(
     String orderId,
@@ -100,6 +103,21 @@ class MainOperationsRepository {
     return _discounts[key] = MainSessionDiscountRepository(
       this,
       sessionId,
+      branchId,
+    );
+  }
+
+  /// The discount of one takeaway or counter order. A request that got no answer stays here, so opening the order again checks that
+  /// same request instead of sending a new one.
+  MainOrderDiscountRepository orderDiscount(String orderId, String branchId) {
+    final key = (identity.user?.tenantId, identity.user?.id, branchId, orderId);
+    final previous = _orderDiscounts[key];
+    if (previous != null && (previous.sending || previous.uncertain)) {
+      return previous;
+    }
+    return _orderDiscounts[key] = MainOrderDiscountRepository(
+      this,
+      orderId,
       branchId,
     );
   }

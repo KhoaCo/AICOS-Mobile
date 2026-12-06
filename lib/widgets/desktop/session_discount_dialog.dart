@@ -8,29 +8,38 @@ import '../../utils/display_formatters.dart';
 import '../billing/session_discount_form.dart';
 import 'desktop_state_views.dart';
 
-/// Sets, replaces or removes the manual discount of a table's session. The Backend decides whether the bill can still be discounted and
-/// what it becomes; this dialog sends what the cashier wrote and reports what the Backend says.
+/// Sets, replaces or removes the manual discount of a table's session, or (with [orderCode]) of one takeaway or counter order. The Backend
+/// decides whether the bill can still be discounted and what it becomes; this dialog sends what the cashier wrote and reports what the
+/// Backend says.
 ///
 /// It uses the phone's repository and form: one request key and body are kept until an answer comes, a request without an answer can only
 /// be checked again (never sent as a new one), and the amounts shown are always read back from the Backend.
 Future<void> showSessionDiscountDialog(
   BuildContext context, {
   required MainSessionDiscountRepository repository,
-  required String tableCode,
+  String? tableCode,
+  String? orderCode,
 }) => showDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) =>
-      _SessionDiscountDialog(repository: repository, tableCode: tableCode),
+  builder: (_) => _SessionDiscountDialog(
+    repository: repository,
+    tableCode: tableCode,
+    orderCode: orderCode,
+  ),
 );
 
 class _SessionDiscountDialog extends StatefulWidget {
   const _SessionDiscountDialog({
     required this.repository,
-    required this.tableCode,
-  });
+    this.tableCode,
+    this.orderCode,
+  }) : assert((tableCode == null) != (orderCode == null));
   final MainSessionDiscountRepository repository;
-  final String tableCode;
+  final String? tableCode, orderCode;
+
+  /// "Bàn A01" or "Đơn TA-001".
+  String get subject => orderCode != null ? 'Đơn $orderCode' : 'Bàn $tableCode';
 
   @override
   State<_SessionDiscountDialog> createState() => _SessionDiscountDialogState();
@@ -86,7 +95,9 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
       builder: (dialogContext) => AlertDialog(
         title: Text(value == 0 ? 'Gỡ giảm giá?' : 'Áp dụng giảm giá?'),
         content: Text(
-          'Bàn ${widget.tableCode}. Backend sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
+          widget.orderCode != null
+              ? '${widget.subject}. Backend sẽ tính lại và lưu lịch sử trên đơn này. Thao tác không thu tiền.'
+              : '${widget.subject}. Backend sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
         ),
         actions: [
           TextButton(
@@ -165,7 +176,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
   Widget build(BuildContext context) {
     final view = repo.view;
     return AlertDialog(
-      title: Text('Giảm giá · Bàn ${widget.tableCode}'),
+      title: Text('Giảm giá · ${widget.subject}'),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -223,12 +234,14 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
                 const SizedBox(height: 12),
                 if (!view.canEdit) ...[
                   Text(view.blockedMessage, key: const Key('discount-blocked')),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'Muốn giảm giá: bill chưa được thu tiền và không có QR đang chờ. Nếu đã tạo QR, hủy QR ở chi tiết bàn rồi giảm giá.',
-                      key: Key('discount-hint'),
-                      style: TextStyle(
+                      widget.orderCode != null
+                          ? 'Muốn giảm giá: đơn chưa được thu tiền và không có QR đang chờ. Nếu đã tạo QR, hủy QR ở chi tiết đơn rồi giảm giá.'
+                          : 'Muốn giảm giá: bill chưa được thu tiền và không có QR đang chờ. Nếu đã tạo QR, hủy QR ở chi tiết bàn rồi giảm giá.',
+                      key: const Key('discount-hint'),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.onSurfaceVariant,
                       ),

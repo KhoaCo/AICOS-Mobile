@@ -235,7 +235,7 @@ void main() {
           'Đơn tại chỗ thanh toán theo Bill phiên bàn S01.',
         );
         // No money is taken for a table order here.
-        expect(find.byKey(const Key('takeaway-cash')), findsNothing);
+        expect(find.byKey(const Key('takeaway-pay-menu')), findsNothing);
         await tester.tap(find.byKey(const Key('work-open-bill')));
         await settle(tester);
         await tester.pumpAndSettle();
@@ -368,7 +368,7 @@ void main() {
       await openOrders(tester);
       await pick(tester, 'TA-001');
       expect(find.text('Đơn TA-001'), findsOneWidget);
-      expect(find.byKey(const Key('takeaway-cash')), findsOneWidget);
+      expect(find.byKey(const Key('takeaway-pay-menu')), findsOneWidget);
       expect(find.byKey(const Key('work-detail-title')), findsNothing);
     });
 
