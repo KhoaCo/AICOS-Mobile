@@ -525,7 +525,9 @@ class CashierApi {
 
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (path.endsWith('/login')) return authResponse(role: role);
+    if (path.endsWith('/login') || path.endsWith('/active-branch')) {
+      return authResponse(role: role);
+    }
     if (path.endsWith('/me')) return jsonResponse(userJson(role: role));
     if (request.method == 'POST' && path.endsWith('/api/v1/orders/')) {
       writes.add('POST $path');
