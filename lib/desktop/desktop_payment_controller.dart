@@ -28,6 +28,10 @@ import 'recovery_journal.dart';
 /// total. The Backend revalidates everything (shift, total, fingerprint, drawer). The whole feature is off unless [enabled]
 /// (build flag `AICOS_DESKTOP_PAYMENTS`).
 class DesktopPaymentController extends ChangeNotifier {
+  /// What a transfer refused with `dependency_unavailable` means: the branch has no verified transfer channel, nothing was recorded.
+  static const channelOffText =
+      'Chi nhánh chưa bật kênh này (chuyển khoản hoặc QR payOS cần cấu hình thanh toán). Dùng tiền mặt hoặc báo quản lý.';
+
   DesktopPaymentController({
     required this.operations,
     required this.branchId,
@@ -344,8 +348,10 @@ class DesktopPaymentController extends ChangeNotifier {
           (c.kind == PendingKind.transfer &&
               e.errorCode == 'dependency_unavailable')) {
         await journal.remove(c.id);
-        billProblem =
-            e.statusCode == 409 && e.message == MainBackendClient.genericRefusal
+        billProblem = e.errorCode == 'dependency_unavailable'
+            ? channelOffText
+            : e.statusCode == 409 &&
+                  e.message == MainBackendClient.genericRefusal
             ? 'Bill đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra bill.'
             : e.message;
         onChanged?.call();
@@ -735,8 +741,10 @@ class DesktopPaymentController extends ChangeNotifier {
           (c.kind == PendingKind.takeawayTransfer &&
               e.errorCode == 'dependency_unavailable')) {
         await journal.remove(c.id);
-        takeawayProblem =
-            e.statusCode == 409 && e.message == MainBackendClient.genericRefusal
+        takeawayProblem = e.errorCode == 'dependency_unavailable'
+            ? channelOffText
+            : e.statusCode == 409 &&
+                  e.message == MainBackendClient.genericRefusal
             ? 'Đơn đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra đơn.'
             : e.message;
         onChanged?.call();

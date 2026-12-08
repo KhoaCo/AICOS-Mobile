@@ -112,6 +112,7 @@ dashboard({
   bool multiRole = false,
   Object Function(JsonObject)? changeCollection,
   Map<String, String> billErrors = const {},
+  String branch = 'branch-id',
 }) async {
   final reads = <http.Request>[];
   final identity = MainIdentityRepository(
@@ -180,7 +181,7 @@ dashboard({
     controller: CashierDashboardController(
       MainCashierDashboardRepository(
         MainOperationsRepository(identity),
-        'branch-id',
+        branch,
       ),
     ),
     reads: reads,
@@ -216,6 +217,29 @@ void main() {
       expect(c.hasMore, isFalse);
       await c.load();
       expect(h.reads.every((r) => r.method == 'GET'), isTrue);
+    },
+  );
+  test(
+    'an account refused by the app says why, not "check the connection"',
+    () async {
+      // The signed-in cashier belongs to branch-id; this dashboard was opened for another branch.
+      final h = await dashboard(branch: 'other-branch');
+      final c = h.controller;
+      addTearDown(c.dispose);
+      await c.load();
+      const reason = 'Tài khoản không được xem thu ngân tại chi nhánh này.';
+      expect(c.shiftError, reason);
+      expect(c.collectionsError, reason);
+      expect(c.billsError, reason);
+      expect(c.capabilitiesError, reason);
+      expect(c.shifts, isEmpty);
+      expect(c.collections, isNull);
+      // Nothing was asked of the Backend for a branch the account may not read.
+      expect(
+        h.reads.any((r) => r.url.path.contains('/cashier-shifts')),
+        isFalse,
+      );
+      expect(h.reads.any((r) => r.url.path.endsWith('/collections')), isFalse);
     },
   );
   test(

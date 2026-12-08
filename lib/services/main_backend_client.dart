@@ -146,8 +146,8 @@ class MainBackendClient {
       'Có giao dịch hoặc đơn cũ cần đối soát. Liên hệ quản lý trước khi thu tiền.',
     'billing.not_served' =>
       'Cần pha chế xong và giao món ra bàn trước khi thu tiền. Vào Chi tiết đơn của bàn rồi bấm Giao món.',
-    'dependency_unavailable' =>
-      'Chi nhánh chưa bật kênh này (chuyển khoản hoặc QR payOS cần cấu hình thanh toán). Dùng tiền mặt hoặc báo quản lý.',
+    // `dependency_unavailable` has no wording here on purpose: it is a plain outage (503) for most screens. The Windows payment
+    // controller words it for the transfer channel itself (`DesktopPaymentController.channelOffText`).
     'billing.empty' => 'Phiên chưa có món hợp lệ để lập hóa đơn.',
     'billing.session_required' =>
       'Cần phiên bàn đã được xác minh để gọi món và thanh toán tổng hợp.',

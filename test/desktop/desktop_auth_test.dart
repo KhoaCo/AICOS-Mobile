@@ -17,7 +17,7 @@ http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-http.Response _auth(String role) => _json({
+http.Response _auth(String role, {bool mustChangePassword = false}) => _json({
   'accessToken': 'test-access',
   'refreshToken': 'test-refresh',
   'tokenType': 'Bearer',
@@ -32,7 +32,7 @@ http.Response _auth(String role) => _json({
     'role': role,
     'tenantId': 'tenant-1',
     'branchId': role == 'BrandAdmin' ? null : _branchId,
-    'mustChangePassword': false,
+    'mustChangePassword': mustChangePassword,
   },
 });
 
@@ -40,6 +40,7 @@ MainDesktopAuth _main(
   String role, {
   List<String>? log,
   bool loginFails = false,
+  bool mustChangePassword = false,
 }) {
   final client = MockClient((request) async {
     log?.add('${request.method} ${request.url.path}');
@@ -50,7 +51,9 @@ MainDesktopAuth _main(
       ]);
     }
     if (path.endsWith('/auth/login')) {
-      return loginFails ? _json({'errorCode': 'invalid'}, 401) : _auth(role);
+      return loginFails
+          ? _json({'errorCode': 'invalid'}, 401)
+          : _auth(role, mustChangePassword: mustChangePassword);
     }
     if (path.endsWith('/auth/logout')) return http.Response('{}', 200);
     if (path.contains('/branches/')) {
@@ -87,17 +90,20 @@ void main() {
       expect(user.branchName, 'AICOS Quận 1');
     });
 
-    test('CapheNha email aliases match the POS codes (sync with web)', () async {
-      final byEmail = await signIn('cashier@caphenha.local', 'Brand@12345');
-      expect(byEmail.orderedWorkspaces, [DesktopWorkspace.cashier]);
-      final barista = await signIn('barista@caphenha.local', 'Brand@12345');
-      expect(barista.orderedWorkspaces, [DesktopWorkspace.barista]);
-      final manager = await signIn('manager@caphenha.local');
-      expect(manager.orderedWorkspaces, [
-        DesktopWorkspace.cashier,
-        DesktopWorkspace.barista,
-      ]);
-    });
+    test(
+      'CapheNha email aliases match the POS codes (sync with web)',
+      () async {
+        final byEmail = await signIn('cashier@caphenha.local', 'Brand@12345');
+        expect(byEmail.orderedWorkspaces, [DesktopWorkspace.cashier]);
+        final barista = await signIn('barista@caphenha.local', 'Brand@12345');
+        expect(barista.orderedWorkspaces, [DesktopWorkspace.barista]);
+        final manager = await signIn('manager@caphenha.local');
+        expect(manager.orderedWorkspaces, [
+          DesktopWorkspace.cashier,
+          DesktopWorkspace.barista,
+        ]);
+      },
+    );
 
     test('a barista gets only the Barista workspace', () async {
       final user = await signIn('pc3001');
@@ -253,6 +259,42 @@ void main() {
           throwsA(isA<Exception>()),
         );
         expect(log, contains('POST /api/v1/identity/auth/logout'));
+      },
+    );
+
+    test(
+      'an account that must change its password is refused at sign-in, with the reason, and the token revoked',
+      () async {
+        for (final role in ['Cashier', 'Barista', 'BranchManager']) {
+          final log = <String>[];
+          final session = DesktopSession(
+            _main(role, log: log, mustChangePassword: true),
+          );
+          await session.loadBranches();
+          // Step one: the credentials alone.
+          expect(
+            await session.beginSignIn(account: 'a', password: 'b'),
+            isFalse,
+            reason: role,
+          );
+          expect(session.error, MainDesktopAuth.mustChangePasswordMessage);
+          expect(session.signedIn, isFalse);
+          expect(log, contains('POST /api/v1/identity/auth/logout'));
+          // Step two with a branch chosen: the same refusal.
+          log.clear();
+          expect(
+            await session.signIn(
+              account: 'a',
+              password: 'b',
+              branchId: _branchId,
+            ),
+            isFalse,
+            reason: role,
+          );
+          expect(session.error, MainDesktopAuth.mustChangePasswordMessage);
+          expect(session.signedIn, isFalse);
+          expect(log, contains('POST /api/v1/identity/auth/logout'));
+        }
       },
     );
 
