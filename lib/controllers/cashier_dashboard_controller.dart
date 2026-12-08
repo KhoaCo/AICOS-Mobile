@@ -39,6 +39,8 @@ class CashierDashboardController extends ChangeNotifier {
               ? 'Thanh toán tiền mặt'
               : row['method'] == 'Mock'
               ? 'QR thử nghiệm đã xác nhận'
+              : row['method'] == 'PayOS'
+              ? 'Thanh toán QR payOS'
               : 'Khoản thu ${row['method']}',
           '${formatVnd(wholeVnd(row['amount']))} · ${row['reference']}',
           DateTime.parse(row['paidAtUtc'] as String),

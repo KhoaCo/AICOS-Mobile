@@ -29,6 +29,11 @@ class CashierPeriod {
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
+/// Whether a confirmed collection was paid by a code or an online gateway. It must agree with the Backend's `qrCollected`: a pickup order
+/// paid on payOS is recorded under the provider's name, a table bill under `QR`.
+bool isQrCollection(Object? method) =>
+    const {'QR', 'VietQR', 'Mock', 'PayOS', 'Momo', 'ZaloPay'}.contains(method);
+
 class CashierCollections {
   CashierCollections.fromJson(
     JsonObject json,
@@ -76,7 +81,7 @@ class CashierCollections {
         final amount = wholeVnd(row['amount']);
         if (row['method'] == 'Cash') {
           rowCash += amount;
-        } else if ({'QR', 'VietQR', 'Mock'}.contains(row['method'])) {
+        } else if (isQrCollection(row['method'])) {
           rowQr += amount;
         } else {
           rowOther += amount;
