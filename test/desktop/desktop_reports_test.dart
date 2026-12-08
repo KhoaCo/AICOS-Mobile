@@ -477,6 +477,25 @@ void main() {
       },
     );
 
+    test(
+      'a quiet read that fails with nothing on screen still says why, so the page is never blank',
+      () async {
+        final r = DesktopReportsController(
+          clock: () => DateTime.utc(2026, 12, 4, 10),
+          read: (p) async =>
+              throw const AuthenticationException('Tài khoản bị từ chối.'),
+        );
+        // The cashier's read is overtaken by a quiet refresh (the cashier controller starts one in the background).
+        final first = r.load();
+        final second = r.load(quiet: true);
+        await Future.wait([first, second]);
+        expect(r.data, isNull);
+        expect(r.loading, isFalse);
+        expect(r.error, 'Tài khoản bị từ chối.');
+        r.dispose();
+      },
+    );
+
     test('an answer that does not match what was asked is not shown', () async {
       final r = DesktopReportsController(
         read: (p) async => throw const FormatException('sai phạm vi'),

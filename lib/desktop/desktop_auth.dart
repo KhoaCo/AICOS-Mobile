@@ -78,6 +78,7 @@ abstract interface class DesktopAuthGateway {
 abstract final class DesktopDemoAccounts {
   /// Same as Frontend `VITE_DEMO_PASSWORD` / CapheNha mock.
   static const password = 'Brand@12345';
+
   /// Legacy POS password — still accepted so older demos keep working.
   static const legacyPassword = '123456';
 
@@ -133,22 +134,16 @@ class DemoDesktopAuth implements DesktopAuthGateway {
     }
     if (key == DesktopDemoAccounts.manager.toLowerCase() ||
         key == DesktopDemoAccounts.managerEmail) {
-      return _DemoIdentity(
-        'QL0001',
-        'Quản lý Quận 1',
-        'Quản lý chi nhánh',
-        {...DesktopWorkspace.values},
-      );
+      return _DemoIdentity('QL0001', 'Quản lý Quận 1', 'Quản lý chi nhánh', {
+        ...DesktopWorkspace.values,
+      });
     }
     if (key == DesktopDemoAccounts.cashier.toLowerCase() ||
         key == DesktopDemoAccounts.cashierEmail ||
         key == DemoCredentials.account.toLowerCase()) {
-      return const _DemoIdentity(
-        'NV1024',
-        'Thu ngân Quận 1',
-        'Thu ngân',
-        {DesktopWorkspace.cashier},
-      );
+      return const _DemoIdentity('NV1024', 'Thu ngân Quận 1', 'Thu ngân', {
+        DesktopWorkspace.cashier,
+      });
     }
     final demo = DemoCredentials.authenticate(
       account: account,
@@ -220,6 +215,13 @@ class MainDesktopAuth implements DesktopAuthGateway {
   String get _tenant =>
       tenantCode.isEmpty ? MainBackendConfig.tenantCode : tenantCode;
 
+  /// An account the Backend still marks "must change password" (every account an admin creates starts that way) is refused by every
+  /// cashier and barista read. Saying so at sign-in beats opening workspaces whose pages all fail. The desktop has no change-password
+  /// screen: the password is changed elsewhere, then the account signs in again.
+  static const mustChangePasswordMessage =
+      'Tài khoản này đang bị yêu cầu đổi mật khẩu nên chưa dùng được ở máy quầy hoặc pha chế. '
+      'Hãy đổi mật khẩu rồi đăng nhập lại.';
+
   @override
   bool get isDemo => false;
 
@@ -241,6 +243,10 @@ class MainDesktopAuth implements DesktopAuthGateway {
     await _identity.login(account, password);
     final identity = _identity.user;
     if (identity == null) throw const SessionExpiredException();
+    if (identity.mustChangePassword) {
+      await _identity.logout();
+      throw const AuthenticationException(mustChangePasswordMessage);
+    }
     final workspaces = <DesktopWorkspace>{
       if (identity.canOperateCounter) DesktopWorkspace.cashier,
       if (identity.canPrepare) DesktopWorkspace.barista,
@@ -264,6 +270,10 @@ class MainDesktopAuth implements DesktopAuthGateway {
     await _identity.activateBranch();
     final MainIdentity? identity = _identity.user;
     if (identity == null) throw const SessionExpiredException();
+    if (identity.mustChangePassword) {
+      await _identity.logout();
+      throw const AuthenticationException(mustChangePasswordMessage);
+    }
     final workspaces = <DesktopWorkspace>{
       if (identity.canOperateCounter) DesktopWorkspace.cashier,
       if (identity.canPrepare) DesktopWorkspace.barista,

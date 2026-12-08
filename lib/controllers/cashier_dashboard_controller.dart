@@ -86,6 +86,9 @@ class CashierDashboardController extends ChangeNotifier {
         ? 'Tài khoản không đủ quyền xem dữ liệu này.'
         : e is MainBackendException
         ? e.message
+        // A refusal the app raised itself (the account may not read this branch's money) carries its own reason.
+        : e is AuthenticationException
+        ? e.message
         : 'Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại.';
   }
 

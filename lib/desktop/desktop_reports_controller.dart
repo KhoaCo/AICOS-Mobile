@@ -240,7 +240,9 @@ class DesktopReportsController extends ChangeNotifier {
     } on SessionExpiredException {
       onExpired?.call();
     } catch (e) {
-      if (!quiet && !_disposed && generation == _generation) {
+      // A quiet refresh keeps what is on screen when it fails. With nothing on screen there is nothing to keep: a newer quiet read can
+      // take the place of the one the cashier started, and a blank page with no reason is worse than an error.
+      if ((!quiet || data == null) && !_disposed && generation == _generation) {
         error = _failure(e);
       }
     } finally {

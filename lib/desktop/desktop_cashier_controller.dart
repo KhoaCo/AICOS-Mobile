@@ -389,6 +389,8 @@ class DesktopCashierController extends ChangeNotifier {
       }
       return e.message;
     }
+    // A refusal the app raised itself (account or branch not allowed) carries its own reason.
+    if (e is AuthenticationException) return e.message;
     return 'Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại.';
   }
 

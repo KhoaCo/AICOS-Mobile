@@ -1,5 +1,24 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-12-07: Đăng nhập tài khoản còn bị yêu cầu đổi mật khẩu: báo đúng lý do thay vì "Kiểm tra kết nối"
+
+- **Thấy gì:** đăng nhập vào Backend Railway bằng tài khoản của chủ dự án, Trang chủ thu ngân báo "Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại." ở khung doanh thu và thẻ "Ca thu ngân", dù mạng bình thường (chuông thông báo và chấm "Trực tiếp" vẫn chạy).
+- **Vì sao (nguyên nhân của lần lỗi đó chưa xác định):** về sau người dùng đăng nhập bằng tài khoản thu ngân seed (`@caphenha.local`) thì dùng bình thường, nên cờ đổi mật khẩu không được xác nhận là nguyên nhân của lần lỗi này. Từ mã thì có một đường dẫn tới đúng triệu chứng đó, và đó là điều thay đổi này xử lý: Identity đặt `mustChangePassword = true` cho mọi tài khoản tạo qua API quản trị (`UserEndpoints.CreateAsync`, `TenantEndpoints.CreateAsync`); script seed Railway tự xóa cờ này cho `@caphenha.local`. Mọi lần đọc của thu ngân và pha chế từ chối tài khoản còn cờ (`authorize()`), nhưng `CashierDashboardController._error` và `DesktopCashierController._failure` chỉ nhận ra lỗi của Backend và giấu lý do của chính app sau câu "kiểm tra kết nối". App Windows chưa có màn đổi mật khẩu (Mobile chỉ ghi "liên hệ quản lý"); Backend có `POST /api/v1/identity/auth/change-password`.
+- **Làm:** `MainDesktopAuth` từ chối tài khoản còn cờ ngay lúc đăng nhập (cả bước kiểm tra mật khẩu lẫn bước chọn chi nhánh), thu hồi token và báo `MainDesktopAuth.mustChangePasswordMessage`; hai hàm lỗi trên trả đúng lý do của `AuthenticationException` (lỗi do app tự từ chối, ví dụ tài khoản không được xem chi nhánh này) thay cho câu chung. Lỗi mạng và lỗi Backend giữ nguyên chữ cũ.
+- Test: `desktop_auth_test.dart` (tài khoản còn cờ bị từ chối ở cả hai bước với ba vai trò, có thu hồi token), `cashier_dashboard_test.dart` (chi nhánh không được phép: bốn lỗi đều nêu đúng lý do và không gọi Backend). Chưa làm: màn đổi mật khẩu trên Windows.
+
+## 2026-12-07: Biểu tượng app Windows là logo AICOS (không còn logo Flutter)
+
+- **Thấy gì:** cửa sổ, thanh tác vụ và file `aicos_mobile.exe` mang biểu tượng Flutter mặc định (`windows/runner/resources/app_icon.ico` là file mẫu của Flutter).
+- **Làm:** thay bằng biểu tượng dựng từ `assets/images/aicos_logo.jpg`: chỉ lấy phần đám mây và tách cà phê (bỏ chữ "AICOS" nhỏ bên dưới vì không đọc được ở 16–48 px), đặt trên nền vuông trắng bo góc để nhìn rõ cả trên thanh tiêu đề sáng lẫn thanh tác vụ tối. File `.ico` có 7 kích thước (16, 24, 32, 48, 64, 128 dạng DIB; 256 dạng PNG). Không đổi tên app, logo trong giao diện hay biểu tượng Android/iOS.
+
+## 2026-12-07: Lỗi `dependency_unavailable` không còn mang chữ "Chi nhánh chưa bật kênh này" ở mọi màn hình
+
+- **Thấy gì:** hai test của Mobile (`table_crud_ui_safety_test`: "cancellation/discount dependency outage is not a feature-disabled error") đỏ trên `main`. Backend trả 503 `dependency_unavailable` (một phụ thuộc của Backend đang hỏng) thì màn hủy đơn và màn giảm giá của bàn phải nói "Backend đang gặp sự cố. Vui lòng thử lại sau." chứ không phải câu về kênh thanh toán.
+- **Vì sao:** commit `183f387` (Desktop cashier: clear payment errors) thêm vào bảng lỗi dùng chung `MainBackendClient._message` một dòng `dependency_unavailable` → "Chi nhánh chưa bật kênh này (chuyển khoản hoặc QR payOS cần cấu hình thanh toán)…" để báo kênh chuyển khoản của chi nhánh đang tắt. Dòng đó áp cho mọi màn hình, kể cả hủy đơn, giảm giá và gọi món của khách, nên một sự cố Backend thật bị đọc thành "chưa bật kênh".
+- **Làm:** bỏ dòng khỏi bảng dùng chung (503 rơi về câu sự cố chung như mọi lỗi 5xx). `DesktopPaymentController.channelOffText` giữ nguyên câu cũ và chỉ được dùng ở hai chỗ nó đã xử lý riêng mã này: chuyển khoản của bill bàn và của đơn mang về (vẫn là "chưa ghi nhận, không còn gì chờ").
+- Test: hai ca của `table_crud_ui_safety_test` hết đỏ; ca "a transfer refused because the branch has no transfer channel…" của `desktop_takeaway_test.dart` vẫn tìm thấy "chưa bật kênh".
+
 ## 2026-12-06: Đơn mang về và đơn tại quầy có nút "Thanh toán" (tiền mặt, QR payOS, chuyển khoản) và giảm giá như sơ đồ bàn
 
 - **Thiếu gì:** ở mục Đơn hàng, đơn mang về và đơn tại quầy chỉ có hai nút lẻ "Thu tiền mặt" và "Xác nhận chuyển khoản"; không tạo được QR payOS (màn ghi "chưa có trên Windows").
