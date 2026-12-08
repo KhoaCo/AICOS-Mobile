@@ -96,6 +96,10 @@ class _LoginSheetState extends State<_LoginSheet> {
               key: const ValueKey('login-email'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              // The keyboard must not "fix" an address (Vietnamese Telex keyboards turn "test" into "tét").
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(
@@ -115,6 +119,14 @@ class _LoginSheetState extends State<_LoginSheet> {
               key: const ValueKey('login-password'),
               controller: _password,
               obscureText: _obscure,
+              // A password is typed exactly as the keys are pressed: no composing (Telex), suggestions, auto-capital or learning by the
+              // keyboard. Otherwise the stored password differs from the one the person thinks they typed and they can never sign in again.
+              keyboardType: TextInputType.visiblePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              textCapitalization: TextCapitalization.none,
+              autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
