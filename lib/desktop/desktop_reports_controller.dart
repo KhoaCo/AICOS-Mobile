@@ -22,7 +22,7 @@ enum ReportMethod {
   static ReportMethod of(JsonObject row) {
     final method = row['method'];
     if (method == 'Cash') return ReportMethod.cash;
-    if ({'QR', 'VietQR', 'Mock'}.contains(method)) return ReportMethod.qr;
+    if (isQrCollection(method)) return ReportMethod.qr;
     return ReportMethod.other;
   }
 
