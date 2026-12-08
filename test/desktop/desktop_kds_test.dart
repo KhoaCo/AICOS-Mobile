@@ -85,7 +85,7 @@ void main() {
     await tester.pump();
     expect(kitchen.accepts, 1);
     expect(find.textContaining('Đã tiếp nhận BK-2041'), findsOneWidget);
-    expect(find.textContaining('Tiếp nhận: Gia Bảo'), findsOneWidget);
+    expect(find.textContaining('Tiếp nhận: Pha chế Quận 1'), findsOneWidget);
     // Now finishing is offered, accepting is not.
     expect(find.byKey(const Key('kds-ready')), findsOneWidget);
     expect(find.byKey(const Key('kds-accept')), findsNothing);
