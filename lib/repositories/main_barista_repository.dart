@@ -10,9 +10,11 @@ import 'main_operations_repository.dart';
 import 'main_order_actor_repository.dart';
 
 class MainBaristaRepository extends ChangeNotifier {
-  MainBaristaRepository(this.operations, this.branchId);
+  /// [pageSize] is how many tickets one read asks for (the Backend allows 1 to 100); the phone app keeps 30.
+  MainBaristaRepository(this.operations, this.branchId, {this.pageSize = 30});
   final MainOperationsRepository operations;
   final String branchId;
+  final int pageSize;
   List<BaristaTicket> tickets = [];
   JsonObject summary = {};
   List<JsonObject> tableCounts = [];
@@ -43,7 +45,7 @@ class MainBaristaRepository extends ChangeNotifier {
               'status': status,
               'history': '$history',
               'offset': '${append ? _offset : 0}',
-              'limit': '30',
+              'limit': '$pageSize',
               'tableNumber': ?table,
             },
           ).toString(),
