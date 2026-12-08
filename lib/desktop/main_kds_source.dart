@@ -17,8 +17,13 @@ import 'kds_source.dart';
 /// retried verbatim or the ticket is re-read.
 class MainKdsSource implements KdsSource {
   MainKdsSource(this.operations, this.branchId)
-    : _list = MainBaristaRepository(operations, branchId),
+    : _list = MainBaristaRepository(operations, branchId, pageSize: pageSize),
       _cupsApi = MainCupServingRepository(operations.identity);
+
+  /// A read asks for this many tickets, and a screen read follows on through [maxPages] pages, so the screen holds every open ticket
+  /// of a normal day and the "more tickets" warning shows only when there really are more than that.
+  static const pageSize = 100;
+  static const maxPages = 3;
 
   final MainOperationsRepository operations;
   final String branchId;
@@ -33,6 +38,12 @@ class MainKdsSource implements KdsSource {
   Future<List<KdsTicket>> fetch() async {
     await _list.load();
     _throwIfListFailed();
+    // Every read starts again from the newest ticket, so a page the person loaded by hand would be lost at the next live refresh and the
+    // warning would come back at once. Reading the next pages here keeps the whole list on screen.
+    for (var page = 1; page < maxPages && _list.hasMore; page++) {
+      await _list.load(append: true);
+      _throwIfListFailed();
+    }
     return _rows();
   }
 

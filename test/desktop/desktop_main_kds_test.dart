@@ -37,6 +37,9 @@ class KitchenApi {
   int? refuseNextWriteWith;
   bool listUnauthorized = false;
 
+  /// The queue comes back one ticket per page (the first page says there are more), as a long queue does.
+  bool onePerPage = false;
+
   Map<String, dynamic> ticket1({bool detail = false}) => {
     'ticket': {
       'id': 'ticket-1',
@@ -182,6 +185,14 @@ class KitchenApi {
     }
     if (path.endsWith('/barista/tickets')) {
       if (listUnauthorized) return http.Response('{}', 401);
+      if (onePerPage) {
+        final offset = int.parse(request.url.queryParameters['offset']!);
+        return jsonResponse({
+          'items': [offset == 0 ? ticket1() : ticket2()],
+          'offset': offset,
+          'hasMore': offset == 0,
+        });
+      }
       return jsonResponse({
         'items': [ticket1(), ticket2()],
         'offset': 0,
@@ -257,6 +268,22 @@ void main() {
     expect(api.writes, isEmpty);
     kds.dispose();
   });
+
+  test(
+    'a queue longer than one page is read through, so the "more tickets" warning does not show',
+    () async {
+      final api = KitchenApi()..onePerPage = true;
+      final kds = await api.controller();
+      await settle();
+      expect(kds.tickets.map((t) => t.ticket.code), ['BAR-001', 'BAR-002']);
+      expect(kds.hasMore, isFalse);
+      final lists = api.reads.where((u) => u.contains('/barista/tickets?'));
+      expect(lists, hasLength(2));
+      expect(lists.every((u) => u.contains('limit=100')), isTrue);
+      expect(api.writes, isEmpty);
+      kds.dispose();
+    },
+  );
 
   test(
     'accepting sends the status and cycle it was read with, with an Idempotency-Key',
