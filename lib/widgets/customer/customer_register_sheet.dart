@@ -22,8 +22,7 @@ String? registerPasswordError(String value) {
   if (value.isEmpty) return 'Nhập mật khẩu.';
   if (value.length < 8) return 'Mật khẩu cần ít nhất 8 ký tự.';
   if (value.length > 100) return 'Mật khẩu tối đa 100 ký tự.';
-  if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
-      !RegExp(r'\d').hasMatch(value)) {
+  if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
     return 'Mật khẩu cần có cả chữ và số.';
   }
   return null;
@@ -143,6 +142,9 @@ class _RegisterSheetState extends State<_RegisterSheet> {
               key: const ValueKey('register-email'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               decoration: _field('Email', Icons.mail_outline),
@@ -160,6 +162,12 @@ class _RegisterSheetState extends State<_RegisterSheet> {
               key: const ValueKey('register-password'),
               controller: _password,
               obscureText: _obscure,
+              // Typed exactly as the keys are pressed (see the login sheet): no Telex composing, suggestions or auto-capital.
+              keyboardType: TextInputType.visiblePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              textCapitalization: TextCapitalization.none,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
               decoration: _field(
@@ -189,12 +197,19 @@ class _RegisterSheetState extends State<_RegisterSheet> {
               key: const ValueKey('register-confirm'),
               controller: _confirm,
               obscureText: _obscure,
+              keyboardType: TextInputType.visiblePassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              textCapitalization: TextCapitalization.none,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               decoration: _field('Nhập lại mật khẩu', Icons.lock_outline),
               validator: (value) {
                 if ((value ?? '').isEmpty) return 'Nhập lại mật khẩu.';
-                if (value != _password.text) return 'Mật khẩu nhập lại không khớp.';
+                if (value != _password.text) {
+                  return 'Mật khẩu nhập lại không khớp.';
+                }
                 return null;
               },
             ),
