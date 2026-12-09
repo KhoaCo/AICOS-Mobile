@@ -77,7 +77,16 @@ class CurrentShiftView extends StatelessWidget {
     );
     final size = DesktopSize.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final table = DesktopPanel(child: CurrentShiftTable(shifts: c.shifts));
+    final table = DesktopPanel(
+      child: CurrentShiftTable(
+        shifts: c.shifts,
+        owner: (
+          shift: shift['code'] as String?,
+          cashier: shift['cashierName'] as String?,
+        ),
+        onOpenOrders: () => c.showSection(CashierSection.orders),
+      ),
+    );
     Widget side(bool scrolls) {
       final panel = Padding(
         padding: const EdgeInsets.all(16),

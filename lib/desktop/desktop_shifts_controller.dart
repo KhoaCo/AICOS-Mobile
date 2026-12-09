@@ -6,6 +6,7 @@ import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
 import '../repositories/main_cashier_shift_repository.dart';
 import '../services/main_backend_client.dart';
+import 'desktop_reports_controller.dart' show ReportMethod;
 
 /// The two tabs of the Ca thu ngân page.
 enum ShiftsTab {
@@ -52,10 +53,64 @@ class DesktopShiftsController extends ChangeNotifier {
   String? _mineKey;
   int _mineGeneration = 0;
 
-  int get minePageCount =>
-      (mineTransactions.length / minePageSize).ceil().clamp(1, 1 << 20);
+  /// What the cashier typed and chose to narrow the shift's transactions (as on the transaction history): text found in the reference or
+  /// the amount, and the payment method. The shift's own figures are never narrowed, only the list.
+  String mineSearch = '';
+  ReportMethod mineMethod = ReportMethod.all;
+  String? mineSelectedId;
 
-  List<JsonObject> get minePageRows => mineTransactions
+  /// [mineTransactions] that match the search and the method.
+  List<JsonObject> get mineShown {
+    final text = mineSearch.trim().toLowerCase();
+    // Amounts are only searched when the text looks like an amount, so "REF-1" does not find every amount with a 1 in it.
+    final looksLikeAmount = RegExp(r'^[\d.,\sđ]+$').hasMatch(text);
+    final digits = text.replaceAll(RegExp(r'\D'), '');
+    return [
+      for (final row in mineTransactions)
+        if ((mineMethod == ReportMethod.all ||
+                ReportMethod.of(row) == mineMethod) &&
+            (text.isEmpty ||
+                '${row['reference'] ?? ''}'.toLowerCase().contains(text) ||
+                (looksLikeAmount &&
+                    digits.isNotEmpty &&
+                    '${row['amount']}'.contains(digits))))
+          row,
+    ];
+  }
+
+  /// How many transactions of the shift one method holds.
+  int mineCountOf(ReportMethod m) => [
+    for (final row in mineTransactions)
+      if (m == ReportMethod.all || ReportMethod.of(row) == m) row,
+  ].length;
+
+  /// The transaction open in the detail, if it is still among the ones the shift has.
+  JsonObject? get mineSelected =>
+      mineTransactions.where((r) => r['eventId'] == mineSelectedId).firstOrNull;
+
+  void setMineSearch(String value) {
+    if (mineSearch == value) return;
+    mineSearch = value;
+    minePage = 0;
+    _notify();
+  }
+
+  void setMineMethod(ReportMethod next) {
+    if (mineMethod == next) return;
+    mineMethod = next;
+    minePage = 0;
+    _notify();
+  }
+
+  void selectMine(String? id) {
+    mineSelectedId = id;
+    _notify();
+  }
+
+  int get minePageCount =>
+      (mineShown.length / minePageSize).ceil().clamp(1, 1 << 20);
+
+  List<JsonObject> get minePageRows => mineShown
       .skip(minePage.clamp(0, minePageCount - 1) * minePageSize)
       .take(minePageSize)
       .toList();
@@ -77,6 +132,9 @@ class DesktopShiftsController extends ChangeNotifier {
     if (id != mineId) {
       mineTransactions = const [];
       minePage = 0;
+      mineSearch = '';
+      mineMethod = ReportMethod.all;
+      mineSelectedId = null;
     }
     mineId = id;
     _mineKey = key;
@@ -325,6 +383,55 @@ class DesktopNotificationsController extends ChangeNotifier {
   void setFilter(NoticeFilter next) {
     if (filter == next) return;
     filter = next;
+    page = 0;
+    _notify();
+  }
+
+  /// What the cashier typed to find a notification: found in its title or its text.
+  String search = '';
+
+  void setSearch(String value) {
+    if (search == value) return;
+    search = value;
+    page = 0;
+    _notify();
+  }
+
+  /// How many notifications one page of the list shows.
+  static const pageSize = 6;
+
+  /// The page of the list on screen (counted from 0). Back to the first one whenever the list is narrowed.
+  int page = 0;
+
+  /// The notifications of the chosen filter that match the search, the newest first.
+  List<JsonObject> get shown {
+    final text = search.trim().toLowerCase();
+    DateTime when(JsonObject i) =>
+        DateTime.tryParse('${i['createdAtUtc']}') ??
+        DateTime.fromMillisecondsSinceEpoch(0);
+    return [
+      for (final i in items)
+        if (filter.matches(i) &&
+            (text.isEmpty ||
+                '${i['title'] ?? ''}'.toLowerCase().contains(text) ||
+                '${i['body'] ?? ''}'.toLowerCase().contains(text)))
+          i,
+    ]..sort((a, b) => when(b).compareTo(when(a)));
+  }
+
+  /// How many pages [shown] fills (at least 1).
+  int get pageCount => (shown.length / pageSize).ceil().clamp(1, 1 << 20);
+
+  /// The notifications of the page on screen.
+  List<JsonObject> get pageRows => shown
+      .skip(page.clamp(0, pageCount - 1) * pageSize)
+      .take(pageSize)
+      .toList();
+
+  void setPage(int next) {
+    final clamped = next.clamp(0, pageCount - 1);
+    if (clamped == page) return;
+    page = clamped;
     _notify();
   }
 
@@ -372,6 +479,7 @@ class DesktopNotificationsController extends ChangeNotifier {
       final data = await read();
       if (_disposed || generation != _generation) return;
       items = jsonObjects(data['items'] ?? []);
+      page = page.clamp(0, pageCount - 1);
       error = null;
     } on SessionExpiredException {
       onExpired?.call();
