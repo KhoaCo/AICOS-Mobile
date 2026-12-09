@@ -62,10 +62,7 @@ void main() {
       // A table without a session sends no expected session.
       expect(post.body.containsKey('expectedSessionId'), isFalse);
       expect((post.body['items'] as List).single['productId'], 'prod-1');
-      expect(
-        find.textContaining('Backend đã lưu đơn ORD-NEW1'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Đã gửi đơn ORD-NEW1'), findsOneWidget);
       expect(find.text('Giỏ trống. Chọn món ở Menu.'), findsOneWidget);
       // The tables were read again after the order.
       expect(
@@ -169,10 +166,7 @@ void main() {
       expect(api.orderPosts[1].body, api.orderPosts[0].body);
       expect(api.orders, hasLength(1)); // still one order
       expect(find.byKey(const Key('order-uncertain')), findsNothing);
-      expect(
-        find.textContaining('Backend đã lưu đơn ORD-NEW1'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Đã gửi đơn ORD-NEW1'), findsOneWidget);
     },
   );
 

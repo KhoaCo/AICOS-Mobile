@@ -315,8 +315,8 @@ class DesktopOrderController extends ChangeNotifier {
       }
       uncertain = null;
       notice = t == null
-          ? 'Backend đã lưu đơn ${counter ? 'tại quầy' : 'mang về'} ${order.code}. Thu tiền ở mục Đơn hàng thì phiếu mới xuống Bar; giao món cũng ở đó.'
-          : 'Backend đã lưu đơn ${order.code} cho bàn ${t.code}. Theo dõi pha chế ở màn Pha chế hoặc chi tiết bàn.';
+          ? 'Đã tạo đơn ${counter ? 'tại quầy' : 'mang về'} ${order.code}. Thu tiền ở mục Đơn hàng thì phiếu mới xuống Bar; giao món cũng ở đó.'
+          : 'Đã gửi đơn ${order.code} của bàn ${t.code} xuống quầy pha chế. Xem tiến độ ở màn Pha chế hoặc chi tiết bàn.';
       onOrdered?.call();
       return true;
     } on SessionExpiredException {

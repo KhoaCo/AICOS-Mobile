@@ -184,8 +184,8 @@ class _RulesNote extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              '• Chỉ Backend xác nhận tiền đã nhận; app không tự đánh dấu đã thanh toán.\n'
-              '• Đóng phiên chỉ khi bill đã thanh toán và Backend cho phép; việc này không thu tiền và không xác nhận đã dọn bàn.',
+              '• Tiền chỉ được tính là đã thu khi hệ thống xác nhận; app không tự đánh dấu đã thanh toán.\n'
+              '• Chỉ đóng phiên được khi bill đã thanh toán. Đóng phiên không thu tiền và không có nghĩa là bàn đã dọn.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ),

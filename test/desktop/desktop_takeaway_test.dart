@@ -264,7 +264,7 @@ void main() {
         expect(post.body['note'], 'Tên nhận hàng: Lan');
         expect((post.body['items'] as List).single['productId'], 'prod-1');
         expect(
-          find.textContaining('Backend đã lưu đơn mang về ORD-NEW1'),
+          find.textContaining('Đã tạo đơn mang về ORD-NEW1'),
           findsOneWidget,
         );
         // The name is cleared for the next customer; the cart is empty.
@@ -319,7 +319,7 @@ void main() {
       expect(post.body['type'], 'Takeaway');
       expect(post.body['note'], isNull);
       expect(
-        find.textContaining('Backend đã lưu đơn mang về ORD-NEW1'),
+        find.textContaining('Đã tạo đơn mang về ORD-NEW1'),
         findsOneWidget,
       );
     });
@@ -474,7 +474,7 @@ void main() {
         expect(post.body['tableId'], isNull);
         expect(post.body['note'], 'Đơn tại quầy');
         expect(
-          find.textContaining('Backend đã lưu đơn tại quầy ORD-NEW1'),
+          find.textContaining('Đã tạo đơn tại quầy ORD-NEW1'),
           findsOneWidget,
         );
       },

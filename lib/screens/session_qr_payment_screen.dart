@@ -166,7 +166,7 @@ class _SessionQrPaymentState extends State<SessionQrPaymentScreen> {
                 const SizedBox(height: 12),
                 Center(
                   child: Text(
-                    'Chỉ Backend xác nhận tiền đã nhận · Phiên ${shortId(widget.repository.sessionId)}${bill == null ? '' : ' · Bill ${shortId(bill.id)}'}',
+                    'Chỉ khi hệ thống xác nhận mới tính là đã nhận tiền · Phiên ${shortId(widget.repository.sessionId)}${bill == null ? '' : ' · Bill ${shortId(bill.id)}'}',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
