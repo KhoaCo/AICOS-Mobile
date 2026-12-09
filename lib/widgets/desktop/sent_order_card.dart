@@ -12,34 +12,9 @@ class SentOrderCard extends StatelessWidget {
   const SentOrderCard({required this.order, super.key});
   final MainOrder order;
 
-  static const _labels = [
-    'Đã gửi Barista',
-    'Đang pha chế',
-    'Đã hoàn tất',
-    'Đã phục vụ',
-  ];
-
-  /// How far the order has got: sent to the Bar (0), brewing (1), ready (2), served (3).
-  int get reached => order.deliveredAt != null || order.status == 'Completed'
-      ? 3
-      : order.status == 'Ready'
-      ? 2
-      : order.status == 'Preparing'
-      ? 1
-      : 0;
-
-  /// The time of a step; the Backend has none for brewing.
-  DateTime? _timeOf(int step) => switch (step) {
-    0 => order.createdAt,
-    2 => order.readyAt,
-    3 => order.deliveredAt,
-    _ => null,
-  };
-
   @override
   Widget build(BuildContext context) {
     final current = order;
-    final reached = this.reached;
     return Container(
       key: const Key('sent-orders'),
       margin: const EdgeInsets.only(top: 12),
@@ -87,46 +62,83 @@ class SentOrderCard extends StatelessWidget {
               ),
             )
           else
-            Column(
-              key: const Key('sent-order-steps'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text(
-                      'Trạng thái đơn:',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    DesktopChip(
-                      _labels[reached],
-                      color: AppColors.secondaryContainer,
-                      onColor: AppColors.onSecondaryContainer,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < _labels.length; i++)
-                      Expanded(
-                        child: _Step(
-                          index: i,
-                          label: _labels[i],
-                          reached: reached,
-                          last: _labels.length - 1,
-                          time: _timeOf(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+            OrderProgressSteps(order: current),
         ],
       ),
+    );
+  }
+}
+
+/// Where an order is in the Bar: the state chip and four steps (sent, brewing, ready, served) joined by a bar that is filled up to the
+/// step reached, with the time of each step the Backend gives. Shared by the table's sent orders and the takeaway/counter order detail.
+class OrderProgressSteps extends StatelessWidget {
+  const OrderProgressSteps({required this.order, super.key});
+  final MainOrder order;
+
+  static const _labels = [
+    'Đã gửi Barista',
+    'Đang pha chế',
+    'Đã hoàn tất',
+    'Đã phục vụ',
+  ];
+
+  /// How far the order has got: sent to the Bar (0), brewing (1), ready (2), served (3).
+  int get reached => order.deliveredAt != null || order.status == 'Completed'
+      ? 3
+      : order.status == 'Ready'
+      ? 2
+      : order.status == 'Preparing'
+      ? 1
+      : 0;
+
+  /// The time of a step; the Backend has none for brewing.
+  DateTime? _timeOf(int step) => switch (step) {
+    0 => order.createdAt,
+    2 => order.readyAt,
+    3 => order.deliveredAt,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final reached = this.reached;
+    return Column(
+      key: const Key('sent-order-steps'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Trạng thái đơn:',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            DesktopChip(
+              _labels[reached],
+              color: AppColors.secondaryContainer,
+              onColor: AppColors.onSecondaryContainer,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < _labels.length; i++)
+              Expanded(
+                child: _Step(
+                  index: i,
+                  label: _labels[i],
+                  reached: reached,
+                  last: _labels.length - 1,
+                  time: _timeOf(i),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

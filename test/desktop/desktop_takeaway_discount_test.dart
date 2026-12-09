@@ -14,6 +14,8 @@ Future<CashierApi> _open(
   await pumpCashier(tester, api: api, payments: true);
   await openTakeaway(tester);
   await selectOrder(tester, 'TA-001');
+  // The progress bar above the items pushes the totals below the first screen of the list.
+  await reveal(tester, find.byKey(const Key('takeaway-amount')));
   if (openDialog) {
     await reveal(tester, find.byKey(const Key('takeaway-discount-edit')));
     await tapKey(tester, 'takeaway-discount-edit');
