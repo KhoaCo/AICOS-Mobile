@@ -44,6 +44,9 @@ Widget transactionStatusChip(JsonObject row, {Key? key}) => DesktopChip(
 
 const _wideTable = 700.0;
 
+/// Space between the right-aligned amount and the state that follows it, so the two never touch.
+const _amountGap = 24.0;
+
 /// Column widths shared by the titles and the rows: reference · what for · method · time · amount · state, then the "view" button; or in
 /// a narrow table time with the reference under it · method · amount.
 List<int> _flexes(bool wide) =>
@@ -87,10 +90,13 @@ class TransactionsTable extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Flexible(
+                  // Not a flexible child: next to the title's Expanded it would take half the room and sit in the middle.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
                     child: Text(
                       'Tổng ${formatVnd(total)}',
                       key: const Key('tx-summary'),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
@@ -195,6 +201,7 @@ class _Titles extends StatelessWidget {
                 cell(2, 'Phương thức'),
                 cell(3, 'Thời gian'),
                 cell(4, 'Số tiền', align: TextAlign.end),
+                const SizedBox(width: _amountGap),
                 cell(5, 'Trạng thái'),
                 const SizedBox(
                   width: 48,
@@ -276,6 +283,7 @@ class _Row extends StatelessWidget {
                     Expanded(flex: f[2], child: method),
                     Expanded(flex: f[3], child: text(when)),
                     Expanded(flex: f[4], child: amount),
+                    const SizedBox(width: _amountGap),
                     Expanded(
                       flex: f[5],
                       child: Align(

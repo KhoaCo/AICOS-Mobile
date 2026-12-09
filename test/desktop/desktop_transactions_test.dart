@@ -171,6 +171,31 @@ void main() {
     String text(WidgetTester tester, String key) =>
         tester.widget<Text>(find.byKey(Key(key))).data!;
 
+    testWidgets('the total sits at the right edge of the list card', (
+      tester,
+    ) async {
+      await pumpCashier(tester, api: withRows(), size: const Size(1600, 1000));
+      await openTab(tester, 'transactions');
+      final titles = tester.getRect(find.byKey(const Key('tx-titles')));
+      final summary = tester.getTopRight(find.byKey(const Key('tx-summary')));
+      // The titles have the same 16px margin as the header above them.
+      expect(summary.dx, closeTo(titles.right - 16, 1));
+    });
+
+    testWidgets('the amount and the state keep a gap between them', (
+      tester,
+    ) async {
+      await pumpCashier(tester, api: withRows(), size: const Size(1600, 1000));
+      await openTab(tester, 'transactions');
+      final row = find.byKey(const Key('tx-row-event-0'));
+      final amount = find.descendant(of: row, matching: find.text('20.000đ'));
+      final state = find.descendant(of: row, matching: find.text('Thành công'));
+      expect(
+        tester.getTopLeft(state).dx - tester.getTopRight(amount).dx,
+        greaterThanOrEqualTo(24),
+      );
+    });
+
     testWidgets(
       'opening it reads today, lists every transaction under its day, and writes nothing',
       (tester) async {
