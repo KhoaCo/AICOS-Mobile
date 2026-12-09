@@ -457,7 +457,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             orderId: order.id,
             tableCode: widget.tableCode ?? 'Mang về',
             message:
-                'Backend đã lưu đơn ${order.code}. Theo dõi trạng thái pha chế '
+                'Đã tạo đơn ${order.code}. Theo dõi trạng thái pha chế '
                 'và thanh toán trong chi tiết đơn.',
             orderStatus: order.statusLabel,
             paymentStatus: order.paymentLabel,

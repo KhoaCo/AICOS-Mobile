@@ -8,6 +8,7 @@ import '../../utils/display_formatters.dart';
 import 'desktop_state_views.dart';
 import 'money_dialogs.dart';
 import 'receipt_preview_dialog.dart';
+import 'sent_order_card.dart' show OrderProgressSteps;
 import 'session_discount_dialog.dart';
 import 'takeaway_qr_panel.dart';
 import 'work_orders_table.dart' show orderWhen;
@@ -185,6 +186,12 @@ class TakeawayDetail extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (!order.isVoid)
+                  Padding(
+                    key: const Key('takeaway-progress'),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: OrderProgressSteps(order: order),
+                  ),
                 if (entry != null)
                   _PendingPayment(
                     controller: c,

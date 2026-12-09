@@ -4,6 +4,7 @@ import '../../desktop/desktop_shifts_controller.dart';
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
+import 'table_pager.dart';
 
 /// The icon and tint of a kind of notification.
 (IconData, Color, Color) noticeStyle(Object? kind) => switch (kind) {
@@ -30,72 +31,120 @@ String noticeHour(Object? iso) {
   return t == null ? '' : hourMinute(t.toLocal());
 }
 
-/// The chosen notifications under their day ("Hôm nay", "Hôm qua", a date), the newest first; the chosen one is tinted and the ones not
-/// read yet are bold with a dot.
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// How long ago a notification came, as the list shows it: "Vừa xong", "8 phút trước", then the hour for the rest of today and the
+/// day with the hour before that. "" when the Backend did not say.
+String noticeAgo(Object? iso, DateTime now) {
+  final parsed = DateTime.tryParse(iso?.toString() ?? '');
+  if (parsed == null) return '';
+  final t = parsed.toLocal();
+  final gap = now.difference(t);
+  if (!gap.isNegative && gap.inMinutes < 1) return 'Vừa xong';
+  if (!gap.isNegative && gap.inMinutes < 60) {
+    return '${gap.inMinutes} phút trước';
+  }
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return today
+      ? hourMinute(t)
+      : '${_two(t.day)}/${_two(t.month)} ${hourMinute(t)}';
+}
+
+/// The page of notifications on screen, the newest first, with the foot that says which ones and turns the page. A notification not read
+/// yet has a dot at its left and a bold title; the chosen one is tinted.
 class NotificationsList extends StatelessWidget {
   const NotificationsList({
-    required this.days,
-    required this.selectedId,
+    required this.notifications,
     required this.onSelect,
     required this.emptyText,
     super.key,
   });
-  final List<NoticeDay> days;
-  final String? selectedId;
+  final DesktopNotificationsController notifications;
   final ValueChanged<String> onSelect;
   final String emptyText;
 
   @override
   Widget build(BuildContext context) {
-    if (days.isEmpty) {
-      return Center(
-        child: Text(
-          emptyText,
-          key: const Key('notifications-empty'),
-          style: const TextStyle(color: AppColors.onSurfaceVariant),
+    final n = notifications;
+    final shown = n.shown;
+    final rows = n.pageRows;
+    final current = n.page.clamp(0, n.pageCount - 1);
+    final first = current * DesktopNotificationsController.pageSize;
+    final now = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: Text(
+            'Danh sách thông báo',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
         ),
-      );
-    }
-    return Scrollbar(
-      child: ListView(
-        children: [
-          for (final day in days) ...[
-            Container(
-              key: Key('notice-day-${day.label}'),
-              color: AppColors.surfaceContainerLow,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(
-                '${day.label} · ${day.items.length}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.onSurfaceVariant,
+        const Divider(height: 1, color: AppColors.outlineVariant),
+        Expanded(
+          child: shown.isEmpty
+              ? Center(
+                  child: Text(
+                    emptyText,
+                    key: const Key('notifications-empty'),
+                    style: const TextStyle(color: AppColors.onSurfaceVariant),
+                  ),
+                )
+              : Scrollbar(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final item in rows)
+                          _Row(
+                            item: item,
+                            now: now,
+                            selected: item['id'] == n.selectedId,
+                            onTap: () => onSelect(item['id'] as String),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  shown.isEmpty
+                      ? 'Hiển thị 0 thông báo'
+                      : 'Hiển thị ${first + 1}–${first + rows.length} / ${shown.length} thông báo',
+                  key: const Key('notices-showing'),
+                  style: const TextStyle(color: AppColors.onSurfaceVariant),
                 ),
               ),
-            ),
-            for (final item in day.items)
-              _Row(
-                item: item,
-                selected: item['id'] == selectedId,
-                onTap: () => onSelect(item['id'] as String),
-              ),
-          ],
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Text(
-              'Hiển thị tối đa 30 thông báo mới nhất. Chưa cập nhật trạng thái đã đọc.',
-              style: TextStyle(fontSize: 12, color: AppColors.outline),
-            ),
+              if (n.pageCount > 1)
+                TablePager(
+                  keyPrefix: 'notices',
+                  current: current,
+                  pageCount: n.pageCount,
+                  onPage: n.setPage,
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.item, required this.selected, required this.onTap});
+  const _Row({
+    required this.item,
+    required this.now,
+    required this.selected,
+    required this.onTap,
+  });
   final JsonObject item;
+  final DateTime now;
   final bool selected;
   final VoidCallback onTap;
 
@@ -109,7 +158,8 @@ class _Row extends StatelessWidget {
         key: Key('notification-${item['id']}'),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
@@ -118,11 +168,27 @@ class _Row extends StatelessWidget {
             ),
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The dot has its own room at the left, so the icons of read and unread rows line up.
+              SizedBox(
+                width: 16,
+                child: unread
+                    ? Center(
+                        child: Container(
+                          key: Key('notice-unread-${item['id']}'),
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppColors.secondary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
               Container(
-                width: 40,
-                height: 40,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: background,
                   shape: BoxShape.circle,
@@ -139,53 +205,28 @@ class _Row extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
+                        fontSize: 15,
                         fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       '${item['body'] ?? ''}',
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      NoticeFilter.kindLabel(item['kind']),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: foreground,
-                      ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    noticeHour(item['createdAtUtc']),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.outline,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (unread)
-                    Container(
-                      key: Key('notice-unread-${item['id']}'),
-                      width: 9,
-                      height: 9,
-                      decoration: const BoxDecoration(
-                        color: AppColors.error,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                ],
+              const SizedBox(width: 12),
+              Text(
+                noticeAgo(item['createdAtUtc'], now),
+                key: Key('notice-time-${item['id']}'),
+                style: const TextStyle(fontSize: 13, color: AppColors.outline),
               ),
             ],
           ),

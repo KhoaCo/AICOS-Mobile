@@ -263,7 +263,7 @@ class CashierMainBoard extends StatelessWidget {
               ),
               CashierSection.notifications => titled(
                 'Thông báo',
-                'Thông báo mới nhất cho thu ngân',
+                'Món sẵn sàng, bàn xin tính tiền và yêu cầu dịch vụ',
                 CashierNotificationsView(controller: c),
               ),
               CashierSection.order => CashierOrderView(

@@ -4,6 +4,7 @@ import '../../desktop/desktop_cashier_controller.dart';
 import '../../models/cashier_dashboard_data.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
+import 'kpi_card.dart';
 
 /// The top of Sơ đồ bàn, across the whole page: the title with the branch, three figures and (in a window with a sidebar) the shift,
 /// connection, refresh and bell controls that the other sections show in their own header. The tables come from the table list; the
@@ -33,31 +34,27 @@ class TablesHeader extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final dense =
         MediaQuery.sizeOf(context).height < 700 * (scale < 1 ? 1 : scale);
-    final cards = <_Kpi>[
-      _Kpi(
-        dense: dense,
-        valueKey: 'tables-kpi-open',
-        icon: Icons.table_restaurant_outlined,
-        label: 'Bàn đang mở',
-        value: '${c.openTableCount} / ${c.serviceTableCount}',
-        note: 'bàn có khách / bàn nhận đơn',
-      ),
-      _Kpi(
-        dense: dense,
-        valueKey: 'tables-kpi-transactions',
-        icon: Icons.receipt_long_outlined,
-        label: 'Giao dịch hôm nay',
-        value: figure((d) => '${d.count}'),
-        note: c.dashboard.collectionsError ?? 'đã xác nhận',
-      ),
-      _Kpi(
-        dense: dense,
-        valueKey: 'tables-kpi-collected',
-        icon: Icons.payments_outlined,
-        label: 'Thu đã xác nhận',
-        value: figure((d) => formatVnd(d.total)),
-        note: 'không phải doanh thu thuần',
-      ),
+    // The same card as Báo cáo and Ca thu ngân, in its compact size so the header is no taller than before (the table detail keeps its
+    // pinned buttons only while it has 560px of height).
+    List<Widget> cards() => [
+      if (dense) ...[
+        for (final k in _figures(c, figure))
+          _Pill(
+            valueKey: k.valueKey,
+            icon: k.icon,
+            label: k.label,
+            value: k.value,
+          ),
+      ] else
+        for (final k in _figures(c, figure))
+          KpiCard(
+            valueKey: k.valueKey,
+            icon: k.icon,
+            label: k.label,
+            value: k.value,
+            lines: [k.note],
+            compact: true,
+          ),
     ];
     final title = _Title(branchName: branchName);
     return LayoutBuilder(
@@ -70,20 +67,11 @@ class TablesHeader extends StatelessWidget {
             children: [
               SizedBox(width: 230, child: title),
               const SizedBox(width: 12),
-              for (final card in cards) ...[
-                Expanded(child: card),
-                const SizedBox(width: 10),
-              ],
-              ?trailing,
+              Expanded(child: KpiWrap(cards: cards(), rowFrom: 0, pairFrom: 0)),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
             ],
           );
         }
-        final columns = box.maxWidth >= 640
-            ? 3
-            : box.maxWidth >= 420
-            ? 2
-            : 1;
-        final width = (box.maxWidth - 10 * (columns - 1)) / columns;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -95,20 +83,47 @@ class TablesHeader extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             if (dense)
-              Wrap(spacing: 8, runSpacing: 6, children: cards)
+              Wrap(spacing: 8, runSpacing: 6, children: cards())
             else
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final card in cards) SizedBox(width: width, child: card),
-                ],
-              ),
+              KpiWrap(cards: cards(), rowFrom: 640, pairFrom: 420),
           ],
         );
       },
     );
   }
+
+  static List<_Figure> _figures(
+    DesktopCashierController c,
+    String Function(String Function(CashierCollections)) figure,
+  ) => [
+    _Figure(
+      'tables-kpi-open',
+      Icons.table_restaurant_outlined,
+      'Bàn đang mở',
+      '${c.openTableCount} / ${c.serviceTableCount}',
+      'bàn có khách / bàn nhận đơn',
+    ),
+    _Figure(
+      'tables-kpi-transactions',
+      Icons.receipt_long_outlined,
+      'Giao dịch hôm nay',
+      figure((d) => '${d.count}'),
+      c.dashboard.collectionsError ?? 'đã xác nhận',
+    ),
+    _Figure(
+      'tables-kpi-collected',
+      Icons.payments_outlined,
+      'Thu đã xác nhận',
+      figure((d) => formatVnd(d.total)),
+      'không phải doanh thu thuần',
+    ),
+  ];
+}
+
+class _Figure {
+  const _Figure(this.valueKey, this.icon, this.label, this.value, this.note);
+  final String valueKey, label, value, note;
+  final IconData icon;
 }
 
 class _Title extends StatelessWidget {
@@ -160,23 +175,19 @@ class _Title extends StatelessWidget {
   );
 }
 
-class _Kpi extends StatelessWidget {
-  const _Kpi({
+/// The one-line form of a figure for a short window: icon, what it is and the value in a small pill.
+class _Pill extends StatelessWidget {
+  const _Pill({
     required this.valueKey,
     required this.icon,
     required this.label,
     required this.value,
-    required this.note,
-    required this.dense,
   });
-  final String valueKey, label, value, note;
-  final bool dense;
+  final String valueKey, label, value;
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => dense ? _compact() : _card();
-
-  Widget _compact() => DecoratedBox(
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: AppColors.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(10),
@@ -205,64 +216,6 @@ class _Kpi extends StatelessWidget {
             style: const TextStyle(
               fontFamily: 'SpaceGrotesk',
               fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _card() => DecoratedBox(
-    decoration: BoxDecoration(
-      color: AppColors.surfaceContainerLowest,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppColors.outlineVariant),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primaryFixed.withValues(alpha: .55),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: AppColors.primary),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    key: Key(valueKey),
-                    style: const TextStyle(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  note,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.outline,
-                  ),
-                ),
-              ],
             ),
           ),
         ],

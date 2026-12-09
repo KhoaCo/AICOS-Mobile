@@ -496,7 +496,7 @@ class _QrPendingState extends State<_QrPending> {
             ),
           const SizedBox(height: 8),
           const Text(
-            'Chỉ Backend xác nhận tiền đã nhận. Rời màn hình này không hủy QR.',
+            'Chỉ khi hệ thống xác nhận mới tính là đã nhận tiền. Rời màn hình này không hủy QR.',
             style: TextStyle(fontSize: 12, color: AppColors.outline),
           ),
           const SizedBox(height: 8),

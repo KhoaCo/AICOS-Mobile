@@ -7,9 +7,10 @@ import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
 import 'notification_detail_panel.dart';
 import 'notifications_list.dart';
+import 'toolbar_card.dart';
 
-/// The 30 newest staff notifications of the Backend: chips to narrow them (all, unread, or one kind), the list under its days and, beside
-/// it (or instead of it in a narrow window), the chosen one in full. Read only: the Backend does not mark them read yet.
+/// The 30 newest staff notifications of the Backend: a card to search them and narrow them (all, unread, or one kind), the list six to a
+/// page and, beside it (or instead of it in a narrow window), the chosen one in full. Read only: the Backend does not mark them read yet.
 class CashierNotificationsView extends StatelessWidget {
   const CashierNotificationsView({required this.controller, super.key});
   final DesktopCashierController controller;
@@ -37,8 +38,7 @@ class CashierNotificationsView extends StatelessWidget {
     final compact = size == DesktopSize.compact;
     final list = DesktopPanel(
       child: NotificationsList(
-        days: n.days(DateTime.now()),
-        selectedId: n.selectedId,
+        notifications: n,
         onSelect: n.select,
         emptyText: n.items.isEmpty
             ? 'Chưa có thông báo.'
@@ -52,29 +52,7 @@ class CashierNotificationsView extends StatelessWidget {
         onOpen: controller.showSection,
       ),
     );
-    final chips = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final f in NoticeFilter.values)
-            ChoiceChip(
-              key: Key('notices-filter-${f.name}'),
-              selected: n.filter == f,
-              showCheckmark: false,
-              selectedColor: AppColors.primaryContainer,
-              backgroundColor: AppColors.surfaceContainerLowest,
-              labelStyle: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: n.filter == f ? Colors.white : AppColors.onSurface,
-              ),
-              onSelected: (_) => n.setFilter(f),
-              label: Text('${f.label} (${n.count(f)})'),
-            ),
-        ],
-      ),
-    );
+    final toolbar = _Toolbar(notifications: n);
     final banner = n.error == null
         ? const <Widget>[]
         : [
@@ -88,33 +66,18 @@ class CashierNotificationsView extends StatelessWidget {
               ),
             ),
           ];
-    if (compact) {
-      return n.selectedId != null
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: detail,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...banner,
-                chips,
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: list,
-                  ),
-                ),
-              ],
-            );
+    if (compact && n.selectedId != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: detail,
+      );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...banner,
-        chips,
-        Expanded(
-          child: Row(
+    final content = compact
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: list,
+          )
+        : Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
@@ -124,15 +87,110 @@ class CashierNotificationsView extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: size == DesktopSize.wide ? 420 : 340,
+                width: size == DesktopSize.wide ? 460 : 360,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
                   child: detail,
                 ),
               ),
             ],
-          ),
+          );
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, box) => box.maxHeight < 560 * (scale < 1 ? 1.0 : scale)
+          // A short window (or big text): the page scrolls instead of squeezing the list out (all built at once, so nothing is missing).
+          ? SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...banner,
+                  toolbar,
+                  SizedBox(height: 520, child: content),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...banner,
+                toolbar,
+                Expanded(child: content),
+              ],
+            ),
+    );
+  }
+}
+
+/// Above the list, in the card every list page has: the search, a reload, and the chips with how many notifications each holds.
+class _Toolbar extends StatefulWidget {
+  const _Toolbar({required this.notifications});
+  final DesktopNotificationsController notifications;
+
+  @override
+  State<_Toolbar> createState() => _ToolbarState();
+}
+
+class _ToolbarState extends State<_Toolbar> {
+  // The search keeps its own text controller so typing is not interrupted by rebuilds.
+  late final TextEditingController _text = TextEditingController(
+    text: widget.notifications.search,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.notifications;
+    return ToolbarCard(
+      search: TextField(
+        key: const Key('notices-search'),
+        controller: _text,
+        onChanged: n.setSearch,
+        decoration: InputDecoration(
+          isDense: true,
+          border: const OutlineInputBorder(),
+          prefixIcon: const Icon(Icons.search),
+          hintText: 'Tìm thông báo, tên bàn, mã đơn…',
+          suffixIcon: n.search.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('notices-search-clear'),
+                  tooltip: 'Xóa tìm kiếm',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _text.clear();
+                    n.setSearch('');
+                  },
+                ),
         ),
+      ),
+      actions: [
+        IconButton(
+          key: const Key('notices-refresh'),
+          tooltip: 'Tải lại thông báo',
+          onPressed: n.loading ? null : n.load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+      chips: [
+        for (final f in NoticeFilter.values)
+          ChoiceChip(
+            key: Key('notices-filter-${f.name}'),
+            selected: n.filter == f,
+            showCheckmark: false,
+            selectedColor: AppColors.primaryContainer,
+            backgroundColor: AppColors.surfaceContainerLowest,
+            labelStyle: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: n.filter == f ? Colors.white : AppColors.onSurface,
+            ),
+            onSelected: (_) => n.setFilter(f),
+            label: Text('${f.label} (${n.count(f)})'),
+          ),
       ],
     );
   }

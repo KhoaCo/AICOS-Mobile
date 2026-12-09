@@ -440,7 +440,9 @@ void main() {
         expect(text(tester, 'bill-due'), '90.000đ');
         expect(find.byKey(const Key('table-rules-note')), findsOneWidget);
         expect(
-          find.textContaining('Chỉ Backend xác nhận tiền đã nhận'),
+          find.textContaining(
+            'Tiền chỉ được tính là đã thu khi hệ thống xác nhận',
+          ),
           findsOneWidget,
         );
       },

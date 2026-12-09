@@ -575,13 +575,88 @@ void main() {
       await pumpCashier(tester, api: api);
       await openTab(tester, 'notifications');
       expect(find.text('Bàn S01 xin tính tiền'), findsOneWidget);
-      expect(find.text('Xin tính tiền'), findsOneWidget);
-      expect(find.text('Món sẵn sàng'), findsOneWidget);
+      expect(find.byKey(const Key('notification-title')), findsNothing);
       await tester.tap(find.byKey(const Key('notification-n2')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('notification-title')), findsOneWidget);
-      expect(find.text('Đơn mang về của Minh đã sẵn sàng.'), findsWidgets);
+      expect(shownText(tester, 'notification-kind'), 'Món sẵn sàng');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('notification-state')),
+          matching: find.text('Đã đọc'),
+        ),
+        findsOneWidget,
+      );
+      expect(shownText(tester, 'notification-body'), contains('của Minh'));
       expect(api.writes, isEmpty);
+      await tester.tap(find.byKey(const Key('notification-n1')));
+      await tester.pumpAndSettle();
+      expect(shownText(tester, 'notification-kind'), 'Xin tính tiền');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('notification-state')),
+          matching: find.text('Chưa đọc'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the search finds a title or a text, and clears', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final api = CashierApi()
+        ..notificationItems.addAll([
+          notice('a', 'OrderReady', now),
+          notice('b', 'TableBillRequested', now),
+        ]);
+      await pumpCashier(tester, api: api, size: const Size(1600, 1000));
+      await openTab(tester, 'notifications');
+      await tester.enterText(
+        find.byKey(const Key('notices-search')),
+        'Tiêu đề b',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('notification-b')), findsOneWidget);
+      expect(find.byKey(const Key('notification-a')), findsNothing);
+      expect(find.text('Hiển thị 1–1 / 1 thông báo'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('notices-search')),
+        'nội dung a',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('notification-a')), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('notices-search')), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('notifications-empty')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('notices-search-clear')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hiển thị 1–2 / 2 thông báo'), findsOneWidget);
+    });
+
+    testWidgets('six to a page, newest first, with the page buttons', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final api = CashierApi()
+        ..notificationItems.addAll([
+          for (var i = 0; i < 8; i++)
+            notice('n$i', 'OrderReady', now.subtract(Duration(minutes: i))),
+        ]);
+      await pumpCashier(tester, api: api, size: const Size(1600, 1000));
+      await openTab(tester, 'notifications');
+      expect(find.text('Hiển thị 1–6 / 8 thông báo'), findsOneWidget);
+      expect(find.byKey(const Key('notification-n0')), findsOneWidget);
+      expect(find.byKey(const Key('notification-n6')), findsNothing);
+      await tester.tap(find.byKey(const Key('notices-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hiển thị 7–8 / 8 thông báo'), findsOneWidget);
+      expect(find.byKey(const Key('notification-n6')), findsOneWidget);
+      expect(find.byKey(const Key('notification-n0')), findsNothing);
+      // Narrowing the list goes back to its first page.
+      await tester.tap(find.byKey(const Key('notices-filter-bill')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hiển thị 0 thông báo'), findsOneWidget);
     });
 
     testWidgets('the chips narrow the list and count what they hold', (
@@ -614,26 +689,30 @@ void main() {
       expect(find.text('Không có thông báo nào ở mục này.'), findsOneWidget);
     });
 
-    testWidgets('the list is under its days, and only unread ones have a dot', (
+    testWidgets('only unread ones have a dot, and the time says how long ago', (
       tester,
     ) async {
       final now = DateTime.now();
       final api = CashierApi()
         ..notificationItems.addAll([
-          notice('a', 'OrderReady', now),
+          notice('a', 'OrderReady', now.subtract(const Duration(minutes: 8))),
           notice(
             'b',
             'OrderReady',
-            now.subtract(const Duration(days: 1)),
+            now.subtract(const Duration(days: 2)),
             read: true,
           ),
         ]);
       await pumpCashier(tester, api: api, size: const Size(1600, 1000));
       await openTab(tester, 'notifications');
-      expect(find.byKey(const Key('notice-day-Hôm nay')), findsOneWidget);
-      expect(find.byKey(const Key('notice-day-Hôm qua')), findsOneWidget);
       expect(find.byKey(const Key('notice-unread-a')), findsOneWidget);
       expect(find.byKey(const Key('notice-unread-b')), findsNothing);
+      expect(shownText(tester, 'notice-time-a'), '8 phút trước');
+      // An older one says the day as well as the hour.
+      expect(
+        shownText(tester, 'notice-time-b'),
+        matches(r'^\d\d/\d\d \d\d:\d\d$'),
+      );
     });
 
     testWidgets('a notification offers the page where it is dealt with', (
