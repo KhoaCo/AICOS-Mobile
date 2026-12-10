@@ -20,6 +20,10 @@ abstract final class PhoneAuthConfig {
   /// Test numbers of the Firebase console (no real SMS) are accepted without Play Integrity / reCAPTCHA: emulator demos only.
   static const testNumbersOnly = bool.fromEnvironment('FIREBASE_TEST_PHONE');
 
+  /// Email sign-in and sign-up for customers are switched off while phone sign-in works; the code stays and comes back with
+  /// --dart-define=AICOS_EMAIL_LOGIN=true. Without phone sign-in (Demo Mode, no Firebase keys) the email form is still shown.
+  static const emailLogin = bool.fromEnvironment('AICOS_EMAIL_LOGIN');
+
   static bool get configured =>
       apiKey.isNotEmpty &&
       appId.isNotEmpty &&
@@ -153,16 +157,19 @@ class FirebasePhoneOtpService implements PhoneOtpService {
 
   static const _generic = 'Chưa xác minh được số điện thoại. Hãy thử lại.';
 
-  static CustomerApiException _error(FirebaseAuthException e) =>
-      CustomerApiException(switch (e.code) {
-        'invalid-phone-number' => 'Số điện thoại chưa hợp lệ.',
-        'invalid-verification-code' => 'Mã OTP chưa đúng.',
-        'session-expired' ||
-        'code-expired' => 'Mã OTP đã hết hạn. Hãy gửi lại mã.',
-        'too-many-requests' =>
-          'Bạn đã yêu cầu quá nhiều lần. Hãy thử lại sau ít phút.',
-        'quota-exceeded' => 'Hệ thống tạm hết lượt gửi SMS. Hãy thử lại sau.',
-        'network-request-failed' => 'Không có kết nối mạng.',
-        _ => _generic,
-      }, code: e.code);
+  static CustomerApiException _error(
+    FirebaseAuthException e,
+  ) => CustomerApiException(switch (e.code) {
+    'invalid-phone-number' => 'Số điện thoại chưa hợp lệ.',
+    'invalid-verification-code' => 'Mã OTP chưa đúng.',
+    'session-expired' || 'code-expired' => 'Mã OTP đã hết hạn. Hãy gửi lại mã.',
+    'too-many-requests' =>
+      'Bạn đã yêu cầu quá nhiều lần. Hãy thử lại sau ít phút.',
+    'quota-exceeded' => 'Hệ thống tạm hết lượt gửi SMS. Hãy thử lại sau.',
+    'network-request-failed' => 'Không có kết nối mạng.',
+    // Real SMS needs a billing account on the Firebase project (test numbers still work).
+    _ when (e.message ?? '').contains('BILLING_NOT_ENABLED') =>
+      'Hệ thống chưa gửi được SMS tới số này lúc này. Hãy thử lại sau.',
+    _ => _generic,
+  }, code: e.code);
 }

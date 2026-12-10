@@ -12,24 +12,39 @@ import 'customer_state_views.dart';
 
 /// Customer sign-in. It only sets identity: the cart, table session and operation keys are left untouched, and no
 /// order or payment is created or repeated. Against the real Backend the customer signs in with a phone number and an SMS code
-/// (a new number gets an account at once); the email form stays one tap away. Demo credentials are shown only in Demo Mode.
+/// (a new number gets an account at once). The email form is hidden then unless [emailLogin] (see [PhoneAuthConfig.emailLogin]);
+/// without phone sign-in it is the only form. Demo credentials are shown only in Demo Mode.
 Future<bool> showCustomerLogin(
   BuildContext context,
   CustomerHub hub, {
   PhoneOtpService? otp,
+  bool emailLogin = PhoneAuthConfig.emailLogin,
 }) async {
   final ok = await showCustomerSheet<bool>(
     context,
-    builder: (_) =>
-        _LoginSheet(hub: hub, otp: otp ?? FirebasePhoneOtpService.instance),
+    builder: (_) => _LoginSheet(
+      hub: hub,
+      otp: otp ?? FirebasePhoneOtpService.instance,
+      emailLogin: emailLogin,
+    ),
   );
   return ok == true;
 }
 
+/// Whether customers sign in with a phone number and an SMS code in this build.
+bool phoneLoginReady(CustomerHub hub, [PhoneOtpService? otp]) =>
+    hub.context.phoneLogin &&
+    (otp ?? FirebasePhoneOtpService.instance).available;
+
 class _LoginSheet extends StatefulWidget {
-  const _LoginSheet({required this.hub, required this.otp});
+  const _LoginSheet({
+    required this.hub,
+    required this.otp,
+    required this.emailLogin,
+  });
   final CustomerHub hub;
   final PhoneOtpService otp;
+  final bool emailLogin;
 
   @override
   State<_LoginSheet> createState() => _LoginSheetState();
@@ -45,7 +60,8 @@ class _LoginSheetState extends State<_LoginSheet> {
   var _busy = false;
   String? _error;
 
-  late var _byPhone = widget.hub.context.phoneLogin && widget.otp.available;
+  late final _phoneReady = phoneLoginReady(widget.hub, widget.otp);
+  late var _byPhone = _phoneReady;
   String? _verificationId, _sentTo;
   int? _resendToken;
   var _resendIn = 0;
@@ -442,7 +458,7 @@ class _LoginSheetState extends State<_LoginSheet> {
                 ),
               ],
             ],
-            if (widget.hub.context.phoneLogin && widget.otp.available)
+            if (_phoneReady && widget.emailLogin)
               TextButton(
                 key: const ValueKey('login-switch-method'),
                 onPressed: _busy

@@ -6,6 +6,7 @@ import '../../controllers/customer/customer_context_controller.dart';
 import '../../controllers/customer/customer_hub.dart';
 import '../../models/customer/customer_models.dart';
 import '../../models/order_creation_models.dart';
+import '../../services/customer/phone_otp_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/customer/customer_demo_panel.dart';
 import '../../widgets/customer/customer_info_sheets.dart';
@@ -80,7 +81,11 @@ class CustomerProfileTab extends StatelessWidget {
                                 context,
                                 'Đăng nhập khách hàng',
                               ),
-                        onRegister: hub.context.multiBrand
+                        // A phone number gets its account at the first sign-in; the email sign-up sheet only comes back with AICOS_EMAIL_LOGIN.
+                        onRegister:
+                            hub.context.multiBrand &&
+                                (PhoneAuthConfig.emailLogin ||
+                                    !phoneLoginReady(hub))
                             ? () => showCustomerRegister(context, hub)
                             : null,
                       )

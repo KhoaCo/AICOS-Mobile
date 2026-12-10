@@ -99,7 +99,9 @@ void main() {
     expectNoFlutterError(tester);
   });
 
-  testWidgets('the email form is still one tap away', (tester) async {
+  testWidgets('email sign-in is hidden while phone sign-in works', (
+    tester,
+  ) async {
     setViewport(tester, const Size(390, 844));
     final backend = FakeTableBackend();
     final hub = CustomerHub(
@@ -111,6 +113,26 @@ void main() {
 
     final context = tester.element(find.byType(CustomerScope).first);
     showCustomerLogin(context, hub, otp: _FakeOtp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('login-phone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-switch-method')), findsNothing);
+    expect(find.byKey(const ValueKey('login-email')), findsNothing);
+    expect(find.text('Đăng nhập bằng email'), findsNothing);
+  });
+
+  testWidgets('AICOS_EMAIL_LOGIN brings the email form back', (tester) async {
+    setViewport(tester, const Size(390, 844));
+    final backend = FakeTableBackend();
+    final hub = CustomerHub(
+      repository: backend.repository(),
+      newKey: () => 'k',
+    );
+    addTearDown(() => hub.repository.watchSession(null));
+    await pumpShell(tester, hub, tab: CustomerTab.profile);
+
+    final context = tester.element(find.byType(CustomerScope).first);
+    showCustomerLogin(context, hub, otp: _FakeOtp(), emailLogin: true);
     await tester.pumpAndSettle();
     await _tap(tester, 'login-switch-method');
 
