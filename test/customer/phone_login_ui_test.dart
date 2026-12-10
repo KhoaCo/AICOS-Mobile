@@ -1,5 +1,6 @@
 import 'package:aicos_mobile/controllers/customer/customer_hub.dart';
 import 'package:aicos_mobile/models/customer/customer_models.dart';
+import 'package:aicos_mobile/services/customer/google_sign_in_service.dart';
 import 'package:aicos_mobile/services/customer/phone_otp_service.dart';
 import 'package:aicos_mobile/widgets/customer/customer_login_sheet.dart';
 import 'package:aicos_mobile/widgets/customer/customer_scope.dart';
@@ -29,6 +30,22 @@ class _FakeOtp implements PhoneOtpService {
       throw const CustomerApiException('Mã OTP chưa đúng.');
     }
     return FakeTableBackend.phoneToken;
+  }
+}
+
+/// Stands in for the Google account picker: returns [token] (null = the customer closed the picker).
+class _FakeGoogle implements GoogleSignInService {
+  _FakeGoogle(this.token);
+  final String? token;
+  var asked = 0;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<String?> idToken() async {
+    asked++;
+    return token;
   }
 }
 
@@ -139,5 +156,64 @@ void main() {
     expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
     expect(find.byKey(const ValueKey('login-phone')), findsNothing);
     expect(find.text('Đăng nhập bằng số điện thoại'), findsOneWidget);
+  });
+
+  group('Google sign-in', () {
+    Future<(FakeTableBackend, CustomerHub)> open(
+      WidgetTester tester,
+      _FakeGoogle google,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final backend = FakeTableBackend();
+      final hub = CustomerHub(
+        repository: backend.repository(),
+        newKey: () => 'k',
+      );
+      addTearDown(() => hub.repository.watchSession(null));
+      await pumpShell(tester, hub, tab: CustomerTab.profile);
+      final context = tester.element(find.byType(CustomerScope).first);
+      showCustomerLogin(context, hub, otp: _FakeOtp(), google: google);
+      await tester.pumpAndSettle();
+      return (backend, hub);
+    }
+
+    testWidgets('a guest signs in with the Google account they pick', (
+      tester,
+    ) async {
+      final google = _FakeGoogle(FakeTableBackend.googleToken);
+      final (backend, hub) = await open(tester, google);
+      expect(find.text('Tiếp tục với Google'), findsOneWidget);
+
+      await _tap(tester, 'login-google');
+      expect(google.asked, 1);
+      expect(backend.requestsTo('/auth/google'), hasLength(1));
+      expect(hub.context.identity, isNotNull);
+      expect(find.byKey(const ValueKey('login-google')), findsNothing);
+    });
+
+    testWidgets('closing the account picker keeps the sheet, no request', (
+      tester,
+    ) async {
+      final google = _FakeGoogle(null);
+      final (backend, hub) = await open(tester, google);
+
+      await _tap(tester, 'login-google');
+      expect(google.asked, 1);
+      expect(backend.requestsTo('/auth/google'), isEmpty);
+      expect(hub.context.identity, isNull);
+      expect(find.byKey(const ValueKey('login-error')), findsNothing);
+      expect(find.byKey(const ValueKey('login-google')), findsOneWidget);
+    });
+
+    testWidgets('a token the server refuses shows a message', (tester) async {
+      final (_, hub) = await open(tester, _FakeGoogle('forged'));
+
+      await _tap(tester, 'login-google');
+      expect(
+        find.text('Chưa xác minh được tài khoản Google. Hãy thử lại.'),
+        findsOneWidget,
+      );
+      expect(hub.context.identity, isNull);
+    });
   });
 }

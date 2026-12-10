@@ -166,6 +166,9 @@ class FakeTableBackend {
 
   /// The Firebase ID token `POST /auth/phone` accepts (see [_account]).
   static const phoneToken = 'firebase-id-token-ok';
+
+  /// The Google ID token `POST /auth/google` accepts; it belongs to the customer account khach@aicos.test.
+  static const googleToken = 'google-id-token-ok';
   var profileReads = 0;
   final profileWrites = <Map<String, dynamic>>[];
   var tier = 'Silver';
@@ -278,6 +281,12 @@ class FakeTableBackend {
       // Firebase stand-in: only [phoneToken] proves a number; it belongs to the customer account khach@aicos.test.
       if (body()['idToken'] != phoneToken) {
         return _error(401, 'auth.phone_invalid_token');
+      }
+      return jsonOk(_authResponse('khach@aicos.test', 'Customer'));
+    }
+    if (path == '$auth/google' && request.method == 'POST') {
+      if (body()['idToken'] != googleToken) {
+        return _error(401, 'auth.google_invalid_token');
       }
       return jsonOk(_authResponse('khach@aicos.test', 'Customer'));
     }

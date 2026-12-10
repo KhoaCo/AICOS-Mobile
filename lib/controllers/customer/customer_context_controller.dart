@@ -331,6 +331,17 @@ class CustomerContextController extends ChangeNotifier {
     return _enter(() => main.loginWithPhone(idToken, fullName: fullName));
   }
 
+  /// Signs in with the ID token Google gave for the customer's Google account; a new account is created at once.
+  Future<void> loginWithGoogle(String idToken) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng nhập bằng Google chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return _enter(() => main.loginWithGoogle(idToken));
+  }
+
   Future<void> _enter(Future<CustomerIdentity> Function() signIn) async {
     final wasGuest = identity == null;
     identity = await signIn();

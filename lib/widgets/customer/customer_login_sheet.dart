@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../controllers/customer/customer_hub.dart';
 import '../../models/customer/customer_models.dart';
 import '../../repositories/customer/customer_demo_fixtures.dart';
+import '../../services/customer/google_sign_in_service.dart';
 import '../../services/customer/phone_otp_service.dart';
 import '../../theme/app_theme.dart';
 import 'customer_state_views.dart';
@@ -18,6 +19,7 @@ Future<bool> showCustomerLogin(
   BuildContext context,
   CustomerHub hub, {
   PhoneOtpService? otp,
+  GoogleSignInService? google,
   bool emailLogin = PhoneAuthConfig.emailLogin,
 }) async {
   final ok = await showCustomerSheet<bool>(
@@ -25,6 +27,7 @@ Future<bool> showCustomerLogin(
     builder: (_) => _LoginSheet(
       hub: hub,
       otp: otp ?? FirebasePhoneOtpService.instance,
+      google: google ?? PluginGoogleSignInService.instance,
       emailLogin: emailLogin,
     ),
   );
@@ -40,10 +43,12 @@ class _LoginSheet extends StatefulWidget {
   const _LoginSheet({
     required this.hub,
     required this.otp,
+    required this.google,
     required this.emailLogin,
   });
   final CustomerHub hub;
   final PhoneOtpService otp;
+  final GoogleSignInService google;
   final bool emailLogin;
 
   @override
@@ -62,6 +67,8 @@ class _LoginSheetState extends State<_LoginSheet> {
 
   late final _phoneReady = phoneLoginReady(widget.hub, widget.otp);
   late var _byPhone = _phoneReady;
+  late final _googleReady =
+      widget.hub.context.phoneLogin && widget.google.available;
   String? _verificationId, _sentTo;
   int? _resendToken;
   var _resendIn = 0;
@@ -139,6 +146,56 @@ class _LoginSheetState extends State<_LoginSheet> {
     await _finish(await widget.otp.confirm(_verificationId!, code));
   });
 
+  /// True while the Google sign-in runs, so the OTP button does not say it is sending a code.
+  var _googleBusy = false;
+
+  Future<void> _google() async {
+    _googleBusy = true;
+    try {
+      await _run(() async {
+        final token = await widget.google.idToken();
+        if (token == null) return; // The customer closed the account picker.
+        await widget.hub.context.loginWithGoogle(token);
+        if (mounted) Navigator.pop(context, true);
+      });
+    } finally {
+      _googleBusy = false;
+    }
+  }
+
+  /// "hoặc" + "Tiếp tục với Google", under the phone form (only before a code was sent).
+  List<Widget> _googleButton() => [
+    const SizedBox(height: 12),
+    const Row(
+      children: [
+        Expanded(child: Divider()),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            'hoặc',
+            style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12),
+          ),
+        ),
+        Expanded(child: Divider()),
+      ],
+    ),
+    const SizedBox(height: 12),
+    OutlinedButton.icon(
+      key: const ValueKey('login-google'),
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: _busy ? null : _google,
+      icon: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFF4285F4),
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      label: Text(_googleBusy ? 'Đang mở Google…' : 'Tiếp tục với Google'),
+    ),
+  ];
+
   Future<void> _finish(String idToken) async {
     await widget.hub.context.loginWithPhone(idToken);
     if (mounted) Navigator.pop(context, true);
@@ -202,8 +259,9 @@ class _LoginSheetState extends State<_LoginSheet> {
           key: const ValueKey('login-send-otp'),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: _busy ? null : _sendCode,
-          child: Text(_busy ? 'Đang gửi mã…' : 'Gửi mã OTP'),
+          child: Text(_busy && !_googleBusy ? 'Đang gửi mã…' : 'Gửi mã OTP'),
         ),
+        if (_googleReady) ..._googleButton(),
       ];
     }
     return [
