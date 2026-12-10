@@ -11,7 +11,7 @@ import '../../models/customer/customer_models.dart';
 abstract final class PhoneAuthConfig {
   static const projectId = String.fromEnvironment(
     'FIREBASE_PROJECT_ID',
-    defaultValue: 'aicos-3028a',
+    defaultValue: 'aicos-mobile',
   );
   static const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const appId = String.fromEnvironment('FIREBASE_APP_ID');
