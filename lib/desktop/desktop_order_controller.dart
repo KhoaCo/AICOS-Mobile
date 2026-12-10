@@ -5,14 +5,37 @@ import 'package:flutter/foundation.dart';
 import '../controllers/create_order_controller.dart';
 import '../controllers/order_request_identity.dart';
 import '../models/authentication_models.dart';
+import '../models/main_customer_lookup.dart';
 import '../models/main_operations.dart';
 import '../models/order_creation_models.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/product_catalog_repository.dart';
 import '../services/main_backend_client.dart';
 import '../utils/display_formatters.dart';
-import 'desktop_takeaway_controller.dart' show counterNote;
+import 'desktop_takeaway_controller.dart' show takeawayNote;
 import 'recovery_journal.dart';
+
+/// What is known about the customer of a takeaway or counter order from the phone they gave.
+enum CustomerLookup {
+  /// No phone, or not a whole number yet.
+  none,
+  checking,
+
+  /// The phone belongs to one member ("khách quen"): the order is linked to them.
+  member,
+
+  /// Nobody has this phone ("khách lạ").
+  stranger,
+
+  /// More than one member has this phone: none is picked.
+  shared,
+
+  /// The Backend could not be asked; the order can still be sent.
+  failed,
+}
+
+/// The state of the voucher code typed for the order.
+enum VoucherState { none, checking, applied, rejected }
 
 /// Ordering at a table on the real Backend: the branch menu, the cart (the controller the phone app uses), and sending the order.
 ///
@@ -109,7 +132,12 @@ class DesktopOrderController extends ChangeNotifier {
 
   bool get canSend =>
       (takeaway
-          ? nameValid && pendingForTakeaway() == null
+          ? nameValid &&
+                phoneValid &&
+                lookup != CustomerLookup.checking &&
+                !voucherPending &&
+                voucherState != VoucherState.checking &&
+                pendingForTakeaway() == null
           : table != null && table!.canOrder && pendingFor(table!) == null) &&
       menu.cart.isNotEmpty &&
       menu.cartValidationError == null &&
@@ -167,6 +195,200 @@ class DesktopOrderController extends ChangeNotifier {
     _notify();
   }
 
+  // ---- Who the customer is (takeaway and counter orders) ----------------------------------------------------------------------------
+
+  /// The phone the customer gave, as typed. Optional; when it is a whole number the Backend is asked whether it belongs to a member.
+  String customerPhone = '';
+  CustomerLookup lookup = CustomerLookup.none;
+
+  /// The member the phone belongs to ([lookup] is [CustomerLookup.member]); the order is linked to them.
+  MainCustomerMatch? member;
+  Timer? _lookupTimer;
+  int _lookupRun = 0;
+
+  String get phoneDigits => normalizePhone(customerPhone);
+
+  /// The phone may stay empty; once something is typed it has to be a whole number.
+  bool get phoneValid =>
+      customerPhone.trim().isEmpty ||
+      (phoneDigits.length >= 10 && phoneDigits.length <= 15);
+
+  void setCustomerPhone(String value) {
+    if (locked) return;
+    customerPhone = value;
+    _lookupTimer?.cancel();
+    _lookupRun++;
+    member = null;
+    lookup = CustomerLookup.none;
+    // A voucher checked for another customer has to be checked again.
+    if (voucherState == VoucherState.applied) _forgetVoucher(keepCode: true);
+    if (customerPhone.trim().isNotEmpty && phoneValid) {
+      // Nothing is sent while the answer is awaited: the order would go out without the member.
+      lookup = CustomerLookup.checking;
+      _lookupTimer = Timer(const Duration(milliseconds: 350), lookupCustomer);
+    }
+    _notify();
+  }
+
+  /// Asks the Backend who owns the phone. An answer that no longer matches what is typed is dropped.
+  Future<void> lookupCustomer() async {
+    if (!phoneValid || customerPhone.trim().isEmpty) return;
+    _lookupTimer?.cancel();
+    final run = ++_lookupRun;
+    lookup = CustomerLookup.checking;
+    _notify();
+    try {
+      final found = await operations.findCustomersByPhone(phoneDigits);
+      if (run != _lookupRun) return;
+      if (found.length == 1) {
+        member = found.single;
+        lookup = CustomerLookup.member;
+        if (customerName.trim().isEmpty) customerName = member!.name;
+      } else {
+        lookup = found.isEmpty
+            ? CustomerLookup.stranger
+            : CustomerLookup.shared;
+      }
+    } on SessionExpiredException {
+      if (run != _lookupRun) return;
+      lookup = CustomerLookup.failed;
+      onExpired?.call();
+    } on Exception {
+      if (run != _lookupRun) return;
+      lookup = CustomerLookup.failed;
+    }
+    _notify();
+  }
+
+  // ---- Voucher ----------------------------------------------------------------------------------------------------------------------
+
+  /// The voucher code as typed. It is sent with the order only after the Backend accepted it for this cart ([voucherState] applied).
+  String voucherCode = '';
+  VoucherState voucherState = VoucherState.none;
+  MainVoucherQuote? quote;
+  String? voucherMessage;
+
+  /// A code is typed but the Backend has not accepted it: the order waits, so a code is never dropped without the cashier seeing it.
+  bool get voucherPending =>
+      voucherCode.trim().isNotEmpty && voucherState != VoucherState.applied;
+
+  /// The cart changed after the code was checked: the Backend works the discount out again when the order is created.
+  bool get voucherStale =>
+      voucherState == VoucherState.applied &&
+      quote != null &&
+      quote!.orderAmount != menu.totalPrice;
+
+  void setVoucherCode(String value) {
+    if (locked) return;
+    voucherCode = value;
+    if (voucherState != VoucherState.none) _forgetVoucher(keepCode: true);
+    _notify();
+  }
+
+  void _forgetVoucher({required bool keepCode}) {
+    voucherState = VoucherState.none;
+    quote = null;
+    voucherMessage = null;
+    if (!keepCode) voucherCode = '';
+  }
+
+  void clearVoucher() {
+    if (locked) return;
+    _forgetVoucher(keepCode: false);
+    _notify();
+  }
+
+  /// Asks the Backend what the code takes off the cart. Nothing is used up yet; the voucher is redeemed when the order is created.
+  Future<void> applyVoucher() async {
+    final code = voucherCode.trim();
+    if (locked || code.isEmpty || voucherState == VoucherState.checking) return;
+    if (menu.cart.isEmpty) {
+      voucherState = VoucherState.rejected;
+      voucherMessage = 'Thêm món vào giỏ trước khi áp mã.';
+      _notify();
+      return;
+    }
+    voucherState = VoucherState.checking;
+    voucherMessage = null;
+    _notify();
+    try {
+      final result = await operations.quoteVoucher(
+        code: code,
+        amount: menu.totalPrice,
+        branchId: branchId,
+        customerId: lookup == CustomerLookup.member ? member?.userId : null,
+      );
+      if (code != voucherCode.trim()) return;
+      quote = result;
+      voucherState = VoucherState.applied;
+    } on SessionExpiredException {
+      _forgetVoucher(keepCode: true);
+      onExpired?.call();
+    } on MainBackendException catch (e) {
+      if (code != voucherCode.trim()) return;
+      voucherState = VoucherState.rejected;
+      voucherMessage = _voucherReason(e);
+    } on Exception {
+      if (code != voucherCode.trim()) return;
+      voucherState = VoucherState.rejected;
+      voucherMessage = 'Chưa kiểm tra được mã. Thử lại sau ít giây.';
+    }
+    _notify();
+  }
+
+  static String _voucherReason(MainBackendException e) =>
+      switch (e.statusCode) {
+        404 => 'Không có mã này hoặc mã không dùng được ở chi nhánh này.',
+        final int status when status < 500 && e.message.isNotEmpty => e.message,
+        _ => 'Chưa kiểm tra được mã. Thử lại sau ít giây.',
+      };
+
+  bool _requoting = false;
+
+  /// The cart changed after the code was accepted: the Backend is asked again, so the discount on screen is the one the order will get.
+  /// A code that no longer fits the cart (below its minimum, say) stops the order until it is removed or the cart is fixed.
+  Future<void> refreshVoucher() async {
+    if (!voucherStale || _requoting || locked) return;
+    final code = quote!.code;
+    if (menu.cart.isEmpty) {
+      _forgetVoucher(keepCode: true);
+      _notify();
+      return;
+    }
+    _requoting = true;
+    try {
+      final result = await operations.quoteVoucher(
+        code: code,
+        amount: menu.totalPrice,
+        branchId: branchId,
+        customerId: lookup == CustomerLookup.member ? member?.userId : null,
+      );
+      if (voucherState == VoucherState.applied && quote?.code == code) {
+        quote = result;
+      }
+    } on SessionExpiredException {
+      // Forgotten, so the stale amount is not asked again in a loop.
+      _forgetVoucher(keepCode: true);
+      onExpired?.call();
+    } on MainBackendException catch (e) {
+      if (voucherState == VoucherState.applied && quote?.code == code) {
+        voucherState = VoucherState.rejected;
+        quote = null;
+        voucherMessage =
+            'Mã $code không còn dùng được cho giỏ hàng này. ${_voucherReason(e)}';
+      }
+    } on Exception {
+      if (voucherState == VoucherState.applied && quote?.code == code) {
+        voucherState = VoucherState.rejected;
+        quote = null;
+        voucherMessage = 'Chưa kiểm tra lại được mã $code sau khi giỏ đổi.';
+      }
+    } finally {
+      _requoting = false;
+      _notify();
+    }
+  }
+
   void clearCart() {
     if (locked) return;
     menu.clearCart();
@@ -205,6 +427,9 @@ class DesktopOrderController extends ChangeNotifier {
       scope: _scope,
       guests: takeaway ? 1 : guests,
       customerName: takeaway ? customerName.trim() : '',
+      customer: takeaway
+          ? '$phoneDigits|${_linkedMember ?? ''}|$_promotion'
+          : '',
       items: items,
     );
     _pendingItems = items;
@@ -217,6 +442,11 @@ class DesktopOrderController extends ChangeNotifier {
     return _send();
   }
 
+  String? get _linkedMember =>
+      lookup == CustomerLookup.member ? member?.userId : null;
+  String? get _promotion =>
+      voucherState == VoucherState.applied ? quote?.code : null;
+
   /// The body of the order exactly as it is sent (without the table's QR token, which is read again from the floor plan when needed).
   Map<String, dynamic> _bodyFor(
     MainDiningTable? t,
@@ -227,13 +457,18 @@ class DesktopOrderController extends ChangeNotifier {
     'type': t == null ? 'Takeaway' : 'DineIn',
     if (t != null) ...{'tableId': t.id, 'tableNumber': t.code},
     if (t != null) 'expectedSessionId': ?sessionId,
-    // A takeaway order with no name has no note; a counter order always says it is one.
-    if (t != null || counter || customerName.trim().isNotEmpty)
-      'note': t == null
-          ? (counter
-                ? counterNote(customerName.trim())
-                : 'Tên nhận hàng: ${customerName.trim()}')
-          : 'Số khách thông báo: $guestCount',
+    if (t == null) ...{
+      // A takeaway order with neither name nor phone has no note; a counter order always says it is one.
+      'note': ?takeawayNote(
+        counter: counter,
+        name: customerName.trim(),
+        phone: phoneDigits,
+      ),
+      // The member the phone belongs to, and a voucher the Backend accepted for this cart.
+      'customerId': ?_linkedMember,
+      'promotionCode': ?_promotion,
+    } else
+      'note': 'Số khách thông báo: $guestCount',
     'items': [
       for (final item in items)
         {
@@ -301,6 +536,8 @@ class DesktopOrderController extends ChangeNotifier {
         table: t,
         expectedSessionId: body['expectedSessionId'] as String?,
         note: body['note'] as String?,
+        customerId: body['customerId'] as String?,
+        promotionCode: body['promotionCode'] as String?,
         items: [
           for (final item in body['items'] as List)
             Map<String, dynamic>.from(item as Map),
@@ -311,7 +548,13 @@ class DesktopOrderController extends ChangeNotifier {
         menu.clearCart();
         _identity.clear();
         _pendingItems = null;
-        if (t == null) customerName = '';
+        if (t == null) {
+          customerName = '';
+          customerPhone = '';
+          lookup = CustomerLookup.none;
+          member = null;
+          _forgetVoucher(keepCode: false);
+        }
       }
       uncertain = null;
       notice = t == null
@@ -389,6 +632,7 @@ class DesktopOrderController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _lookupTimer?.cancel();
     menu.dispose();
     super.dispose();
   }

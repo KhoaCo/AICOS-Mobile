@@ -135,6 +135,15 @@ class CashierApi {
   final orders = <String, Map<String, dynamic>>{};
   final orderPosts = <({String? key, Map<String, dynamic> body})>[];
 
+  /// Members the staff lookup (`GET /api/v1/customers/?search=`) knows, and what it was asked.
+  final members = <Map<String, dynamic>>[];
+  final customerQueries = <Map<String, String>>[];
+  bool customerLookupFails = false;
+
+  /// Voucher codes the Backend accepts (code to the discount in VND) and what it was asked to check.
+  final voucherCodes = <String, int>{};
+  final voucherChecks = <Map<String, dynamic>>[];
+
   /// The next order POST is saved but its answer is lost.
   bool loseNextOrderAnswer = false;
 
@@ -195,6 +204,118 @@ class CashierApi {
   /// Closing the session of s1: the Backend's answer on whether it can close (null: the Backend has no such answer, 404), and the close itself.
   Map<String, dynamic>? closeEligibilityBody;
   bool s1Closed = false;
+
+  /// Table transfer of the session s1: the table it sits at now (it starts at t1), what the Backend was sent, and how it answers.
+  String s1TableId = 't1';
+  static const _tableCodes = {
+    't1': 'S01',
+    't2': 'S02',
+    't3': 'S03',
+    't4': 'S04',
+    't5': 'T201',
+  };
+  String get s1Code => _tableCodes[s1TableId]!;
+  bool durableTransfer = true;
+  final tableTransferPosts =
+      <({String? key, String session, Map<String, dynamic> body})>[];
+
+  /// The next transfer is saved but Kitchen has not confirmed: the answer says PENDING_SYNC until [completeTransferSync].
+  bool transferSyncPending = false;
+
+  /// The next transfer is saved but its answer is lost.
+  bool dropNextTransferAnswer = false;
+
+  /// The next transfer is refused with this status (nothing is moved).
+  int? refuseNextTableTransferWith;
+  final transferOps = <String, Map<String, dynamic>>{};
+
+  /// Seating links ("Ghép bàn"): the Backend has the feature on, the sessions that sit together, and what it was sent.
+  bool seatingEnabled = true;
+  final seatingGroup = <String>{};
+  final seatingCalls = <String>[];
+  int? refuseNextSeatingWith;
+
+  /// Split plan of the bill of s1: version, groups, whether it can be edited / is out of date, how the read is answered, what was saved.
+  int splitVersion = 0;
+  List<Map<String, dynamic>> splitGroups = [];
+  bool splitEditable = true, splitStale = false;
+  int splitReadStatus = 200;
+  bool loseNextSplitAnswer = false;
+  final splitPuts = <({String? key, Map<String, dynamic> body})>[];
+  final splitHistoryRows = <Map<String, dynamic>>[];
+
+  Map<String, dynamic> splitPlanJson() {
+    final prices = {'item-1': 30000, 'item-2': 30000};
+    final allocated = splitGroups
+        .expand((g) => (g['items'] as List).cast<Map<String, dynamic>>())
+        .fold<int>(
+          0,
+          (v, i) => v + (i['quantity'] as int) * prices[i['orderItemId']]!,
+        );
+    return {
+      'billId': 'bill-s1',
+      'sessionId': 's1',
+      'branchId': 'branch-id',
+      'tableCode': s1Code,
+      'version': splitVersion,
+      'fingerprint': 'f' * 64,
+      'rootStatus': 'DRAFT',
+      'rootTotal': 90000,
+      'stale': splitStale,
+      'editable': splitEditable,
+      'paymentAvailable': false,
+      'allocatedSubtotal': allocated,
+      'unallocatedSubtotal': 90000 - allocated,
+      'lines': [
+        {
+          'orderItemId': 'item-1',
+          'orderId': 'o1',
+          'orderCode': 'ORD-1',
+          'name': 'Phin sữa',
+          'quantity': 2,
+          'unitPrice': 30000,
+          'total': 60000,
+          'options': '',
+        },
+        {
+          'orderItemId': 'item-2',
+          'orderId': 'o1',
+          'orderCode': 'ORD-1',
+          'name': 'Bạc xỉu',
+          'quantity': 1,
+          'unitPrice': 30000,
+          'total': 30000,
+          'options': 'Ít đá',
+        },
+      ],
+      'groups': splitGroups,
+    };
+  }
+
+  Map<String, dynamic> seatingJson(String session) {
+    final linked = seatingGroup.contains(session) && seatingGroup.length > 1;
+    return {
+      'sessionId': session,
+      'groupId': linked ? 'group-1' : null,
+      'members': [
+        if (linked)
+          for (final id in seatingGroup)
+            {
+              'sessionId': id,
+              'tableId': id == 's1' ? s1TableId : 't2',
+              'tableCode': id == 's1' ? s1Code : 'S02',
+            },
+      ],
+    };
+  }
+
+  final _transferByKey = <String, Map<String, dynamic>>{};
+
+  void completeTransferSync() {
+    for (final row in transferOps.values) {
+      row['syncStatus'] = 'COMPLETED';
+    }
+  }
 
   /// The Backend's count of live orders of session s1 / s2 (cancelled ones are not counted); null leaves the field out.
   int? s1Orders = 1, s2Orders = 1;
@@ -411,6 +532,8 @@ class CashierApi {
     bool delivered = false,
     bool counter = false,
     DateTime? pickupAt,
+    String? phone,
+    String? customerId,
   }) => allOrders[id] = {
     'id': id,
     'orderCode': code,
@@ -419,7 +542,9 @@ class CashierApi {
     'paymentStatus': paymentStatus,
     'type': 'Takeaway',
     'finalAmount': amount,
-    'note': counter ? 'Đơn tại quầy' : 'Tên nhận hàng: $name',
+    'customerId': customerId,
+    'note':
+        '${counter ? 'Đơn tại quầy' : 'Tên nhận hàng: $name'}${phone == null ? '' : '\nSĐT: $phone'}',
     if (pickupAt != null)
       'pickupSlotStartUtc': pickupAt.toUtc().toIso8601String(),
     'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
@@ -512,7 +637,14 @@ class CashierApi {
     'areaName': 'Tầng trệt',
     'branchId': 'branch-id',
     'capacity': 4,
-    'status': status,
+    // After a transfer of s1 the table it left is free and the one it went to has guests.
+    'status': s1TableId == 't1'
+        ? status
+        : id == 't1'
+        ? 'Available'
+        : id == s1TableId
+        ? 'Occupied'
+        : status,
     'qrToken': 'token-$code',
   };
 
@@ -577,6 +709,10 @@ class CashierApi {
   }
 
   Map<String, dynamic> bill(String sessionId, String tableId, String code) {
+    if (sessionId == 's1') {
+      tableId = s1TableId;
+      code = s1Code;
+    }
     final fingerprint =
         'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabc$billVersion';
     final paid = sessionId == 's1' && s1Paid;
@@ -652,6 +788,189 @@ class CashierApi {
       return authResponse(role: role);
     }
     if (path.endsWith('/me')) return jsonResponse(userJson(role: role));
+    if (request.method == 'POST' &&
+        path.contains('/orders/qr/sessions/') &&
+        path.endsWith('/transfer')) {
+      final session = path.split('/').reversed.elementAt(1);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      writes.add('POST $path');
+      tableTransferPosts.add((key: key, session: session, body: body));
+      // The same key is the same transfer: the saved one is returned again.
+      final saved = key == null ? null : _transferByKey[key];
+      if (saved != null) {
+        return http.Response(
+          jsonEncode(saved),
+          saved['syncStatus'] == 'COMPLETED' ? 200 : 202,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (refuseNextTableTransferWith case final code?) {
+        refuseNextTableTransferWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'table.target_occupied'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final target = _tableCodes.entries
+          .where((e) => 'token-${e.value}' == body['targetQrToken'])
+          .firstOrNull;
+      if (session != 's1' ||
+          body['expectedTableId'] != s1TableId ||
+          target == null ||
+          !{'t3', 't5'}.contains(target.key)) {
+        return http.Response(
+          jsonEncode({'errorCode': 'table.transfer_stale'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final id = 'op-${transferOps.length + 1}';
+      final sourceId = s1TableId;
+      final row = {
+        'id': id,
+        'operationId': id,
+        'sessionId': session,
+        'branchId': 'branch-id',
+        'sourceTableId': sourceId,
+        'sourceCode': _tableCodes[sourceId],
+        'tableId': target.key,
+        'tableCode': target.value,
+        'orders': 1,
+        'actorId': 'user-id',
+        'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+        'syncStatus': transferSyncPending ? 'PENDING_SYNC' : 'COMPLETED',
+      };
+      transferSyncPending = false;
+      s1TableId = target.key;
+      transferOps[id] = row;
+      if (key != null) _transferByKey[key] = row;
+      if (dropNextTransferAnswer) {
+        dropNextTransferAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return http.Response(
+        jsonEncode(row),
+        row['syncStatus'] == 'COMPLETED' ? 200 : 202,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (path.contains('/orders/qr/sessions/') &&
+        path.endsWith('/seating-link')) {
+      final session = path.split('/').reversed.elementAt(1);
+      seatingCalls.add('${request.method} $session');
+      if (!seatingEnabled) return http.Response('{}', 503);
+      if (request.method == 'POST' && refuseNextSeatingWith != null) {
+        final code = refuseNextSeatingWith!;
+        refuseNextSeatingWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': 'seating.conflict'}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'POST') {
+        final target =
+            (jsonDecode(request.body) as Map)['targetSessionId'] as String;
+        if (target == session || !{'s1', 's2'}.contains(target)) {
+          return http.Response(
+            jsonEncode({'errorCode': 'seating.invalid'}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        seatingGroup
+          ..add(session)
+          ..add(target);
+      } else if (request.method == 'DELETE') {
+        seatingGroup.remove(session);
+        if (seatingGroup.length < 2) seatingGroup.clear();
+      }
+      return jsonResponse(seatingJson(session));
+    }
+    if (path.endsWith('/payments/bills/bill-s1/split-plan')) {
+      if (request.method == 'GET') {
+        return splitReadStatus == 200
+            ? jsonResponse(splitPlanJson())
+            : http.Response('{}', splitReadStatus);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      writes.add('PUT $path');
+      splitPuts.add((key: request.headers['Idempotency-Key'], body: body));
+      // The same key is the same save: the Backend answers again with what it saved.
+      if (request.headers['Idempotency-Key'] case final key?) {
+        if (splitPuts.where((p) => p.key == key).length > 1) {
+          return jsonResponse(splitPlanJson());
+        }
+      }
+      if (body['version'] != splitVersion || !splitEditable) {
+        return http.Response(
+          jsonEncode({'errorCode': 'split.stale'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      splitGroups = [
+        for (final g in (body['groups'] as List).cast<Map<String, dynamic>>())
+          {...g},
+      ];
+      splitVersion++;
+      splitHistoryRows.insert(0, {
+        'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+        'actorId': 'user-id',
+      });
+      if (loseNextSplitAnswer) {
+        loseNextSplitAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return jsonResponse(splitPlanJson());
+    }
+    if (path.endsWith('/payments/bills/bill-s1/split-plan/history')) {
+      return jsonResponse(splitHistoryRows);
+    }
+    if (request.method == 'GET' && path.endsWith('/orders/qr/transfers')) {
+      final tableId = request.url.queryParameters['tableId'];
+      return jsonResponse([
+        for (final row in transferOps.values.toList().reversed)
+          if (row['tableId'] == tableId || row['sourceTableId'] == tableId) row,
+      ]);
+    }
+    if (request.method == 'GET' && path.contains('/orders/qr/transfers/')) {
+      final row = transferOps[path.split('/').last];
+      return row == null ? http.Response('{}', 404) : jsonResponse(row);
+    }
+    if (request.method == 'GET' && path.endsWith('/api/v1/customers/')) {
+      customerQueries.add({...request.url.queryParameters});
+      if (customerLookupFails) return http.Response('{}', 503);
+      final term = request.url.queryParameters['search'] ?? '';
+      return jsonResponse({
+        'items': [
+          for (final m in members)
+            if (((m['phone'] as String?) ?? '').contains(term)) m,
+        ],
+      });
+    }
+    if (request.method == 'POST' &&
+        path.endsWith('/api/v1/customers/vouchers/validate')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      voucherChecks.add(body);
+      final discount = voucherCodes[body['code']];
+      if (discount == null) {
+        return http.Response(
+          jsonEncode({'errorCode': 'not_found'}),
+          404,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final amount = body['orderAmount'] as int;
+      return jsonResponse({
+        'code': body['code'],
+        'orderAmount': amount,
+        'discount': discount,
+        'amountToPay': amount - discount,
+      });
+    }
     if (request.method == 'POST' && path.endsWith('/api/v1/orders/')) {
       writes.add('POST $path');
       final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -691,6 +1010,7 @@ class CashierApi {
           'tableId': body['tableId'],
           'tableNumber': body['tableNumber'],
           'note': body['note'],
+          'customerId': body['customerId'],
           'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
           'items': takeaway
               ? [
@@ -1434,8 +1754,8 @@ class CashierApi {
         if (!s1Closed)
           {
             'id': 's1',
-            'tableId': 't1',
-            'tableCode': 'S01',
+            'tableId': s1TableId,
+            'tableCode': s1Code,
             'openedAtUtc': DateTime.now()
                 .toUtc()
                 .subtract(const Duration(minutes: 30))
@@ -1595,7 +1915,7 @@ class CashierApi {
     }
     if (path.endsWith('/orders/staff/capabilities')) {
       return jsonResponse({
-        'durableTableTransfer': false,
+        'durableTableTransfer': durableTransfer,
         'counterIdempotency': true,
         'counterTableSessions': true,
         'tableOrderFilter': true,

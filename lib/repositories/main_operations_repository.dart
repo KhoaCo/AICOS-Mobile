@@ -1,6 +1,7 @@
 import 'main_table_transfer_repository.dart';
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
+import '../models/main_customer_lookup.dart';
 import '../models/main_takeaway_summary.dart';
 import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
@@ -508,6 +509,55 @@ class MainOperationsRepository {
     }
   }
 
+  /// The members of the brand whose phone is exactly `phone` (any way of writing it). The Backend searches by part of the number, so the
+  /// answer is narrowed here to the same number; more than one entry means the number is shared and the caller must not pick one.
+  Future<List<MainCustomerMatch>> findCustomersByPhone(String phone) async {
+    _requireCounter();
+    final digits = normalizePhone(phone);
+    if (digits.length < 9) return const [];
+    final json = jsonObject(
+      await _get(
+        '/api/v1/customers/',
+        query: {
+          // The last nine digits match "0901234567" and "+84901234567" alike.
+          'search': digits.substring(digits.length - 9),
+          'pageSize': '20',
+        },
+      ),
+    );
+    return [
+      for (final row in jsonObjects(json['items']))
+        if (row['phone'] is String &&
+            normalizePhone(row['phone'] as String) == digits)
+          MainCustomerMatch.fromJson(row),
+    ];
+  }
+
+  /// What a voucher code takes off an order of `amount` for this branch (and this member, when the order is linked to one). Nothing is
+  /// used up: the voucher is redeemed when the order is created.
+  Future<MainVoucherQuote> quoteVoucher({
+    required String code,
+    required int amount,
+    required String branchId,
+    String? customerId,
+  }) async {
+    _requireCounter();
+    return MainVoucherQuote.fromJson(
+      jsonObject(
+        await identity.request(
+          'POST',
+          '/api/v1/customers/vouchers/validate',
+          body: {
+            'code': code.trim(),
+            'orderAmount': amount,
+            'branchId': branchId,
+            'customerId': ?customerId,
+          },
+        ),
+      ),
+    );
+  }
+
   Future<MainOrder> createOrder({
     required String branchId,
     required String requestId,
@@ -515,6 +565,8 @@ class MainOperationsRepository {
     MainDiningTable? table,
     String? note,
     String? expectedSessionId,
+    String? customerId,
+    String? promotionCode,
   }) async {
     _requireCounter();
     if (items.isEmpty ||
@@ -563,6 +615,8 @@ class MainOperationsRepository {
             'tableNumber': table?.code,
             'tableQrToken': table?.qrToken,
             'expectedSessionId': ?expectedSessionId,
+            'customerId': ?customerId,
+            'promotionCode': ?promotionCode,
             'note': note,
             'items': items,
           },

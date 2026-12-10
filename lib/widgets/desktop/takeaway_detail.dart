@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../desktop/desktop_cashier_controller.dart';
+import '../../desktop/desktop_takeaway_controller.dart' show phoneFromNote;
 import '../../desktop/recovery_journal.dart';
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
@@ -183,6 +184,24 @@ class TakeawayDetail extends StatelessWidget {
                       ),
                     if (order.deliveredAt != null)
                       DesktopChip('Giao lúc ${mainTime(order.deliveredAt!)}'),
+                    // A linked account is "khách quen"; a phone with no account is "khách lạ"; an order with neither says nothing.
+                    if (order.customerId != null)
+                      const DesktopChip(
+                        'Khách quen',
+                        key: Key('takeaway-customer-member'),
+                        color: AppColors.tertiaryFixed,
+                        onColor: AppColors.tertiary,
+                      )
+                    else if (phoneFromNote(order.note) != null)
+                      const DesktopChip(
+                        'Khách lạ',
+                        key: Key('takeaway-customer-stranger'),
+                      ),
+                    if (phoneFromNote(order.note) case final phone?)
+                      DesktopChip(
+                        'SĐT $phone',
+                        key: const Key('takeaway-customer-phone'),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 10),
