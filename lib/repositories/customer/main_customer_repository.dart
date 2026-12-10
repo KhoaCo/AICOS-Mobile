@@ -931,6 +931,12 @@ class MainCustomerRepository implements CustomerRepository {
       'tenant.deleted' => 'Thương hiệu hiện chưa hoạt động.',
       'auth.customer_only' =>
         'Đây không phải tài khoản khách hàng. Hãy dùng tài khoản thành viên.',
+      'auth.phone_invalid_token' =>
+        'Chưa xác minh được số điện thoại. Hãy gửi lại mã OTP.',
+      'auth.phone_not_configured' =>
+        'Máy chủ chưa bật đăng nhập bằng số điện thoại.',
+      'auth.phone_not_allowed' =>
+        'Số điện thoại này không dùng để đăng nhập được. Hãy liên hệ nhân viên.',
       _ => switch (e.statusCode) {
         400 || 422 => 'Thông tin chưa hợp lệ. Hãy kiểm tra lại.',
         401 => 'Email hoặc mật khẩu chưa đúng.',
@@ -979,6 +985,25 @@ class MainCustomerRepository implements CustomerRepository {
         'POST',
         '$_auth/login',
         body: {'login': address, 'password': password},
+      ),
+    );
+  }
+
+  /// Signs in (or creates the account of) the customer whose number Firebase verified with an SMS code: `POST /identity/auth/phone` with
+  /// the Firebase ID token, then enters the brand in use like [login] does.
+  Future<CustomerIdentity> loginWithPhone(
+    String idToken, {
+    String? fullName,
+  }) async {
+    final name = fullName?.trim();
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/phone',
+        body: {
+          'idToken': idToken,
+          if (name != null && name.isNotEmpty) 'fullName': name,
+        },
       ),
     );
   }

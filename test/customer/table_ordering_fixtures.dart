@@ -163,6 +163,9 @@ class FakeTableBackend {
   /// The refresh token is refused (401): the member's session is over.
   bool refreshRefused = false;
   var refreshCalls = 0;
+
+  /// The Firebase ID token `POST /auth/phone` accepts (see [_account]).
+  static const phoneToken = 'firebase-id-token-ok';
   var profileReads = 0;
   final profileWrites = <Map<String, dynamic>>[];
   var tier = 'Silver';
@@ -270,6 +273,13 @@ class FakeTableBackend {
         return _error(401, 'auth.invalid_credentials');
       }
       return jsonOk(_authResponse(login, known.role));
+    }
+    if (path == '$auth/phone' && request.method == 'POST') {
+      // Firebase stand-in: only [phoneToken] proves a number; it belongs to the customer account khach@aicos.test.
+      if (body()['idToken'] != phoneToken) {
+        return _error(401, 'auth.phone_invalid_token');
+      }
+      return jsonOk(_authResponse('khach@aicos.test', 'Customer'));
     }
     if (path == '$auth/select-brand' && request.method == 'POST') {
       final access = _bearer(request);
