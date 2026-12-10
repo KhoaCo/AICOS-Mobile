@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../desktop/desktop_cashier_controller.dart';
 import '../../desktop/desktop_order_controller.dart';
+import '../../models/main_customer_lookup.dart';
 import '../../models/main_operations.dart';
 import '../../models/order_creation_models.dart';
 import '../../theme/app_theme.dart';
@@ -228,8 +230,15 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                 ),
               ],
             );
+      // A takeaway order with a voucher the Backend accepted for this cart: what the customer pays after the discount.
+      final voucher =
+          c.takeaway &&
+              c.voucherState == VoucherState.applied &&
+              !c.voucherStale
+          ? c.quote
+          : null;
       final total = Text(
-        formatVnd(c.menu.totalPrice),
+        formatVnd(voucher?.amountToPay ?? c.menu.totalPrice),
         key: const Key('order-total'),
         style: const TextStyle(
           fontFamily: 'SpaceGrotesk',
@@ -323,6 +332,12 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                                 ),
                               ),
                             ),
+                            _PhoneField(
+                              value: c.customerPhone,
+                              enabled: !c.locked,
+                              onChanged: c.setCustomerPhone,
+                            ),
+                            _CustomerCard(controller: c),
                             _NameField(
                               value: c.customerName,
                               enabled: !c.locked,
@@ -402,6 +417,7 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                               c.menu.cartError!,
                               style: const TextStyle(color: AppColors.error),
                             ),
+                          if (c.takeaway) _VoucherBox(controller: c),
                           if (cramped && picker != null) ...[
                             const SizedBox(height: 8),
                             picker,
@@ -467,6 +483,24 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                                 ),
                               ],
                             ),
+                            if (voucher != null) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text('Giảm giá (${voucher.code})'),
+                                  ),
+                                  Text(
+                                    '-${formatVnd(voucher.discount)}',
+                                    key: const Key('order-discount'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.tertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 6),
                           ],
                           Container(
@@ -482,10 +516,12 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
                             ),
                             child: Row(
                               children: [
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    'Tổng giỏ',
-                                    style: TextStyle(
+                                    voucher == null
+                                        ? 'Tổng giỏ'
+                                        : 'Tổng thanh toán',
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -626,6 +662,439 @@ class _NameFieldState extends State<_NameField> {
       ),
     ),
   );
+}
+
+/// The phone of the customer: optional, digits only, with a cross to empty it. Once it is a whole number the Backend is asked whether it
+/// belongs to a member.
+class _PhoneField extends StatefulWidget {
+  const _PhoneField({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+  final String value;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_PhoneField> createState() => _PhoneFieldState();
+}
+
+class _PhoneFieldState extends State<_PhoneField> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.value,
+  );
+
+  @override
+  void didUpdateWidget(_PhoneField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _text.text) _text.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _changed(String value) {
+    setState(() {});
+    widget.onChanged(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = normalizePhone(_text.text);
+    final incomplete =
+        _text.text.trim().isNotEmpty &&
+        (digits.length < 10 || digits.length > 15);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        key: const Key('takeaway-phone'),
+        controller: _text,
+        enabled: widget.enabled,
+        onChanged: _changed,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9+ .\-]')),
+          LengthLimitingTextInputFormatter(18),
+        ],
+        decoration: InputDecoration(
+          labelText: 'Số điện thoại khách (tích điểm / tra cứu)',
+          prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+          suffixIcon: _text.text.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('takeaway-phone-clear'),
+                  tooltip: 'Xóa số điện thoại',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: widget.enabled
+                      ? () {
+                          _text.clear();
+                          _changed('');
+                        }
+                      : null,
+                ),
+          errorText: incomplete ? 'Số điện thoại cần đủ 10 số.' : null,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// A small rounded label such as "Đã có tài khoản".
+class _Badge extends StatelessWidget {
+  const _Badge(
+    this.text, {
+    required this.color,
+    required this.onColor,
+    this.icon,
+  });
+  final String text;
+  final Color color, onColor;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 12, color: onColor),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: onColor,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Who the phone belongs to: a card with the member's name, "Khách quen" and "Đã có tài khoản", their tier and points; or "Khách lạ"
+/// when nobody has the number.
+class _CustomerCard extends StatelessWidget {
+  const _CustomerCard({required this.controller});
+  final DesktopOrderController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final member = c.member;
+    final Widget body;
+    switch (c.lookup) {
+      case CustomerLookup.none:
+        return const SizedBox.shrink();
+      case CustomerLookup.checking:
+        body = const Row(
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'Đang tra cứu khách…',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      case CustomerLookup.member:
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  member!.name.isEmpty ? 'Thành viên' : member.name,
+                  key: const Key('customer-name'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const _Badge(
+                  'Khách quen',
+                  icon: Icons.star,
+                  color: AppColors.secondaryFixed,
+                  onColor: AppColors.secondary,
+                ),
+                const _Badge(
+                  'Đã có tài khoản',
+                  color: AppColors.tertiaryFixed,
+                  onColor: AppColors.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${member.tierLabel} • ${member.points} điểm',
+              key: const Key('customer-tier-points'),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const Divider(height: 16),
+            const Text(
+              'Đơn được gắn vào tài khoản của khách để cộng điểm.',
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+            ),
+          ],
+        );
+      case CustomerLookup.stranger:
+        body = const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Khách lạ',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                _Badge(
+                  'Chưa có tài khoản',
+                  color: AppColors.secondaryFixed,
+                  onColor: AppColors.secondary,
+                ),
+              ],
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Số điện thoại vẫn được ghi vào đơn để gọi khi cần.',
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+            ),
+          ],
+        );
+      case CustomerLookup.shared:
+        body = const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Nhiều tài khoản dùng số này',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Chưa gắn khách vào đơn. Số điện thoại vẫn được ghi vào đơn.',
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+            ),
+          ],
+        );
+      case CustomerLookup.failed:
+        body = Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Chưa tra cứu được khách',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.error,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Vẫn gửi đơn được, số điện thoại được ghi vào đơn.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              key: const Key('customer-lookup-retry'),
+              onPressed: c.lookupCustomer,
+              child: const Text('Tra lại'),
+            ),
+          ],
+        );
+    }
+    return Container(
+      key: Key('customer-lookup-${c.lookup.name}'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border.all(color: AppColors.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: body,
+    );
+  }
+}
+
+/// The voucher code of the order, under the lines of the cart: the Backend checks the code against the cart first, a green label shows
+/// what it takes off, and the order carries the code only once it is accepted.
+class _VoucherBox extends StatefulWidget {
+  const _VoucherBox({required this.controller});
+  final DesktopOrderController controller;
+
+  @override
+  State<_VoucherBox> createState() => _VoucherBoxState();
+}
+
+class _VoucherBoxState extends State<_VoucherBox> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.controller.voucherCode,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    if (_text.text != c.voucherCode) _text.text = c.voucherCode;
+    // The cart changed after the code was accepted: ask again, so the discount shown is the one the order gets.
+    if (c.voucherStale) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => c.refreshVoucher());
+    }
+    final quote = c.quote;
+    final checking = c.voucherState == VoucherState.checking;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('voucher-code'),
+                  controller: _text,
+                  enabled: !c.locked,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [LengthLimitingTextInputFormatter(30)],
+                  onChanged: c.setVoucherCode,
+                  onSubmitted: (_) => c.applyVoucher(),
+                  decoration: InputDecoration(
+                    hintText: 'Nhập mã voucher...',
+                    prefixIcon: const Icon(
+                      Icons.confirmation_number_outlined,
+                      size: 20,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                key: const Key('voucher-apply'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: c.locked || checking || c.voucherCode.trim().isEmpty
+                    ? null
+                    : c.applyVoucher,
+                child: Text(checking ? 'Đang kiểm tra…' : 'Áp dụng'),
+              ),
+            ],
+          ),
+          if (c.voucherState == VoucherState.applied && quote != null)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: AppColors.tertiaryFixed.withValues(alpha: .45),
+                border: Border.all(
+                  color: AppColors.tertiary.withValues(alpha: .35),
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 18,
+                    color: AppColors.tertiary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${quote.code} • Giảm ${formatVnd(quote.discount)}',
+                      key: const Key('voucher-result'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.tertiary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('voucher-clear'),
+                    tooltip: 'Bỏ mã',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: c.locked ? null : c.clearVoucher,
+                  ),
+                ],
+              ),
+            )
+          else if (c.voucherState == VoucherState.rejected &&
+              c.voucherMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                c.voucherMessage!,
+                key: const Key('voucher-problem'),
+                style: const TextStyle(fontSize: 12, color: AppColors.error),
+              ),
+            )
+          else if (c.voucherPending && c.voucherState == VoucherState.none)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Bấm Áp dụng để kiểm tra mã, hoặc xóa mã trước khi gửi đơn.',
+                key: Key('voucher-pending'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The order that got no answer: what is known, and the three ways out.

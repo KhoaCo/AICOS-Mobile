@@ -16,13 +16,21 @@ class OrderRequestIdentity {
     required int guests,
     required String customerName,
     required List<CartItem> items,
+    String customer = '',
   }) {
     final lines =
         items
             .map((item) => jsonEncode([item.configurationKey, item.quantity]))
             .toList()
           ..sort();
-    final next = jsonEncode([scope, guests, customerName, lines]);
+    // `customer` (phone, linked member, voucher) joins the signature only when given, so the phone app's identities stay as they were.
+    final next = jsonEncode([
+      scope,
+      guests,
+      customerName,
+      lines,
+      if (customer.isNotEmpty) customer,
+    ]);
     if (_id == null || _signature != next) {
       _id = RequestIdGenerator.next();
       _signature = next;

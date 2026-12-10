@@ -15,8 +15,35 @@ import 'desktop_takeaway_qr.dart';
 String counterNote(String name) =>
     name.isEmpty ? counterLabel : '$counterLabel\n$_pickupPrefix$name';
 
+/// The note of a takeaway or counter order: what it is (counter only), the name it was taken under and the phone the customer gave, one
+/// per line. Null when there is nothing to say (a takeaway order with neither name nor phone).
+String? takeawayNote({
+  required bool counter,
+  required String name,
+  String phone = '',
+}) {
+  final lines = [
+    if (counter) counterLabel,
+    if (name.isNotEmpty) '$_pickupPrefix$name',
+    if (phone.isNotEmpty) '$_phonePrefix$phone',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
+}
+
+/// The phone the customer gave at the counter, written in the note of the order. Null when there is none.
+String? phoneFromNote(String? note) {
+  for (final line in (note ?? '').split('\n')) {
+    final l = line.trim();
+    if (l.startsWith(_phonePrefix) && l.length > _phonePrefix.length) {
+      return l.substring(_phonePrefix.length).trim();
+    }
+  }
+  return null;
+}
+
 const counterLabel = 'Đơn tại quầy';
 const _pickupPrefix = 'Tên nhận hàng: ';
+const _phonePrefix = 'SĐT: ';
 
 /// Whether a note is the one of a counter order ("Đơn tại quầy").
 bool isCounterNote(String? note) =>
