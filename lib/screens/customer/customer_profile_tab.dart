@@ -239,7 +239,7 @@ class _GuestCard extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Khách vãng lai',
+          'Khách',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.primary,
@@ -255,8 +255,8 @@ class _GuestCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           ordering
-              ? 'Khách vẫn xem menu, quét QR và gọi món bình thường. Đăng nhập để xem ưu đãi cá nhân, '
-                    'lịch sử mua hàng và quà sinh nhật. Tài khoản tách riêng với khách: sau khi đăng nhập, bạn quét lại QR trên bàn để gọi món.'
+              ? 'Cà phê ngon mỗi ngày, rang mộc và pha tận tâm.\n'
+                    'Đăng nhập để tích điểm, nhận ưu đãi và quà sinh nhật dành riêng cho bạn.'
               : 'Hiện bạn xem được thực đơn và thông tin chi nhánh. Đặt món bằng QR và đăng nhập khách hàng chưa khả dụng ở bản này.',
           textAlign: TextAlign.center,
           style: TextStyle(

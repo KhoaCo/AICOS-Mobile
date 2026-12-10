@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/customer/customer_models.dart';
 import '../../models/order_creation_models.dart';
-import '../../repositories/customer/customer_demo_fixtures.dart';
 import '../../repositories/customer/customer_repository.dart';
 import '../../widgets/create_order/topping_selector.dart'
     show normalizeVietnamese;
@@ -31,6 +30,7 @@ class CustomerCatalogController extends ChangeNotifier {
   List<Product> products = const [];
   List<Topping> toppings = const [];
   List<PromoBanner> banners = const [];
+  List<String> bestSellerIds = const [];
 
   String selectedCategory = allKey;
   String query = '';
@@ -69,7 +69,15 @@ class CustomerCatalogController extends ChangeNotifier {
     try {
       final data = await _repository.catalog(branchId: branchId);
       final loadedBanners = await _repository.banners();
+      // Best sellers only decorate Home: a failure there must not hide the menu.
+      var top = const <String>[];
+      try {
+        top = await _repository.bestSellers(branchId: branchId);
+      } on CustomerApiException {
+        top = const [];
+      }
       if (_context.branch?.id != branchId && !_repository.isDemo) return;
+      bestSellerIds = top;
       products = data.products;
       toppings = data.toppings;
       banners = loadedBanners;
@@ -140,10 +148,13 @@ class CustomerCatalogController extends ChangeNotifier {
     ];
   }
 
-  List<Product> get featured => [
-    for (final id in CustomerDemoFixtures.featuredProductIds)
-      ...products.where((p) => p.id == id),
-  ];
+  /// "Món nổi bật" on Home: what the branch sells most. A branch with no sales yet shows the first dishes of its menu.
+  List<Product> get featured {
+    final top = [
+      for (final id in bestSellerIds) ...products.where((p) => p.id == id),
+    ];
+    return top.isNotEmpty ? top : products.take(6).toList();
+  }
 
   Product? productById(String id) {
     for (final product in products) {

@@ -23,17 +23,19 @@ class AiChatFab extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([hub.catalog, hub.context]),
       builder: (context, _) {
-        return FloatingActionButton.extended(
+        // A round button that only says "AI"; screen readers still hear "Hỏi AI".
+        return FloatingActionButton(
           key: const ValueKey('ai-chat-fab'),
           heroTag: 'customer-ai-chat',
+          shape: const CircleBorder(),
           backgroundColor: AppColors.primaryContainer,
           foregroundColor: AppColors.onPrimary,
-          icon: const Icon(Icons.smart_toy_outlined, size: 20),
-          label: const Text(
-            'Hỏi AI',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
+          tooltip: 'Hỏi AI',
           onPressed: () => openAiChatSheet(context, hub),
+          child: const Text(
+            'AI',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
         );
       },
     );

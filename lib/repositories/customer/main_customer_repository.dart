@@ -360,6 +360,22 @@ class MainCustomerRepository implements CustomerRepository {
   @override
   Future<List<PromoBanner>> banners() async => const [];
 
+  /// UC-54 best sellers of the branch: GET /orders/recommendations (anonymous), the same list the web shows.
+  @override
+  Future<List<String>> bestSellers({String? branchId}) async {
+    if (branchId == null || branchId.isEmpty) return const [];
+    final json = await _get(
+      '/api/v1/orders/recommendations?branchId=${Uri.encodeQueryComponent(branchId)}&limit=8',
+    );
+    final list = json is Map<String, dynamic> ? json['bestSellers'] : null;
+    return [
+      if (list is List)
+        for (final item in list)
+          if (item is Map<String, dynamic> && item['productId'] is String)
+            item['productId'] as String,
+    ];
+  }
+
   @override
   Future<ProductCatalogData> catalog({String? branchId}) async {
     if (branchId == null || branchId.isEmpty) {

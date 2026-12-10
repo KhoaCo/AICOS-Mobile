@@ -208,7 +208,7 @@ void main() {
       final hub = newTestHub();
       await pumpShell(tester, hub);
       expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
-      expect(find.text('Hỏi AI'), findsOneWidget);
+      expect(find.text('AI'), findsOneWidget);
 
       await tapTab(tester, CustomerTab.scan);
       expect(find.byKey(const ValueKey('ai-chat-fab')), findsNothing);

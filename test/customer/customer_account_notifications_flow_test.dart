@@ -117,7 +117,7 @@ void main() {
       setViewport(tester, const Size(390, 844));
       final hub = newTestHub();
       await pumpShell(tester, hub, tab: CustomerTab.profile);
-      expect(find.text('Khách vãng lai'), findsOneWidget);
+      expect(find.text('Khách'), findsOneWidget);
       expect(find.byKey(const ValueKey('profile-vouchers')), findsNothing);
       await _tapKey(tester, 'profile-login');
       await _tapKey(tester, 'login-submit');
@@ -149,7 +149,11 @@ void main() {
         final sessionId = hub.context.session!.id;
         await _login(tester);
         expect(hub.context.isCustomer, isTrue);
-        expect(hub.context.session, isNull, reason: "the table was the guest's");
+        expect(
+          hub.context.session,
+          isNull,
+          reason: "the table was the guest's",
+        );
         expect(hub.orders.cart, isEmpty, reason: "the cart was the guest's");
         expect(
           (await repo.bill(sessionId)).orders,

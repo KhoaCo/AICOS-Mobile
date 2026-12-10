@@ -72,7 +72,7 @@ class CustomerHomeTab extends StatelessWidget {
               const _Title('Tiện ích'),
               const SizedBox(height: 10),
               _Utilities(hub: hub, scope: scope),
-              if (caps.featured) ...[
+              if (caps.browse && hub.catalog.featured.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 _Title(
                   'Món nổi bật',
