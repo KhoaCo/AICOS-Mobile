@@ -11,6 +11,9 @@ import 'order_flow.dart';
 import 'receipt_preview_dialog.dart';
 import 'open_session_discount.dart';
 import 'session_orders_section.dart';
+import 'seating_dialog.dart';
+import 'split_bill_dialog.dart';
+import 'table_transfer_dialog.dart';
 
 /// The buttons of a table, in the order a cashier works, one row per kind of job: order and discount; pay and look at the Bill; print
 /// (K80 estimate or paid invoice) and close the session. Each button is shown only when it makes sense for the table; Print and Close are
@@ -79,6 +82,11 @@ class TableActionBar extends StatelessWidget {
             icon: const Icon(Icons.description_outlined),
             label: const Text('Xem chi tiết Bill'),
           ),
+      ],
+      [
+        // Moving, seating together and splitting the bill live in one menu, so the bar stays short.
+        if (session != null)
+          _TableTools(controller: c, table: table, hasBill: bill != null),
       ],
       [
         // One button for the bill: the Backend gives the estimate while it is unpaid and the invoice once paid, and the preview says which.
@@ -154,4 +162,102 @@ class _ButtonRow extends StatelessWidget {
       },
     );
   }
+}
+
+/// One button "Thao tác bàn" that opens what can be done with the table's session besides ordering and paying: move it to a free table,
+/// seat it together with another, share its bill into payment groups. Each entry says in a line what it does, or why it is not available.
+class _TableTools extends StatelessWidget {
+  const _TableTools({
+    required this.controller,
+    required this.table,
+    required this.hasBill,
+  });
+  final DesktopCashierController controller;
+  final MainDiningTable table;
+  final bool hasBill;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final blocked = c.transfer.blockedReason(table);
+    final pending = c.transfer.pendingFor(table) != null;
+    return MenuAnchor(
+      menuChildren: [
+        if (table.canOrder)
+          _ToolEntry(
+            key: const Key('cashier-transfer'),
+            icon: Icons.swap_horiz,
+            title: pending ? 'Xác minh chuyển bàn' : 'Chuyển bàn',
+            hint:
+                blocked ??
+                (pending
+                    ? 'Đã gửi yêu cầu chuyển nhưng chưa xác nhận. Kiểm tra lại, không chuyển lần nữa.'
+                    : 'Chuyển nguyên phiên sang một bàn trống'),
+            onPressed: blocked != null
+                ? null
+                : () => showTableTransferDialog(context, c, table),
+          ),
+        if (table.canOrder)
+          _ToolEntry(
+            key: const Key('cashier-seating'),
+            icon: Icons.table_restaurant_outlined,
+            title: 'Ghép bàn',
+            hint: 'Cho các bàn ngồi chung, mỗi bàn vẫn tính tiền riêng',
+            onPressed: () => showSeatingDialog(context, c, table),
+          ),
+        if (hasBill)
+          _ToolEntry(
+            key: const Key('cashier-split'),
+            icon: Icons.call_split,
+            title: 'Tách bill',
+            hint: 'Chia món vào các nhóm thanh toán',
+            onPressed: () => showSplitBillDialog(context, c, table),
+          ),
+      ],
+      builder: (context, menu, _) => OutlinedButton.icon(
+        key: const Key('cashier-table-actions'),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.more_horiz),
+        label: Text(pending ? 'Thao tác bàn · cần xác minh' : 'Thao tác bàn'),
+      ),
+    );
+  }
+}
+
+class _ToolEntry extends StatelessWidget {
+  const _ToolEntry({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.onPressed,
+    super.key,
+  });
+  final IconData icon;
+  final String title, hint;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => MenuItemButton(
+    onPressed: onPressed,
+    leadingIcon: Icon(icon),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 320),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(
+              hint,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

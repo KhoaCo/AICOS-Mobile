@@ -24,6 +24,7 @@ import 'desktop_orders_controller.dart';
 import 'desktop_payment_controller.dart';
 import 'desktop_reports_controller.dart';
 import 'desktop_shifts_controller.dart';
+import 'desktop_table_transfer_controller.dart';
 import 'desktop_takeaway_controller.dart';
 import 'desktop_work_board_controller.dart';
 import 'receipts/desktop_receipt_printer.dart';
@@ -131,6 +132,7 @@ class DesktopCashierController extends ChangeNotifier {
       // Money moved or a pending command was settled: bill, tables, shift and totals are read again.
       onChanged: () => unawaited(load()),
     )..addListener(_notify);
+    transfer = DesktopTableTransferController(this)..addListener(_notify);
   }
 
   final MainOperationsRepository operations;
@@ -173,6 +175,9 @@ class DesktopCashierController extends ChangeNotifier {
 
   /// Cash collection and cashier shifts (off unless the build enables them).
   late final DesktopPaymentController payments;
+
+  /// Moving the session of the selected table to a free table.
+  late final DesktopTableTransferController transfer;
 
   CashierSection section = CashierSection.home;
 
@@ -935,6 +940,8 @@ class DesktopCashierController extends ChangeNotifier {
     notifications.dispose();
     payments.removeListener(_notify);
     payments.dispose();
+    transfer.removeListener(_notify);
+    transfer.dispose();
     super.dispose();
   }
 }
