@@ -782,8 +782,13 @@ class CashierApi {
     if (!open) 'difference': -5000,
   };
 
+  /// A test that needs routes the fake does not know (a service of its own) answers them here; null means "not mine".
+  Future<http.Response?> Function(http.Request request)? extraRoutes;
+
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
+    final extra = await extraRoutes?.call(request);
+    if (extra != null) return extra;
     if (path.endsWith('/login') || path.endsWith('/active-branch')) {
       return authResponse(role: role);
     }
