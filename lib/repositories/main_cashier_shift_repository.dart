@@ -15,15 +15,23 @@ class MainCashierShiftRepository {
   JsonObject? _body;
   bool sending = false;
   bool get uncertain => _path != null;
-  void _authorize() {
-    if (identity.user?.canOperateCounter != true ||
-        identity.user?.mustChangePassword != false) {
+  void _authorizeRead() {
+    if (identity.user?.canOperateCounter != true) {
       throw const AuthenticationException('Tài khoản chưa có quyền thu ngân.');
     }
   }
 
+  void _authorizeWrite() {
+    _authorizeRead();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Tài khoản đang dùng mật khẩu do quản trị cấp. Đổi mật khẩu trước khi mở/kết ca hoặc thu tiền.',
+      );
+    }
+  }
+
   Future<List<JsonObject>> shifts({String? status, DateTime? from}) async {
-    _authorize();
+    _authorizeRead();
     final rows = jsonObjects(
       await identity.request(
         'GET',
@@ -49,7 +57,7 @@ class MainCashierShiftRepository {
   }
 
   Future<JsonObject> detail(String id) async {
-    _authorize();
+    _authorizeRead();
     final row = jsonObject(
       await identity.request('GET', '/api/v1/payments/cashier-shifts/$id'),
     );
@@ -87,7 +95,7 @@ class MainCashierShiftRepository {
   }
 
   Future<JsonObject> collections() async {
-    _authorize();
+    _authorizeRead();
     final row = jsonObject(
       await identity.request(
         'GET',
@@ -107,7 +115,7 @@ class MainCashierShiftRepository {
     {'version': shift['version'], 'countedCash': cash, 'note': note},
   );
   Future<JsonObject> _start(String path, JsonObject body) {
-    _authorize();
+    _authorizeWrite();
     if (uncertain || sending) {
       throw const AuthenticationException(
         'Kiểm tra yêu cầu cũ trước khi tạo yêu cầu mới.',
@@ -124,7 +132,7 @@ class MainCashierShiftRepository {
   }
 
   Future<JsonObject> retry() async {
-    _authorize();
+    _authorizeWrite();
     if (sending || _path == null || identity.user!.id != _actor) {
       throw const AuthenticationException(
         'Yêu cầu ca không thuộc tài khoản hiện tại.',

@@ -165,7 +165,7 @@ class KitchenApi {
       return jsonResponse({'id': 'x', 'status': 'ok'});
     }
     reads.add(request.url.toString());
-    if (path.endsWith('/branches/active')) {
+    if (path.endsWith('/auth/my-branches') || path.endsWith('/branches/active')) {
       return jsonResponse([
         {'id': 'branch-id', 'name': 'Chi nhánh thử', 'status': 'Active'},
       ]);

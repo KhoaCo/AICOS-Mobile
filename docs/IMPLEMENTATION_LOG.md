@@ -4310,3 +4310,23 @@ lib/
 ## 2026-12-05 — Windows: Sơ đồ bàn theo mẫu
 
 - Header + 3 thẻ (bàn đang mở, giao dịch, thu đã xác nhận), tab khu vực, chú thích 5 màu, mặt bằng 2D từ `positionX/Y` + `facilities` (bàn chưa đặt vị trí không bị ẩn, khu không tọa độ tự hiện lưới), chi tiết bàn 3 tab (Tổng quan, Chi tiết đơn, Lịch sử thao tác từ dữ liệu có giờ), cụm nút với menu *Thanh toán ▾* (giữ nguyên luồng tiền mặt/QR/chuyển khoản), *Xem chi tiết Bill*, in tạm tính/hóa đơn K80, *Đóng phiên*. Tách widget vào `lib/widgets/desktop/`, logic thuần vào `lib/desktop/table_*.dart`. Model có thêm trường tùy chọn (`positionX/Y`, `facilities`, `billRequestedAt`, `methodLabel`). Test mới `desktop_tables_test.dart`, ma trận 5 cỡ × chữ 1.0/1.3/1.6; test cũ cập nhật theo menu/tab mới. Chưa Backend thật, chưa so ảnh mockup, không commit/push.
+
+## 2026-12-08 — Unit test baseline gaps
+
+- Added direct boundary/state tests for `DesktopSize.ofWidth` and the demo `DemoKitchen.accept` / `markReady` transitions in `test/desktop/unit_rules_test.dart`.
+- Validation: pending focused Flutter test run.
+
+## 2026-12-08 — Unit test baseline gaps: validation update
+
+- `dart format test/desktop/unit_rules_test.dart`: completed.
+- Focused `flutter test --no-pub test/desktop/unit_rules_test.dart`: produced no output after 30 seconds and was stopped; no test result available.
+- `flutter analyze` was not completed because Flutter commands did not advance in this environment.
+- Direct Dart analyzer check on `test/desktop/unit_rules_test.dart`: **No issues found**. This is file-scoped analysis, not a full-project `flutter analyze`.
+- The first Desktop run exposed a fixture assumption: the demo kitchen seeds several tickets. The test now selects its own order code. Retest completed: `3/3` focused Desktop tests passed.
+- Full `flutter analyze`: reports 3 existing diagnostics outside `test/desktop/unit_rules_test.dart` (one dead-code warning in the pre-existing changed `lib/desktop/screens/desktop_change_password_screen.dart`, two infos in existing tests `test/customer/ai_chat_test.dart` and `test/desktop/desktop_main_kds_test.dart`). The added test file has no diagnostics.
+
+## 2026-12-08 — Desktop test CI setup
+
+- Added `.github/workflows/unit-tests.yml` for Desktop repository tests and `coverage/lcov.info` artifact; no source or package dependency changes.
+- Validation: full `flutter test --coverage` discovered and ran Desktop/shared tests, but failed with 28 failed tests, 10 skipped, and 2,166 passed. Coverage output was produced; CI readiness remains blocked on existing failures.
+- Test execution review found `MainBackendConfig.enabled` defaults true; the CI test command now sets `--dart-define=AICOS_MAIN_API=false` so Demo fixtures do not select the production API mode.

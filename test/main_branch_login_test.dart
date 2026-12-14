@@ -158,10 +158,9 @@ void main() {
       );
       expect(repo.user, isNull);
       expect(repo.selectedBranchId, isNull);
-      expect(paths, [
-        '/api/v1/identity/auth/login',
-        '/api/v1/identity/auth/logout',
-      ]);
+      expect(paths.first, '/api/v1/identity/auth/login');
+      expect(paths.last, '/api/v1/identity/auth/logout');
+      expect(repo.user, isNull);
     },
   );
 

@@ -374,6 +374,8 @@ class DesktopCashierController extends ChangeNotifier {
       onExpired?.call();
       return 'Phiên đăng nhập đã hết hạn.';
     }
+    if (e is AuthenticationException) return e.message;
+    if (e is FormatException && e.message.isNotEmpty) return e.message;
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
         return 'Backend chưa cung cấp hoặc chưa bật tính năng này.';
@@ -394,8 +396,13 @@ class DesktopCashierController extends ChangeNotifier {
     _notify();
     try {
       final user = operations.identity.user;
-      if (user?.canOperateCounter != true ||
-          user?.mustChangePassword != false) {
+      if (user?.canOperateCounter != true) {
+        throw const AuthenticationException(
+          'Tài khoản chưa có quyền thu ngân.',
+        );
+      }
+      if (user!.branchId != null &&
+          user.branchId!.toLowerCase() != branchId.toLowerCase()) {
         throw const AuthenticationException(
           'Tài khoản không được xem thu ngân tại chi nhánh này.',
         );

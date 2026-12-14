@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../config/main_backend_config.dart';
 import '../models/authentication_models.dart';
 import '../models/demo_credentials.dart';
 import '../models/main_identity.dart';
@@ -33,6 +32,7 @@ class DesktopUser {
     required this.branchId,
     required this.branchName,
     required this.workspaces,
+    this.mustChangePassword = false,
   });
 
   final String id;
@@ -41,6 +41,7 @@ class DesktopUser {
   final String? branchId;
   final String branchName;
   final Set<DesktopWorkspace> workspaces;
+  final bool mustChangePassword;
 
   bool can(DesktopWorkspace workspace) => workspaces.contains(workspace);
 
@@ -197,7 +198,7 @@ class DemoDesktopAuth implements DesktopAuthGateway {
     branchId: branch.id,
     branchName: branch.name,
     workspaces: workspaces,
-  );
+  ); // Demo accounts never require a first-login password change.
 
   @override
   Future<void> signOut() async {}
@@ -206,6 +207,8 @@ class DemoDesktopAuth implements DesktopAuthGateway {
 /// Main API sign-in through the same Identity repository as the mobile app. Which workspaces open comes from the role the Backend
 /// returned (the same rules as `MainIdentity.canOperateCounter` / `canPrepare`), never from a local flag. Tokens stay in memory only.
 class MainDesktopAuth implements DesktopAuthGateway {
+  /// [tenantCode] is kept for call-site compatibility; staff branch lists come from
+  /// `/auth/my-branches` after sign-in, not from a compile-time brand code.
   MainDesktopAuth(this._identity, {this.tenantCode = ''});
 
   final MainIdentityRepository _identity;
@@ -217,9 +220,6 @@ class MainDesktopAuth implements DesktopAuthGateway {
   );
   List<DesktopBranch> _known = const [];
 
-  String get _tenant =>
-      tenantCode.isEmpty ? MainBackendConfig.tenantCode : tenantCode;
-
   @override
   bool get isDemo => false;
 
@@ -228,7 +228,9 @@ class MainDesktopAuth implements DesktopAuthGateway {
 
   @override
   Future<List<DesktopBranch>> branches() async {
-    final list = await _identity.branches(_tenant);
+    // After verifyCredentials the token knows the staff's brand — list only
+    // branches they may work at (BR-05), not every Active branch of a dart-define tenant.
+    final list = await _identity.myBranches();
     _known = [for (final b in list) DesktopBranch(id: b.id, name: b.name)];
     return _known;
   }
@@ -289,8 +291,19 @@ class MainDesktopAuth implements DesktopAuthGateway {
           _known.where((b) => b.id == selected).firstOrNull?.name ??
           'Chi nhánh đã chọn',
       workspaces: workspaces,
+      mustChangePassword: identity.mustChangePassword,
     );
   }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmNewPassword,
+  }) => _identity.changePassword(
+    currentPassword: currentPassword,
+    newPassword: newPassword,
+    confirmNewPassword: confirmNewPassword,
+  );
 
   @override
   Future<void> signOut() async {

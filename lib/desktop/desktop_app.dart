@@ -7,6 +7,7 @@ import 'desktop_workbench.dart';
 import 'realtime/realtime_link.dart';
 import 'receipts/desktop_receipt_printer.dart';
 import 'recovery_journal.dart';
+import 'screens/desktop_change_password_screen.dart';
 import 'screens/desktop_login_screen.dart';
 import 'screens/desktop_shell.dart';
 
@@ -104,8 +105,22 @@ class _DesktopAppState extends State<DesktopApp> {
         selectedColor: AppColors.secondaryContainer,
       ),
     ),
-    home: _workbench == null || _session.user == null
-        ? DesktopLoginScreen(session: _session)
-        : DesktopShell(session: _session, workbench: _workbench!),
+    home: _home(),
   );
+
+  Widget _home() {
+    final user = _session.user;
+    if (_workbench == null || user == null) {
+      return DesktopLoginScreen(session: _session);
+    }
+    // Staff created by Brand Admin must change the temp password before cash ops.
+    // Dashboard reads still work; this gate keeps the rule visible on first entry.
+    if (user.mustChangePassword && _session.gateway is MainDesktopAuth) {
+      return DesktopChangePasswordScreen(
+        session: _session,
+        auth: _session.gateway as MainDesktopAuth,
+      );
+    }
+    return DesktopShell(session: _session, workbench: _workbench!);
+  }
 }

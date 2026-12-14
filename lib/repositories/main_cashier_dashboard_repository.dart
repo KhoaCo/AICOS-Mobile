@@ -17,10 +17,20 @@ class MainCashierDashboardRepository {
 
   void authorize() {
     final user = operations.identity.user;
-    if (user?.canOperateCounter != true ||
-        user!.mustChangePassword ||
-        user.id != actor ||
-        user.branchId != null && user.branchId != branchId) {
+    // Reads stay open while mustChangePassword is true (Backend only blocks cash
+    // collection). The shell prompts for a password change separately.
+    if (user?.canOperateCounter != true) {
+      throw const AuthenticationException(
+        'Tài khoản chưa có quyền thu ngân.',
+      );
+    }
+    if (user!.id != actor) {
+      throw const AuthenticationException(
+        'Phiên đăng nhập không khớp tài khoản đang mở.',
+      );
+    }
+    if (user.branchId != null &&
+        user.branchId!.toLowerCase() != branchId.toLowerCase()) {
       throw const AuthenticationException(
         'Tài khoản không được xem thu ngân tại chi nhánh này.',
       );

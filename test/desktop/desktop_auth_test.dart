@@ -44,12 +44,20 @@ MainDesktopAuth _main(
   final client = MockClient((request) async {
     log?.add('${request.method} ${request.url.path}');
     final path = request.url.path;
+    if (path.endsWith('/auth/my-branches')) {
+      return _json([
+        {'id': _branchId, 'name': 'Nguyễn Huệ'},
+      ]);
+    }
     if (path.endsWith('/branches/active')) {
       return _json([
         {'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'},
       ]);
     }
     if (path.endsWith('/auth/login')) {
+      return loginFails ? _json({'errorCode': 'invalid'}, 401) : _auth(role);
+    }
+    if (path.endsWith('/auth/active-branch')) {
       return loginFails ? _json({'errorCode': 'invalid'}, 401) : _auth(role);
     }
     if (path.endsWith('/auth/logout')) return http.Response('{}', 200);
@@ -231,6 +239,7 @@ void main() {
       };
       for (final entry in expected.entries) {
         final auth = _main(entry.key);
+        await auth.verifyCredentials(account: 'a', password: 'b');
         await auth.branches();
         final user = await auth.signIn(
           account: 'a',

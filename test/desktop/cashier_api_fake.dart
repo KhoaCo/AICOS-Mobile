@@ -963,7 +963,7 @@ class CashierApi {
       return jsonResponse({});
     }
     reads.add('$path${request.url.hasQuery ? '?${request.url.query}' : ''}');
-    if (path.endsWith('/branches/active')) {
+    if (path.endsWith('/auth/my-branches') || path.endsWith('/branches/active')) {
       return jsonResponse([
         {'id': 'branch-id', 'name': 'Chi nhánh thử', 'status': 'Active'},
       ]);

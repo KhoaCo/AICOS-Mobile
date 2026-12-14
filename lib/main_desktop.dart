@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 
 import 'config/main_backend_config.dart';
@@ -6,6 +7,7 @@ import 'desktop/desktop_auth.dart';
 import 'desktop/desktop_session.dart';
 import 'desktop/realtime/realtime_link.dart';
 import 'desktop/recovery_journal.dart';
+import 'firebase_options.dart';
 import 'services/app_dependencies.dart';
 
 /// Windows entry point: one app, two workspaces (Cashier/POS and Barista/KDS).
@@ -17,6 +19,7 @@ import 'services/app_dependencies.dart';
 /// is the recovery journal (commands without an answer) in the user's own profile.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final DesktopAuthGateway gateway = MainBackendConfig.enabled
       ? MainDesktopAuth(AppDependencies.mainIdentity)
       : const DemoDesktopAuth();

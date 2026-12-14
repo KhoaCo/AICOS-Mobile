@@ -35,6 +35,17 @@ class MainIdentityRepository {
       queryParameters: {'tenantCode': tenantCode.trim()},
     );
     final result = await _client.requestJson('GET', path.toString());
+    return _parseBranches(result);
+  }
+
+  /// Branches this signed-in staff member may work at (home + scheduled).
+  /// Same contract as web `authApi.myBranches` — never the whole brand catalogue.
+  Future<List<MainBranch>> myBranches() async {
+    final result = await request('GET', '/api/v1/identity/auth/my-branches');
+    return _parseBranches(result);
+  }
+
+  List<MainBranch> _parseBranches(Object? result) {
     if (result is! List) {
       throw const FormatException('Danh sách chi nhánh không hợp lệ.');
     }
@@ -74,7 +85,21 @@ class MainIdentityRepository {
     }
     if (branchId != null) {
       try {
-        if (tokens.user.branchId != null && tokens.user.branchId != branchId) {
+        // Prefer the scheduled+home set (same as web). Fall back to home-only
+        // when my-branches is unavailable so a wrong catalogue pick is still refused.
+        _tokens = tokens;
+        List<MainBranch> allowed = const [];
+        try {
+          allowed = await myBranches();
+        } catch (_) {
+          allowed = const [];
+        }
+        if (generation != _generation) throw const SessionExpiredException();
+        final permitted = allowed.any((b) => b.id == branchId) ||
+            (allowed.isEmpty &&
+                (tokens.user.branchId == null ||
+                    tokens.user.branchId == branchId));
+        if (!permitted) {
           throw const AuthenticationException(
             'Tài khoản không được phân công tại chi nhánh đã chọn.',
           );
@@ -92,11 +117,13 @@ class MainIdentityRepository {
         if (generation != _generation) throw const SessionExpiredException();
       } on FormatException {
         await _revoke(tokens);
+        _tokens = null;
         throw const AuthenticationException(
           'Chi nhánh không còn hoạt động hoặc thông tin đã thay đổi. Vui lòng tải lại.',
         );
       } catch (_) {
         await _revoke(tokens);
+        _tokens = null;
         rethrow;
       }
     }
@@ -234,6 +261,24 @@ class MainIdentityRepository {
       }
       rethrow;
     }
+  }
+
+  /// Clears mustChangePassword on the server and revokes every session — caller must sign in again.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmNewPassword,
+  }) async {
+    await request(
+      'POST',
+      '/api/v1/identity/auth/change-password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+        'confirmNewPassword': confirmNewPassword,
+      },
+    );
+    await logout();
   }
 
   Future<bool> logout() async {

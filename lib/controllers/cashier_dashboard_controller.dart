@@ -80,6 +80,12 @@ class CashierDashboardController extends ChangeNotifier {
       }
       return 'Phiên đăng nhập đã hết hạn.';
     }
+    if (e is AuthenticationException) return e.message;
+    if (e is FormatException) {
+      return e.message.isNotEmpty
+          ? e.message
+          : 'Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại.';
+    }
     return e is MainBackendException && {404, 503}.contains(e.statusCode)
         ? 'Backend chưa cung cấp hoặc chưa bật tính năng này.'
         : e is MainBackendException && e.statusCode == 403
