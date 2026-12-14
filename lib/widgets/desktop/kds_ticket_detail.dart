@@ -177,7 +177,7 @@ class KdsTicketDetail extends StatelessWidget {
                     )
                   else if (!snapshot.eligible)
                     const _Warning(
-                      'Backend chưa cho phép thao tác ly cho đơn này.',
+                      'Hệ thống chưa cho phép thao tác ly cho đơn này.',
                     ),
                   const SizedBox(height: 6),
                   for (final cup in snapshot.cups)
@@ -364,7 +364,7 @@ class _PrintSection extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         const Text(
-          'Backend in; ứng dụng chỉ gửi lệnh và hiện trạng thái Backend báo. Gửi lệnh hay xem trước không có nghĩa là giấy đã ra.',
+          'Hệ thống in; ứng dụng chỉ gửi lệnh và hiện trạng thái hệ thống báo. Gửi lệnh hay xem trước không có nghĩa là giấy đã ra.',
           style: TextStyle(fontSize: 12, color: AppColors.outline),
         ),
         const SizedBox(height: 8),

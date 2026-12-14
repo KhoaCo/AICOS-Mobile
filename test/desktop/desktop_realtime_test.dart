@@ -508,7 +508,7 @@ void main() {
     );
 
     testWidgets(
-      'a Backend that ends the sign-in during a background read returns to sign-in',
+      'a hệ thống that ends the sign-in during a background read returns to sign-in',
       (tester) async {
         final api = CashierApi();
         final (_, log) = await pump(tester, api: api);

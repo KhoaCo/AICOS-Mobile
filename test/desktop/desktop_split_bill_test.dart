@@ -266,7 +266,7 @@ void main() {
     });
   });
 
-  testWidgets('says so when the Backend has not turned it on', (tester) async {
+  testWidgets('says so when the hệ thống has not turned it on', (tester) async {
     final api = _api()..splitReadStatus = 503;
     await pumpCashier(tester, api: api);
     await _openTable(tester, 'S01');

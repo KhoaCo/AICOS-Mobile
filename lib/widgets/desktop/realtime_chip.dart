@@ -25,7 +25,7 @@ class RealtimeChip extends StatelessWidget {
             '${c.statusLabel}${read == null ? '' : ' · cập nhật ${hourMinute(read)}'}${c.lastRefreshFailed ? ' · lần tải gần nhất lỗi' : ''}';
         return Tooltip(
           message:
-              'Dữ liệu luôn lấy từ Backend; kết nối trực tiếp chỉ báo có thay đổi. Mất kết nối thì tự tải lại định kỳ.',
+              'Dữ liệu luôn lấy từ hệ thống; kết nối trực tiếp chỉ báo có thay đổi. Mất kết nối thì tự tải lại định kỳ.',
           child: DesktopChip(
             label,
             color: live

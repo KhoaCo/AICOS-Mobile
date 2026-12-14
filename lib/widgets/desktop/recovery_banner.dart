@@ -19,7 +19,7 @@ class RecoveryBanner extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Bỏ yêu cầu chưa xác minh?'),
         content: Text(
-          '${entry.label}\n\nChỉ bỏ khi bạn đã kiểm tra Backend (bill, ca hoặc đơn) và chắc chắn yêu cầu này không xảy ra. Nếu nó thực ra đã có hiệu lực, làm lại sẽ tạo bản thứ hai.',
+          '${entry.label}\n\nChỉ bỏ khi bạn đã kiểm tra hệ thống (bill, ca hoặc đơn) và chắc chắn yêu cầu này không xảy ra. Nếu nó thực ra đã có hiệu lực, làm lại sẽ tạo bản thứ hai.',
         ),
         actions: [
           TextButton(
@@ -87,7 +87,7 @@ class RecoveryBanner extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Chưa biết Backend đã nhận hay chưa. Ứng dụng không tự gửi lại. Kiểm tra trước, rồi gửi lại đúng yêu cầu cũ hoặc bỏ.',
+                    'Chưa biết hệ thống đã nhận hay chưa. Ứng dụng không tự gửi lại. Kiểm tra trước, rồi gửi lại đúng yêu cầu cũ hoặc bỏ.',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.onErrorContainer,
@@ -135,7 +135,7 @@ class RecoveryBanner extends StatelessWidget {
                             onPressed: payments.recoveryBusy
                                 ? null
                                 : () => controller.recoverCheck(entry),
-                            child: const Text('Kiểm tra với Backend'),
+                            child: const Text('Kiểm tra lại với hệ thống'),
                           ),
                           if (entry.kind == PendingKind.order ||
                               entry.kind == PendingKind.takeawayCash ||

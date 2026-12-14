@@ -184,7 +184,7 @@ void main() {
     );
 
     testWidgets(
-      'after a lost answer "check the bill" lets the Backend say it was paid',
+      'after a lost answer "check the bill" lets the hệ thống say it was paid',
       (tester) async {
         final api = CashierApi()..loseNextTransferAnswer = true;
         await pumpCashier(tester, api: api, payments: true);
@@ -215,7 +215,7 @@ void main() {
     });
 
     testWidgets(
-      'across a restart: listed, checked against the Backend, never sent by itself',
+      'across a restart: listed, checked against the hệ thống, never sent by itself',
       (tester) async {
         final api = CashierApi()..dropNextTransferBeforeApply = true;
         final disk = MemoryJournalStore();
@@ -257,7 +257,7 @@ void main() {
   });
 
   group('payOS QR', () {
-    testWidgets('the QR button exists only when the Backend has a QR channel', (
+    testWidgets('the QR button exists only when the hệ thống has a QR channel', (
       tester,
     ) async {
       final api = CashierApi()..qrAvailable = false;
@@ -270,7 +270,7 @@ void main() {
     });
 
     testWidgets(
-      'creating a QR asks first, sends the provider the Backend named, then shows the Backend\'s bank QR and blocks other payments',
+      'creating a QR asks first, sends the provider the hệ thống named, then shows the hệ thống\'s bank QR and blocks other payments',
       (tester) async {
         final (api, _) = await pumpCashier(tester, payments: true);
         await openTable(tester, 'S01');
@@ -355,7 +355,7 @@ void main() {
     );
 
     testWidgets(
-      'the screen asks the Backend every few seconds and shows "paid" only when the Backend says so',
+      'the screen asks the hệ thống every few seconds and shows "paid" only when the hệ thống says so',
       (tester) async {
         final api = CashierApi()..qrState = 'PENDING';
         await pumpCashier(tester, api: api, payments: true);
@@ -372,7 +372,7 @@ void main() {
         expect(find.byKey(const Key('payment-paid')), findsOneWidget);
         expect(find.byKey(const Key('qr-pending')), findsNothing);
         expect(
-          find.textContaining('Backend đã xác nhận khách thanh toán bằng QR'),
+          find.textContaining('Hệ thống đã xác nhận khách thanh toán bằng QR'),
           findsOneWidget,
         );
       },
@@ -452,13 +452,13 @@ void main() {
     );
 
     testWidgets(
-      'a lost answer on "create QR": no second QR; the Backend\'s pending QR settles it',
+      'a lost answer on "create QR": no second QR; the hệ thống\'s pending QR settles it',
       (tester) async {
         final api = CashierApi()..loseNextQrAnswer = true;
         await pumpCashier(tester, api: api, payments: true);
         await createQr(tester);
         expect(api.qrPosts, hasLength(1));
-        expect(api.qrState, 'PENDING'); // the Backend did create it
+        expect(api.qrState, 'PENDING'); // the hệ thống did create it
         expect(find.byKey(const Key('payment-uncertain')), findsOneWidget);
         expect(find.byKey(const Key('cashier-create-qr')), findsNothing);
 

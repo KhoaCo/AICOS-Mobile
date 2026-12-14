@@ -97,7 +97,7 @@ void main() {
     expect(find.text('Đã gỡ ghép bàn S01.'), findsOneWidget);
   });
 
-  testWidgets('says so when the Backend has not turned it on', (tester) async {
+  testWidgets('says so when the hệ thống has not turned it on', (tester) async {
     final api = CashierApi()
       ..addDineIn(code: 'ORD-1')
       ..seatingEnabled = false;

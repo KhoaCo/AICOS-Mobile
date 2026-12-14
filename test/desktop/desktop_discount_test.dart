@@ -48,7 +48,7 @@ Future<void> save(
 void main() {
   group('setting a discount', () {
     testWidgets(
-      'an amount is saved with the revision, fingerprint and reason under a key; the Backend then reports the new total',
+      'an amount is saved with the revision, fingerprint and reason under a key; the hệ thống then reports the new total',
       (tester) async {
         final api = CashierApi();
         await pumpCashier(tester, api: api);
@@ -68,7 +68,7 @@ void main() {
           'value': 10000,
           'reason': 'Khách thân thiết',
         });
-        expect(find.text('Backend đã lưu giảm giá.'), findsOneWidget);
+        expect(find.text('Hệ thống đã lưu giảm giá.'), findsOneWidget);
         expect(find.text('Giảm hiện tại: 10.000đ'), findsOneWidget);
         expect(find.text('Tổng thanh toán: 80.000đ'), findsOneWidget);
       },
@@ -138,7 +138,7 @@ void main() {
     });
 
     testWidgets(
-      'the Backend refusing to discount shows its reason and no form',
+      'the hệ thống refusing to discount shows its reason and no form',
       (tester) async {
         final api = CashierApi()
           ..discountReasonCode = 'discount.promotion_exists';

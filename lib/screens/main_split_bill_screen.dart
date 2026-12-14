@@ -71,7 +71,7 @@ class _SplitState extends State<MainSplitBillScreen> {
           () => _error = repo.uncertain
               ? 'Chưa rõ kết quả lưu. Kiểm tra hoặc gửi lại đúng yêu cầu cũ.'
               : e is MainBackendException && e.statusCode == 503
-              ? 'Backend chưa bật quản lý nhóm thanh toán.'
+              ? 'Hệ thống chưa bật quản lý nhóm thanh toán.'
               : 'Phân bổ đã thay đổi hoặc không hợp lệ. Tải lại để đối chiếu.',
         );
       }
@@ -290,7 +290,7 @@ class _SplitState extends State<MainSplitBillScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Có thay đổi chưa lưu. Nhấn Lưu phân bổ để cập nhật Backend.',
+                'Có thay đổi chưa lưu. Nhấn Lưu phân bổ để cập nhật hệ thống.',
               ),
             ),
           if (_plan != null) ...[

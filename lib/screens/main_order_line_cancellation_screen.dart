@@ -59,7 +59,7 @@ class _LineState extends State<MainOrderLineCancellationScreen> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend chưa bật hủy bớt món. Chưa hủy gì.'
+              ? 'Hệ thống chưa bật hủy bớt món. Chưa hủy gì.'
               : error is MainBackendException && error.statusCode == 409
               ? 'Đơn đã thay đổi hoặc Bar đã nhận. Tải lại rồi chọn lại.'
               : error is AuthenticationException
@@ -106,7 +106,7 @@ class _LineState extends State<MainOrderLineCancellationScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Hủy bớt các món này?'),
         content: Text(
-          '$summary\n\nChỉ hủy được khi Bar chưa nhận hoặc pha. Số tiền cần thu giảm theo; chờ Backend xác nhận.',
+          '$summary\n\nChỉ hủy được khi Bar chưa nhận hoặc pha. Số tiền cần thu giảm theo; chờ hệ thống xác nhận.',
         ),
         actions: [
           TextButton(

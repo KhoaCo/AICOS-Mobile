@@ -16,6 +16,19 @@ enum KdsColumn {
   final String label;
 }
 
+/// A ticket that moved to another table while the Barista screen was open: the order [code] left table [from] and is now at [to].
+class KdsTableChange {
+  const KdsTableChange({
+    required this.ticketId,
+    required this.code,
+    required this.from,
+    required this.to,
+    required this.at,
+  });
+  final String ticketId, code, from, to;
+  final DateTime at;
+}
+
 /// State of the Barista workspace. It lives above the layout widgets, so resizing (one column to three, list to list + detail) keeps the
 /// selected ticket, the filters and any message. Every command runs once at a time, checks the status/cycle it was read with, and a command
 /// without an answer blocks every other command until it is settled (retried with the same key, or the ticket re-read).
@@ -116,6 +129,7 @@ class DesktopKdsController extends ChangeNotifier {
     try {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
+      _trackTables(next);
       tickets = next;
       if (tickets.every((t) => t.id != selectedId)) {
         selectedId = null;
@@ -131,6 +145,41 @@ class DesktopKdsController extends ChangeNotifier {
     if (selectedId != null && error == null) await _loadDetail();
   }
 
+  /// Tickets whose table changed while this screen was open (the cashier moved the session), until the barista says "Đã biết". The list
+  /// only holds tickets still in the queue; the first read has nothing to compare with, so it never produces one.
+  final List<KdsTableChange> tableChanges = [];
+
+  KdsTableChange? tableChangeOf(String ticketId) =>
+      tableChanges.where((c) => c.ticketId == ticketId).firstOrNull;
+
+  void _trackTables(List<KdsTicket> next) {
+    final before = {for (final t in tickets) t.id: t};
+    final ids = {for (final t in next) t.id};
+    tableChanges.removeWhere((c) => !ids.contains(c.ticketId));
+    if (before.isEmpty) return;
+    for (final t in next) {
+      final old = before[t.id]?.table, now = t.table;
+      if (old == null || now == null || old == now) continue;
+      // A second move of the same ticket keeps the table it first left.
+      final first = tableChangeOf(t.id);
+      tableChanges.removeWhere((c) => c.ticketId == t.id);
+      tableChanges.add(
+        KdsTableChange(
+          ticketId: t.id,
+          code: t.ticket.code,
+          from: first?.from ?? old,
+          to: now,
+          at: first?.at ?? DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  void acknowledgeTableChange(String ticketId) {
+    tableChanges.removeWhere((c) => c.ticketId == ticketId);
+    _notify();
+  }
+
   bool _quiet = false;
 
   /// A read triggered by the live connection, the safety poll, a wake or a return to the window. It changes nothing on the Backend and
@@ -142,6 +191,7 @@ class DesktopKdsController extends ChangeNotifier {
     try {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
+      _trackTables(next);
       tickets = next;
       if (selectedId != null && tickets.every((t) => t.id != selectedId)) {
         selectedId = null;

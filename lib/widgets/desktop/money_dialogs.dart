@@ -111,7 +111,7 @@ class _CashCollectDialogState extends State<_CashCollectDialog> {
               title: const Text('Tôi đã nhận đủ tiền mặt từ khách'),
             ),
             const Text(
-              'Bấm xác nhận sẽ ghi nhận thanh toán trên Backend. Không thể hoàn tác trong ứng dụng này.',
+              'Bấm xác nhận sẽ ghi nhận thanh toán trên hệ thống. Không thể hoàn tác trong ứng dụng này.',
               style: TextStyle(fontSize: 12, color: AppColors.outline),
             ),
           ],
@@ -227,7 +227,7 @@ class _ShiftDialogState extends State<_ShiftDialog> {
               Text(
                 amount == expected
                     ? 'Khớp với số dự kiến.'
-                    : 'Chênh lệch ${amount > expected ? '+' : '-'}${formatVnd((amount - expected).abs())} so với dự kiến. Backend ghi nhận chênh lệch này.',
+                    : 'Chênh lệch ${amount > expected ? '+' : '-'}${formatVnd((amount - expected).abs())} so với dự kiến. Hệ thống ghi nhận chênh lệch này.',
                 key: const Key('shift-difference'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
@@ -403,7 +403,7 @@ class _TransferDialogState extends State<_TransferDialog> {
             ),
           ),
           const Text(
-            'Chỉ xác nhận khi tiền đã về. Bấm xác nhận sẽ ghi nhận thanh toán trên Backend.',
+            'Chỉ xác nhận khi tiền đã về. Bấm xác nhận sẽ ghi nhận thanh toán trên hệ thống.',
             style: TextStyle(fontSize: 12, color: AppColors.outline),
           ),
         ],

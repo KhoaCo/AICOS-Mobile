@@ -12,6 +12,9 @@ import 'receipt_preview_dialog.dart';
 import 'open_session_discount.dart';
 import 'session_orders_section.dart';
 import 'seating_dialog.dart';
+import 'item_move_dialog.dart';
+import 'order_move_dialog.dart';
+import 'table_merge_dialog.dart';
 import 'split_bill_dialog.dart';
 import 'table_transfer_dialog.dart';
 
@@ -181,6 +184,10 @@ class _TableTools extends StatelessWidget {
     final c = controller;
     final blocked = c.transfer.blockedReason(table);
     final pending = c.transfer.pendingFor(table) != null;
+    // Moving some orders needs at least two live orders, so that one stays.
+    final moveBlocked = c.sessionOrders.where((o) => !o.isVoid).length < 2
+        ? 'Cần ít nhất hai đơn để tách một đơn sang bàn khác'
+        : null;
     return MenuAnchor(
       menuChildren: [
         if (table.canOrder)
@@ -199,10 +206,38 @@ class _TableTools extends StatelessWidget {
           ),
         if (table.canOrder)
           _ToolEntry(
+            key: const Key('cashier-merge'),
+            icon: Icons.merge_type,
+            title: 'Gộp bàn',
+            hint: 'Dồn bàn khác vào bàn này, chung một bill',
+            onPressed: () => showTableMergeDialog(context, c, table),
+          ),
+        if (table.canOrder)
+          _ToolEntry(
+            key: const Key('cashier-move-orders'),
+            icon: Icons.drive_file_move_outlined,
+            title: 'Chuyển đơn sang bàn khác',
+            hint:
+                moveBlocked ??
+                'Tách vài lượt gọi món sang bàn khác, bill riêng',
+            onPressed: moveBlocked != null
+                ? null
+                : () => showOrderMoveDialog(context, c, table),
+          ),
+        if (table.canOrder)
+          _ToolEntry(
+            key: const Key('cashier-move-items'),
+            icon: Icons.local_cafe_outlined,
+            title: 'Tách món sang bàn khác',
+            hint: 'Chọn từng ly đã giao, sang bàn khác có bill riêng',
+            onPressed: () => showItemMoveDialog(context, c, table),
+          ),
+        if (table.canOrder)
+          _ToolEntry(
             key: const Key('cashier-seating'),
             icon: Icons.table_restaurant_outlined,
             title: 'Ghép bàn',
-            hint: 'Cho các bàn ngồi chung, mỗi bàn vẫn tính tiền riêng',
+            hint: 'Chỉ cho các bàn ngồi chung, mỗi bàn vẫn tính tiền riêng',
             onPressed: () => showSeatingDialog(context, c, table),
           ),
         if (hasBill)

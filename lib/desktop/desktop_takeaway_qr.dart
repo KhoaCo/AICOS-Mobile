@@ -135,7 +135,7 @@ class DesktopTakeawayQr extends ChangeNotifier {
   void _checkPaid(MainTakeawayQrRepository repo) {
     if (repo.state != 'Confirmed' || _disposed || _paidSignalled) return;
     _paidSignalled = true;
-    notice = 'Backend đã xác nhận khách thanh toán bằng QR.';
+    notice = 'Hệ thống đã xác nhận khách thanh toán bằng QR.';
     _notify();
     onPaid?.call();
   }

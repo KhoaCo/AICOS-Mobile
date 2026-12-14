@@ -46,7 +46,7 @@ class _PendingState extends State<TableTransferPendingDialog> {
       setState(() {
         _acknowledged = true;
         _message =
-            'Kitchen chưa xác nhận. Backend sẽ tiếp tục đồng bộ; không tạo yêu cầu chuyển mới.';
+            'Kitchen chưa xác nhận. Hệ thống sẽ tiếp tục đồng bộ; không tạo yêu cầu chuyển mới.';
       });
     } catch (_) {
       if (mounted) {

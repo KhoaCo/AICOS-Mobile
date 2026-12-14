@@ -57,7 +57,7 @@ class _ShiftCountPanelState extends State<ShiftCountPanel> {
         content: Text(
           'Tiền kiểm đếm ${formatVnd(counted)}, dự kiến ${formatVnd(_expected)}'
           '${difference == 0 ? ': khớp.' : ', chênh lệch ${difference > 0 ? '+' : '-'}${formatVnd(difference.abs())}.'}'
-          ' Backend ghi nhận số kiểm đếm này.',
+          ' hệ thống ghi nhận số kiểm đếm này.',
         ),
         actions: [
           TextButton(

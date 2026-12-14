@@ -514,7 +514,7 @@ void main() {
       expect(text(tester, 'tx-showing'), 'Hiển thị 0 giao dịch');
     });
 
-    testWidgets('a Backend without the report explains it here too', (
+    testWidgets('a hệ thống without the report explains it here too', (
       tester,
     ) async {
       await pumpCashier(tester, api: CashierApi()..collectionsFail = true);

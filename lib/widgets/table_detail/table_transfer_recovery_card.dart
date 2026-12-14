@@ -28,8 +28,8 @@ class TableTransferRecoveryCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             pending.operationId == null
-                ? 'Chưa rõ Backend đã nhận yêu cầu. Xác minh yêu cầu cũ trước khi chọn bàn khác.'
-                : 'Backend đã lưu chuyển bàn; đang chờ Kitchen xác nhận đồng bộ.',
+                ? 'Chưa rõ hệ thống đã nhận yêu cầu. Xác minh yêu cầu cũ trước khi chọn bàn khác.'
+                : 'Hệ thống đã lưu chuyển bàn; đang chờ Kitchen xác nhận đồng bộ.',
           ),
           const SizedBox(height: 8),
           Wrap(

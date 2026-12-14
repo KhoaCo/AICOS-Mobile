@@ -327,7 +327,7 @@ class TakeawayDetail extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text(
-                      'QR payOS của đơn này đã hủy và Backend chưa cho tạo QR mới (bản cũ chỉ cho một QR mỗi đơn, hoặc kênh payOS đang tắt). Thu tiền mặt hoặc chuyển khoản; nếu khách muốn quét QR, tạo đơn mới.',
+                      'QR payOS của đơn này đã hủy và hệ thống chưa cho tạo QR mới (bản cũ chỉ cho một QR mỗi đơn, hoặc kênh payOS đang tắt). Thu tiền mặt hoặc chuyển khoản; nếu khách muốn quét QR, tạo đơn mới.',
                       key: Key('takeaway-qr-released'),
                       style: TextStyle(
                         fontSize: 12,
@@ -450,7 +450,7 @@ class TakeawayDetail extends StatelessWidget {
                                 final ok = await _confirm(
                                   context,
                                   'Giao món cho khách?',
-                                  'Đơn ${order.code} (${t.nameOf(order) ?? 'khách không để tên'}). Backend ghi nhận đã giao món; không hoàn tác trong ứng dụng này.',
+                                  'Đơn ${order.code} (${t.nameOf(order) ?? 'khách không để tên'}). Hệ thống ghi nhận đã giao món; không hoàn tác trong ứng dụng này.',
                                   'Đã giao món',
                                 );
                                 if (ok) await t.deliver(order);
@@ -508,7 +508,7 @@ class _PendingPayment extends StatelessWidget {
           Text(
             stale
                 ? 'Đơn đã hủy hoặc không còn thu được: yêu cầu thanh toán cũ không còn dùng được.'
-                : 'Chưa nhận được phản hồi của Backend cho yêu cầu: ${entry.label}. Chưa biết tiền đã được ghi nhận hay chưa; không tạo yêu cầu thu mới.',
+                : 'Chưa nhận được phản hồi của hệ thống cho yêu cầu: ${entry.label}. Chưa biết tiền đã được ghi nhận hay chưa; không tạo yêu cầu thu mới.',
             style: const TextStyle(
               fontSize: 13,
               color: AppColors.onErrorContainer,
@@ -524,7 +524,7 @@ class _PendingPayment extends StatelessWidget {
                 onPressed: pay.takeawayBusy
                     ? null
                     : () => pay.checkTakeaway(order.id),
-                child: const Text('Kiểm tra với Backend'),
+                child: const Text('Kiểm tra lại với hệ thống'),
               ),
               if (!stale)
                 FilledButton(
@@ -541,7 +541,7 @@ class _PendingPayment extends StatelessWidget {
                     : () async {
                         if (await confirm(
                           'Bỏ yêu cầu chưa xác minh?',
-                          'Chỉ bỏ khi bạn đã kiểm tra Backend và chắc chắn khoản thu này không xảy ra. Nếu nó thực ra đã có hiệu lực, thu lại sẽ ghi nhận hai lần.',
+                          'Chỉ bỏ khi bạn đã kiểm tra hệ thống và chắc chắn khoản thu này không xảy ra. Nếu nó thực ra đã có hiệu lực, thu lại sẽ ghi nhận hai lần.',
                           'Đã kiểm tra, bỏ',
                         )) {
                           await pay.discardEntry(entry);

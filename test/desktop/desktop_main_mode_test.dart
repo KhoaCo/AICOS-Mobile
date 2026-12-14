@@ -85,7 +85,7 @@ void main() {
   });
 
   testWidgets(
-    'when the Backend ends the session the workspace disappears and sign-in explains why',
+    'when the hệ thống ends the session the workspace disappears and sign-in explains why',
     (tester) async {
       setWindow(tester, const Size(1366, 768));
       final session = await _pump(

@@ -275,7 +275,7 @@ class MainTableActionHandler {
                       403 => 'Tài khoản không đủ quyền thao tác với phiên này.',
                       409 =>
                         'Phiên hoặc bàn đích đã thay đổi. Tải lại trước khi thử tiếp.',
-                      503 => 'Backend chưa bật chức năng này.',
+                      503 => 'Hệ thống chưa bật chức năng này.',
                       _ =>
                         'Chưa xác minh được kết quả. Vui lòng tải lại trước khi thao tác tiếp.',
                     }

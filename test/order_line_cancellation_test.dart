@@ -404,7 +404,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Backend chưa bật hủy bớt món'),
+        find.textContaining('Hệ thống chưa bật hủy bớt món'),
         findsOneWidget,
       );
       expect(api.writes, isEmpty);

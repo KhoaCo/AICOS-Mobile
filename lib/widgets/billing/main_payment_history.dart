@@ -43,7 +43,7 @@ class MainPaymentHistory extends StatelessWidget {
         ),
         const SizedBox(height: 8),
       ] else
-        Text(settlementError ?? 'Chưa có kết quả đối soát từ Backend.'),
+        Text(settlementError ?? 'Chưa có kết quả đối soát từ hệ thống.'),
       const Text(
         'Giao dịch thanh toán',
         style: TextStyle(fontWeight: FontWeight.w700),

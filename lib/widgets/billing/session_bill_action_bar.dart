@@ -40,7 +40,7 @@ class SessionBillActionBar extends StatelessWidget {
                 child: _Action(
                   icon: Icons.receipt_long_outlined,
                   label: 'In hóa đơn',
-                  hint: 'Xem hóa đơn đã thanh toán được Backend xác minh',
+                  hint: 'Xem hóa đơn đã thanh toán được hệ thống xác minh',
                   onPressed: onInvoice,
                 ),
               ),
@@ -50,7 +50,7 @@ class SessionBillActionBar extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
-                'In hóa đơn chỉ mở sau khi Backend xác nhận đã thanh toán. Dùng "In bill tạm tính" để in trước.',
+                'In hóa đơn chỉ mở sau khi hệ thống xác nhận đã thanh toán. Dùng "In bill tạm tính" để in trước.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,

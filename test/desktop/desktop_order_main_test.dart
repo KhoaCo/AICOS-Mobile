@@ -246,7 +246,7 @@ void main() {
     },
   );
 
-  testWidgets('a bill the Backend holds says so instead of "table changed"', (
+  testWidgets('a bill the hệ thống holds says so instead of "table changed"', (
     tester,
   ) async {
     final api = CashierApi()
@@ -379,7 +379,7 @@ void main() {
   }
 
   testWidgets(
-    'a sign-in ended by the Backend while sending returns to sign-in',
+    'a sign-in ended by the hệ thống while sending returns to sign-in',
     (tester) async {
       final api = CashierApi()..refuseNextOrderWith = 401;
       final (_, session) = await pumpCashier(tester, api: api);

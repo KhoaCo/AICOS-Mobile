@@ -46,7 +46,7 @@ void main() {
     },
   );
 
-  test('estimate shows the Backend manual discount and the net total', () {
+  test('estimate shows the hệ thống manual discount and the net total', () {
     final table = billTable();
     final html = SessionEstimateDocument(
       table: table,

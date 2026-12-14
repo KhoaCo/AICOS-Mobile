@@ -31,9 +31,17 @@ class TransferRecord {
     required this.synced,
     required this.when,
     required this.actor,
+    this.merged = false,
+    this.kind = 'TRANSFER',
   });
   final String id, from, to, actor;
   final bool synced;
+
+  /// The row is a table merge (one bill), not a move.
+  final bool merged;
+
+  /// TRANSFER, MERGE, MOVE_ORDERS (whole rounds moved) or MOVE_ITEMS (served cups split off).
+  final String kind;
   final DateTime? when;
 }
 
@@ -94,13 +102,32 @@ class DesktopTableTransferController extends ChangeNotifier {
   static const _noAnswer =
       'Chưa nhận được phản hồi nên chưa biết phiên đã chuyển hay chưa. Kiểm tra đúng yêu cầu vừa gửi, không chuyển lại.';
 
-  String _reason(MainBackendException e) => switch (e.statusCode) {
-    403 => 'Tài khoản không đủ quyền chuyển bàn của phiên này.',
-    409 =>
-      'Phiên hoặc bàn đích vừa thay đổi (có thể người khác vừa dùng bàn đó). Chọn lại bàn.',
-    503 => 'Hệ thống chưa bật chuyển bàn.',
-    _ => _noAnswer,
-  };
+  String _reason(MainBackendException e) {
+    // A conflict says why in a code: tell the cashier the real reason instead of one line for all of them.
+    final byCode = switch (e.errorCode) {
+      'table.transfer_pending' =>
+        'Lần chuyển hoặc gộp trước của bàn này chưa được báo xong sang màn hình pha chế nên chưa chuyển tiếp được. Thử lại sau ít phút; nếu vẫn vậy, báo quản lý kiểm tra kết nối pha chế.',
+      'billing.session_frozen' =>
+        'Bill của bàn đã chốt thu hoặc đã thanh toán, không chuyển bàn được.',
+      'table.transfer_paid' =>
+        'Bàn có đơn đã thanh toán hoặc đã hoàn tất, không chuyển bàn được.',
+      'order.cancel_pending' =>
+        'Còn yêu cầu hủy món đang chờ pha chế. Chờ xong rồi chuyển.',
+      'order.cup_serving_required' =>
+        'Bàn có đơn phục vụ theo từng ly, không chuyển bàn được.',
+      'table.target_occupied' =>
+        'Bàn đích vừa có khách hoặc không nhận đơn. Chọn bàn khác.',
+      _ => null,
+    };
+    if (byCode != null) return byCode;
+    return switch (e.statusCode) {
+      403 => 'Tài khoản không đủ quyền chuyển bàn của phiên này.',
+      409 =>
+        'Phiên hoặc bàn đích vừa thay đổi (có thể người khác vừa dùng bàn đó). Chọn lại bàn.',
+      503 => 'Hệ thống chưa bật chuyển bàn.',
+      _ => _noAnswer,
+    };
+  }
 
   /// Moves the open session of [source] to [target]. The tables and the session are read again first, so a table that someone has just
   /// taken is not offered.
@@ -138,7 +165,7 @@ class DesktopTableTransferController extends ChangeNotifier {
         return TransferStep.done;
       }
       problem =
-          'Phiên đã được chuyển sang bàn ${fresh.code}, đang chờ quầy pha chế xác nhận. Kiểm tra lại sau ít giây.';
+          'Phiên đã được chuyển sang bàn ${fresh.code}, hệ thống đang báo đổi bàn sang màn hình pha chế (không ai phải bấm nhận). Kiểm tra lại sau ít giây.';
       // The session is at its new table already: the map shows it there while the Bar catches up.
       await cashier.loadTables();
       return TransferStep.syncing;
@@ -186,7 +213,7 @@ class DesktopTableTransferController extends ChangeNotifier {
         return TransferStep.done;
       }
       problem =
-          'Phiên đã được chuyển sang bàn ${pending.target.code}, quầy pha chế chưa xác nhận. Kiểm tra lại sau ít giây.';
+          'Phiên đã được chuyển sang bàn ${pending.target.code}, màn hình pha chế chưa nhận được thông báo đổi bàn (không ai phải bấm nhận). Kiểm tra lại sau ít giây.';
       return TransferStep.syncing;
     } on SessionExpiredException {
       cashier.onExpired?.call();
@@ -226,6 +253,8 @@ class DesktopTableTransferController extends ChangeNotifier {
           synced: r['syncStatus'] == 'COMPLETED',
           when: DateTime.tryParse('${r['createdAtUtc']}')?.toLocal(),
           actor: names[r['actorId']] ?? 'Chưa rõ nhân viên',
+          merged: r['kind'] == 'MERGE',
+          kind: r['kind'] is String ? r['kind'] as String : 'TRANSFER',
         ),
     ];
   }

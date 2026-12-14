@@ -155,7 +155,7 @@ class DesktopOrdersController extends ChangeNotifier {
     }
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
-        return 'Backend chưa cung cấp hoặc chưa bật tính năng này.';
+        return 'Hệ thống chưa cung cấp hoặc chưa bật tính năng này.';
       }
       if (e.statusCode == 403) return 'Tài khoản không đủ quyền xem đơn hàng.';
       return e.message;

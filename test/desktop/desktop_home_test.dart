@@ -46,7 +46,7 @@ Future<void> tapVisible(WidgetTester tester, String key) async {
 void main() {
   group('four figures and the chart', () {
     testWidgets(
-      'cash, QR, total confirmed and the number of collections come from the Backend and are named as collections, not sales',
+      'cash, QR, total confirmed and the number of collections come from the hệ thống and are named as collections, not sales',
       (tester) async {
         final api = CashierApi();
         await pumpCashier(tester, api: api);

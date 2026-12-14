@@ -56,7 +56,7 @@ class SessionPaymentReviewPanel extends StatelessWidget {
               ),
             if (review!.closeEligibility == null)
               const Text(
-                'Chưa xác minh được điều kiện đóng phiên từ Backend.',
+                'Chưa xác minh được điều kiện đóng phiên từ hệ thống.',
                 style: TextStyle(fontSize: 11),
               ),
             if (review!.pending)

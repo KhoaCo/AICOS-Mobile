@@ -188,7 +188,7 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
                   embedded: true,
                   orderStyle: widget.takeaway,
                   scopeLabel: widget.takeaway
-                      ? 'Chỉ thu tiền đơn mang về này. Backend xác minh kết quả.'
+                      ? 'Chỉ thu tiền đơn mang về này. Hệ thống xác minh kết quả.'
                       : 'Thu toàn bộ hóa đơn phiên bàn. Thanh toán không tự đóng phiên.',
                   onConfirm: (amount) => Navigator.pop(
                     context,
@@ -220,7 +220,7 @@ class _BillPaymentScreenState extends State<BillPaymentScreen> {
             if (widget.testProvider)
               const Text('QR mô phỏng (Mock), không phải QR ngân hàng thật.'),
             const Text(
-              'QR chỉ được ghi nhận đã thanh toán sau khi Backend xác minh. Không xác nhận nhận tiền trên Mobile.',
+              'QR chỉ được ghi nhận đã thanh toán sau khi hệ thống xác minh. Không xác nhận nhận tiền trên Mobile.',
             ),
             const SizedBox(height: 20),
             FilledButton.icon(

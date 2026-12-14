@@ -243,7 +243,7 @@ class MainTakeawayQrRepository extends ChangeNotifier {
     } on MainBackendException catch (e) {
       snapshot = null;
       error = e.statusCode == 404
-          ? 'Backend chưa hỗ trợ QR mang về.'
+          ? 'Hệ thống chưa hỗ trợ QR mang về.'
           : 'Chưa xác định trạng thái QR. Hãy kiểm tra lại, không thu lại tiền.';
     } catch (_) {
       snapshot = null;

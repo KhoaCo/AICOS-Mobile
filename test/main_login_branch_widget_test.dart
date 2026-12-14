@@ -31,7 +31,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Backend đang gặp sự cố. Vui lòng thử lại sau.'),
+      find.text('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.'),
       findsOneWidget,
     );
     expect(find.text('Hồ Con Rùa (Q.3)'), findsNothing);

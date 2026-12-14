@@ -51,7 +51,7 @@ class _ShiftScreenState extends State<MainCashierShiftScreen> {
                   403 => 'Tài khoản chưa có quyền thực hiện thao tác ca này.',
                   409 =>
                     'Ca đã thay đổi hoặc đã có ca đang mở. Tải lại trước khi tiếp tục.',
-                  503 => 'Backend chưa bật quản lý ca thu ngân.',
+                  503 => 'Hệ thống chưa bật quản lý ca thu ngân.',
                   _ =>
                     'Chưa tải được ca thu ngân. Kiểm tra kết nối rồi thử lại.',
                 }

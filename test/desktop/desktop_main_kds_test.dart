@@ -459,7 +459,7 @@ void main() {
   );
 
   test(
-    'when the Backend ends the sign-in the app is told, and nothing is shown as loaded',
+    'when the hệ thống ends the sign-in the app is told, and nothing is shown as loaded',
     () async {
       final api = KitchenApi()..listUnauthorized = true;
       var expired = 0;
@@ -552,7 +552,7 @@ void main() {
     },
   );
 
-  testWidgets('a sign-in ended by the Backend returns to the sign-in screen', (
+  testWidgets('a sign-in ended by the hệ thống returns to the sign-in screen', (
     tester,
   ) async {
     final (api, session) = await pumpMain(tester);
@@ -566,7 +566,7 @@ void main() {
     expect(find.textContaining('hết hạn'), findsOneWidget);
   });
 
-  group('printing goes through the Backend', () {
+  group('printing goes through the hệ thống', () {
     Map<String, dynamic> job(String id, String kind, String status) => {
       'id': id,
       'kind': kind,
@@ -603,7 +603,7 @@ void main() {
     }
 
     testWidgets(
-      'the jobs show the status the Backend reported, and nothing marks them printed',
+      'the jobs show the status the hệ thống reported, and nothing marks them printed',
       (tester) async {
         final (api, _) = await pumpAccepted(tester, [
           job('j1', 'SLIP', 'PRINTED'),
@@ -619,7 +619,7 @@ void main() {
     );
 
     testWidgets(
-      'a preview is a read: it shows the Backend document and says it proves nothing',
+      'a preview is a read: it shows the hệ thống document and says it proves nothing',
       (tester) async {
         final (api, _) = await pumpAccepted(tester, [
           job('j1', 'SLIP', 'PRINTED'),
