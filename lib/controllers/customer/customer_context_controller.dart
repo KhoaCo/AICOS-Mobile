@@ -314,9 +314,37 @@ class CustomerContextController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String email, String password) =>
+      _enter(() => _repository.login(email, password));
+
+  /// Phone sign-in is offered only against the real Backend (the number is checked there with the Firebase token).
+  bool get phoneLogin => _main != null;
+
+  /// Signs in with the Firebase ID token obtained from the SMS code; a new number gets an account named [fullName].
+  Future<void> loginWithPhone(String idToken, {String? fullName}) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng nhập bằng số điện thoại chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return _enter(() => main.loginWithPhone(idToken, fullName: fullName));
+  }
+
+  /// Signs in with the ID token Google gave for the customer's Google account; a new account is created at once.
+  Future<void> loginWithGoogle(String idToken) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng nhập bằng Google chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return _enter(() => main.loginWithGoogle(idToken));
+  }
+
+  Future<void> _enter(Future<CustomerIdentity> Function() signIn) async {
     final wasGuest = identity == null;
-    identity = await _repository.login(email, password);
+    identity = await signIn();
     // A guest and a member are two different people: the table the guest scanned (with its cart and orders) stays with the guest and the
     // cashier, and the member starts without a table.
     if (wasGuest && session != null) {

@@ -100,6 +100,22 @@ void main() {
     });
   });
 
+  group('isOffTopicQuestion', () {
+    test('flags questions that are not about the shop', () {
+      expect(isOffTopicQuestion('tôi muốn đi du lịch Đà Lạt'), isTrue);
+      expect(isOffTopicQuestion('thời tiết hôm nay thế nào'), isTrue);
+      expect(isOffTopicQuestion('giải giúp mình bài tập toán'), isTrue);
+      expect(offTopicReply, contains('ngoài phạm vi'));
+    });
+
+    test('keeps shop questions, even when they mention a trip', () {
+      expect(isOffTopicQuestion('đi Đà Lạt về mệt, nên uống gì'), isFalse);
+      expect(isOffTopicQuestion('Latte giá bao nhiêu'), isFalse);
+      expect(isOffTopicQuestion('gợi ý món ít ngọt'), isFalse);
+      expect(isOffTopicQuestion('xin chào'), isFalse);
+    });
+  });
+
   group('AiChatService', () {
     test('POSTs chat payload with tenant + menu and parses reply', () async {
       http.Request? seen;
@@ -192,7 +208,7 @@ void main() {
       final hub = newTestHub();
       await pumpShell(tester, hub);
       expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
-      expect(find.text('Hỏi AI'), findsOneWidget);
+      expect(find.text('AI'), findsOneWidget);
 
       await tapTab(tester, CustomerTab.scan);
       expect(find.byKey(const ValueKey('ai-chat-fab')), findsNothing);
