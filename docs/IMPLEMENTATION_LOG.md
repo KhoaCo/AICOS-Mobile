@@ -3953,3 +3953,24 @@ lib/
 - R0: đọc source Backend `main` 5cfea68 (PickupOrderEndpoints, PickupSlotEndpoints, PickupOrderExpiryWorker, OrderDeliveryEndpoints, Payment `OnlinePaymentCreation`/`OrderChecks`, Kitchen admission/queue, thông báo) và Mobile; tạo `docs/CUSTOMER_PICKUP_PREORDER_PLAN.md`, `docs/CUSTOMER_PICKUP_API_MAPPING.md`, `docs/CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md`. Phát hiện 6 khoảng trống Backend (slot cần đăng nhập, idempotency không gắn payload, advisory lock không ổn định giữa tiến trình, giờ mở cửa theo cấu hình chung, expiry bỏ qua QR đang PENDING, đơn hẹn xa vào hàng pha ngay); chưa sửa Backend.
 - Mobile: thêm luồng "Đặt trước đến lấy" (chi nhánh, menu/tùy chọn, giỏ riêng, chọn giờ, xác nhận, chi tiết đơn, nhóm "Đặt trước / Mang về" ở tab Đơn hàng). Demo tương tác đủ (slot, đầy, khóa, mất ACK, thanh toán thử, hết hạn, no-show). Main API chỉ đọc slot và đơn của tôi; tạo đơn/thanh toán/hủy tắt cho đến khi duyệt chính sách tiền.
 - Không migration, không seed, không deploy, không đụng `aicos-main`, không commit/push. Kiểm thử: xem `CUSTOMER_PICKUP_IMPLEMENTATION_PROGRESS.md` mục 3.
+
+## 2026-12-08 — Unit test baseline gaps
+
+- Added direct URI allowlist cases for `isPayOsCheckoutUrl` in `test/pure_candidate_unit_test.dart` (valid PayOS URLs, invalid scheme/host/path, credentials, fragment and malformed input).
+- Validation: pending focused Flutter test run.
+
+## 2026-12-08 — Unit test baseline gaps: validation update
+
+- `dart format test/pure_candidate_unit_test.dart`: completed.
+- Focused `flutter test --no-pub test/pure_candidate_unit_test.dart`: produced no output after 30 seconds and was stopped; no test result available.
+- `flutter analyze` was not completed because Flutter commands did not advance in this environment.
+- Direct Dart analyzer check on `test/pure_candidate_unit_test.dart`: **No issues found**. This is file-scoped analysis, not a full-project `flutter analyze`.
+- Retest completed via Flutter tool snapshot after granting SDK cache lockfile access: `3/3` focused Mobile tests passed.
+- Full `flutter analyze`: **No issues found**.
+
+## 2026-12-08 — Unit test CI setup
+
+- Added `.github/workflows/unit-tests.yml` for Mobile Flutter tests and `coverage/lcov.info` artifact; no source or package dependency changes.
+- Validation: full `flutter test --coverage` discovered and ran the Mobile suite, but failed with 23 failed tests, 10 skipped, and 1,385 passed. Coverage output was produced; CI readiness remains blocked on existing failures.
+- Test execution review found `MainBackendConfig.enabled` defaults true; the CI test command now sets `--dart-define=AICOS_MAIN_API=false` so Demo fixtures do not select the production API mode.
+- Fixed test-only teardown in `test/customer/customer_shell_test.dart` for the test-owned `CustomerHub.shared` capability retry timer. Focused rerun: **1/1 passed**; customer group in Demo mode still pending.

@@ -33,6 +33,8 @@ void main() {
       expect(find.text(label), findsWidgets, reason: label);
     }
     expect(find.text('Đăng nhập'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    CustomerHub.shared.dispose();
   });
 
   testWidgets('Staff routes keep their login guard; the guest route is open', (
