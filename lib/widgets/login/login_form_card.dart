@@ -112,7 +112,7 @@ class LoginFormCard extends StatelessWidget {
                   trailingLabel: online ? null : 'Ví dụ: NV1024',
                   controller: accountController,
                   hint: online
-                      ? 'Nhập tài khoản Backend'
+                      ? 'Nhập tài khoản nhân viên'
                       : 'nv.linh@aicos.coffee hoặc NV1024',
                   icon: Icons.badge_outlined,
                   action: TextInputAction.next,

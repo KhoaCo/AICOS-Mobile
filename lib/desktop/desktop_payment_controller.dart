@@ -326,15 +326,15 @@ class DesktopPaymentController extends ChangeNotifier {
       if (ok) {
         billNotice = switch (c.kind) {
           PendingKind.qrCreate =>
-            'Backend đã tạo QR. Chờ khách quét; chỉ Backend xác nhận tiền đã nhận.',
+            'Hệ thống đã tạo QR. Chờ khách quét; chỉ hệ thống xác nhận tiền đã nhận.',
           PendingKind.transfer =>
-            'Backend đã ghi nhận chuyển khoản ${formatVnd(bill.total)}.',
+            'Hệ thống đã ghi nhận chuyển khoản ${formatVnd(bill.total)}.',
           _ =>
-            'Backend đã ghi nhận thu tiền mặt ${formatVnd(bill.total)}${_changeText(bill)}.',
+            'Hệ thống đã ghi nhận thu tiền mặt ${formatVnd(bill.total)}${_changeText(bill)}.',
         };
       } else {
         billProblem =
-            'Backend chưa xác nhận kết quả. Kiểm tra bill trước khi làm lại.';
+            'Hệ thống chưa xác nhận kết quả. Kiểm tra bill trước khi làm lại.';
       }
       onChanged?.call();
       return ok;
@@ -352,7 +352,7 @@ class DesktopPaymentController extends ChangeNotifier {
             ? channelOffText
             : e.statusCode == 409 &&
                   e.message == MainBackendClient.genericRefusal
-            ? 'Bill đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra bill.'
+            ? 'Bill đã thay đổi hoặc đã có giao dịch khác nên hệ thống từ chối. Đã tải lại; kiểm tra bill.'
             : e.message;
         onChanged?.call();
       }
@@ -400,7 +400,7 @@ class DesktopPaymentController extends ChangeNotifier {
   Future<String> _settle(PendingCommand entry, SessionBackendBill bill) async {
     if (bill.paid) {
       await journal.remove(entry.id);
-      return 'Bill đã được Backend ghi nhận thanh toán. Không thu lại.';
+      return 'Bill đã được hệ thống ghi nhận thanh toán. Không thu lại.';
     }
     if (entry.kind == PendingKind.qrCreate && bill.pending) {
       await journal.remove(entry.id);
@@ -410,7 +410,7 @@ class DesktopPaymentController extends ChangeNotifier {
       _stale.add(entry.id);
       return 'Bill đã thay đổi so với lúc làm và chưa được trả. Yêu cầu cũ không còn dùng được; bỏ nó rồi làm lại theo bill mới.';
     }
-    return 'Backend chưa thấy giao dịch nào trên bill. Có thể gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng).';
+    return 'Hệ thống chưa thấy giao dịch nào trên bill. Có thể gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng).';
   }
 
   /// Reads the bill and lets the Backend say whether the unanswered request took effect.
@@ -495,7 +495,7 @@ class DesktopPaymentController extends ChangeNotifier {
       if (next.paid || !next.pending) {
         billSessionId = bill.sessionId;
         billNotice = next.paid
-            ? 'Backend đã xác nhận khách thanh toán bằng QR.'
+            ? 'Hệ thống đã xác nhận khách thanh toán bằng QR.'
             : null;
         _notify();
         onChanged?.call();
@@ -527,7 +527,7 @@ class DesktopPaymentController extends ChangeNotifier {
         bill.sessionId,
       );
       billNotice = next.paid
-          ? 'Backend đã xác nhận khách thanh toán bằng QR.'
+          ? 'Hệ thống đã xác nhận khách thanh toán bằng QR.'
           : 'payOS chưa ghi nhận thanh toán. Tiếp tục chờ.';
       onChanged?.call();
     } on SessionExpiredException {
@@ -641,7 +641,7 @@ class DesktopPaymentController extends ChangeNotifier {
         if (!pre.allowed) {
           takeawayProblem = pre.needsOpenShift
               ? 'Cần mở ca thu ngân ở Trang chủ trước khi nhận tiền mặt.'
-              : 'Backend chưa cho thu tiền mặt lúc này (ca không dùng được).';
+              : 'Hệ thống chưa cho thu tiền mặt lúc này (ca không dùng được).';
           return false;
         }
       }
@@ -729,8 +729,8 @@ class DesktopPaymentController extends ChangeNotifier {
       );
       await journal.remove(c.id);
       takeawayNotice = c.kind == PendingKind.takeawayTransfer
-          ? 'Backend đã ghi nhận chuyển khoản ${formatVnd(receipt.tendered - receipt.change)}.'
-          : 'Backend đã ghi nhận thu tiền mặt ${formatVnd(receipt.tendered - receipt.change)}${receipt.change > 0 ? ', tiền thối ${formatVnd(receipt.change)}' : ''}.';
+          ? 'Hệ thống đã ghi nhận chuyển khoản ${formatVnd(receipt.tendered - receipt.change)}.'
+          : 'Hệ thống đã ghi nhận thu tiền mặt ${formatVnd(receipt.tendered - receipt.change)}${receipt.change > 0 ? ', tiền thối ${formatVnd(receipt.change)}' : ''}.';
       onChanged?.call();
       return true;
     } on SessionExpiredException {
@@ -745,7 +745,7 @@ class DesktopPaymentController extends ChangeNotifier {
             ? channelOffText
             : e.statusCode == 409 &&
                   e.message == MainBackendClient.genericRefusal
-            ? 'Đơn đã thay đổi hoặc đã có giao dịch khác nên Backend từ chối. Đã tải lại; kiểm tra đơn.'
+            ? 'Đơn đã thay đổi hoặc đã có giao dịch khác nên hệ thống từ chối. Đã tải lại; kiểm tra đơn.'
             : e.message;
         onChanged?.call();
       }
@@ -778,13 +778,13 @@ class DesktopPaymentController extends ChangeNotifier {
     final order = await operations.order(entry.subjectId, resolveActor: false);
     if (order.paymentStatus == 'Paid') {
       await journal.remove(entry.id);
-      return 'Đơn đã được Backend ghi nhận thanh toán. Không thu lại.';
+      return 'Đơn đã được hệ thống ghi nhận thanh toán. Không thu lại.';
     }
     if (order.isVoid) {
       _stale.add(entry.id);
       return 'Đơn đã hủy hoặc không còn thu được. Yêu cầu cũ không còn dùng được; bỏ nó.';
     }
-    return 'Backend chưa thấy khoản thu nào của đơn. Có thể gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng).';
+    return 'Hệ thống chưa thấy khoản thu nào của đơn. Có thể gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng).';
   }
 
   Future<void> checkTakeaway(String orderId) async {
@@ -850,7 +850,7 @@ class DesktopPaymentController extends ChangeNotifier {
           'note': note.trim(),
         },
       ),
-      'Đã kết ca; Backend đã ghi số tiền kiểm đếm.',
+      'Đã kết ca; hệ thống đã ghi số tiền kiểm đếm.',
     );
   }
 
@@ -886,7 +886,7 @@ class DesktopPaymentController extends ChangeNotifier {
     shiftProblem = null;
     _notify();
     try {
-      return await _sendShift(entry, 'Backend đã xác nhận yêu cầu ca trước.');
+      return await _sendShift(entry, 'Hệ thống đã xác nhận yêu cầu ca trước.');
     } finally {
       shiftBusy = false;
       _notify();
@@ -961,10 +961,10 @@ class DesktopPaymentController extends ChangeNotifier {
           if (open) {
             await journal.remove(entry.id);
             recoveryNotice =
-                'Backend cho thấy bạn đang có ca mở. Yêu cầu mở ca đã có hiệu lực.';
+                'Hệ thống cho thấy bạn đang có ca mở. Yêu cầu mở ca đã có hiệu lực.';
           } else {
             recoveryNotice =
-                'Backend chưa thấy ca mở. Có thể gửi lại đúng yêu cầu cũ.';
+                'Hệ thống chưa thấy ca mở. Có thể gửi lại đúng yêu cầu cũ.';
           }
         case PendingKind.shiftClose:
           final rows = await shifts.shifts();
@@ -974,16 +974,16 @@ class DesktopPaymentController extends ChangeNotifier {
           if (closed) {
             await journal.remove(entry.id);
             recoveryNotice =
-                'Backend cho thấy ca đã kết. Yêu cầu kết ca đã có hiệu lực.';
+                'Hệ thống cho thấy ca đã kết. Yêu cầu kết ca đã có hiệu lực.';
           } else {
             recoveryNotice =
-                'Backend chưa thấy ca được kết. Có thể gửi lại đúng yêu cầu cũ.';
+                'Hệ thống chưa thấy ca được kết. Có thể gửi lại đúng yêu cầu cũ.';
           }
         case PendingKind.takeawayCash || PendingKind.takeawayTransfer:
           recoveryNotice = await _settleTakeaway(entry);
         case PendingKind.order:
           recoveryNotice =
-              'Backend không tra được đơn theo mã yêu cầu. Mở bill của bàn để xem đơn đã có chưa, rồi gửi lại hoặc bỏ yêu cầu này.';
+              'Hệ thống không tra được đơn theo mã yêu cầu. Mở bill của bàn để xem đơn đã có chưa, rồi gửi lại hoặc bỏ yêu cầu này.';
       }
       onChanged?.call();
     } on SessionExpiredException {
@@ -1011,7 +1011,7 @@ class DesktopPaymentController extends ChangeNotifier {
           recoveryNotice = billNotice;
           recoveryProblem = billProblem;
         case PendingKind.shiftOpen || PendingKind.shiftClose:
-          await _sendShift(entry, 'Backend đã xác nhận yêu cầu ca trước.');
+          await _sendShift(entry, 'Hệ thống đã xác nhận yêu cầu ca trước.');
           recoveryNotice = shiftNotice;
           recoveryProblem = shiftProblem;
         case PendingKind.takeawayCash || PendingKind.takeawayTransfer:

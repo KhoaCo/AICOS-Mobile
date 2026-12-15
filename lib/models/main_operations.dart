@@ -156,7 +156,7 @@ class MainTableSession {
 
 int wholeVnd(Object? value) {
   if (value is! num || !value.isFinite || value < 0 || value != value.round()) {
-    throw const FormatException('Số tiền Backend phải là số đồng hợp lệ.');
+    throw const FormatException('Số tiền hệ thống phải là số đồng hợp lệ.');
   }
   return value.toInt();
 }

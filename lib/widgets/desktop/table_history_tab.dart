@@ -75,7 +75,7 @@ class TableHistoryTab extends StatelessWidget {
             ),
           ),
         const Text(
-          'Chỉ gồm các bước Backend ghi giờ (mở phiên, gửi đơn, hoàn tất, giao món, thanh toán). Giảm giá và hủy đơn không có giờ nên không liệt kê.',
+          'Chỉ gồm các bước hệ thống ghi giờ (mở phiên, gửi đơn, hoàn tất, giao món, thanh toán). Giảm giá và hủy đơn không có giờ nên không liệt kê.',
           key: Key('table-history-note'),
           style: TextStyle(fontSize: 12, color: AppColors.outline),
         ),

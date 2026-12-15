@@ -87,7 +87,7 @@ class MainBaristaRepository extends ChangeNotifier {
       rethrow;
     } catch (e) {
       error = e is MainBackendException && {404, 503}.contains(e.statusCode)
-          ? 'Backend chưa bật luồng tiếp nhận/in Barista. Không tự chuyển sang dữ liệu demo.'
+          ? 'Hệ thống chưa bật luồng tiếp nhận/in Barista. Không tự chuyển sang dữ liệu demo.'
           : 'Không tải được dữ liệu Barista. Kiểm tra kết nối và thử lại.';
     } finally {
       loading = false;

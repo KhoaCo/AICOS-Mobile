@@ -10,8 +10,8 @@ class MainTableActionNotice extends StatelessWidget {
       title: const Text('Ghép bàn chưa được bật'),
       content: const SingleChildScrollView(
         child: Text(
-          'Backend chưa bật liên kết chỗ ngồi. Khi bật, hai bàn có khách sẽ được đánh dấu ngồi cùng nhau nhưng vẫn có hóa đơn riêng.\n\n'
-          'Gộp hai bàn thành một hóa đơn chưa có: cần Backend hợp nhất trách nhiệm thanh toán và phục vụ, giữ lịch sử đơn/ly, không tạo hai hóa đơn tính cùng món.\n\n'
+          'Hệ thống chưa bật liên kết chỗ ngồi. Khi bật, hai bàn có khách sẽ được đánh dấu ngồi cùng nhau nhưng vẫn có hóa đơn riêng.\n\n'
+          'Gộp hai bàn thành một hóa đơn chưa có: cần hệ thống hợp nhất trách nhiệm thanh toán và phục vụ, giữ lịch sử đơn/ly, không tạo hai hóa đơn tính cùng món.\n\n'
           'Chưa chuyển khách, món hoặc tiền giữa hai bàn.',
         ),
       ),

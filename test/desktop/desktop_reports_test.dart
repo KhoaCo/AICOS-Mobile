@@ -458,7 +458,7 @@ void main() {
         await r.load();
         expect(
           r.error,
-          'Backend chưa cung cấp hoặc chưa bật báo cáo khoản thu.',
+          'Hệ thống chưa cung cấp hoặc chưa bật báo cáo khoản thu.',
         );
         expect(r.data, isNull);
         fail = false;
@@ -589,7 +589,7 @@ void main() {
       },
     );
 
-    testWidgets('a ready-made range asks the Backend for that range', (
+    testWidgets('a ready-made range asks the hệ thống for that range', (
       tester,
     ) async {
       final api = CashierApi();
@@ -861,7 +861,7 @@ void main() {
       },
     );
 
-    testWidgets('a Backend without the report explains it and retries', (
+    testWidgets('a hệ thống without the report explains it and retries', (
       tester,
     ) async {
       final api = CashierApi()..collectionsFail = true;

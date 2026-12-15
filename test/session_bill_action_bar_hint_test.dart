@@ -14,7 +14,7 @@ Widget bar({VoidCallback? onInvoice, bool paid = false}) => MaterialApp(
 );
 
 void main() {
-  const hint = 'In hóa đơn chỉ mở sau khi Backend xác nhận đã thanh toán.';
+  const hint = 'In hóa đơn chỉ mở sau khi hệ thống xác nhận đã thanh toán.';
   testWidgets('a disabled invoice button says why', (tester) async {
     await tester.pumpWidget(bar());
     expect(find.textContaining(hint), findsOneWidget);

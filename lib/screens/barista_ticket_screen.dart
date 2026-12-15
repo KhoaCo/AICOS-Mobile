@@ -226,7 +226,7 @@ class _TicketState extends State<BaristaTicketScreen> {
                 ),
                 if (ticket.cancellationPending)
                   const Text(
-                    'Đơn đang được xác minh hủy. Không nhận, pha hoặc in phiếu cho đến khi Backend xác nhận kết quả.',
+                    'Đơn đang được xác minh hủy. Không nhận, pha hoặc in phiếu cho đến khi hệ thống xác nhận kết quả.',
                   ),
                 if (ticket.hold != null)
                   const Text(
@@ -300,7 +300,7 @@ class _TicketState extends State<BaristaTicketScreen> {
                     ),
                   if (ticket.mode == 'WholeOrder')
                     const Text(
-                      'Phiếu theo đơn: Backend chưa hỗ trợ hoàn thành riêng từng món của loại phiếu này.',
+                      'Phiếu theo đơn: Hệ thống chưa hỗ trợ hoàn thành riêng từng món của loại phiếu này.',
                     ),
                   if (_cupError != null) Text(_cupError!),
                   if (_cupIntent != null)

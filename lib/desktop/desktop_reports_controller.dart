@@ -145,7 +145,7 @@ class DesktopReportsController extends ChangeNotifier {
     }
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
-        return 'Backend chưa cung cấp hoặc chưa bật báo cáo khoản thu.';
+        return 'Hệ thống chưa cung cấp hoặc chưa bật báo cáo khoản thu.';
       }
       if (e.statusCode == 403) return 'Tài khoản không đủ quyền xem báo cáo.';
       return e.message;

@@ -129,7 +129,7 @@ void main() {
       expect(plan.facilities, isEmpty);
     });
 
-    test('a facility the Backend did not describe completely is left out', () {
+    test('a facility the hệ thống did not describe completely is left out', () {
       final area = areaOf(
         [tableJson('A', x: 0, y: 0)],
         facilities: [
@@ -143,7 +143,7 @@ void main() {
     });
 
     test(
-      'an older Backend that sends no places and no facilities still parses',
+      'an older hệ thống that sends no places and no facilities still parses',
       () {
         final area = MainTableArea.fromJson({
           'id': 'a',
@@ -256,7 +256,7 @@ void main() {
     });
 
     testWidgets(
-      'a table is told apart by what the Backend says: free, guests, unpaid, out',
+      'a table is told apart by what the hệ thống says: free, guests, unpaid, out',
       (tester) async {
         final (_, session) = await pumpCashier(tester);
         expect(session, isNotNull);
@@ -309,7 +309,7 @@ void main() {
     );
 
     testWidgets(
-      'when the Backend does not say how many orders a session has, the table stays "Có khách"',
+      'when the hệ thống does not say how many orders a session has, the table stays "Có khách"',
       (tester) async {
         final api = CashierApi()..s2Orders = null;
         await pumpCashier(tester, api: api);
@@ -449,7 +449,7 @@ void main() {
     );
 
     testWidgets(
-      'a session the Backend holds offers no more drinks or discount',
+      'a session the hệ thống holds offers no more drinks or discount',
       (tester) async {
         final api = CashierApi()
           ..addDineIn(code: 'ORD-1')
@@ -652,7 +652,7 @@ void main() {
     );
 
     testWidgets(
-      'closing the session is on only when the bill is paid and the Backend allows it',
+      'closing the session is on only when the bill is paid and the hệ thống allows it',
       (tester) async {
         final api = CashierApi()
           ..s1Paid = true

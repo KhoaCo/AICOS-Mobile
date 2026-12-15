@@ -206,7 +206,7 @@ class TransactionDetailPanel extends StatelessWidget {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Giao dịch QR chỉ chuyển thành công khi Payment Backend xác nhận.',
+                              'Giao dịch QR chỉ chuyển thành công khi hệ thống thanh toán xác nhận.',
                               key: Key('tx-qr-note'),
                               style: TextStyle(
                                 fontSize: 13,

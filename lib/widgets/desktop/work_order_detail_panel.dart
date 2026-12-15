@@ -95,7 +95,7 @@ class WorkOrderDetailPanel extends StatelessWidget {
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(
                       child: Text(
-                        'Backend chưa gửi danh sách món của đơn này.',
+                        'Hệ thống chưa gửi danh sách món của đơn này.',
                         style: TextStyle(color: AppColors.onSurfaceVariant),
                       ),
                     ),

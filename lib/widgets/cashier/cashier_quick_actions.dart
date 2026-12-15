@@ -48,7 +48,7 @@ class CashierQuickActions extends StatelessWidget {
                 transferEnabled ? onTables : null,
                 transferEnabled
                     ? null
-                    : 'Backend chưa xác nhận bật chuyển bàn bền vững.',
+                    : 'Hệ thống chưa xác nhận bật chuyển bàn bền vững.',
               ),
               ('Lịch sử giao dịch', Icons.history, onHistory, null),
               ('Ca thu ngân', Icons.point_of_sale, onShift, null),

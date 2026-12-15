@@ -78,7 +78,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.'
+              ? 'Hệ thống chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.'
               : error is AuthenticationException
               ? error.message
               : 'Chưa xác minh được giảm giá. Vui lòng tải lại.',
@@ -96,8 +96,8 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
         title: Text(value == 0 ? 'Gỡ giảm giá?' : 'Áp dụng giảm giá?'),
         content: Text(
           widget.orderCode != null
-              ? '${widget.subject}. Backend sẽ tính lại và lưu lịch sử trên đơn này. Thao tác không thu tiền.'
-              : '${widget.subject}. Backend sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
+              ? '${widget.subject}. Hệ thống sẽ tính lại và lưu lịch sử trên đơn này. Thao tác không thu tiền.'
+              : '${widget.subject}. Hệ thống sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
         ),
         actions: [
           TextButton(
@@ -118,7 +118,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
       if (mounted) {
         setState(() {
           _dirty = false;
-          _notice = 'Backend đã lưu giảm giá.';
+          _notice = 'Hệ thống đã lưu giảm giá.';
         });
         _formVersion++;
       }
@@ -132,7 +132,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Yêu cầu giảm giá chưa có phản hồi'),
           content: const Text(
-            'Chưa biết Backend đã lưu giảm giá hay chưa. Đóng cửa sổ không hủy yêu cầu: mở lại để xác minh, đừng gửi yêu cầu mới.',
+            'Chưa biết hệ thống đã lưu giảm giá hay chưa. Đóng cửa sổ không hủy yêu cầu: mở lại để xác minh, đừng gửi yêu cầu mới.',
           ),
           actions: [
             TextButton(
@@ -222,7 +222,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const Text(
-                        'Số tiền đã được Backend xác minh.',
+                        'Số tiền đã được hệ thống xác minh.',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.onSurfaceVariant,
@@ -284,7 +284,7 @@ class _SessionDiscountDialogState extends State<_SessionDiscountDialog> {
                           await repo.refresh();
                         }),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Tải lại từ Backend'),
+                  label: const Text('Tải lại từ hệ thống'),
                 ),
               ),
             ],

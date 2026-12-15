@@ -427,7 +427,7 @@ void main() {
       expect(api.writes, isEmpty);
     });
 
-    testWidgets('the status filter is sent to the Backend', (tester) async {
+    testWidgets('the status filter is sent to the hệ thống', (tester) async {
       final api = withShifts();
       await pumpCashier(tester, api: api);
       await openShifts(tester);

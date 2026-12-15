@@ -90,7 +90,7 @@ class MainSessionBillRepository extends ChangeNotifier {
       unavailable =
           e is MainBackendException && {404, 503}.contains(e.statusCode);
       error = unavailable
-          ? 'Backend chưa mở thanh toán theo hóa đơn phiên bàn.'
+          ? 'Hệ thống chưa mở thanh toán theo hóa đơn phiên bàn.'
           : e is MainBackendException
           ? e.message
           : 'Chưa xác minh được hóa đơn. Vui lòng tải lại trước khi thu tiền.';
@@ -351,7 +351,7 @@ class MainSessionBillRepository extends ChangeNotifier {
       ),
     );
     if (!invoice.paid) {
-      throw const FormatException('Backend chưa xác nhận hóa đơn PAID.');
+      throw const FormatException('Hệ thống chưa xác nhận hóa đơn PAID.');
     }
     return invoice;
   }
@@ -398,7 +398,7 @@ class MainSessionBillRepository extends ChangeNotifier {
     }
     if (!canClose) {
       throw const AuthenticationException(
-        'Backend chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.',
+        'Hệ thống chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.',
       );
     }
     sending = true;

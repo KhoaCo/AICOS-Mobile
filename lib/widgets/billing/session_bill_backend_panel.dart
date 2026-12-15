@@ -85,7 +85,7 @@ class SessionBillBackendPanel extends StatelessWidget {
               ),
             if (bill?.pending == true && !compact) ...[
               const Text(
-                'Đang chờ Backend xác minh. Không thu tiền mặt hoặc tạo QR khác.',
+                'Đang chờ hệ thống xác minh. Không thu tiền mặt hoặc tạo QR khác.',
               ),
               SelectableText(
                 bill!.payment!.providerCode == 'PayOS'
@@ -122,7 +122,7 @@ class SessionBillBackendPanel extends StatelessWidget {
               Text(
                 bill?.effectiveQrProvider == 'PayOS'
                     ? 'Giao dịch payOS cần được kiểm tra trước khi thu lại tiền. Chưa tạo QR khác hoặc chuyển sang Cash.'
-                    : 'Backend đã xác minh giao dịch không thành công. Có thể chọn phương thức và xác nhận lại.',
+                    : 'Hệ thống đã xác minh giao dịch không thành công. Có thể chọn phương thức và xác nhận lại.',
               ),
             for (final reason in repository.eligibility?.labels ?? <String>[])
               Text(reason, style: const TextStyle(fontSize: 11)),

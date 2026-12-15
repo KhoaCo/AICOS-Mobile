@@ -615,7 +615,7 @@ class DesktopOrderController extends ChangeNotifier {
   }
 
   static const _uncertainText =
-      'Chưa nhận được phản hồi từ Backend nên chưa biết đơn đã được lưu hay chưa. Giỏ hàng bị khóa. Gửi lại đúng đơn cũ (không tạo đơn trùng), hoặc kiểm tra bill của bàn.';
+      'Chưa nhận được phản hồi từ hệ thống nên chưa biết đơn đã được lưu hay chưa. Giỏ hàng bị khóa. Gửi lại đúng đơn cũ (không tạo đơn trùng), hoặc kiểm tra bill của bàn.';
 
   /// The cashier looked at the table's bill and saw no new order: the lock is lifted and the request forgotten, so the same lines can be
   /// sent as a new order. Without that check this could create a second order.

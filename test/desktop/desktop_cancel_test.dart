@@ -55,7 +55,7 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 void main() {
   group('whole-order cancellation', () {
     testWidgets(
-      'the request carries the session, the fingerprint and the reason with a key; the Backend completes it and the order shows as cancelled',
+      'the request carries the session, the fingerprint and the reason with a key; the hệ thống completes it and the order shows as cancelled',
       (tester) async {
         final api = CashierApi()..addDineIn(status: 'Confirmed');
         await pumpCashier(tester, api: api);
@@ -205,7 +205,7 @@ void main() {
     );
 
     testWidgets(
-      'a request the Backend already holds is shown with the way to continue it, not the form',
+      'a request the hệ thống already holds is shown with the way to continue it, not the form',
       (tester) async {
         final api = CashierApi();
         final order = api.addDineIn(status: 'Confirmed');

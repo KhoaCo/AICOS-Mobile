@@ -218,7 +218,7 @@ void main() {
 
   group('cash across a restart', () {
     testWidgets(
-      'a lost answer is written down first; after a restart nothing is sent, and "check" settles it from the Backend',
+      'a lost answer is written down first; after a restart nothing is sent, and "check" settles it from the hệ thống',
       (tester) async {
         final api = CashierApi()..loseNextCashAnswer = true;
         final disk = MemoryJournalStore();
@@ -253,7 +253,7 @@ void main() {
     );
 
     testWidgets(
-      'a request that never reached the Backend is resent verbatim after a restart: same key, same body, money recorded once',
+      'a request that never reached the hệ thống is resent verbatim after a restart: same key, same body, money recorded once',
       (tester) async {
         final api = CashierApi()..dropNextCashBeforeApply = true;
         final disk = MemoryJournalStore();

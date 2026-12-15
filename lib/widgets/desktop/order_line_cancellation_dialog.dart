@@ -77,7 +77,7 @@ class _LineCancellationDialogState extends State<_LineCancellationDialog> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend chưa cung cấp hoặc chưa bật hủy bớt món an toàn. Chưa hủy gì.'
+              ? 'Hệ thống chưa cung cấp hoặc chưa bật hủy bớt món an toàn. Chưa hủy gì.'
               : error is AuthenticationException
               ? error.message
               : 'Chưa xác minh được kết quả hủy bớt. Vui lòng kiểm tra lại.',
@@ -99,7 +99,7 @@ class _LineCancellationDialogState extends State<_LineCancellationDialog> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Yêu cầu hủy bớt món?'),
         content: Text(
-          'Hủy $_chosenUnits ly khỏi đơn ${widget.order.code}; đơn vẫn giữ lại với các món còn lại. Chỉ làm được khi Bar chưa nhận đơn. Backend là bên quyết định; thao tác không xóa lịch sử.',
+          'Hủy $_chosenUnits ly khỏi đơn ${widget.order.code}; đơn vẫn giữ lại với các món còn lại. Chỉ làm được khi Bar chưa nhận đơn. Hệ thống là bên quyết định; thao tác không xóa lịch sử.',
         ),
         actions: [
           TextButton(
@@ -132,7 +132,7 @@ class _LineCancellationDialogState extends State<_LineCancellationDialog> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Yêu cầu hủy bớt chưa có phản hồi'),
           content: const Text(
-            'Chưa biết Backend đã nhận yêu cầu hay chưa. Đóng cửa sổ không hủy yêu cầu: mở lại để kiểm tra, đừng gửi yêu cầu mới.',
+            'Chưa biết hệ thống đã nhận yêu cầu hay chưa. Đóng cửa sổ không hủy yêu cầu: mở lại để kiểm tra, đừng gửi yêu cầu mới.',
           ),
           actions: [
             TextButton(

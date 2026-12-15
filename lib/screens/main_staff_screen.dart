@@ -175,7 +175,7 @@ class _MainStaffState extends State<MainStaffScreen> {
         title: Text(
           status == 'Brewing' ? 'Bắt đầu pha chế?' : 'Đã pha chế xong?',
         ),
-        content: Text('Cập nhật phiếu ${ticket.code} trên Backend.'),
+        content: Text('Cập nhật phiếu ${ticket.code} trên hệ thống.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

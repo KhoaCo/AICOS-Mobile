@@ -275,7 +275,7 @@ class _MainTableDetailState extends State<MainTableDetailScreen> {
                     if (_details.sessionId != null)
                       const Tooltip(
                         message:
-                            'Backend chuyển món V2 đang được kiểm thử cô lập. Chưa bật trên dữ liệu đang dùng.',
+                            'Hệ thống chuyển món V2 đang được kiểm thử cô lập. Chưa bật trên dữ liệu đang dùng.',
                         child: OutlinedButton(
                           onPressed: null,
                           child: Text('Chuyển món · Chưa bật'),

@@ -229,7 +229,7 @@ void main() {
   });
 
   group('Main API sign-in', () {
-    test('workspaces follow the role the Backend returned', () async {
+    test('workspaces follow the role the hệ thống returned', () async {
       final expected = {
         'Cashier': [DesktopWorkspace.cashier],
         'Barista': [DesktopWorkspace.barista],

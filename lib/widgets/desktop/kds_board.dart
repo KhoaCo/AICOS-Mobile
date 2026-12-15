@@ -4,6 +4,7 @@ import '../../desktop/demo/demo_kitchen.dart';
 import '../../desktop/desktop_kds_controller.dart';
 import '../../desktop/desktop_layout.dart';
 import '../../desktop/realtime/realtime_coordinator.dart';
+import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
 import 'kds_ticket_detail.dart';
 import 'realtime_chip.dart';
@@ -74,6 +75,11 @@ class KdsBoard extends StatelessWidget {
               ),
             if (c.notice != null)
               DesktopBanner(message: c.notice!, onClose: c.dismissNotice),
+            for (final change in c.tableChanges)
+              _TableChangeSlip(
+                change: change,
+                onSeen: () => c.acknowledgeTableChange(change.ticketId),
+              ),
             Expanded(
               child: switch (size) {
                 DesktopSize.wide => _Wide(controller: c),
@@ -307,12 +313,55 @@ class _Column extends StatelessWidget {
                           ticket: t,
                           selected: controller.selectedId == t.id,
                           onSelect: () => controller.select(t.id),
+                          movedFrom: controller.tableChangeOf(t.id)?.from,
                         ),
                     ],
                   ),
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// "Phiếu đổi bàn": the cashier moved the session of an order that is still in the queue, so the drink goes to the new table. Nothing has
+/// to be accepted; it stays until the barista says they have seen it, so the move is not missed.
+class _TableChangeSlip extends StatelessWidget {
+  const _TableChangeSlip({required this.change, required this.onSeen});
+  final KdsTableChange change;
+  final VoidCallback onSeen;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = change.at;
+    final time =
+        '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: Key('kds-table-change-${change.code}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.tertiaryFixed,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.tertiary),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.swap_horiz, color: AppColors.tertiary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Phiếu đổi bàn · Đơn ${change.code}: bàn ${change.from} → bàn ${change.to} ($time). Mang ly đến bàn mới.',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(
+            key: Key('kds-table-change-seen-${change.code}'),
+            onPressed: onSeen,
+            child: const Text('Đã biết'),
+          ),
+        ],
+      ),
     );
   }
 }

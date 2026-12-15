@@ -194,7 +194,7 @@ void main() {
     });
 
     testWidgets(
-      'detail shows the items, the amount and what the Backend says about the payment; payments off hides the money buttons but not the hand-over',
+      'detail shows the items, the amount and what the hệ thống says about the payment; payments off hides the money buttons but not the hand-over',
       (tester) async {
         final api = CashierApi()..addTakeaway();
         await pumpCashier(tester, api: api);
@@ -213,7 +213,7 @@ void main() {
     );
 
     testWidgets(
-      'a settlement the Backend does not have does not hide the order',
+      'a settlement the hệ thống does not have does not hide the order',
       (tester) async {
         final api = CashierApi()
           ..addTakeaway()
@@ -592,7 +592,7 @@ void main() {
         });
         expect(
           find.text(
-            'Backend đã ghi nhận thu tiền mặt 90.000đ, tiền thối 10.000đ.',
+            'Hệ thống đã ghi nhận thu tiền mặt 90.000đ, tiền thối 10.000đ.',
           ),
           findsOneWidget,
         );
@@ -605,7 +605,7 @@ void main() {
         await deliver(tester);
         expect(api.deliverPosts, ['ta-1']);
         expect(
-          find.textContaining('Backend đã ghi nhận giao món'),
+          find.textContaining('Đã giao món của đơn'),
           findsOneWidget,
         );
         expect(find.byKey(const Key('takeaway-deliver')), findsNothing);
@@ -648,7 +648,7 @@ void main() {
         expect(api.takeawayPayPosts.single.body['amountTendered'], 90000);
         expect(api.reads.any((r) => r.contains('cash-precheck')), isFalse);
         expect(
-          find.text('Backend đã ghi nhận chuyển khoản 90.000đ.'),
+          find.text('Hệ thống đã ghi nhận chuyển khoản 90.000đ.'),
           findsOneWidget,
         );
         expect(api.allOrders['ta-1']!['paymentStatus'], 'Paid');
@@ -769,7 +769,7 @@ void main() {
     );
 
     testWidgets(
-      'a request that never reached the Backend is resent verbatim: same key and body, money recorded once',
+      'a request that never reached the hệ thống is resent verbatim: same key and body, money recorded once',
       (tester) async {
         final api = CashierApi()
           ..addTakeaway()
@@ -890,7 +890,7 @@ void main() {
         await selectOrder(tester, 'TA-001');
         await payCash(tester);
         expect(find.byKey(const Key('takeaway-uncertain')), findsOneWidget);
-        expect(find.textContaining('Backend đã ghi nhận thu'), findsNothing);
+        expect(find.textContaining('Hệ thống đã ghi nhận thu'), findsNothing);
         expect(disk.text, contains(api.takeawayPayPosts.single.key!));
       },
     );

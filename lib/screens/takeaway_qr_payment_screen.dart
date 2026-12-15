@@ -30,7 +30,7 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Hủy QR payOS?'),
         content: const Text(
-          'Khách sẽ không thể thanh toán bằng QR này nữa. Backend kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt cho đơn này.',
+          'Khách sẽ không thể thanh toán bằng QR này nữa. Hệ thống kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt cho đơn này.',
         ),
         actions: [
           TextButton(
@@ -81,7 +81,7 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
               if (repo.busy) const LinearProgressIndicator(),
               if (repo.snapshot != null && repo.snapshot!['available'] != true)
                 Text(
-                  'Backend chưa bật hoặc chưa cấu hình đầy đủ ${repo.production
+                  'Hệ thống chưa bật hoặc chưa cấu hình đầy đủ ${repo.production
                       ? 'payOS'
                       : repo.sandbox
                       ? 'ZaloPay sandbox'
@@ -91,7 +91,7 @@ class _TakeawayQrPaymentState extends State<TakeawayQrPaymentScreen> {
                 Text('Tổng thanh toán: ${formatVnd(amount)}'),
               Text(switch (repo.state) {
                 'Creating' => 'Đang tạo QR · Vui lòng chờ',
-                'Confirmed' => 'Backend đã xác nhận thanh toán',
+                'Confirmed' => 'Hệ thống đã xác nhận thanh toán',
                 'Pending' =>
                   repo.production
                       ? 'Đang chờ payOS xác nhận nhận tiền'

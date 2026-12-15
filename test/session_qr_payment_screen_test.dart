@@ -48,7 +48,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.bill!.paid, isTrue);
       expect(
-        find.text('Backend đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
+        find.text('Hệ thống đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
         findsOneWidget,
       );
       expect(repo.closedConfirmed, isFalse);
@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.bill, isNull);
     expect(
-      find.text('Backend đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
+      find.text('Hệ thống đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
       findsNothing,
     );
     api.billStatus = 200;

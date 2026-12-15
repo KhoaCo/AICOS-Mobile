@@ -37,7 +37,7 @@ class TableOverviewTab extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
-              'Các đơn của phiên này đã hủy hết nên bàn được tính là trống và gọi món mới được. Backend vẫn giữ phiên mở và chưa cho nhân viên đóng một phiên đã từng có đơn nhưng chưa thanh toán.',
+              'Các đơn của phiên này đã hủy hết nên bàn được tính là trống và gọi món mới được. Hệ thống vẫn giữ phiên mở và chưa cho nhân viên đóng một phiên đã từng có đơn nhưng chưa thanh toán.',
               key: Key('table-empty-session'),
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),

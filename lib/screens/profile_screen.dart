@@ -92,7 +92,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Đã đăng xuất trên thiết bị. Backend chưa thể thu hồi phiên do mất kết nối.',
+            'Đã đăng xuất trên thiết bị. Hệ thống chưa thể thu hồi phiên do mất kết nối.',
           ),
         ),
       );

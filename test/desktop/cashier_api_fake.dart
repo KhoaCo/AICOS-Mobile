@@ -229,6 +229,46 @@ class CashierApi {
   int? refuseNextTableTransferWith;
   final transferOps = <String, Map<String, dynamic>>{};
 
+  /// Moving served items to another table: the Backend has it on, what it was sent and how it answers.
+  bool itemsEnabled = true;
+  final itemPosts =
+      <({String? key, String session, Map<String, dynamic> body})>[];
+  final _itemsByKey = <String, Map<String, dynamic>>{};
+  int? refuseNextItemsWith;
+  String itemsRefusalCode = 'split.not_served';
+  bool itemsSyncPending = false;
+  bool dropNextItemsAnswer = false;
+
+  /// Moving orders to another table: the Backend has it on, what it was sent and how it answers.
+  bool moveEnabled = true;
+  final movePosts =
+      <({String? key, String session, Map<String, dynamic> body})>[];
+  final _moveByKey = <String, Map<String, dynamic>>{};
+  int? refuseNextMoveWith;
+  String moveRefusalCode = 'move.all_orders';
+  bool moveSyncPending = false;
+  bool dropNextMoveAnswer = false;
+
+  /// Table merge ("Gộp bàn"): the Backend has it on, whether S02 (session s2) was poured into S01 (s1), what it was sent and how it answers.
+  bool mergeEnabled = true;
+  bool s2Merged = false;
+  int s2Due = 0;
+  final mergeReasons = <String>[];
+  final mergeChecks = <String>[];
+  final mergePosts =
+      <({String? key, String session, Map<String, dynamic> body})>[];
+  final _mergeByKey = <String, Map<String, dynamic>>{};
+
+  /// The next merge is refused with this status and error code (nothing is merged).
+  int? refuseNextMergeWith;
+  String mergeRefusalCode = 'billing.session_frozen';
+
+  /// The next merge is saved but the Bar has not been told: the answer says PENDING_SYNC.
+  bool mergeSyncPending = false;
+
+  /// The next merge is saved but its answer is lost.
+  bool dropNextMergeAnswer = false;
+
   /// Seating links ("Ghép bàn"): the Backend has the feature on, the sessions that sit together, and what it was sent.
   bool seatingEnabled = true;
   final seatingGroup = <String>{};
@@ -517,7 +557,12 @@ class CashierApi {
     if (delivered || status == 'Ready' || status == 'Completed')
       'readyAtUtc': (readyAt ?? DateTime.now()).toUtc().toIso8601String(),
     'items': [
-      {'productName': 'Phin Sữa Đá', 'quantity': 2},
+      {
+        'id': '$id-i1',
+        'productName': 'Phin Sữa Đá',
+        'quantity': 2,
+        'unitPrice': 45000,
+      },
     ],
   };
 
@@ -638,7 +683,9 @@ class CashierApi {
     'branchId': 'branch-id',
     'capacity': 4,
     // After a transfer of s1 the table it left is free and the one it went to has guests.
-    'status': s1TableId == 't1'
+    'status': s2Merged && id == 't2'
+        ? 'Available'
+        : s1TableId == 't1'
         ? status
         : id == 't1'
         ? 'Available'
@@ -848,6 +895,281 @@ class CashierApi {
       if (key != null) _transferByKey[key] = row;
       if (dropNextTransferAnswer) {
         dropNextTransferAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return http.Response(
+        jsonEncode(row),
+        row['syncStatus'] == 'COMPLETED' ? 200 : 202,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (request.method == 'POST' &&
+        path.contains('/orders/qr/sessions/') &&
+        path.endsWith('/move-items')) {
+      final session = path.split('/').reversed.elementAt(1);
+      if (!itemsEnabled) return http.Response('{}', 503);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      writes.add('POST $path');
+      itemPosts.add((key: key, session: session, body: body));
+      final saved = key == null ? null : _itemsByKey[key];
+      if (saved != null) {
+        return http.Response(
+          jsonEncode(saved),
+          saved['syncStatus'] == 'COMPLETED' ? 200 : 202,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (refuseNextItemsWith case final code?) {
+        refuseNextItemsWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': itemsRefusalCode}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final lines = (body['lines'] as List).cast<Map<String, dynamic>>();
+      final onTable = allOrders.values
+          .where((o) => o['tableSessionId'] == 's1')
+          .toList();
+      Map<String, dynamic>? orderOf(String itemId) => onTable
+          .where((o) => (o['items'] as List).any((i) => i['id'] == itemId))
+          .firstOrNull;
+      final freeToken = body['targetQrToken'] as String?;
+      final freeCode = _tableCodes.entries
+          .where((e) => 'token-${e.value}' == freeToken)
+          .firstOrNull;
+      final toS2 =
+          body['targetSessionId'] == 's2' &&
+          body['expectedTargetTableId'] == 't2' &&
+          !s2Merged;
+      final cups = lines.fold<int>(0, (a, l) => a + (l['quantity'] as int));
+      final all = onTable.fold<int>(
+        0,
+        (a, o) =>
+            a +
+            (o['items'] as List).fold<int>(
+              0,
+              (s, i) => s + (i['quantity'] as int),
+            ),
+      );
+      if (session != 's1' ||
+          body['expectedSourceTableId'] != s1TableId ||
+          lines.any((l) => orderOf(l['itemId'] as String) == null) ||
+          cups >= all ||
+          !(toS2 ||
+              (freeCode != null && {'t3', 't5'}.contains(freeCode.key)))) {
+        return http.Response(
+          jsonEncode({'errorCode': 'table.merge_stale'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final targetSession = toS2 ? 's2' : 's-new';
+      final targetTable = toS2 ? 't2' : freeCode!.key;
+      final targetCode = toS2 ? 'S02' : freeCode!.value;
+      for (final l in lines) {
+        final order = orderOf(l['itemId'] as String)!;
+        final item = (order['items'] as List).firstWhere(
+          (i) => i['id'] == l['itemId'],
+        );
+        final moved = l['quantity'] as int;
+        if (moved >= (item['quantity'] as int) &&
+            (order['items'] as List).length == 1) {
+          order['tableSessionId'] = targetSession;
+          order['tableId'] = targetTable;
+          order['tableNumber'] = targetCode;
+        } else {
+          item['quantity'] = (item['quantity'] as int) - moved;
+          final copyId = '${order['id']}-split-${allOrders.length}';
+          allOrders[copyId] = {
+            ...order,
+            'id': copyId,
+            'orderCode': '${order['orderCode']}-B',
+            'tableSessionId': targetSession,
+            'tableId': targetTable,
+            'tableNumber': targetCode,
+            'items': [
+              {...item, 'id': '$copyId-i1', 'quantity': moved},
+            ],
+          };
+        }
+      }
+      final row = {
+        'sourceSessionId': 's1',
+        'sourceTableCode': s1Code,
+        'targetSessionId': targetSession,
+        'tableId': targetTable,
+        'tableCode': targetCode,
+        'units': cups,
+        'orders': lines.length,
+        'openedTarget': !toS2,
+        'operationId': 'items-op-1',
+        'syncStatus': itemsSyncPending ? 'PENDING_SYNC' : 'COMPLETED',
+      };
+      itemsSyncPending = false;
+      if (key != null) _itemsByKey[key] = row;
+      if (dropNextItemsAnswer) {
+        dropNextItemsAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return http.Response(
+        jsonEncode(row),
+        row['syncStatus'] == 'COMPLETED' ? 200 : 202,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (request.method == 'POST' &&
+        path.contains('/orders/qr/sessions/') &&
+        path.endsWith('/move-orders')) {
+      final session = path.split('/').reversed.elementAt(1);
+      if (!moveEnabled) return http.Response('{}', 503);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      writes.add('POST $path');
+      movePosts.add((key: key, session: session, body: body));
+      final saved = key == null ? null : _moveByKey[key];
+      if (saved != null) {
+        return http.Response(
+          jsonEncode(saved),
+          saved['syncStatus'] == 'COMPLETED' ? 200 : 202,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (refuseNextMoveWith case final code?) {
+        refuseNextMoveWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': moveRefusalCode}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final ids = (body['orderIds'] as List).cast<String>();
+      final onTable = allOrders.values
+          .where((o) => o['tableSessionId'] == 's1')
+          .toList();
+      final freeToken = body['targetQrToken'] as String?;
+      final freeCode = _tableCodes.entries
+          .where((e) => 'token-${e.value}' == freeToken)
+          .firstOrNull;
+      final toS2 =
+          body['targetSessionId'] == 's2' &&
+          body['expectedTargetTableId'] == 't2' &&
+          !s2Merged;
+      if (session != 's1' ||
+          body['expectedSourceTableId'] != s1TableId ||
+          ids.any((i) => !onTable.any((o) => o['id'] == i)) ||
+          ids.length >= onTable.length ||
+          !(toS2 ||
+              (freeCode != null && {'t3', 't5'}.contains(freeCode.key)))) {
+        return http.Response(
+          jsonEncode({'errorCode': 'table.merge_stale'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final targetSession = toS2 ? 's2' : 's-new';
+      final targetTable = toS2 ? 't2' : freeCode!.key;
+      final targetCode = toS2 ? 'S02' : freeCode!.value;
+      for (final o in allOrders.values.where((o) => ids.contains(o['id']))) {
+        o['tableSessionId'] = targetSession;
+        o['tableId'] = targetTable;
+        o['tableNumber'] = targetCode;
+      }
+      final row = {
+        'sourceSessionId': 's1',
+        'sourceTableCode': s1Code,
+        'targetSessionId': targetSession,
+        'tableId': targetTable,
+        'tableCode': targetCode,
+        'orders': ids.length,
+        'openedTarget': !toS2,
+        'operationId': 'move-op-1',
+        'syncStatus': moveSyncPending ? 'PENDING_SYNC' : 'COMPLETED',
+      };
+      moveSyncPending = false;
+      if (key != null) _moveByKey[key] = row;
+      if (dropNextMoveAnswer) {
+        dropNextMoveAnswer = false;
+        throw http.ClientException('answer lost');
+      }
+      return http.Response(
+        jsonEncode(row),
+        row['syncStatus'] == 'COMPLETED' ? 200 : 202,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (path.contains('/orders/qr/sessions/') && path.endsWith('/merge')) {
+      final session = path.split('/').reversed.elementAt(1);
+      if (!mergeEnabled) return http.Response('{}', 503);
+      if (request.method == 'GET') {
+        final source = request.url.queryParameters['sourceSessionId'];
+        mergeChecks.add('$session<$source');
+        return jsonResponse({
+          'sessionId': session,
+          'sourceSessionId': source,
+          'eligible': mergeReasons.isEmpty,
+          'reasons': mergeReasons,
+          'sourceOrders': 2,
+          'sourceAmount': s2Due,
+        });
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final key = request.headers['Idempotency-Key'];
+      writes.add('POST $path');
+      mergePosts.add((key: key, session: session, body: body));
+      final saved = key == null ? null : _mergeByKey[key];
+      if (saved != null) {
+        return http.Response(
+          jsonEncode(saved),
+          saved['syncStatus'] == 'COMPLETED' ? 200 : 202,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (refuseNextMergeWith case final code?) {
+        refuseNextMergeWith = null;
+        return http.Response(
+          jsonEncode({'errorCode': mergeRefusalCode}),
+          code,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (session != 's1' ||
+          body['sourceSessionId'] != 's2' ||
+          s2Merged ||
+          body['expectedSourceTableId'] != 't2' ||
+          body['expectedTargetTableId'] != s1TableId) {
+        return http.Response(
+          jsonEncode({'errorCode': 'table.merge_stale'}),
+          409,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      s2Merged = true;
+      final row = {
+        'sessionId': 's1',
+        'tableId': s1TableId,
+        'tableCode': s1Code,
+        'sourceSessionId': 's2',
+        'sourceTableCode': 'S02',
+        'orders': 2,
+        'operationId': 'merge-op-1',
+        'syncStatus': mergeSyncPending ? 'PENDING_SYNC' : 'COMPLETED',
+      };
+      mergeSyncPending = false;
+      transferOps['merge-op-1'] = {
+        ...row,
+        'id': 'merge-op-1',
+        'branchId': 'branch-id',
+        'sourceTableId': 't2',
+        'sourceCode': 'S02',
+        'actorId': 'user-id',
+        'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
+        'kind': 'MERGE',
+      };
+      if (key != null) _mergeByKey[key] = row;
+      if (dropNextMergeAnswer) {
+        dropNextMergeAnswer = false;
         throw http.ClientException('answer lost');
       }
       return http.Response(
@@ -1760,23 +2082,24 @@ class CashierApi {
                 .toUtc()
                 .subtract(const Duration(minutes: 30))
                 .toIso8601String(),
-            'due': 90000,
+            'due': 90000 + (s2Merged ? s2Due : 0),
             'orders': ?s1Orders,
             'billRequestedAtUtc': DateTime.now().toUtc().toIso8601String(),
             'billRequestedMethod': ?billMethod,
           },
-        {
-          'id': 's2',
-          'tableId': 't2',
-          'tableCode': 'S02',
-          'openedAtUtc': DateTime.now()
-              .toUtc()
-              .subtract(const Duration(minutes: 5))
-              .toIso8601String(),
-          'due': 0,
-          'orders': ?s2Orders,
-          'billRequestedAtUtc': null,
-        },
+        if (!s2Merged)
+          {
+            'id': 's2',
+            'tableId': 't2',
+            'tableCode': 'S02',
+            'openedAtUtc': DateTime.now()
+                .toUtc()
+                .subtract(const Duration(minutes: 5))
+                .toIso8601String(),
+            'due': s2Due,
+            'orders': ?s2Orders,
+            'billRequestedAtUtc': null,
+          },
       ]);
     }
     if (path.endsWith('/payments/bills')) {

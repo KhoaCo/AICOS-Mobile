@@ -164,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('card is hidden unless Backend says the session is eligible', (
+  testWidgets('card is hidden unless hệ thống says the session is eligible', (
     tester,
   ) async {
     for (final configure in <void Function(NoChargeApi)>[

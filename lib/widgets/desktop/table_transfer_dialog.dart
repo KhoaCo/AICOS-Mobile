@@ -105,7 +105,7 @@ class _TransferDialogState extends State<_TransferDialog> {
           title: Text(
             checking
                 ? (_step == TransferStep.syncing
-                      ? 'Đang chờ quầy pha chế xác nhận'
+                      ? 'Đang báo sang màn hình pha chế'
                       : 'Chưa xác minh chuyển bàn')
                 : 'Chuyển bàn ${widget.table.code}',
           ),
@@ -125,7 +125,7 @@ class _TransferDialogState extends State<_TransferDialog> {
                   if (checking)
                     Text(
                       _step == TransferStep.syncing
-                          ? 'Phiên đã nằm ở bàn mới. Món và tiền không đổi, chỉ chờ quầy pha chế xác nhận. Bấm kiểm tra lại sau ít giây; không cần chuyển lại.'
+                          ? 'Phiên đã nằm ở bàn mới. Món và tiền không đổi, hệ thống đang báo đổi bàn sang màn hình pha chế, không ai phải bấm nhận. Bấm kiểm tra lại sau ít giây; không cần chuyển lại.'
                           : 'Mất phản hồi nên chưa biết phiên đã chuyển hay chưa. Bấm kiểm tra để xem đúng yêu cầu vừa gửi; không tạo đơn hay chuyển sang bàn khác.',
                       key: const Key('transfer-check-note'),
                     )
@@ -261,7 +261,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
         if (synced) _confirmed.add(row.id);
         _message = synced
             ? null
-            : 'Lượt chuyển ${row.from} → ${row.to} vẫn đang chờ quầy pha chế xác nhận.';
+            : 'Lượt chuyển ${row.from} → ${row.to} vẫn đang báo sang màn hình pha chế.';
       });
     } catch (_) {
       if (mounted) {
@@ -318,16 +318,18 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                     key: Key('transfer-row-${row.id}'),
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      '${row.from} → ${row.to}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                    title: Text(switch (row.kind) {
+                      'MERGE' => 'Gộp ${row.from} vào ${row.to}',
+                      'MOVE_ORDERS' => 'Chuyển đơn ${row.from} → ${row.to}',
+                      'MOVE_ITEMS' => 'Tách món ${row.from} → ${row.to}',
+                      _ => '${row.from} → ${row.to}',
+                    }, style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(
                       '${row.when == null ? 'Chưa rõ giờ' : mainTime(row.when!)} · ${row.actor}',
                     ),
                     trailing: row.synced || _confirmed.contains(row.id)
                         ? const DesktopChip(
-                            'Đã xác nhận',
+                            'Đã báo xong',
                             color: AppColors.tertiaryFixed,
                             onColor: AppColors.tertiary,
                           )
@@ -339,7 +341,7 @@ class _HistoryDialogState extends State<_HistoryDialog> {
                             child: Text(
                               _checking.contains(row.id)
                                   ? 'Đang kiểm tra…'
-                                  : 'Chờ xác nhận · Kiểm tra',
+                                  : 'Đang báo pha chế · Kiểm tra',
                             ),
                           ),
                   ),

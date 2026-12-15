@@ -189,7 +189,7 @@ class DesktopShiftsController extends ChangeNotifier {
     }
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
-        return 'Backend chưa cung cấp hoặc chưa bật tính năng này.';
+        return 'Hệ thống chưa cung cấp hoặc chưa bật tính năng này.';
       }
       if (e.statusCode == 403) return 'Tài khoản không đủ quyền xem ca.';
       return e.message;
@@ -486,7 +486,7 @@ class DesktopNotificationsController extends ChangeNotifier {
     } catch (e) {
       if (!quiet && !_disposed && generation == _generation) {
         error = e is MainBackendException && {404, 503}.contains(e.statusCode)
-            ? 'Backend chưa cung cấp hoặc chưa bật thông báo.'
+            ? 'Hệ thống chưa cung cấp hoặc chưa bật thông báo.'
             : 'Chưa tải được thông báo. Kiểm tra kết nối và thử lại.';
       }
     } finally {

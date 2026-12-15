@@ -10,7 +10,7 @@ import 'cashier_api_fake.dart';
 import 'desktop_test_helpers.dart' show setWindow;
 
 void main() {
-  testWidgets('home shows the Backend numbers and sends nothing but reads', (
+  testWidgets('home shows the hệ thống numbers and sends nothing but reads', (
     tester,
   ) async {
     final (api, _) = await pumpCashier(tester);
@@ -120,7 +120,7 @@ void main() {
     expect(find.byKey(const Key('cashier-table-S01')), findsOneWidget);
   });
 
-  testWidgets('a sign-in ended by the Backend returns to the sign-in screen', (
+  testWidgets('a sign-in ended by the hệ thống returns to the sign-in screen', (
     tester,
   ) async {
     final api = CashierApi();

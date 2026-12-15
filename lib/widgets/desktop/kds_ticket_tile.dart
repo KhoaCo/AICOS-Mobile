@@ -12,6 +12,7 @@ class KdsTicketTile extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.now,
+    this.movedFrom,
     super.key,
   });
 
@@ -19,6 +20,9 @@ class KdsTicketTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onSelect;
   final DateTime? now;
+
+  /// The table this ticket left when the cashier moved the session (shown until the barista says they know).
+  final String? movedFrom;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +93,12 @@ class KdsTicketTile extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     DesktopChip('${ticket.cups} món'),
+                    if (movedFrom != null)
+                      DesktopChip(
+                        'Đổi từ bàn $movedFrom',
+                        color: AppColors.tertiaryFixed,
+                        onColor: AppColors.tertiary,
+                      ),
                     DesktopChip(
                       t.label,
                       color: t.cancellationPending || t.hold != null

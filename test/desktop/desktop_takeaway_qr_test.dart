@@ -87,7 +87,7 @@ void main() {
       await tapKey(tester, 'takeaway-qr-query');
       expect(_on('takeaway-qr-panel'), isFalse);
       expect(
-        find.text('Backend đã xác nhận khách thanh toán bằng QR.'),
+        find.text('Hệ thống đã xác nhận khách thanh toán bằng QR.'),
         findsOne,
       );
       expect(find.text('Đã thanh toán'), findsWidgets);
@@ -179,7 +179,7 @@ void main() {
     );
 
     testWidgets(
-      'an older Backend allows one QR per order: the screen says why none is offered',
+      'an older hệ thống allows one QR per order: the screen says why none is offered',
       (tester) async {
         final api = CashierApi()
           ..addTakeaway()
@@ -276,7 +276,7 @@ void main() {
       expect(find.byKey(const Key('takeaway-qr')), findsNothing);
     });
 
-    testWidgets('a Backend without the QR contract leaves cash and transfer', (
+    testWidgets('a hệ thống without the QR contract leaves cash and transfer', (
       tester,
     ) async {
       await _open(

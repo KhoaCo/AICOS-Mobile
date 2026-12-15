@@ -73,7 +73,7 @@ class SessionBillContent extends StatelessWidget {
         Text(
           backendMessage ??
               (isDemo
-                  ? 'Chế độ Demo — chưa phải hóa đơn Backend.'
+                  ? 'Chế độ Demo — chưa phải hóa đơn thật.'
                   : 'Chưa có hóa đơn thanh toán được xác minh. Các khoản chưa được cung cấp sẽ không được tính là 0.'),
           style: const TextStyle(
             fontSize: 11,
@@ -134,7 +134,7 @@ class SessionBillContent extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              'Thanh toán chung theo phiên, không thu riêng từng lượt tại bàn. Chỉ ghi nhận PAID sau khi Backend xác minh giao dịch.',
+              'Thanh toán chung theo phiên, không thu riêng từng lượt tại bàn. Chỉ ghi nhận PAID sau khi hệ thống xác minh giao dịch.',
               style: TextStyle(fontSize: 11, color: AppColors.outline),
             ),
           ),

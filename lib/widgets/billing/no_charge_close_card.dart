@@ -98,8 +98,8 @@ class _NoChargeCloseCardState extends State<NoChargeCloseCard> {
       if (mounted) {
         setState(
           () => _error = e.errorCode == null
-              ? 'Backend chưa xác nhận đóng phiên. Chưa thay đổi gì.'
-              : 'Backend từ chối đóng phiên không thu tiền. Tải lại để xem lý do.',
+              ? 'Hệ thống chưa xác nhận đóng phiên. Chưa thay đổi gì.'
+              : 'Hệ thống từ chối đóng phiên không thu tiền. Tải lại để xem lý do.',
         );
       }
     } on AuthenticationException catch (e) {
@@ -184,7 +184,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Backend kiểm tra lại toàn bộ trước khi đóng. Không tạo thanh toán 0đ.',
+              'Hệ thống kiểm tra lại toàn bộ trước khi đóng. Không tạo thanh toán 0đ.',
             ),
             const SizedBox(height: 12),
             Wrap(

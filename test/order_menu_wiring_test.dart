@@ -57,7 +57,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Thao tác lượt 1'));
       await tester.pumpAndSettle();
-      expect(find.text('Hủy món · Backend chưa hỗ trợ'), findsNothing);
+      expect(find.text('Hủy món · hệ thống chưa hỗ trợ'), findsNothing);
       expect(find.text('Hủy bớt món (Bar chưa nhận)'), findsOneWidget);
       await tester.tap(find.text('Hủy bớt món (Bar chưa nhận)'));
       await tester.pumpAndSettle();

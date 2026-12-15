@@ -261,7 +261,7 @@ void main() {
       },
     );
 
-    test('too little money or no confirmation never reaches Backend', () async {
+    test('too little money or no confirmation never reaches hệ thống', () async {
       final api = _TransferApi()..current = payosBill(draft: true);
       final repo = await api.billRepository();
       addTearDown(repo.dispose);

@@ -43,7 +43,7 @@ void main() {
     });
 
     testWidgets(
-      'an amount is saved under the order and the order shows what the Backend says',
+      'an amount is saved under the order and the order shows what the hệ thống says',
       (tester) async {
         final api = await _open(
           tester,
@@ -63,7 +63,7 @@ void main() {
           'value': 10000,
           'reason': 'Khách thân thiết',
         });
-        expect(find.text('Backend đã lưu giảm giá.'), findsOneWidget);
+        expect(find.text('Hệ thống đã lưu giảm giá.'), findsOneWidget);
         expect(find.text('Tổng thanh toán: 80.000đ'), findsOneWidget);
         await _close(tester);
         expect(_text('takeaway-discount'), '-10.000đ');
@@ -179,7 +179,7 @@ void main() {
       expect(api.orderDiscountPuts, hasLength(1));
     });
 
-    testWidgets('the Backend refusing says why and offers no form', (
+    testWidgets('the hệ thống refusing says why and offers no form', (
       tester,
     ) async {
       final api = CashierApi()
@@ -197,7 +197,7 @@ void main() {
       expect(find.textContaining('chi tiết đơn'), findsOneWidget);
     });
 
-    testWidgets('a Backend that cannot check payment blocks the change', (
+    testWidgets('a hệ thống that cannot check payment blocks the change', (
       tester,
     ) async {
       final api = CashierApi()
@@ -213,14 +213,14 @@ void main() {
       expect(api.orderDiscountPuts, isEmpty);
     });
 
-    testWidgets('a Backend without the order discount says so', (tester) async {
+    testWidgets('a hệ thống without the order discount says so', (tester) async {
       final api = CashierApi()
         ..addTakeaway()
         ..orderDiscountMissing = true;
       await _open(tester, api, openDialog: true);
       expect(
         find.text(
-          'Backend chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.',
+          'Hệ thống chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.',
         ),
         findsOneWidget,
       );

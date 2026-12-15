@@ -52,7 +52,7 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
+              ? 'Hệ thống chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
               : error is AuthenticationException
               ? error.message
               : 'Chưa xác minh được kết quả hủy. Vui lòng kiểm tra lại.',
@@ -90,7 +90,7 @@ class _CancellationState extends State<MainOrderCancellationScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Yêu cầu hủy cả đơn?'),
         content: const Text(
-          'Chỉ hủy khi Bar chưa nhận, chưa pha và chưa có ly được nhận phục vụ. Chờ Backend xác nhận; thao tác không xóa lịch sử.',
+          'Chỉ hủy khi Bar chưa nhận, chưa pha và chưa có ly được nhận phục vụ. Chờ hệ thống xác nhận; thao tác không xóa lịch sử.',
         ),
         actions: [
           TextButton(

@@ -7,6 +7,7 @@ import '../models/main_kitchen_stickers.dart';
 import '../models/main_settlement.dart';
 import '../models/session_close_eligibility.dart';
 import '../models/seating_link.dart';
+import '../models/table_merge.dart';
 import '../models/session_no_charge_close.dart';
 import '../models/order_creation_models.dart';
 import 'main_identity_repository.dart';
@@ -173,13 +174,13 @@ class MainOperationsRepository {
           capabilities['counterTableSessions'] != true ||
           capabilities['tableOrderFilter'] != true) {
         throw const AuthenticationException(
-          'Backend Ordering cần cập nhật contract Mobile mới.',
+          'hệ thống đơn hàng cần cập nhật contract Mobile mới.',
         );
       }
     } on MainBackendException catch (error) {
       if (error.statusCode != 404) rethrow;
       throw const AuthenticationException(
-        'Backend Ordering đang chạy bản cũ. Cần triển khai bản mới trước khi tạo đơn.',
+        'hệ thống đơn hàng đang chạy bản cũ. Cần triển khai bản mới trước khi tạo đơn.',
       );
     }
   }
@@ -297,7 +298,7 @@ class MainOperationsRepository {
     if (verdict == null || !verdict.eligible) {
       throw AuthenticationException(
         verdict?.blockedMessage ??
-            'Backend chưa bật đóng phiên không thu tiền.',
+            'Hệ thống chưa bật đóng phiên không thu tiền.',
       );
     }
     await identity.request(
@@ -357,6 +358,183 @@ class MainOperationsRepository {
     );
     if (result.sessionId != sessionId) {
       throw const FormatException('Phiên không khớp.');
+    }
+    return result;
+  }
+
+  /// Moves the chosen whole orders of [source] to another table: an open table's session ([targetSession]) or a free table
+  /// ([freeTable], where a session is opened). The same [key] answers the same request again, so a lost answer is retried safely.
+  Future<MoveOrdersResult> moveOrders({
+    required MainTableSession source,
+    required List<String> orderIds,
+    required String key,
+    MainTableSession? targetSession,
+    MainDiningTable? freeTable,
+  }) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    if ((targetSession == null) == (freeTable == null) || orderIds.isEmpty) {
+      throw const AuthenticationException('Chọn đơn và đúng một bàn nhận.');
+    }
+    final actor = identity.user?.id;
+    final result = MoveOrdersResult.fromJson(
+      jsonObject(
+        await identity.request(
+          'POST',
+          '/api/v1/orders/qr/sessions/${source.id}/move-orders',
+          headers: {'Idempotency-Key': key},
+          body: {
+            'orderIds': orderIds,
+            'expectedSourceTableId': source.tableId,
+            if (targetSession != null) ...{
+              'targetSessionId': targetSession.id,
+              'expectedTargetTableId': targetSession.tableId,
+            },
+            if (freeTable != null) 'targetQrToken': freeTable.qrToken,
+          },
+        ),
+      ),
+    );
+    if (identity.user?.id != actor) {
+      throw const AuthenticationException(
+        'Tài khoản đã thay đổi. Chưa xác minh kết quả chuyển đơn.',
+      );
+    }
+    final targetId = targetSession?.tableId ?? freeTable!.id;
+    if (result.sourceSessionId != source.id ||
+        result.tableId != targetId ||
+        result.orders != orderIds.length) {
+      throw const FormatException('Kết quả chuyển đơn chưa khớp yêu cầu.');
+    }
+    return result;
+  }
+
+  /// Moves chosen served items ([quantities]: order item id to units) of [source] to another table, which gets them as its own bill.
+  /// The same [key] answers the same request again, so a lost answer is retried safely.
+  Future<MoveItemsResult> moveItems({
+    required MainTableSession source,
+    required Map<String, int> quantities,
+    required String key,
+    MainTableSession? targetSession,
+    MainDiningTable? freeTable,
+  }) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    if ((targetSession == null) == (freeTable == null) ||
+        quantities.isEmpty ||
+        quantities.values.any((q) => q < 1)) {
+      throw const AuthenticationException('Chọn món và đúng một bàn nhận.');
+    }
+    final actor = identity.user?.id;
+    final ids = quantities.keys.toList()..sort();
+    final result = MoveItemsResult.fromJson(
+      jsonObject(
+        await identity.request(
+          'POST',
+          '/api/v1/orders/qr/sessions/${source.id}/move-items',
+          headers: {'Idempotency-Key': key},
+          body: {
+            'lines': [
+              for (final id in ids) {'itemId': id, 'quantity': quantities[id]},
+            ],
+            'expectedSourceTableId': source.tableId,
+            if (targetSession != null) ...{
+              'targetSessionId': targetSession.id,
+              'expectedTargetTableId': targetSession.tableId,
+            },
+            if (freeTable != null) 'targetQrToken': freeTable.qrToken,
+          },
+        ),
+      ),
+    );
+    if (identity.user?.id != actor) {
+      throw const AuthenticationException(
+        'Tài khoản đã thay đổi. Chưa xác minh kết quả tách món.',
+      );
+    }
+    final targetId = targetSession?.tableId ?? freeTable!.id;
+    if (result.sourceSessionId != source.id ||
+        result.tableId != targetId ||
+        result.units != quantities.values.fold(0, (a, b) => a + b)) {
+      throw const FormatException('Kết quả tách món chưa khớp yêu cầu.');
+    }
+    return result;
+  }
+
+  /// Asks the Backend whether [source] can be merged into [target] (one bill) without changing anything.
+  /// Null when the Backend has not enabled table merging (404/503 without an error code).
+  Future<MergeCheck?> mergeCheck(
+    String targetSessionId,
+    String sourceSessionId,
+  ) async {
+    _requireCounter();
+    try {
+      final result = MergeCheck.fromJson(
+        jsonObject(
+          await _get(
+            '/api/v1/orders/qr/sessions/$targetSessionId/merge',
+            query: {'sourceSessionId': sourceSessionId},
+          ),
+        ),
+      );
+      if (result.sessionId != targetSessionId ||
+          result.sourceSessionId != sourceSessionId) {
+        throw const FormatException('Phiên không khớp.');
+      }
+      return result;
+    } on MainBackendException catch (error) {
+      if ({404, 503}.contains(error.statusCode) && error.errorCode == null) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Moves every unpaid order of [source] to [target], closes the source session: one bill for both tables.
+  /// The same [key] answers the same merge again, so a lost answer is retried with the key it was sent with.
+  Future<MergeResult> mergeTables({
+    required MainTableSession target,
+    required MainTableSession source,
+    required String key,
+  }) async {
+    _requireCounter();
+    if (identity.user?.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Vui lòng đổi mật khẩu trước khi thao tác.',
+      );
+    }
+    final actor = identity.user?.id;
+    final result = MergeResult.fromJson(
+      jsonObject(
+        await identity.request(
+          'POST',
+          '/api/v1/orders/qr/sessions/${target.id}/merge',
+          headers: {'Idempotency-Key': key},
+          body: {
+            'sourceSessionId': source.id,
+            'expectedSourceTableId': source.tableId,
+            'expectedTargetTableId': target.tableId,
+          },
+        ),
+      ),
+    );
+    if (identity.user?.id != actor) {
+      throw const AuthenticationException(
+        'Tài khoản đã thay đổi. Chưa xác minh kết quả gộp bàn.',
+      );
+    }
+    if (result.sessionId != target.id ||
+        result.sourceSessionId != source.id ||
+        result.tableId != target.tableId) {
+      throw const FormatException('Kết quả gộp bàn chưa khớp yêu cầu.');
     }
     return result;
   }
@@ -466,7 +644,7 @@ class MainOperationsRepository {
     } on MainBackendException catch (error) {
       if (error.statusCode == 404) {
         throw const AuthenticationException(
-          'Chưa tìm thấy phiếu hoặc Backend chưa hỗ trợ xem tem chỉ đọc.',
+          'Chưa tìm thấy phiếu hoặc hệ thống chưa hỗ trợ xem tem chỉ đọc.',
         );
       }
       if (error.statusCode == 409) {
@@ -588,7 +766,7 @@ class MainOperationsRepository {
       );
       if (contract['expectedTableSession'] != true) {
         throw const AuthenticationException(
-          'Backend cần cập nhật bảo vệ phiên trước khi gọi thêm món.',
+          'Hệ thống cần cập nhật bảo vệ phiên trước khi gọi thêm món.',
         );
       }
     }
@@ -692,12 +870,12 @@ class MainOperationsRepository {
       } on MainBackendException catch (error) {
         if (error.statusCode != 404) rethrow;
         throw const AuthenticationException(
-          'Backend chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật Backend.',
+          'Hệ thống chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật hệ thống.',
         );
       }
       if (capabilities['conditionalTicketUpdatesVersion'] != 1) {
         throw const AuthenticationException(
-          'Backend chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật Backend.',
+          'Hệ thống chưa hỗ trợ cập nhật phiếu an toàn. Vui lòng cập nhật hệ thống.',
         );
       }
     }

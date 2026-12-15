@@ -264,7 +264,7 @@ void main() {
       ..['attempt'] = null
       ..['canCreate'] = false;
 
-    test('Backend-confirmed cancel moves the order to Released', () async {
+    test('Hệ thống-confirmed cancel moves the order to Released', () async {
       var cancelled = false;
       final auth = await identity((r) async {
         if (r.method == 'POST') {
@@ -366,7 +366,7 @@ void main() {
   });
 
   group('Cancel Bill QR for cash', () {
-    test('A Backend-confirmed cancel releases the bill for cash', () async {
+    test('A hệ thống-confirmed cancel releases the bill for cash', () async {
       final api = await _CancelApi.make();
       final repo = await api.billRepository();
       addTearDown(repo.dispose);

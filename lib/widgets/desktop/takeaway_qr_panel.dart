@@ -49,7 +49,7 @@ class _TakeawayQrPanelState extends State<TakeawayQrPanel> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hủy QR payOS?'),
         content: const Text(
-          'Khách sẽ không thanh toán bằng QR này được nữa. Backend kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt hoặc chuyển khoản.',
+          'Khách sẽ không thanh toán bằng QR này được nữa. Hệ thống kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt hoặc chuyển khoản.',
         ),
         actions: [
           TextButton(

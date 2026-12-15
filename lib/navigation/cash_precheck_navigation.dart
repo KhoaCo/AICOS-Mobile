@@ -22,7 +22,7 @@ Future<bool> ensureCashPrecheck(
         content: Text(
           result.needsOpenShift
               ? 'Bạn cần mở ca thu ngân tại chi nhánh này trước khi nhận tiền mặt.'
-              : 'Backend chưa sẵn sàng kiểm tra ca thu ngân. Vui lòng thử lại sau.',
+              : 'Hệ thống chưa sẵn sàng kiểm tra ca thu ngân. Vui lòng thử lại sau.',
         ),
         actions: [
           TextButton(

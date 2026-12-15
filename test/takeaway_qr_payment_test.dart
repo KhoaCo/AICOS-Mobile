@@ -139,7 +139,7 @@ void main() {
       await tester.tap(find.text('Kiểm tra lại trạng thái'));
       await tester.pumpAndSettle();
       expect(find.byType(QrImageView), findsNothing);
-      expect(find.text('Backend đã xác nhận thanh toán'), findsOneWidget);
+      expect(find.text('Hệ thống đã xác nhận thanh toán'), findsOneWidget);
       expect(api.writes, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

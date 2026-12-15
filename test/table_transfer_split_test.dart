@@ -236,7 +236,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('Backend chưa bật quản lý nhóm thanh toán.'),
+        find.text('Hệ thống chưa bật quản lý nhóm thanh toán.'),
         findsOneWidget,
       );
       expect(

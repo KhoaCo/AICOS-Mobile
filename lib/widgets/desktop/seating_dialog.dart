@@ -107,7 +107,7 @@ class _SeatingDialogState extends State<_SeatingDialog> {
                       isError: true,
                     ),
                   const Text(
-                    'Ghép bàn là cho các bàn ngồi chung một nhóm khách. Món, bill và tiền của mỗi bàn vẫn riêng, không gộp lại.',
+                    'Ghép bàn chỉ cho các bàn ngồi chung một nhóm khách. Món, bill và tiền của mỗi bàn vẫn riêng. Muốn chung một bill, dùng Gộp bàn.',
                     key: Key('seating-note'),
                     style: TextStyle(color: AppColors.onSurfaceVariant),
                   ),

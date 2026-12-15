@@ -112,7 +112,7 @@ void main() {
       },
     );
 
-    testWidgets('the filter asks the Backend for that type only', (
+    testWidgets('the filter asks the hệ thống for that type only', (
       tester,
     ) async {
       final api = seeded();
@@ -438,7 +438,7 @@ void main() {
     );
 
     testWidgets(
-      'a takeaway order prints its K80 receipt from the Backend data: an estimate while unpaid, the invoice when paid',
+      'a takeaway order prints its K80 receipt from the hệ thống data: an estimate while unpaid, the invoice when paid',
       (tester) async {
         final api = seeded();
         for (final id in ['ta-1', 'ta-2']) {

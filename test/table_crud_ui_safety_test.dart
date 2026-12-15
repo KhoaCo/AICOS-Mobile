@@ -77,7 +77,7 @@ void main() {
                 ),
         );
         expect(
-          find.text('Backend đang gặp sự cố. Vui lòng thử lại sau.'),
+          find.text('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.'),
           findsOneWidget,
         );
         expect(find.textContaining('chưa bật'), findsNothing);

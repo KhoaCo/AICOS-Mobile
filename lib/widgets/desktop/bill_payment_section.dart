@@ -70,7 +70,7 @@ class BillPaymentStatus extends StatelessWidget {
           const _Blocked('Đang xác minh hủy đơn. Chưa thu tiền.')
         else if (b.payment?.neverLinked == true && !b.canCollect)
           const _Blocked(
-            'Lần tạo QR payOS trước bị lỗi (payOS không phản hồi) và Backend vẫn giữ bill này, nên chưa thu được bằng cách nào. Nhờ quản lý hoặc kỹ thuật gỡ lần thử lỗi.',
+            'Lần tạo QR payOS trước bị lỗi (payOS không phản hồi) và hệ thống vẫn giữ bill này, nên chưa thu được bằng cách nào. Nhờ quản lý hoặc kỹ thuật gỡ lần thử lỗi.',
           )
         else if (!b.canCollect)
           const _Blocked('Bill này chưa thể thu tiền.'),
@@ -129,7 +129,7 @@ class BillCollectButton extends StatelessWidget {
           content: Text(
             check.needsOpenShift
                 ? 'Bạn cần mở ca thu ngân tại chi nhánh này trước khi nhận tiền mặt.'
-                : 'Backend chưa sẵn sàng kiểm tra ca thu ngân. Thử lại sau.',
+                : 'Hệ thống chưa sẵn sàng kiểm tra ca thu ngân. Thử lại sau.',
           ),
           actions: [
             TextButton(
@@ -325,7 +325,7 @@ class _Uncertain extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Chưa rõ kết quả: ${entry?.label ?? 'yêu cầu thanh toán'}. Không làm thêm: có thể Backend đã ghi nhận. Gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng) hoặc kiểm tra bill.',
+            'Chưa rõ kết quả: ${entry?.label ?? 'yêu cầu thanh toán'}. Không làm thêm: có thể hệ thống đã ghi nhận. Gửi lại đúng yêu cầu cũ (không tạo giao dịch trùng) hoặc kiểm tra bill.',
             key: const Key('payment-uncertain'),
             style: const TextStyle(
               fontSize: 13,
@@ -407,7 +407,7 @@ class _QrPendingState extends State<_QrPending> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hủy QR payOS?'),
         content: const Text(
-          'Khách sẽ không thanh toán bằng QR này được nữa. Backend kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu bằng cách khác.',
+          'Khách sẽ không thanh toán bằng QR này được nữa. Hệ thống kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu bằng cách khác.',
         ),
         actions: [
           TextButton(

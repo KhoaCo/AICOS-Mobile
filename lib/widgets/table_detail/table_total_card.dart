@@ -89,7 +89,7 @@ class TableTotalCard extends StatelessWidget {
                       (backendReadOnly
                           ? 'Tổng hợp từ Ordering: tạm tính là tổng giá các món, giảm giá là phần chênh với tổng thanh toán. Hóa đơn thanh toán chính thức do Thu ngân phát hành.'
                           : canManagePayments
-                          ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi Backend xác nhận.'
+                          ? 'Thu ngân phát hành/in bill, ghi nhận thanh toán và đóng bill. Mỗi trạng thái chỉ đổi sau khi hệ thống xác nhận.'
                           : 'Nhân viên phục vụ gửi yêu cầu thanh toán; Thu ngân xác nhận tiền và đóng bill.'),
                   style: const TextStyle(
                     color: AppColors.onSurfaceVariant,

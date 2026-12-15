@@ -148,7 +148,7 @@ class DesktopTakeawayController extends ChangeNotifier {
     }
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
-        return 'Backend chưa cung cấp hoặc chưa bật tính năng này.';
+        return 'Hệ thống chưa cung cấp hoặc chưa bật tính năng này.';
       }
       if (e.statusCode == 403) {
         return 'Tài khoản không đủ quyền xem đơn mang về.';
@@ -306,7 +306,7 @@ class DesktopTakeawayController extends ChangeNotifier {
     try {
       await operations.deliver(order.id);
       ok = true;
-      deliverNotice = 'Backend đã ghi nhận giao món của đơn ${order.code}.';
+      deliverNotice = 'Đã giao món của đơn ${order.code}.';
     } on SessionExpiredException {
       onExpired?.call();
     } on MainBackendException catch (e) {
@@ -316,12 +316,12 @@ class DesktopTakeawayController extends ChangeNotifier {
           ? (code == 409
                 ? 'Đơn đã thay đổi hoặc đã được giao. Đã tải lại; kiểm tra đơn.'
                 : e.message)
-          : 'Chưa nhận được phản hồi từ Backend. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
+          : 'Chưa nhận được phản hồi từ hệ thống. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
     } on AuthenticationException catch (e) {
       deliverProblem = e.message;
     } catch (_) {
       deliverProblem =
-          'Chưa nhận được phản hồi từ Backend. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
+          'Chưa nhận được phản hồi từ hệ thống. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
     }
     try {
       // Whatever the answer, show what the Backend says now.
@@ -330,7 +330,7 @@ class DesktopTakeawayController extends ChangeNotifier {
       if (!ok && now != null && now.id == order.id && now.deliveredAt != null) {
         deliverProblem = null;
         deliverNotice =
-            'Backend cho thấy đơn ${order.code} đã được giao món (phản hồi bị mất nhưng việc giao đã được ghi nhận).';
+            'Hệ thống cho thấy đơn ${order.code} đã được giao món (phản hồi bị mất nhưng việc giao đã được ghi nhận).';
         ok = true;
       }
     } finally {
