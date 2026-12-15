@@ -10,7 +10,7 @@ import 'notifications_list.dart';
 import 'toolbar_card.dart';
 
 /// The 30 newest staff notifications of the Backend: a card to search them and narrow them (all, unread, or one kind), the list six to a
-/// page and, beside it (or instead of it in a narrow window), the chosen one in full. Read only: the Backend does not mark them read yet.
+/// page and, beside it (or instead of it in a narrow window), the chosen one in full. Opening one, or the button above, marks it read.
 class CashierNotificationsView extends StatelessWidget {
   const CashierNotificationsView({required this.controller, super.key});
   final DesktopCashierController controller;
@@ -169,6 +169,14 @@ class _ToolbarState extends State<_Toolbar> {
         ),
       ),
       actions: [
+        IconButton(
+          key: const Key('notices-read-all'),
+          tooltip: 'Đánh dấu tất cả đã đọc',
+          onPressed: n.marking || n.count(NoticeFilter.unread) == 0
+              ? null
+              : n.readAll,
+          icon: const Icon(Icons.done_all),
+        ),
         IconButton(
           key: const Key('notices-refresh'),
           tooltip: 'Tải lại thông báo',
