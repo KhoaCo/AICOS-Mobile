@@ -499,6 +499,40 @@ void main() {
       await select(tester, 'DI-001');
       await reveal(tester, find.byKey(const Key('orders-no-payments')));
       expect(find.byKey(const Key('orders-no-payments')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('orders-no-payments'))).data,
+        'Đơn này được trả chung trên hóa đơn của cả bàn nên không có giao dịch riêng.',
+      );
+    });
+
+    testWidgets(
+      'a table order paid on the table bill does not read "awaiting payment"',
+      (tester) async {
+        final api = seeded()..tableOrdersHaveNoOwnPayment = true;
+        await pumpCashier(tester, api: api);
+        await openOrders(tester);
+        await select(tester, 'DI-001');
+        await reveal(tester, find.byKey(const Key('orders-settlement')));
+        final line = tester
+            .widget<Text>(find.byKey(const Key('orders-settlement')))
+            .data!;
+        expect(line, contains('Đã thanh toán theo hóa đơn chung của bàn'));
+        expect(line, isNot(contains('Chưa đủ thanh toán')));
+      },
+    );
+
+    testWidgets('an unpaid order still says its payment is not recorded', (
+      tester,
+    ) async {
+      final api = seeded()..tableOrdersHaveNoOwnPayment = true;
+      await pumpCashier(tester, api: api);
+      await openOrders(tester);
+      await select(tester, 'TA-001');
+      await reveal(tester, find.byKey(const Key('orders-settlement')));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('orders-settlement'))).data!,
+        contains('Chưa đủ thanh toán'),
+      );
     });
 
     testWidgets('a failed transaction read does not hide the order', (
