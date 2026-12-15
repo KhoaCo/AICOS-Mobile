@@ -643,48 +643,48 @@ class _SwapRow extends StatelessWidget {
         color: AppColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
+      // The button sits under the text, so a narrow column with big text never pushes it out of the row.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${scheduleWeekdays[r.date.weekday - 1]} ${scheduleDm(r.date)} · ${r.shiftName} ${r.range} (${scheduleHoursText(r.hours)} giờ)',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              if (r.originalEmployeeName != null && !mine)
                 Text(
-                  '${scheduleWeekdays[r.date.weekday - 1]} ${scheduleDm(r.date)} · ${r.shiftName} ${r.range} (${scheduleHoursText(r.hours)} giờ)',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  'Thay cho ${r.originalEmployeeName}',
+                  style: const TextStyle(fontSize: 12),
                 ),
-                if (r.originalEmployeeName != null && !mine)
-                  Text(
-                    'Thay cho ${r.originalEmployeeName}',
-                    style: const TextStyle(fontSize: 12),
+              if (r.reason.isNotEmpty)
+                Text(
+                  'Lý do: ${r.reason}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceVariant,
                   ),
-                if (r.reason.isNotEmpty)
-                  Text(
-                    'Lý do: ${r.reason}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.onSurfaceVariant,
+                ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                children: [
+                  if (mine) const DesktopChip('Nhờ người thay'),
+                  DesktopChip(r.statusLabel),
+                  DesktopChip('${r.applications} người đăng ký'),
+                  if (r.iApplied)
+                    const DesktopChip(
+                      'Bạn đã đăng ký',
+                      color: AppColors.tertiaryFixed,
+                      onColor: AppColors.tertiary,
                     ),
-                  ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    if (mine) const DesktopChip('Nhờ người thay'),
-                    DesktopChip(r.statusLabel),
-                    DesktopChip('${r.applications} người đăng ký'),
-                    if (r.iApplied)
-                      const DesktopChip(
-                        'Bạn đã đăng ký',
-                        color: AppColors.tertiaryFixed,
-                        onColor: AppColors.tertiary,
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
+          if (r.open) const SizedBox(height: 8),
           if (mine && r.open)
             OutlinedButton(
               key: Key('schedule-retract-${r.id}'),
