@@ -283,7 +283,7 @@ void main() {
       );
       await pumpShell(tester, hub);
       expect(find.text('Chưa tải được dữ liệu'), findsOneWidget);
-      expect(find.textContaining('Backend đang gặp sự cố'), findsOneWidget);
+      expect(find.textContaining('Hệ thống đang gặp sự cố'), findsOneWidget);
       branchesFail = false;
       await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();

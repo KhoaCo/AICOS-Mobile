@@ -195,7 +195,7 @@ class MainBackendClient {
       401 => 'Sai tài khoản, mật khẩu hoặc phiên đăng nhập đã hết hạn.',
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',
       429 => 'Quá nhiều yêu cầu. Vui lòng thử lại sau.',
-      >= 500 => 'Backend đang gặp sự cố. Vui lòng thử lại sau.',
+      >= 500 => 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
       _ => genericRefusal,
     },
   };
