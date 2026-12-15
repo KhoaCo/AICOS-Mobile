@@ -113,14 +113,18 @@ class _Toolbar extends StatelessWidget {
                 onPressed: s.loading ? null : s.previousWeek,
                 icon: const Icon(Icons.chevron_left),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'Tuần ${s.weekNumber} · ${scheduleDm(s.weekStart)} – ${scheduleDm(s.weekEnd)}/${s.weekEnd.year}',
-                  key: const Key('schedule-week'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+              // Takes what is left of the row, so a narrow window or big text wraps the dates instead of overflowing.
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'Tuần ${s.weekNumber} · ${scheduleDm(s.weekStart)} – ${scheduleDm(s.weekEnd)}/${s.weekEnd.year}',
+                    key: const Key('schedule-week'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
               ),

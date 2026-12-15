@@ -670,6 +670,22 @@ class MainOperationsRepository {
     ),
   );
 
+  /// Marks one staff notification read for the signed-in person (the Backend remembers it per person, so the dot stays gone).
+  Future<void> markNotificationRead(String id) async {
+    await identity.request(
+      'POST',
+      '/api/v1/customers/staff/notifications/${Uri.encodeComponent(id)}/read',
+    );
+  }
+
+  /// Marks every notification the signed-in person can see as read.
+  Future<void> markAllNotificationsRead() async {
+    await identity.request(
+      'POST',
+      '/api/v1/customers/staff/notifications/read-all',
+    );
+  }
+
   Future<MainSettlement?> settlement(String orderId, String branchId) async {
     try {
       final result = MainSettlement.fromJson(

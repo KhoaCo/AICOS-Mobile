@@ -589,16 +589,91 @@ void main() {
       );
       expect(shownText(tester, 'notification-body'), contains('của Minh'));
       expect(api.writes, isEmpty);
+      expect(
+        api.noticeReads,
+        isEmpty,
+        reason: 'one already read sends nothing',
+      );
       await tester.tap(find.byKey(const Key('notification-n1')));
       await tester.pumpAndSettle();
       expect(shownText(tester, 'notification-kind'), 'Xin tính tiền');
       expect(
         find.descendant(
           of: find.byKey(const Key('notification-state')),
-          matching: find.text('Chưa đọc'),
+          matching: find.text('Đã đọc'),
         ),
         findsOneWidget,
       );
+      expect(api.noticeReads, ['n1/read']);
+    });
+
+    testWidgets(
+      'opening an unread one marks it read and its dot goes for good',
+      (tester) async {
+        final now = DateTime.now();
+        final api = CashierApi()
+          ..notificationItems.addAll([
+            notice('a', 'OrderReady', now),
+            notice('b', 'OrderReady', now),
+          ]);
+        await pumpCashier(tester, api: api, size: const Size(1600, 1000));
+        await openTab(tester, 'notifications');
+        expect(find.byKey(const Key('notice-unread-a')), findsOneWidget);
+        expect(find.text('Chưa đọc (2)'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('notification-a')));
+        await tester.pumpAndSettle();
+        expect(api.noticeReads, ['a/read']);
+        expect(find.byKey(const Key('notice-unread-a')), findsNothing);
+        expect(find.byKey(const Key('notice-unread-b')), findsOneWidget);
+        expect(find.text('Chưa đọc (1)'), findsOneWidget);
+        // Opening it again, or one already read, tells the Backend nothing more.
+        await tester.tap(find.byKey(const Key('notification-a')));
+        await tester.pumpAndSettle();
+        expect(api.noticeReads, ['a/read']);
+        // A reload shows what the Backend remembers: still read.
+        await tester.tap(find.byKey(const Key('notices-refresh')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('notice-unread-a')), findsNothing);
+        expect(find.byKey(const Key('notice-unread-b')), findsOneWidget);
+      },
+    );
+
+    testWidgets('one button marks every notification read', (tester) async {
+      final now = DateTime.now();
+      final api = CashierApi()
+        ..notificationItems.addAll([
+          notice('a', 'OrderReady', now),
+          notice('b', 'TableBillRequested', now),
+        ]);
+      await pumpCashier(tester, api: api, size: const Size(1600, 1000));
+      await openTab(tester, 'notifications');
+      await tester.tap(find.byKey(const Key('notices-read-all')));
+      await tester.pumpAndSettle();
+      expect(api.noticeReads, ['read-all']);
+      expect(find.byKey(const Key('notice-unread-a')), findsNothing);
+      expect(find.byKey(const Key('notice-unread-b')), findsNothing);
+      expect(find.text('Chưa đọc (0)'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('notices-read-all')))
+            .onPressed,
+        isNull,
+        reason: 'nothing left to mark',
+      );
+    });
+
+    testWidgets('when the Backend refuses, the dot comes back and it says so', (
+      tester,
+    ) async {
+      final api = CashierApi()
+        ..notificationItems.add(notice('a', 'OrderReady', DateTime.now()))
+        ..noticeReadFails = true;
+      await pumpCashier(tester, api: api, size: const Size(1600, 1000));
+      await openTab(tester, 'notifications');
+      await tester.tap(find.byKey(const Key('notification-a')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('notice-unread-a')), findsOneWidget);
+      expect(find.textContaining('Chưa đánh dấu đã đọc được'), findsOneWidget);
     });
 
     testWidgets('the search finds a title or a text, and clears', (

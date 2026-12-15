@@ -264,6 +264,199 @@ class DesktopScheduleController extends ChangeNotifier {
     'Đã đăng ký ca ${t.name} ngày ${_dm(day)}. Đang chờ quản lý duyệt.',
   );
 
+  // ---- The sign-up slip (Đăng ký ca): pick cells of the week, then send them all to the manager at once. ----
+
+  final Map<String, DraftPick> _draft = {};
+
+  /// What the Backend said about a pick it refused, shown on the slip until the employee removes the pick or tries again.
+  final Map<String, String> draftErrors = {};
+
+  String _pickKey(WorkShiftTemplate t, DateTime day) =>
+      '${t.id}|${scheduleDateKey(day)}';
+
+  /// The picks of the week on screen, in the order of the week.
+  List<DraftPick> get draftPicks =>
+      [
+        for (final p in _draft.values)
+          if (!p.date.isBefore(weekStart) && !p.date.isAfter(weekEnd)) p,
+      ]..sort((a, b) {
+        final byDay = a.date.compareTo(b.date);
+        return byDay != 0
+            ? byDay
+            : a.template.start.compareTo(b.template.start);
+      });
+
+  String pickKeyOf(DraftPick p) => _pickKey(p.template, p.date);
+
+  bool inDraft(WorkShiftTemplate t, DateTime day) =>
+      _draft.containsKey(_pickKey(t, day));
+
+  double get draftHours => draftPicks.fold(0.0, (v, p) => v + p.template.hours);
+
+  /// Hours of the week once everything is given: shifts already scheduled, those waiting for the manager and the picks of the slip.
+  double get projectedHours =>
+      assignments
+          .where((a) => a.counts || a.status == 'Requested')
+          .fold(0.0, (v, a) => v + a.hours) +
+      draftHours;
+
+  /// Sign-ups the manager has not decided yet, this week.
+  List<ShiftAssignment> get pendingSignUps => [
+    for (final a in assignments)
+      if (a.status == 'Requested') a,
+  ];
+
+  /// Another shift of that day (given, waiting, or picked) overlaps [t]: the Backend refuses two shifts at the same time.
+  bool clashes(WorkShiftTemplate t, DateTime day) {
+    bool overlap(int start, int end) => start < t.end && t.start < end;
+    for (final a in assignments) {
+      if (a.date == day &&
+          a.workShiftId != t.id &&
+          (a.counts || a.status == 'Requested') &&
+          overlap(a.start, a.end)) {
+        return true;
+      }
+    }
+    for (final p in _draft.values) {
+      if (p.date == day &&
+          p.template.id != t.id &&
+          overlap(p.template.start, p.template.end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// A cell can be picked when the shift is still open for the day, not already signed up for, and does not overlap another.
+  bool canPick(WorkShiftTemplate t, DateTime day) =>
+      canSignUp(t, day) && !clashes(t, day);
+
+  /// Picks or unpicks a cell. Returns whether the slip changed.
+  bool toggleDraft(WorkShiftTemplate t, DateTime day) {
+    final key = _pickKey(t, day);
+    if (_draft.remove(key) != null) {
+      draftErrors.remove(key);
+      _notify();
+      return true;
+    }
+    if (busy || !canPick(t, day)) return false;
+    _draft[key] = DraftPick(t, day);
+    _notify();
+    return true;
+  }
+
+  void removeDraft(DraftPick p) {
+    final key = pickKeyOf(p);
+    if (_draft.remove(key) == null) return;
+    draftErrors.remove(key);
+    _notify();
+  }
+
+  void clearDraft() {
+    final mine = draftPicks.map(pickKeyOf).toList();
+    if (mine.isEmpty) return;
+    for (final k in mine) {
+      _draft.remove(k);
+      draftErrors.remove(k);
+    }
+    _notify();
+  }
+
+  /// Picks, for the week on screen, the shifts the employee worked or asked for the week before (same weekday, same shift).
+  /// Returns how many were added; the ones already signed up for, closed or overlapping are left out.
+  Future<int> copyLastWeek() async {
+    if (busy || _disposed) return 0;
+    busy = true;
+    notice = null;
+    _notify();
+    var added = 0;
+    try {
+      final from = weekStart.subtract(const Duration(days: 7));
+      final before = await repository.mine(
+        from,
+        from.add(const Duration(days: 6)),
+      );
+      for (final a in before) {
+        if (!(a.counts || a.status == 'Requested') || a.workShiftId == null) {
+          continue;
+        }
+        final t = templates.where((t) => t.id == a.workShiftId).firstOrNull;
+        if (t == null) continue;
+        final day = weekStart.add(
+          Duration(days: a.date.difference(from).inDays),
+        );
+        if (!canPick(t, day) || inDraft(t, day)) continue;
+        _draft[_pickKey(t, day)] = DraftPick(t, day);
+        added++;
+      }
+      notice = added == 0
+          ? 'Tuần trước không có ca nào có thể chép sang tuần này.'
+          : 'Đã chọn $added ca giống tuần trước. Xem lại phiếu rồi bấm gửi.';
+      noticeIsError = false;
+    } on SessionExpiredException {
+      onExpired?.call();
+      notice = 'Phiên đăng nhập đã hết hạn.';
+      noticeIsError = true;
+    } catch (e) {
+      notice = e is MainBackendException
+          ? e.message
+          : 'Chưa đọc được lịch tuần trước. Kiểm tra kết nối rồi thử lại.';
+      noticeIsError = true;
+    }
+    busy = false;
+    _notify();
+    return added;
+  }
+
+  /// Sends every pick of the week to the manager, one sign-up each. A pick the Backend refuses stays on the slip with its reason;
+  /// the others are sent. Returns how many were taken.
+  Future<int> submitDraft() async {
+    if (busy || _disposed) return 0;
+    final picks = draftPicks;
+    if (picks.isEmpty) return 0;
+    busy = true;
+    notice = null;
+    _notify();
+    var sent = 0;
+    var expired = false;
+    for (final p in picks) {
+      final key = pickKeyOf(p);
+      try {
+        await repository.registerShift(p.template.id, p.date);
+        _draft.remove(key);
+        draftErrors.remove(key);
+        sent++;
+      } on SessionExpiredException {
+        expired = true;
+        break;
+      } on MainBackendException catch (e) {
+        draftErrors[key] = e.message;
+      } catch (_) {
+        draftErrors[key] =
+            'Chưa gửi được ca này. Kiểm tra kết nối rồi thử lại.';
+      }
+    }
+    final failed = picks.length - sent;
+    if (expired) {
+      onExpired?.call();
+      notice = 'Phiên đăng nhập đã hết hạn.';
+      noticeIsError = true;
+    } else if (failed == 0) {
+      notice = 'Đã gửi $sent ca cho quản lý duyệt.';
+      noticeIsError = false;
+    } else {
+      notice = sent == 0
+          ? 'Chưa gửi được ca nào. Xem lý do ở từng ca trong phiếu.'
+          : 'Đã gửi $sent/${picks.length} ca. $failed ca chưa gửi được, xem lý do trong phiếu.';
+      noticeIsError = true;
+    }
+    busy = false;
+    _notify();
+    // Whatever happened, the Backend's own answer is read again.
+    await load(quiet: true);
+    return sent;
+  }
+
   /// Takes back a sign-up the manager has not decided yet.
   Future<bool> withdrawSignUp(ShiftAssignment a) => _act(
     () => repository.withdrawRegistration(a.id),
@@ -327,4 +520,11 @@ class DesktopScheduleController extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
+}
+
+/// One cell the employee picked on the sign-up slip: a shift on a day. Nothing is sent until the slip is.
+class DraftPick {
+  const DraftPick(this.template, this.date);
+  final WorkShiftTemplate template;
+  final DateTime date;
 }

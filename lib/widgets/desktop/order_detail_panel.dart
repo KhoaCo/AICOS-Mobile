@@ -85,6 +85,14 @@ class OrderDetailPanel extends StatelessWidget {
             );
     }
     final settlement = h.settlement;
+    // A table order is paid on the bill of the whole table, so the Backend holds no payment of its own for it and its settlement still reads
+    // "awaiting payment". When the order itself is Paid, say where it was paid instead of that.
+    final paidOnTableBill =
+        settlement != null &&
+        settlement.state == 'AwaitingPayment' &&
+        order.paymentStatus == 'Paid' &&
+        order.sessionId != null &&
+        h.payments.isEmpty;
     final name = pickupNameFromNote(order.note);
     // A cancelled order shows what became of its money here (its state is the chip below the time).
     final (chipLabel, chipBackground, chipForeground) = order.isVoid
@@ -230,7 +238,7 @@ class OrderDetailPanel extends StatelessWidget {
                 ),
                 if (settlement != null)
                   Text(
-                    '${settlement.label}${settlement.netReceived > 0 ? ' · đã ghi nhận ${formatVnd(settlement.netReceived)}' : ''}',
+                    '${paidOnTableBill ? 'Đã thanh toán theo hóa đơn chung của bàn' : settlement.label}${settlement.netReceived > 0 ? ' · đã ghi nhận ${formatVnd(settlement.netReceived)}' : ''}',
                     key: const Key('orders-settlement'),
                     style: const TextStyle(
                       fontSize: 13,
@@ -254,10 +262,14 @@ class OrderDetailPanel extends StatelessWidget {
               style: const TextStyle(color: AppColors.error),
             ),
           if (h.paymentsError == null && h.payments.isEmpty)
-            const Text(
-              'Chưa có giao dịch ghi riêng cho đơn này. Đơn tại bàn được thanh toán theo hóa đơn của phiên (xem ở chi tiết bàn).',
-              key: Key('orders-no-payments'),
-              style: TextStyle(color: AppColors.onSurfaceVariant),
+            Text(
+              order.sessionId == null
+                  ? 'Chưa có giao dịch nào cho đơn này.'
+                  : order.paymentStatus == 'Paid'
+                  ? 'Đơn này được trả chung trên hóa đơn của cả bàn nên không có giao dịch riêng.'
+                  : 'Đơn này chưa thanh toán. Tiền được thu chung trên hóa đơn của bàn.',
+              key: const Key('orders-no-payments'),
+              style: const TextStyle(color: AppColors.onSurfaceVariant),
             ),
           for (final row in h.payments)
             Container(
