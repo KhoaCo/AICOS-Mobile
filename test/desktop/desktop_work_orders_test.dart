@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'cashier_api_fake.dart';
+import 'desktop_receipt_test.dart' show captureClipboard;
 import 'desktop_test_helpers.dart' show windowSizes;
 
 MainOrder order({
@@ -357,6 +358,60 @@ void main() {
 
         await print('TA-001', 'Xem trước bill');
         await print('TA-002', 'Xem trước bill');
+      },
+    );
+
+    testWidgets(
+      'a takeaway bill names the cashier: the one printing it while unpaid, the one who took the money once paid',
+      (tester) async {
+        final copied = captureClipboard(tester);
+        final api = CashierApi()
+          ..addTakeaway(id: 'ta-1', code: 'TA-001')
+          ..addTakeaway(
+            id: 'ta-2',
+            code: 'TA-002',
+            status: 'Completed',
+            paymentStatus: 'Paid',
+          );
+        for (final id in ['ta-1', 'ta-2']) {
+          api.allOrders[id]!['items'] = [
+            {
+              'productName': 'Phin Sữa Đá',
+              'quantity': 2,
+              'unitPrice': 45000,
+              'totalPrice': 90000,
+            },
+          ];
+        }
+        // The Payments list carries only the cashier's id, as the Backend does.
+        api.takeawayPayments['ta-2'] = [
+          {
+            ...api.takeawayPayment(api.allOrders['ta-2']!, 'Cash', 100000),
+            'paidAtUtc': DateTime.now().toUtc().toIso8601String(),
+            'change': 10000,
+          },
+        ];
+        await pumpCashier(tester, api: api, payments: true);
+        await openOrders(tester);
+        Future<String> bill(String code) async {
+          await pick(tester, code);
+          await tester.tap(find.byKey(const Key('takeaway-print')));
+          await settle(tester);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('receipt-copy')));
+          await settle(tester);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('receipt-close')));
+          await tester.pumpAndSettle();
+          return copied.last;
+        }
+
+        final unpaid = await bill('TA-001');
+        expect(unpaid, contains('Thu ngân'));
+        expect(unpaid, contains('Thu ngân thử nghiệm'));
+        final paid = await bill('TA-002');
+        expect(paid, contains('Thu ngân thử nghiệm'));
+        expect(paid, isNot(contains('Chưa xác minh tên')));
       },
     );
 

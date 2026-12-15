@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'cashier_api_fake.dart';
+import 'desktop_schedule_test.dart' show WorkforceFake, openSchedule;
+import 'desktop_shifts_notifications_test.dart' show openTab;
+import 'desktop_test_helpers.dart' show windowSizes;
+
+/// The "Đổi ca / Xin nghỉ" tab. The shifts are placed next week so none is past or about to start, whatever day the tests run.
+void main() {
+  Future<WorkforceFake> openSwap(
+    WidgetTester tester, {
+    void Function(WorkforceFake fake)? seed,
+  }) async {
+    final fake = WorkforceFake();
+    fake.assignments.addAll([
+      fake.assignment('n-ok', 7, 'Confirmed'),
+      fake.assignment('n-wait', 9, 'Assigned'),
+      fake.assignment('n-gone', 10, 'Declined')..['declineReason'] = 'Ốm',
+    ]);
+    seed?.call(fake);
+    await openSchedule(tester, workforce: fake);
+    await tester.tap(find.byKey(const Key('schedule-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('schedule-tab-swap')));
+    await tester.pumpAndSettle();
+    return fake;
+  }
+
+  Finder pick(String id) => find.byKey(Key('schedule-swap-pick-$id'));
+
+  Future<void> choose(WidgetTester tester, String id, String reason) async {
+    await tester.ensureVisible(pick(id));
+    await tester.tap(pick(id));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('schedule-swap-reason')),
+      reason,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> submit(WidgetTester tester) async {
+    final button = find.byKey(const Key('schedule-swap-submit'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  bool submitEnabled(WidgetTester tester) =>
+      tester
+          .widget<FilledButton>(find.byKey(const Key('schedule-swap-submit')))
+          .onPressed !=
+      null;
+
+  testWidgets('offers the shifts that can still be handed back, nothing sent', (
+    tester,
+  ) async {
+    final fake = await openSwap(tester);
+    expect(pick('n-ok'), findsOneWidget);
+    expect(pick('n-wait'), findsOneWidget);
+    expect(pick('n-gone'), findsNothing, reason: 'already given up');
+    expect(fake.writes(), isEmpty);
+  });
+
+  testWidgets('asking colleagues needs a shift and a reason, then sends both', (
+    tester,
+  ) async {
+    final fake = await openSwap(tester);
+    expect(submitEnabled(tester), isFalse);
+    await choose(tester, 'n-ok', '');
+    expect(submitEnabled(tester), isFalse, reason: 'no reason yet');
+    await choose(tester, 'n-ok', 'Bận việc nhà');
+    expect(submitEnabled(tester), isTrue);
+    await submit(tester);
+    expect(fake.writes(), ['replacement-shifts']);
+    expect(fake.requests.last.method, 'GET', reason: 'read again after');
+    final post = fake.requests.firstWhere((r) => r.method == 'POST');
+    expect(post.body, {'assignmentId': 'n-ok', 'reason': 'Bận việc nhà'});
+    expect(find.byKey(const Key('schedule-notice')), findsOneWidget);
+    // The form is empty again.
+    expect(submitEnabled(tester), isFalse);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('schedule-swap-reason')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('a shift already offered to colleagues is not offered twice', (
+    tester,
+  ) async {
+    await openSwap(
+      tester,
+      seed: (fake) => fake.replacements.add(
+        fake.replacement('r-next', 7, mine: null, assignmentId: 'n-ok'),
+      ),
+    );
+    expect(pick('n-ok'), findsNothing);
+    expect(pick('n-wait'), findsOneWidget);
+    // Giving the shift up is still possible.
+    await tester.tap(find.byKey(const Key('schedule-swap-mode-leave')));
+    await tester.pumpAndSettle();
+    expect(pick('n-ok'), findsOneWidget);
+  });
+
+  testWidgets('giving up a shift asks first, and only then tells the manager', (
+    tester,
+  ) async {
+    final fake = await openSwap(tester);
+    await tester.tap(find.byKey(const Key('schedule-swap-mode-leave')));
+    await tester.pumpAndSettle();
+    await choose(tester, 'n-wait', 'Có lịch thi');
+    await submit(tester);
+    expect(find.text('Xin nghỉ ca này?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('schedule-leave-cancel')));
+    await tester.pumpAndSettle();
+    expect(
+      fake.writes(),
+      isEmpty,
+      reason: 'closing the question sends nothing',
+    );
+    expect(submitEnabled(tester), isTrue, reason: 'the form is kept');
+
+    await submit(tester);
+    await tester.tap(find.byKey(const Key('schedule-leave-confirm')));
+    await tester.pumpAndSettle();
+    expect(fake.writes(), ['shift-assignments/n-wait/decline']);
+    final post = fake.requests.firstWhere((r) => r.method == 'POST');
+    expect(post.body, {'reason': 'Có lịch thi'});
+  });
+
+  testWidgets('the history tells replacement requests from shifts given up', (
+    tester,
+  ) async {
+    await openSwap(
+      tester,
+      seed: (fake) => fake.replacements.add(
+        fake.replacement('r-next', 8, mine: null, assignmentId: 'n-ok'),
+      ),
+    );
+    expect(find.byKey(const Key('schedule-swap-r-next')), findsOneWidget);
+    expect(find.byKey(const Key('schedule-leave-n-gone')), findsOneWidget);
+    expect(find.textContaining('Lý do: Ốm'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('schedule-swap-filter-leave')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('schedule-swap-r-next')), findsNothing);
+    expect(find.byKey(const Key('schedule-leave-n-gone')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('schedule-swap-filter-replace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('schedule-swap-r-next')), findsOneWidget);
+    expect(find.byKey(const Key('schedule-leave-n-gone')), findsNothing);
+  });
+
+  testWidgets('a week with nothing to hand back says so', (tester) async {
+    final fake = WorkforceFake();
+    await openSchedule(tester, workforce: fake);
+    await tester.tap(find.byKey(const Key('schedule-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('schedule-tab-swap')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('schedule-swap-none')), findsOneWidget);
+    expect(find.byKey(const Key('schedule-no-requests')), findsOneWidget);
+  });
+
+  testWidgets('a shift starting within four hours is flagged, a far one not', (
+    tester,
+  ) async {
+    final soon = DateTime.now().add(const Duration(hours: 1));
+    String clock(DateTime t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
+    final fake = WorkforceFake();
+    final day = DateTime(soon.year, soon.month, soon.day);
+    final offset = day.difference(fake.monday).inDays;
+    fake.assignments.add(
+      fake.assignment('n-soon', offset, 'Confirmed')
+        ..['startTime'] = clock(soon)
+        ..['endTime'] = clock(soon.add(const Duration(hours: 4))),
+    );
+    await openSchedule(tester, workforce: fake);
+    if (offset >= 7) {
+      await tester.tap(find.byKey(const Key('schedule-next')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('schedule-tab-swap')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('schedule-swap-soon')), findsNothing);
+    await choose(tester, 'n-soon', 'Gấp');
+    await tester.ensureVisible(find.byKey(const Key('schedule-swap-soon')));
+    expect(find.textContaining('Ca bắt đầu sau'), findsOneWidget);
+    expect(submitEnabled(tester), isTrue, reason: 'a hint, not a block');
+  });
+
+  // The header of the schedule page overflows below 1280 wide (a separate fix), so only the windows the whole page fits are checked.
+  group('the form fits the windows the page fits', () {
+    for (final entry in windowSizes.entries.where(
+      (e) => e.value.width >= 1280,
+    )) {
+      testWidgets('at ${entry.key}', (tester) async {
+        final fake = WorkforceFake();
+        fake.assignments.add(fake.assignment('n-ok', 7, 'Confirmed'));
+        final api = CashierApi()..extraRoutes = fake.route;
+        await pumpCashier(tester, api: api, size: entry.value);
+        await openTab(tester, 'schedule');
+        await tester.tap(find.byKey(const Key('schedule-next')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('schedule-tab-swap')));
+        await tester.pumpAndSettle();
+        await choose(tester, 'n-ok', 'Bận việc nhà');
+        expect(tester.takeException(), isNull);
+        expect(submitEnabled(tester), isTrue);
+      });
+    }
+  });
+}

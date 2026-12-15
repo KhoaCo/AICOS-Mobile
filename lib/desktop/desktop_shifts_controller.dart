@@ -353,11 +353,21 @@ class NoticeDay {
   final List<JsonObject> items;
 }
 
-/// The staff notifications of the Backend (the 30 newest), read only: marking them read is not offered by the Backend yet.
+/// The staff notifications of the Backend (the 30 newest). Opening one marks it read for the signed-in person, so its dot goes away and
+/// stays away; the Backend remembers it. When the Backend does not answer, the dot comes back and the page says so.
 class DesktopNotificationsController extends ChangeNotifier {
-  DesktopNotificationsController({required this.read, this.onExpired});
+  DesktopNotificationsController({
+    required this.read,
+    this.markRead,
+    this.markAllRead,
+    this.onExpired,
+  });
 
   final Future<JsonObject> Function() read;
+
+  /// Tells the Backend one notification (by id) / all of them were read. Null where the Backend does not offer it.
+  final Future<void> Function(String id)? markRead;
+  final Future<void> Function()? markAllRead;
   final VoidCallback? onExpired;
 
   List<JsonObject> items = const [];
@@ -378,6 +388,49 @@ class DesktopNotificationsController extends ChangeNotifier {
   void select(String? id) {
     selectedId = id;
     _notify();
+    final item = selected;
+    final send = markRead;
+    if (item != null && item['isRead'] != true && send != null) {
+      final itemId = '${item['id']}';
+      unawaited(_read({itemId}, () => send(itemId)));
+    }
+  }
+
+  /// Marks every notification read.
+  Future<void> readAll() {
+    final send = markAllRead;
+    final unread = {
+      for (final i in items)
+        if (i['isRead'] != true) '${i['id']}',
+    };
+    return send == null ? Future.value() : _read(unread, send);
+  }
+
+  /// True while a mark-read is on its way to the Backend.
+  bool marking = false;
+
+  /// The dot goes at once; if the Backend does not take it, the notifications come back as they were and the page says so.
+  Future<void> _read(Set<String> ids, Future<void> Function() send) async {
+    if (ids.isEmpty || _disposed) return;
+    final before = items;
+    items = [
+      for (final i in items)
+        if (ids.contains('${i['id']}')) {...i, 'isRead': true} else i,
+    ];
+    marking = true;
+    _notify();
+    try {
+      await send();
+    } on SessionExpiredException {
+      items = before;
+      onExpired?.call();
+    } catch (_) {
+      items = before;
+      error = 'Chưa đánh dấu đã đọc được. Kiểm tra kết nối rồi thử lại, thông báo vẫn ở mục Chưa đọc.';
+    } finally {
+      marking = false;
+      _notify();
+    }
   }
 
   void setFilter(NoticeFilter next) {

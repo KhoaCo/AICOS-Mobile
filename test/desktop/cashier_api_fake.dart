@@ -180,6 +180,9 @@ class CashierApi {
   bool takeawayListFails = false;
   bool settlementMissing = false;
 
+  /// The Backend holds no payment on a table order paid on the bill of the whole table: its settlement still reads AwaitingPayment.
+  bool tableOrdersHaveNoOwnPayment = false;
+
   /// The staff payOS QR of takeaway orders, by order id: 'Pending', 'Failed', 'Released' or 'Confirmed'; absent when none was made.
   final takeawayQr = <String, String>{};
   final takeawayQrPosts = <({String path, String? key, Object? amount})>[];
@@ -394,6 +397,10 @@ class CashierApi {
   /// Staff notifications the Backend lists, and whether the read fails.
   final notificationItems = <Map<String, dynamic>>[];
   bool notificationsFail = false;
+
+  /// What the app told the Backend about reading notifications: "<id>/read" or "read-all"; and whether that is refused.
+  final noticeReads = <String>[];
+  bool noticeReadFails = false;
 
   /// Confirmed transactions of the shifts (by shift id), and whether that read fails.
   final shiftTransactions = <String, List<Map<String, dynamic>>>{};
@@ -836,6 +843,16 @@ class CashierApi {
     final path = request.url.path;
     final extra = await extraRoutes?.call(request);
     if (extra != null) return extra;
+    if (request.method == 'POST' &&
+        path.contains('/customers/staff/notifications/')) {
+      if (noticeReadFails) return http.Response('{}', 503);
+      final what = path.split('/customers/staff/notifications/').last;
+      noticeReads.add(what);
+      for (final n in notificationItems) {
+        if (what == 'read-all' || what == '${n['id']}/read') n['isRead'] = true;
+      }
+      return http.Response('', 204);
+    }
     if (path.endsWith('/login') || path.endsWith('/active-branch')) {
       return authResponse(role: role);
     }
@@ -2225,7 +2242,9 @@ class CashierApi {
     if (settlementRead != null) {
       if (settlementMissing) return http.Response('{}', 404);
       final order = allOrders[settlementRead.group(1)]!;
-      final paid = order['paymentStatus'] == 'Paid';
+      final paid =
+          order['paymentStatus'] == 'Paid' &&
+          !(tableOrdersHaveNoOwnPayment && order['tableSessionId'] != null);
       return jsonResponse({
         'orderId': order['id'],
         'branchId': 'branch-id',

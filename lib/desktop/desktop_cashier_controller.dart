@@ -127,6 +127,8 @@ class DesktopCashierController extends ChangeNotifier {
     reports.addListener(() => unawaited(owners.watch(reports.selected)));
     notifications = DesktopNotificationsController(
       read: operations.notifications,
+      markRead: operations.markNotificationRead,
+      markAllRead: operations.markAllNotificationsRead,
       onExpired: onExpired,
     )..addListener(_notify);
     payments = DesktopPaymentController(
