@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import 'cashier_api_fake.dart';
 import 'desktop_shifts_notifications_test.dart' show openTab;
+import 'desktop_test_helpers.dart' show windowSizes;
 
 /// The workforce service as the Backend answers it: one employee, one week, a few shifts and two replacement shifts.
 class WorkforceFake {
@@ -19,6 +20,12 @@ class WorkforceFake {
 
   /// When set, signing up for a shift is refused with this status.
   int? refuseRegister;
+
+  /// Work dates (yyyy-MM-dd) whose sign-up is refused with 409.
+  final refuseOn = <String>{};
+
+  /// Also offer an afternoon shift and one that overlaps both, for the tests of the sign-up grid.
+  bool moreShifts = false;
   final monday = scheduleWeekStart(DateTime.now());
   final assignments = <Map<String, dynamic>>[];
   final replacements = <Map<String, dynamic>>[];
@@ -100,6 +107,26 @@ class WorkforceFake {
           'hours': 5.0,
           'isActive': true,
         },
+        if (moreShifts) ...[
+          {
+            'id': 'afternoon',
+            'branchId': 'branch-id',
+            'name': 'Ca Chiều',
+            'startTime': '12:00:00',
+            'endTime': '17:00:00',
+            'hours': 5.0,
+            'isActive': true,
+          },
+          {
+            'id': 'mid',
+            'branchId': 'branch-id',
+            'name': 'Ca Giữa',
+            'startTime': '10:00:00',
+            'endTime': '14:00:00',
+            'hours': 4.0,
+            'isActive': true,
+          },
+        ],
       ]);
     }
     if (request.method == 'GET' && path.endsWith('/shift-assignments/mine')) {
@@ -128,9 +155,25 @@ class WorkforceFake {
         return http.Response('{"errorCode":"shift.overlap"}', refuseRegister!);
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (refuseOn.contains(body['workDate'])) {
+        return http.Response(
+          '{"errorCode":"shift.overlap","message":"Trùng ca khác."}',
+          409,
+        );
+      }
       final created = assignment('signup-${assignments.length}', 0, 'Requested')
         ..['workDate'] = body['workDate']
         ..['workShiftId'] = body['workShiftId'];
+      final times = {
+        'afternoon': ('Ca Chiều', '12:00:00', '17:00:00'),
+        'mid': ('Ca Giữa', '10:00:00', '14:00:00'),
+      }[body['workShiftId']];
+      if (times != null) {
+        created
+          ..['shiftName'] = times.$1
+          ..['startTime'] = times.$2
+          ..['endTime'] = times.$3;
+      }
       assignments.add(created);
       return http.Response(
         jsonEncode(created),
@@ -266,6 +309,10 @@ void main() {
   );
 
   group('signing up for a shift', () {
+    /// The page with the branch offering three shifts, for the tests that need more than one row.
+    Future<WorkforceFake> openWithMoreShifts(WidgetTester tester) =>
+        openSchedule(tester, workforce: WorkforceFake()..moreShifts = true);
+
     Future<void> openNextWeekRegister(WidgetTester tester) async {
       await tester.tap(find.byKey(const Key('schedule-next')));
       await tester.pumpAndSettle();
@@ -273,62 +320,112 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('lists every day of the week with a button for the shift', (
+    Finder cell(String shift, String day) =>
+        find.byKey(Key('schedule-cell-$shift-$day'));
+
+    Finder says(String shift, String day, String text) =>
+        find.descendant(of: cell(shift, day), matching: find.text(text));
+
+    Future<void> tapCell(WidgetTester tester, String shift, String day) async {
+      await tester.ensureVisible(cell(shift, day));
+      await tester.tap(cell(shift, day));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> send(WidgetTester tester) async {
+      final button = find.byKey(const Key('schedule-draft-submit'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    List<
+      ({String method, String path, Map<String, String> query, Object? body})
+    >
+    posts(WorkforceFake fake) => fake.requests
+        .where((r) => r.method == 'POST' && r.path.endsWith('/register'))
+        .toList();
+
+    String text(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(Key(key))).data!;
+
+    testWidgets('shows a cell for every shift and day, and sends nothing', (
       tester,
     ) async {
-      final fake = await openSchedule(tester);
+      final fake = await openWithMoreShifts(tester);
       await openNextWeekRegister(tester);
       final nextMonday = fake.monday.add(const Duration(days: 7));
       for (var i = 0; i < 7; i++) {
         final d = scheduleDateKey(nextMonday.add(Duration(days: i)));
-        final button = find.byKey(Key('schedule-signup-morning-$d'));
-        await tester.dragUntilVisible(
-          button,
-          find.byType(ListView).last,
-          const Offset(0, -150),
-        );
         expect(find.byKey(Key('schedule-signup-day-$d')), findsOneWidget);
-        expect(button, findsOneWidget);
+        for (final shift in ['morning', 'afternoon', 'mid']) {
+          await tester.ensureVisible(cell(shift, d));
+          expect(says(shift, d, '+ Chọn'), findsOneWidget);
+        }
       }
+      expect(find.byKey(const Key('schedule-draft-empty')), findsOneWidget);
       expect(
-        fake.requests.where((r) => r.method != 'GET'),
+        fake.writes(),
         isEmpty,
         reason: 'looking at the tab sends nothing',
       );
     });
 
-    testWidgets('signs up once, then waits for the manager and can withdraw', (
+    testWidgets('picking cells fills the slip; nothing is sent until it is', (
       tester,
     ) async {
-      final fake = await openSchedule(tester);
+      final fake = await openWithMoreShifts(tester);
       await openNextWeekRegister(tester);
-      final d = fake.day(7);
-      final button = find.byKey(Key('schedule-signup-morning-$d'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      final d1 = fake.day(7), d2 = fake.day(9);
+      await tapCell(tester, 'morning', d1);
+      await tapCell(tester, 'afternoon', d2);
+      expect(says('morning', d1, 'Đã chọn'), findsOneWidget);
+      expect(text(tester, 'schedule-draft-count'), '2');
+      expect(text(tester, 'schedule-draft-hours'), '10 giờ');
+      expect(
+        find.byKey(Key('schedule-draft-remove-morning-$d1')),
+        findsOneWidget,
+      );
+      expect(fake.writes(), isEmpty);
+      // Tapping a picked cell takes it off the slip.
+      await tapCell(tester, 'morning', d1);
+      expect(says('morning', d1, '+ Chọn'), findsOneWidget);
+      expect(text(tester, 'schedule-draft-count'), '1');
+      // So does its cross, and "Xóa chọn" empties the slip.
+      await tester.tap(find.byKey(Key('schedule-draft-remove-afternoon-$d2')));
       await tester.pumpAndSettle();
+      expect(text(tester, 'schedule-draft-count'), '0');
+      await tapCell(tester, 'morning', d1);
+      await tester.tap(find.byKey(const Key('schedule-draft-clear')));
+      await tester.pumpAndSettle();
+      expect(text(tester, 'schedule-draft-count'), '0');
+      expect(fake.writes(), isEmpty);
+    });
 
-      final posts = fake.requests
-          .where((r) => r.method == 'POST' && r.path.endsWith('/register'))
-          .toList();
-      expect(posts, hasLength(1));
-      expect(posts.single.body, {'workShiftId': 'morning', 'workDate': d});
-      expect(find.byKey(Key('schedule-signup-morning-$d')), findsNothing);
+    testWidgets('sending the slip signs up for each pick; each then waits', (
+      tester,
+    ) async {
+      final fake = await openWithMoreShifts(tester);
+      await openNextWeekRegister(tester);
+      final d1 = fake.day(7), d2 = fake.day(9);
+      await tapCell(tester, 'afternoon', d2);
+      await tapCell(tester, 'morning', d1);
+      await send(tester);
+
+      final sent = posts(fake);
+      expect(sent.map((r) => r.body), [
+        {'workShiftId': 'morning', 'workDate': d1},
+        {'workShiftId': 'afternoon', 'workDate': d2},
+      ], reason: 'in the order of the week');
       expect(
-        find.descendant(
-          of: find.byKey(Key('schedule-signup-status-morning-$d')),
-          matching: find.text('Chờ quản lý duyệt'),
-        ),
-        findsNothing,
-        reason: 'the key is the status text itself',
+        find.textContaining('Đã gửi 2 ca cho quản lý duyệt'),
+        findsOneWidget,
       );
-      expect(
-        tester
-            .widget<Text>(find.byKey(Key('schedule-signup-status-morning-$d')))
-            .data,
-        'Chờ quản lý duyệt',
-      );
-      expect(find.textContaining('Đang chờ quản lý duyệt'), findsOneWidget);
+      expect(says('morning', d1, 'Chờ duyệt'), findsOneWidget);
+      expect(says('afternoon', d2, 'Chờ duyệt'), findsOneWidget);
+      expect(text(tester, 'schedule-draft-count'), '0');
+      // Hours now come from the two waiting sign-ups.
+      expect(text(tester, 'schedule-draft-hours'), '10 giờ');
 
       final id = fake.assignments.last['id'];
       await tester.ensureVisible(find.byKey(Key('schedule-withdraw-$id')));
@@ -342,30 +439,80 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.byKey(Key('schedule-signup-morning-$d')), findsOneWidget);
+      expect(says('afternoon', d2, '+ Chọn'), findsOneWidget);
     });
 
-    testWidgets('a refused sign-up says so and leaves the shift open', (
+    testWidgets(
+      'a pick the Backend refuses stays on the slip with its reason',
+      (tester) async {
+        final fake = await openSchedule(tester);
+        final d1 = fake.day(7), d2 = fake.day(8);
+        fake.refuseOn.add(d2);
+        await openNextWeekRegister(tester);
+        await tapCell(tester, 'morning', d1);
+        await tapCell(tester, 'morning', d2);
+        await send(tester);
+        expect(find.textContaining('Đã gửi 1/2 ca'), findsOneWidget);
+        expect(says('morning', d1, 'Chờ duyệt'), findsOneWidget);
+        expect(says('morning', d2, 'Đã chọn'), findsOneWidget);
+        expect(
+          find.byKey(Key('schedule-draft-error-morning-$d2')),
+          findsOneWidget,
+        );
+        expect(text(tester, 'schedule-draft-count'), '1');
+        // Once the reason is gone from the Backend, sending again takes it.
+        fake.refuseOn.clear();
+        await send(tester);
+        expect(says('morning', d2, 'Chờ duyệt'), findsOneWidget);
+        expect(
+          find.byKey(Key('schedule-draft-error-morning-$d2')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('a shift overlapping one already picked is not offered', (
       tester,
     ) async {
-      final fake = await openSchedule(tester)
-        ..refuseRegister = 409;
+      final fake = await openWithMoreShifts(tester);
       await openNextWeekRegister(tester);
       final d = fake.day(7);
-      final button = find.byKey(Key('schedule-signup-morning-$d'));
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      await tapCell(tester, 'morning', d);
+      expect(says('mid', d, 'Trùng giờ'), findsOneWidget);
+      // The afternoon starts when the morning ends: no overlap.
+      expect(says('afternoon', d, '+ Chọn'), findsOneWidget);
+      await tapCell(tester, 'mid', d);
+      expect(text(tester, 'schedule-draft-count'), '1');
+      expect(says('mid', d, 'Đã chọn'), findsNothing);
+    });
+
+    testWidgets('"Sao chép tuần trước" picks the same shifts a week later', (
+      tester,
+    ) async {
+      final fake = await openSchedule(tester);
+      await openNextWeekRegister(tester);
+      await tester.tap(find.byKey(const Key('schedule-copy-last-week')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Đang chờ quản lý duyệt'), findsNothing);
-      expect(find.byKey(const Key('schedule-notice')), findsOneWidget);
-      expect(find.byKey(Key('schedule-signup-morning-$d')), findsOneWidget);
+      // This week: Monday waiting, Tuesday confirmed (both count), Wednesday declined (does not).
+      expect(says('morning', fake.day(7), 'Đã chọn'), findsOneWidget);
+      expect(says('morning', fake.day(8), 'Đã chọn'), findsOneWidget);
+      expect(says('morning', fake.day(9), 'Đã chọn'), findsNothing);
       expect(
-        fake.assignments.where((a) => a['status'] == 'Requested'),
-        isEmpty,
+        find.textContaining('Đã chọn 2 ca giống tuần trước'),
+        findsOneWidget,
+      );
+      expect(fake.writes(), isEmpty, reason: 'only the slip is filled');
+      // Copying again adds nothing new.
+      await tester.tap(find.byKey(const Key('schedule-copy-last-week')));
+      await tester.pumpAndSettle();
+      expect(text(tester, 'schedule-draft-count'), '2');
+      expect(
+        find.textContaining('không có ca nào có thể chép'),
+        findsOneWidget,
       );
     });
 
-    testWidgets('a shift the manager turned down can be asked for again', (
+    testWidgets('a shift the manager turned down can be picked again', (
       tester,
     ) async {
       final fake = WorkforceFake();
@@ -373,29 +520,34 @@ void main() {
       await openSchedule(tester, workforce: fake);
       await openNextWeekRegister(tester);
       final d = fake.day(8);
-      final button = find.byKey(Key('schedule-signup-morning-$d'));
-      await tester.ensureVisible(button);
-      expect(button, findsOneWidget);
-      expect(find.text('Lần trước quản lý không duyệt'), findsOneWidget);
+      await tester.ensureVisible(cell('morning', d));
+      expect(says('morning', d, 'Chọn lại'), findsOneWidget);
+      await tapCell(tester, 'morning', d);
+      expect(says('morning', d, 'Đã chọn'), findsOneWidget);
     });
 
-    testWidgets('a shift already given is shown as given, not offered again', (
+    testWidgets('shifts already given or past cannot be picked', (
       tester,
     ) async {
       final fake = await openSchedule(tester);
       await tester.tap(find.byKey(const Key('schedule-tab-register')));
       await tester.pumpAndSettle();
-      final d = fake.day(1);
-      await tester.ensureVisible(
-        find.byKey(Key('schedule-signup-status-morning-$d')),
+      // Monday waits for the employee and Tuesday is confirmed: both are the manager's shifts.
+      await tester.ensureVisible(cell('morning', fake.day(1)));
+      expect(says('morning', fake.day(0), 'Đã xếp'), findsOneWidget);
+      expect(says('morning', fake.day(1), 'Đã xếp'), findsOneWidget);
+      await tapCell(tester, 'morning', fake.day(1));
+      expect(text(tester, 'schedule-draft-count'), '0');
+      // The week before is over.
+      await tester.tap(find.byKey(const Key('schedule-prev')));
+      await tester.pumpAndSettle();
+      final past = scheduleDateKey(
+        fake.monday.subtract(const Duration(days: 7)),
       );
-      expect(find.byKey(Key('schedule-signup-morning-$d')), findsNothing);
-      expect(
-        tester
-            .widget<Text>(find.byKey(Key('schedule-signup-status-morning-$d')))
-            .data,
-        'Đã xác nhận',
-      );
+      await tester.ensureVisible(cell('morning', past));
+      expect(says('morning', past, 'Đã qua'), findsOneWidget);
+      await tapCell(tester, 'morning', past);
+      expect(text(tester, 'schedule-draft-count'), '0');
     });
 
     testWidgets('a waiting sign-up can be withdrawn from the week page', (
@@ -422,6 +574,31 @@ void main() {
       );
       expect(find.byKey(const Key('schedule-cell-a-asked')), findsNothing);
     });
+  });
+
+  // The header of the schedule page (the tabs, the week figures) already overflows below 1280 wide and with big text, whatever tab is open;
+  // that is not about the sign-up grid, so these sizes are the ones the whole page fits today.
+  group('the sign-up grid fits the windows the page fits', () {
+    for (final entry in windowSizes.entries.where(
+      (e) => e.value.width >= 1280,
+    )) {
+      testWidgets('at ${entry.key}', (tester) async {
+        final fake = WorkforceFake()..moreShifts = true;
+        final api = CashierApi()..extraRoutes = fake.route;
+        await pumpCashier(tester, api: api, size: entry.value);
+        await openTab(tester, 'schedule');
+        await tester.tap(find.byKey(const Key('schedule-next')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('schedule-tab-register')));
+        await tester.pumpAndSettle();
+        final cell = find.byKey(Key('schedule-cell-morning-${fake.day(7)}'));
+        await tester.ensureVisible(cell);
+        await tester.tap(cell);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('schedule-draft-submit')), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('next week reads the following Monday to Sunday', (tester) async {
