@@ -1,5 +1,15 @@
 # AICOS-Mobile Implementation Log
 
+## 2026-12-11: Trang "Đăng ký ca" (Lịch làm) trên app Thu ngân, theo dữ liệu thật của Backend
+
+- **Yêu cầu:** thêm trang "Lịch làm & Đăng ký ca" theo ảnh thiết kế (tab, chọn tuần, bảng ca theo ngày, phiếu bên phải).
+- **Backend có gì (đọc code `WorkforceScheduling`, gateway `/api/v1/workforce`; Railway trả 401 = có route):** Quản lý xếp ca (`shift-assignments`), nhân viên xác nhận hoặc từ chối (`confirm`, `decline` có lý do), ca làm mẫu (`work-shifts`), ca thay thế (`replacement-shifts`: mở, đăng ký, rút, thu hồi). **Chưa có:** đăng ký nguyện vọng cả tuần ("Muốn làm" / "Có thể làm") rồi gửi Quản lý duyệt, quy tắc 5-8 ca và 40 giờ, đổi ca giữa hai người.
+- **Làm:** mục "Đăng ký ca" trong thanh bên. Tab "Lịch làm của tôi": bảng tuần (hàng là ca mẫu của chi nhánh, cột là ngày), mỗi ô là ca Quản lý xếp theo trạng thái, bấm ô để Xác nhận, Xin nghỉ (có lý do) hoặc Nhờ đồng nghiệp nhận ca. Trên bảng là ba số của tuần (số ca, số giờ, ca chờ xác nhận); dưới bảng là khung "Ca đang chọn" (xử lý ca) và khung "Cần bạn xử lý" (ca chờ xác nhận, số ca đang cần người nhận). Đã chụp bản dựng thật ở 1366 và 1024 điểm để bảng vừa chiều ngang, không cụt chữ, không để trống nửa trang. Tab "Đổi ca / Xin nghỉ": ca của tôi đang nhờ người thay (rút yêu cầu) và ca đang cần người (đăng ký, rút đăng ký). Tab "Đăng ký ca tuần tới" nói rõ Backend chưa có, không vẽ biểu mẫu không lưu được. Mọi thao tác gọi Backend rồi đọc lại; lỗi hiện đúng lời Backend.
+- **Không làm:** không bịa giới hạn giờ hay số ca (Backend mặc định 48 giờ/tuần, không gửi cho app); không có dữ liệu mẫu trong chế độ Main.
+- File: `lib/models/work_schedule.dart`, `lib/repositories/main_workforce_repository.dart`, `lib/desktop/desktop_schedule_controller.dart`, `lib/widgets/desktop/cashier_schedule_view.dart` cùng `schedule_week_grid.dart`, `schedule_side_panel.dart`, `schedule_swap_tab.dart`, `schedule_format.dart`; nối vào `CashierSection.schedule`.
+- Test: `test/desktop/desktop_schedule_test.dart` (8 test: trạng thái và số liệu tuần, xác nhận, xin nghỉ cần lý do, ca đã từ chối không còn nút, đăng ký/rút/thu hồi ca thay thế, tab đăng ký tuần không gửi gì, sang tuần sau đọc đúng Thứ Hai đến Chủ Nhật, tài khoản chưa có hồ sơ nhân viên). `cashier_api_fake.dart` thêm `extraRoutes` (5 dòng) để test khai báo route của dịch vụ khác.
+- Chưa kiểm trên luồng thật: tài khoản thu ngân thử cần có hồ sơ nhân viên trong `WorkforceScheduling`, và Quản lý cần xếp ca cho tài khoản đó.
+
 ## 2026-12-07: Đăng nhập tài khoản còn bị yêu cầu đổi mật khẩu: báo đúng lý do thay vì "Kiểm tra kết nối"
 
 - **Thấy gì:** đăng nhập vào Backend Railway bằng tài khoản của chủ dự án, Trang chủ thu ngân báo "Chưa tải được dữ liệu đã xác minh. Kiểm tra kết nối và thử lại." ở khung doanh thu và thẻ "Ca thu ngân", dù mạng bình thường (chuông thông báo và chấm "Trực tiếp" vẫn chạy).

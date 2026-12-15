@@ -1,0 +1,130 @@
+import '../models/authentication_models.dart';
+import '../models/main_operations.dart';
+import '../models/work_schedule.dart';
+import 'main_identity_repository.dart';
+
+/// The staff side of the Backend's workforce scheduling (`/api/v1/workforce`): the shifts the manager gave the signed-in employee and
+/// the replacement shifts of the branch. Nothing here is invented: the manager's assignments, the confirmation, the sign-up for a shift
+/// somebody needs covered. Every row is checked to belong to the branch being shown.
+class MainWorkforceRepository {
+  MainWorkforceRepository(this.identity, this.branchId);
+  final MainIdentityRepository identity;
+  final String branchId;
+
+  static const _base = '/api/v1/workforce';
+
+  void _authorize() {
+    if (identity.user == null || identity.user!.mustChangePassword != false) {
+      throw const AuthenticationException(
+        'Cần đăng nhập và đổi mật khẩu trước khi xem lịch làm.',
+      );
+    }
+  }
+
+  void _scope(JsonObject row) {
+    if (row['branchId'] != branchId) {
+      throw const FormatException('Ca không thuộc chi nhánh đang xem.');
+    }
+  }
+
+  String get _branch => 'branchId=${Uri.encodeQueryComponent(branchId)}';
+
+  Future<List<WorkShiftTemplate>> workShifts() async {
+    _authorize();
+    final rows = jsonObjects(
+      await identity.request(
+        'GET',
+        '$_base/work-shifts?$_branch&activeOnly=true',
+      ),
+    );
+    for (final row in rows) {
+      _scope(row);
+    }
+    return [for (final row in rows) WorkShiftTemplate.fromJson(row)];
+  }
+
+  /// The shifts given to the signed-in employee from [from] to [to] (dates, both included).
+  Future<List<ShiftAssignment>> mine(DateTime from, DateTime to) async {
+    _authorize();
+    final rows = jsonObjects(
+      await identity.request(
+        'GET',
+        '$_base/shift-assignments/mine?from=${scheduleDateKey(from)}&to=${scheduleDateKey(to)}',
+      ),
+    );
+    for (final row in rows) {
+      _scope(row);
+    }
+    return [for (final row in rows) ShiftAssignment.fromJson(row)];
+  }
+
+  Future<List<ReplacementShift>> replacements(
+    DateTime from,
+    DateTime to,
+  ) async {
+    _authorize();
+    final rows = jsonObjects(
+      await identity.request(
+        'GET',
+        '$_base/replacement-shifts?$_branch&from=${scheduleDateKey(from)}&to=${scheduleDateKey(to)}',
+      ),
+    );
+    for (final row in rows) {
+      _scope(row);
+    }
+    return [for (final row in rows) ReplacementShift.fromJson(row)];
+  }
+
+  Future<void> confirm(String assignmentId) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/shift-assignments/${Uri.encodeComponent(assignmentId)}/confirm',
+    );
+  }
+
+  Future<void> decline(String assignmentId, String reason) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/shift-assignments/${Uri.encodeComponent(assignmentId)}/decline',
+      body: {'reason': reason.trim()},
+    );
+  }
+
+  /// Asks colleagues to take the employee's own shift.
+  Future<void> askForReplacement(String assignmentId, String reason) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/replacement-shifts',
+      body: {'assignmentId': assignmentId, 'reason': reason.trim()},
+    );
+  }
+
+  Future<void> register(String replacementId, String note) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/replacement-shifts/${Uri.encodeComponent(replacementId)}/register',
+      body: {'note': note.trim().isEmpty ? null : note.trim()},
+    );
+  }
+
+  Future<void> withdraw(String replacementId) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/replacement-shifts/${Uri.encodeComponent(replacementId)}/withdraw',
+    );
+  }
+
+  /// Takes back the employee's own request for a replacement (only while nobody was approved).
+  Future<void> retract(String replacementId) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/replacement-shifts/${Uri.encodeComponent(replacementId)}/retract',
+    );
+  }
+}

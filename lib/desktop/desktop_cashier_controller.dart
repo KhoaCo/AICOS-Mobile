@@ -15,6 +15,7 @@ import '../repositories/main_cashier_dashboard_repository.dart';
 import '../repositories/main_operations_repository.dart';
 import '../repositories/main_product_catalog_repository.dart';
 import '../repositories/main_session_bill_repository.dart';
+import '../repositories/main_workforce_repository.dart';
 import '../services/main_backend_client.dart';
 import '../services/session_estimate_document.dart';
 import '../services/session_paid_invoice_document.dart';
@@ -23,6 +24,7 @@ import '../widgets/desktop/cashier_home_view.dart' show HomeOrderFilter;
 import 'desktop_orders_controller.dart';
 import 'desktop_payment_controller.dart';
 import 'desktop_reports_controller.dart';
+import 'desktop_schedule_controller.dart';
 import 'desktop_shifts_controller.dart';
 import 'desktop_table_transfer_controller.dart';
 import 'desktop_takeaway_controller.dart';
@@ -40,6 +42,7 @@ enum CashierSection {
   takeaway('Đơn hàng'),
   orders('Hóa đơn'),
   shifts('Ca thu ngân'),
+  schedule('Đăng ký ca'),
   reports('Báo cáo'),
   transactions('Lịch sử giao dịch'),
   notifications('Thông báo'),
@@ -94,6 +97,10 @@ class DesktopCashierController extends ChangeNotifier {
         branchId: branchId,
         onExpired: onExpired,
       )..day = OrdersDay.today,
+    )..addListener(_notify);
+    schedule = DesktopScheduleController(
+      repository: MainWorkforceRepository(operations.identity, branchId),
+      onExpired: onExpired,
     )..addListener(_notify);
     shifts = DesktopShiftsController(
       repository: dashboard.repository.shifts,
@@ -163,6 +170,9 @@ class DesktopCashierController extends ChangeNotifier {
 
   /// Shift history with the transactions of one shift.
   late final DesktopShiftsController shifts;
+
+  /// Lịch làm: the employee's shifts of a week and the replacement shifts (the Backend's workforce service).
+  late final DesktopScheduleController schedule;
 
   /// Who took the transaction open on the history page.
   late final TransactionOwners owners;
@@ -304,6 +314,7 @@ class DesktopCashierController extends ChangeNotifier {
       ],
       if (section == CashierSection.orders || section == CashierSection.home)
         history.load(quiet: history.orders.isNotEmpty),
+      if (section == CashierSection.schedule) schedule.load(quiet: true),
       if (section == CashierSection.shifts) ...[
         shifts.load(quiet: true),
         shifts.followCurrent(dashboard.currentShift, force: true),
@@ -337,6 +348,7 @@ class DesktopCashierController extends ChangeNotifier {
     if (next == CashierSection.home) {
       unawaited(history.load(quiet: history.orders.isNotEmpty));
     }
+    if (next == CashierSection.schedule) unawaited(schedule.load());
     if (next == CashierSection.shifts) {
       unawaited(shifts.load());
       unawaited(shifts.followCurrent(dashboard.currentShift, force: true));
@@ -932,6 +944,8 @@ class DesktopCashierController extends ChangeNotifier {
     board.source.dispose();
     shifts.removeListener(_notify);
     shifts.dispose();
+    schedule.removeListener(_notify);
+    schedule.dispose();
     owners.removeListener(_notify);
     owners.dispose();
     reports.removeListener(_notify);
