@@ -180,6 +180,9 @@ class CashierApi {
   bool takeawayListFails = false;
   bool settlementMissing = false;
 
+  /// The Backend holds no payment on a table order paid on the bill of the whole table: its settlement still reads AwaitingPayment.
+  bool tableOrdersHaveNoOwnPayment = false;
+
   /// The staff payOS QR of takeaway orders, by order id: 'Pending', 'Failed', 'Released' or 'Confirmed'; absent when none was made.
   final takeawayQr = <String, String>{};
   final takeawayQrPosts = <({String path, String? key, Object? amount})>[];
@@ -2225,7 +2228,9 @@ class CashierApi {
     if (settlementRead != null) {
       if (settlementMissing) return http.Response('{}', 404);
       final order = allOrders[settlementRead.group(1)]!;
-      final paid = order['paymentStatus'] == 'Paid';
+      final paid =
+          order['paymentStatus'] == 'Paid' &&
+          !(tableOrdersHaveNoOwnPayment && order['tableSessionId'] != null);
       return jsonResponse({
         'orderId': order['id'],
         'branchId': 'branch-id',
