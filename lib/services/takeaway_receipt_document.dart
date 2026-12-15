@@ -13,6 +13,7 @@ class TakeawayReceiptDocument {
     MainSettlement? settlement, {
     required bool paid,
     ReceiptStore store = const ReceiptStore(),
+    String? staffName,
     DateTime? printedAt,
     String? bankQrPayload,
     String? transferQrPayload,
@@ -116,6 +117,8 @@ class TakeawayReceiptDocument {
       details: {
         'Loại đơn': 'Mang về',
         'Mã đơn': order.code,
+        if (!paid && staffName != null && staffName.trim().isNotEmpty)
+          'Thu ngân': staffName.trim(),
         if (paid)
           'Mã giao dịch': shortTxnRef(payment!['transactionRef'] as String),
         if (paid)

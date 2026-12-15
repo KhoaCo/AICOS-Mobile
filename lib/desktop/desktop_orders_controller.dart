@@ -365,7 +365,9 @@ class DesktopOrdersController extends ChangeNotifier {
       throw const FormatException('Đơn không thuộc chi nhánh này.');
     }
     final settlement = await operations.settlement(order.id, branchId);
-    final payments = await operations.payments(order.id, branchId);
+    final payments = await _withCashierNames(
+      await operations.payments(order.id, branchId),
+    );
     final store = await loadReceiptStore(operations.identity, branchId);
     return TakeawayReceiptDocument(
       read,
@@ -373,7 +375,35 @@ class DesktopOrdersController extends ChangeNotifier {
       settlement,
       paid: read.paymentStatus == 'Paid',
       store: store,
+      staffName: operations.identity.user?.fullName,
     ).receipt;
+  }
+
+  /// The Payments list names the person who took the money as `cashierUserId` (older rows or other contracts say `cashierId`).
+  String? _cashierId(JsonObject row) {
+    final id = row['cashierUserId'] ?? row['cashierId'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
+  /// The payment list carries the cashier's id, not the name; the name is read from the staff directory so the receipt can say
+  /// who took the money. A name that cannot be read stays empty (the receipt then says it is not verified) and is never invented.
+  Future<List<JsonObject>> _withCashierNames(List<JsonObject> rows) async {
+    final missing = <String>{
+      for (final r in rows)
+        if (r['status'] == 'Succeeded' &&
+            (r['cashierName'] as String?)?.trim().isNotEmpty != true &&
+            _cashierId(r) != null)
+          _cashierId(r)!,
+    };
+    if (missing.isEmpty) return rows;
+    final names = await operations.actors.names(missing);
+    return [
+      for (final r in rows)
+        if (names[_cashierId(r)] case final name?)
+          {...r, 'cashierName': name}
+        else
+          r,
+    ];
   }
 
   @override
