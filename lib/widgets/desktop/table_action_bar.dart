@@ -11,11 +11,9 @@ import 'order_flow.dart';
 import 'receipt_preview_dialog.dart';
 import 'open_session_discount.dart';
 import 'session_orders_section.dart';
-import 'seating_dialog.dart';
 import 'item_move_dialog.dart';
 import 'order_move_dialog.dart';
 import 'table_merge_dialog.dart';
-import 'split_bill_dialog.dart';
 import 'table_transfer_dialog.dart';
 
 /// The buttons of a table, in the order a cashier works, one row per kind of job: order and discount; pay and look at the Bill; print
@@ -87,9 +85,8 @@ class TableActionBar extends StatelessWidget {
           ),
       ],
       [
-        // Moving, seating together and splitting the bill live in one menu, so the bar stays short.
-        if (session != null)
-          _TableTools(controller: c, table: table, hasBill: bill != null),
+        // Moving, merging and moving orders or cups live in one menu, so the bar stays short.
+        if (session != null) _TableTools(controller: c, table: table),
       ],
       [
         // One button for the bill: the Backend gives the estimate while it is unpaid and the invoice once paid, and the preview says which.
@@ -168,16 +165,11 @@ class _ButtonRow extends StatelessWidget {
 }
 
 /// One button "Thao tác bàn" that opens what can be done with the table's session besides ordering and paying: move it to a free table,
-/// seat it together with another, share its bill into payment groups. Each entry says in a line what it does, or why it is not available.
+/// merge it with another, move orders or cups to another table. Each entry says in a line what it does, or why it is not available.
 class _TableTools extends StatelessWidget {
-  const _TableTools({
-    required this.controller,
-    required this.table,
-    required this.hasBill,
-  });
+  const _TableTools({required this.controller, required this.table});
   final DesktopCashierController controller;
   final MainDiningTable table;
-  final bool hasBill;
 
   @override
   Widget build(BuildContext context) {
@@ -231,22 +223,6 @@ class _TableTools extends StatelessWidget {
             title: 'Tách món sang bàn khác',
             hint: 'Chọn từng ly đã giao, sang bàn khác có bill riêng',
             onPressed: () => showItemMoveDialog(context, c, table),
-          ),
-        if (table.canOrder)
-          _ToolEntry(
-            key: const Key('cashier-seating'),
-            icon: Icons.table_restaurant_outlined,
-            title: 'Ghép bàn',
-            hint: 'Chỉ cho các bàn ngồi chung, mỗi bàn vẫn tính tiền riêng',
-            onPressed: () => showSeatingDialog(context, c, table),
-          ),
-        if (hasBill)
-          _ToolEntry(
-            key: const Key('cashier-split'),
-            icon: Icons.call_split,
-            title: 'Tách bill',
-            hint: 'Chia món vào các nhóm thanh toán',
-            onPressed: () => showSplitBillDialog(context, c, table),
           ),
       ],
       builder: (context, menu, _) => OutlinedButton.icon(
