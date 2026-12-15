@@ -211,6 +211,19 @@ class DesktopScheduleController extends ChangeNotifier {
     'Đã nhờ đồng nghiệp nhận ca ${a.shiftName} ngày ${_dm(a.date)}. Bạn vẫn làm ca này đến khi quản lý duyệt người thay.',
   );
 
+  /// A shift of the employee that can still be handed back: it counts, nobody has checked in, and it is not over yet
+  /// (a day before today, or today after it ended, is closed).
+  bool canHandBackNow(ShiftAssignment a) {
+    if (!a.canHandBack || a.date.isBefore(today)) return false;
+    if (a.date != today) return true;
+    final n = _now();
+    return n.hour * 60 + n.minute < (a.end <= a.start ? 24 * 60 : a.end);
+  }
+
+  /// How long until [a] starts by the clock of the page; zero or less once it has started.
+  Duration untilStart(ShiftAssignment a) =>
+      a.date.add(Duration(minutes: a.start)).difference(_now());
+
   /// The employee's own sign-up for [t] on [day] that still counts: waiting for the manager, or already scheduled.
   ShiftAssignment? signUpFor(WorkShiftTemplate t, DateTime day) {
     for (final a in assignments) {

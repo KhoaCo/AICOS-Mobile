@@ -294,10 +294,19 @@ void main() {
       );
       // My own request is not offered to me as a shift to take.
       expect(find.byKey(const Key('schedule-register-r-mine')), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const Key('schedule-register-r-open')),
+      );
       await tester.tap(find.byKey(const Key('schedule-register-r-open')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('schedule-withdraw-r-applied')),
+      );
       await tester.tap(find.byKey(const Key('schedule-withdraw-r-applied')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('schedule-retract-r-mine')),
+      );
       await tester.tap(find.byKey(const Key('schedule-retract-r-mine')));
       await tester.pumpAndSettle();
       expect(fake.writes(), [
