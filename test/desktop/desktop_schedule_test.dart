@@ -16,6 +16,9 @@ class WorkforceFake {
         ({String method, String path, Map<String, String> query, Object? body})
       >[];
   int status = 200;
+
+  /// When set, signing up for a shift is refused with this status.
+  int? refuseRegister;
   final monday = scheduleWeekStart(DateTime.now());
   final assignments = <Map<String, dynamic>>[];
   final replacements = <Map<String, dynamic>>[];
@@ -119,13 +122,34 @@ class WorkforceFake {
             r,
       ]);
     }
+    if (request.method == 'POST' &&
+        path.endsWith('/shift-assignments/register')) {
+      if (refuseRegister != null) {
+        return http.Response('{"errorCode":"shift.overlap"}', refuseRegister!);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final created = assignment('signup-${assignments.length}', 0, 'Requested')
+        ..['workDate'] = body['workDate']
+        ..['workShiftId'] = body['workShiftId'];
+      assignments.add(created);
+      return http.Response(
+        jsonEncode(created),
+        201,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }
+    if (request.method == 'DELETE' && path.endsWith('/registration')) {
+      final id = path.split('/').reversed.elementAt(1);
+      assignments.removeWhere((a) => a['id'] == id);
+      return http.Response('', 204);
+    }
     if (request.method == 'POST') return ok(<String, dynamic>{});
     return http.Response('{}', 404);
   }
 
   List<String> writes() => [
     for (final r in requests)
-      if (r.method == 'POST') r.path.replaceFirst('/api/v1/workforce/', ''),
+      if (r.method != 'GET') r.path.replaceFirst('/api/v1/workforce/', ''),
   ];
 }
 
@@ -241,20 +265,164 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the weekly wish list is not offered: the tab says so and sends nothing',
-    (tester) async {
-      final fake = await openSchedule(tester);
-      final before = fake.requests.length;
+  group('signing up for a shift', () {
+    Future<void> openNextWeekRegister(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('schedule-next')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('schedule-tab-register')));
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists every day of the week with a button for the shift', (
+      tester,
+    ) async {
+      final fake = await openSchedule(tester);
+      await openNextWeekRegister(tester);
+      final nextMonday = fake.monday.add(const Duration(days: 7));
+      for (var i = 0; i < 7; i++) {
+        final d = scheduleDateKey(nextMonday.add(Duration(days: i)));
+        final button = find.byKey(Key('schedule-signup-morning-$d'));
+        await tester.dragUntilVisible(
+          button,
+          find.byType(ListView).last,
+          const Offset(0, -150),
+        );
+        expect(find.byKey(Key('schedule-signup-day-$d')), findsOneWidget);
+        expect(button, findsOneWidget);
+      }
       expect(
-        find.byKey(const Key('schedule-register-unavailable')),
-        findsOneWidget,
+        fake.requests.where((r) => r.method != 'GET'),
+        isEmpty,
+        reason: 'looking at the tab sends nothing',
       );
-      expect(fake.requests.length, before);
-    },
-  );
+    });
+
+    testWidgets('signs up once, then waits for the manager and can withdraw', (
+      tester,
+    ) async {
+      final fake = await openSchedule(tester);
+      await openNextWeekRegister(tester);
+      final d = fake.day(7);
+      final button = find.byKey(Key('schedule-signup-morning-$d'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      final posts = fake.requests
+          .where((r) => r.method == 'POST' && r.path.endsWith('/register'))
+          .toList();
+      expect(posts, hasLength(1));
+      expect(posts.single.body, {'workShiftId': 'morning', 'workDate': d});
+      expect(find.byKey(Key('schedule-signup-morning-$d')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(Key('schedule-signup-status-morning-$d')),
+          matching: find.text('Chờ quản lý duyệt'),
+        ),
+        findsNothing,
+        reason: 'the key is the status text itself',
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(Key('schedule-signup-status-morning-$d')))
+            .data,
+        'Chờ quản lý duyệt',
+      );
+      expect(find.textContaining('Đang chờ quản lý duyệt'), findsOneWidget);
+
+      final id = fake.assignments.last['id'];
+      await tester.ensureVisible(find.byKey(Key('schedule-withdraw-$id')));
+      await tester.tap(find.byKey(Key('schedule-withdraw-$id')));
+      await tester.pumpAndSettle();
+      expect(
+        fake.requests.any(
+          (r) =>
+              r.method == 'DELETE' &&
+              r.path == '/api/v1/workforce/shift-assignments/$id/registration',
+        ),
+        isTrue,
+      );
+      expect(find.byKey(Key('schedule-signup-morning-$d')), findsOneWidget);
+    });
+
+    testWidgets('a refused sign-up says so and leaves the shift open', (
+      tester,
+    ) async {
+      final fake = await openSchedule(tester)
+        ..refuseRegister = 409;
+      await openNextWeekRegister(tester);
+      final d = fake.day(7);
+      final button = find.byKey(Key('schedule-signup-morning-$d'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Đang chờ quản lý duyệt'), findsNothing);
+      expect(find.byKey(const Key('schedule-notice')), findsOneWidget);
+      expect(find.byKey(Key('schedule-signup-morning-$d')), findsOneWidget);
+      expect(
+        fake.assignments.where((a) => a['status'] == 'Requested'),
+        isEmpty,
+      );
+    });
+
+    testWidgets('a shift the manager turned down can be asked for again', (
+      tester,
+    ) async {
+      final fake = WorkforceFake();
+      fake.assignments.add(fake.assignment('a-turned', 8, 'Rejected'));
+      await openSchedule(tester, workforce: fake);
+      await openNextWeekRegister(tester);
+      final d = fake.day(8);
+      final button = find.byKey(Key('schedule-signup-morning-$d'));
+      await tester.ensureVisible(button);
+      expect(button, findsOneWidget);
+      expect(find.text('Lần trước quản lý không duyệt'), findsOneWidget);
+    });
+
+    testWidgets('a shift already given is shown as given, not offered again', (
+      tester,
+    ) async {
+      final fake = await openSchedule(tester);
+      await tester.tap(find.byKey(const Key('schedule-tab-register')));
+      await tester.pumpAndSettle();
+      final d = fake.day(1);
+      await tester.ensureVisible(
+        find.byKey(Key('schedule-signup-status-morning-$d')),
+      );
+      expect(find.byKey(Key('schedule-signup-morning-$d')), findsNothing);
+      expect(
+        tester
+            .widget<Text>(find.byKey(Key('schedule-signup-status-morning-$d')))
+            .data,
+        'Đã xác nhận',
+      );
+    });
+
+    testWidgets('a waiting sign-up can be withdrawn from the week page', (
+      tester,
+    ) async {
+      final fake = WorkforceFake();
+      fake.assignments.add(fake.assignment('a-asked', 5, 'Requested'));
+      await openSchedule(tester, workforce: fake);
+      await tester.tap(find.byKey(const Key('schedule-cell-a-asked')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chờ quản lý duyệt'), findsWidgets);
+      await tester.ensureVisible(
+        find.byKey(const Key('schedule-withdraw-registration')),
+      );
+      await tester.tap(find.byKey(const Key('schedule-withdraw-registration')));
+      await tester.pumpAndSettle();
+      expect(
+        fake.requests.any(
+          (r) =>
+              r.method == 'DELETE' &&
+              r.path.endsWith('/shift-assignments/a-asked/registration'),
+        ),
+        isTrue,
+      );
+      expect(find.byKey(const Key('schedule-cell-a-asked')), findsNothing);
+    });
+  });
 
   testWidgets('next week reads the following Monday to Sunday', (tester) async {
     final fake = await openSchedule(tester);

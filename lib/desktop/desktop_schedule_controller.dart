@@ -7,9 +7,9 @@ import '../models/work_schedule.dart';
 import '../repositories/main_workforce_repository.dart';
 import '../services/main_backend_client.dart';
 
-/// The three tabs of the Đăng ký ca page. "register" (a weekly wish list sent to the manager) has no Backend yet, so it only says so.
+/// The three tabs of the Đăng ký ca page. "register" signs the employee up for shifts, which the manager approves or rejects.
 enum ScheduleTab {
-  register('Đăng ký ca tuần tới'),
+  register('Đăng ký ca'),
   mine('Lịch làm của tôi'),
   swap('Đổi ca / Xin nghỉ');
 
@@ -209,6 +209,52 @@ class DesktopScheduleController extends ChangeNotifier {
   Future<bool> askForReplacement(ShiftAssignment a, String reason) => _act(
     () => repository.askForReplacement(a.id, reason),
     'Đã nhờ đồng nghiệp nhận ca ${a.shiftName} ngày ${_dm(a.date)}. Bạn vẫn làm ca này đến khi quản lý duyệt người thay.',
+  );
+
+  /// The employee's own sign-up for [t] on [day] that still counts: waiting for the manager, or already scheduled.
+  ShiftAssignment? signUpFor(WorkShiftTemplate t, DateTime day) {
+    for (final a in assignments) {
+      if (a.workShiftId == t.id &&
+          a.date == day &&
+          (a.status == 'Requested' || a.counts)) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  /// The manager turned the employee's sign-up for [t] on [day] down (shown so the employee knows why nothing is scheduled).
+  bool wasRejected(WorkShiftTemplate t, DateTime day) {
+    if (signUpFor(t, day) != null) return false;
+    for (final a in assignments) {
+      if (a.workShiftId == t.id && a.date == day && a.status == 'Rejected') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// A shift can be signed up for until it is over: a day before today, or today after the shift ended, is closed.
+  bool canSignUp(WorkShiftTemplate t, DateTime day) {
+    if (!t.isActive || signUpFor(t, day) != null) return false;
+    if (day.isBefore(today)) return false;
+    if (day == today) {
+      final n = _now();
+      return n.hour * 60 + n.minute < (t.end <= t.start ? 24 * 60 : t.end);
+    }
+    return true;
+  }
+
+  /// Signs the employee up for a shift; the manager approves or rejects it.
+  Future<bool> signUp(WorkShiftTemplate t, DateTime day) => _act(
+    () => repository.registerShift(t.id, day),
+    'Đã đăng ký ca ${t.name} ngày ${_dm(day)}. Đang chờ quản lý duyệt.',
+  );
+
+  /// Takes back a sign-up the manager has not decided yet.
+  Future<bool> withdrawSignUp(ShiftAssignment a) => _act(
+    () => repository.withdrawRegistration(a.id),
+    'Đã rút đăng ký ca ${a.shiftName} ngày ${_dm(a.date)}.',
   );
 
   Future<bool> register(ReplacementShift r, String note) => _act(
