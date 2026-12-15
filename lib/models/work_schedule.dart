@@ -76,12 +76,17 @@ class ShiftAssignment {
   bool get counts => status == 'Assigned' || status == 'Confirmed';
   bool get canConfirm => status == 'Assigned';
 
+  /// The employee registered for this shift and the manager has not decided yet: it can still be taken back.
+  bool get canWithdraw => status == 'Requested';
+
   /// The employee may still hand the shift back before working it.
   bool get canHandBack => counts && !checkedIn && !isAbsent;
   String get statusLabel => switch (status) {
     'Assigned' => 'Chờ xác nhận',
     'Confirmed' => 'Đã xác nhận',
     'Declined' => 'Đã từ chối',
+    'Requested' => 'Chờ quản lý duyệt',
+    'Rejected' => 'Quản lý không duyệt',
     'Replaced' => 'Đã có người thay',
     _ => 'Chưa xác định',
   };

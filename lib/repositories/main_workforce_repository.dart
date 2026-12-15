@@ -75,6 +75,25 @@ class MainWorkforceRepository {
     return [for (final row in rows) ReplacementShift.fromJson(row)];
   }
 
+  /// The employee signs up for a shift template of the branch on [date]. Nothing is scheduled until the Branch Manager approves it.
+  Future<void> registerShift(String workShiftId, DateTime date) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/shift-assignments/register',
+      body: {'workShiftId': workShiftId, 'workDate': scheduleDateKey(date)},
+    );
+  }
+
+  /// Takes back a registration the manager has not decided yet.
+  Future<void> withdrawRegistration(String assignmentId) async {
+    _authorize();
+    await identity.request(
+      'DELETE',
+      '$_base/shift-assignments/${Uri.encodeComponent(assignmentId)}/registration',
+    );
+  }
+
   Future<void> confirm(String assignmentId) async {
     _authorize();
     await identity.request(

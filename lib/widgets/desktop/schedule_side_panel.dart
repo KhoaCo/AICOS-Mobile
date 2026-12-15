@@ -317,6 +317,12 @@ class _AssignmentDetail extends StatelessWidget {
                 onPressed: s.busy ? null : () => s.confirm(a),
                 child: const Text('Xác nhận ca này'),
               ),
+            if (a.canWithdraw)
+              OutlinedButton(
+                key: const Key('schedule-withdraw-registration'),
+                onPressed: s.busy ? null : () => s.withdrawSignUp(a),
+                child: const Text('Rút đăng ký ca này'),
+              ),
             if (a.canHandBack) ...[
               OutlinedButton(
                 key: const Key('schedule-ask-replacement'),
@@ -334,7 +340,7 @@ class _AssignmentDetail extends StatelessWidget {
             ],
           ],
         ),
-        if (!a.canConfirm && !a.canHandBack)
+        if (!a.canConfirm && !a.canHandBack && !a.canWithdraw)
           const Text(
             'Ca này không còn thao tác nào.',
             style: TextStyle(color: AppColors.onSurfaceVariant),

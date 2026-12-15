@@ -219,7 +219,8 @@ class _GridRow extends StatelessWidget {
     fill: AppColors.secondaryFixed,
     text: AppColors.onSecondaryContainer,
   ),
-  'Declined' => (fill: AppColors.errorContainer, text: AppColors.error),
+  'Declined' ||
+  'Rejected' => (fill: AppColors.errorContainer, text: AppColors.error),
   _ => (fill: AppColors.surfaceContainerHigh, text: AppColors.onSurfaceVariant),
 };
 
@@ -294,6 +295,7 @@ class _Legend extends StatelessWidget {
       for (final entry in const [
         ('Confirmed', 'Đã xác nhận'),
         ('Assigned', 'Chờ xác nhận'),
+        ('Requested', 'Chờ quản lý duyệt'),
         ('Declined', 'Đã từ chối'),
         ('Replaced', 'Đã có người thay'),
       ])

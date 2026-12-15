@@ -6,13 +6,13 @@ import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
 
 import 'schedule_format.dart';
+import 'schedule_register_tab.dart';
 import 'schedule_side_panel.dart';
 import 'schedule_swap_tab.dart';
 import 'schedule_week_grid.dart';
 
 /// Đăng ký ca: the signed-in employee's shifts of one week (the manager's schedule, from the Backend), the replacement shifts of the
-/// branch, and what the employee can do about each. The weekly wish list to the manager is not offered by the Backend yet, so its tab
-/// says so instead of showing a form that saves nothing.
+/// branch, and what the employee can do about each, including signing up for a shift the manager then approves or rejects.
 class CashierScheduleView extends StatelessWidget {
   const CashierScheduleView({required this.controller, super.key});
   final DesktopCashierController controller;
@@ -40,7 +40,7 @@ class CashierScheduleView extends StatelessWidget {
       builder: (context, box) {
         final compact = box.maxWidth < 1000;
         final body = switch (s.tab) {
-          ScheduleTab.register => const _RegisterTab(),
+          ScheduleTab.register => ScheduleRegisterTab(controller: s),
           ScheduleTab.mine => _MineTab(controller: s, compact: compact),
           ScheduleTab.swap => ScheduleSwapTab(controller: s),
         };
@@ -205,21 +205,6 @@ class _TabButton extends StatelessWidget {
         ),
       ),
     ),
-  );
-}
-
-// ---------------------------------------------------------------- tab: register (not offered by the Backend)
-
-class _RegisterTab extends StatelessWidget {
-  const _RegisterTab();
-
-  @override
-  Widget build(BuildContext context) => const DesktopMessageView(
-    key: Key('schedule-register-unavailable'),
-    icon: Icons.edit_calendar_outlined,
-    title: 'Chưa đăng ký ca tuần tới trên app được',
-    message:
-        'Backend chưa có tính năng gửi nguyện vọng cả tuần ("Muốn làm", "Có thể làm") để Quản lý duyệt. Hiện Quản lý xếp ca: xem và xác nhận ở "Lịch làm của tôi", nhận ca đang cần người ở "Đổi ca / Xin nghỉ".',
   );
 }
 
