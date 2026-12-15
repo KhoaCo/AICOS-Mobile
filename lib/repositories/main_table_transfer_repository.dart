@@ -129,7 +129,7 @@ class MainTableTransferRepository {
       }
       if (capability['durableTableTransfer'] != true) {
         throw const AuthenticationException(
-          'Backend chưa bật chuyển bàn có xác minh đồng bộ.',
+          'Hệ thống chưa bật chuyển bàn có xác minh đồng bộ.',
         );
       }
       final request =

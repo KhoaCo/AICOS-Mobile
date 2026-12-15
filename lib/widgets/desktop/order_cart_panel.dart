@@ -123,7 +123,7 @@ class _OrderCartPanelState extends State<OrderCartPanel> {
     final ok = await _confirm(
       context,
       saveOnly ? 'Lưu đơn?' : 'Gửi đơn đến Bar?',
-      '${c.menu.totalQuantity} món ${t == null ? '${c.counter ? 'tại quầy' : 'mang về'}${c.customerName.trim().isEmpty ? '' : ' cho ${c.customerName.trim()}'}' : 'cho bàn ${t.code}'}, tổng ${formatVnd(c.menu.totalPrice)}. ${saveOnly ? 'Đơn được lưu trên Backend. Thu tiền ở mục Đơn hàng thì phiếu mới xuống Bar.' : 'Đơn được lưu trên Backend và xuống Bar.'}',
+      '${c.menu.totalQuantity} món ${t == null ? '${c.counter ? 'tại quầy' : 'mang về'}${c.customerName.trim().isEmpty ? '' : ' cho ${c.customerName.trim()}'}' : 'cho bàn ${t.code}'}, tổng ${formatVnd(c.menu.totalPrice)}. ${saveOnly ? 'Đơn được lưu trên hệ thống. Thu tiền ở mục Đơn hàng thì phiếu mới xuống Bar.' : 'Đơn được lưu trên hệ thống và xuống Bar.'}',
       saveOnly ? 'Lưu đơn' : 'Gửi đơn',
     );
     if (ok) await c.submit();

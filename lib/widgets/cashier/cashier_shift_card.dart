@@ -173,7 +173,7 @@ class _CashierShiftCardState extends State<CashierShiftCard> {
             ),
           ] else
             const Text(
-              'Mở ca để theo dõi tiền mặt và kiểm đếm. Điều kiện thu Cash do Backend xác nhận; không tự mở ca khi vào trang.',
+              'Mở ca để theo dõi tiền mặt và kiểm đếm. Điều kiện thu Cash do hệ thống xác nhận; không tự mở ca khi vào trang.',
             ),
           const SizedBox(height: 14),
           Wrap(

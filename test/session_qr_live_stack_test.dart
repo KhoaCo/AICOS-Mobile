@@ -152,7 +152,7 @@ void main() {
       expect(payments.bill!.payment!.status, 'SUCCEEDED');
       expect(payments.closedConfirmed, isFalse);
       expect(
-        find.text('Backend đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
+        find.text('Hệ thống đã xác minh thanh toán. Phiên bàn chưa tự đóng.'),
         findsOneWidget,
       );
       await tap(find.text('Quay lại hóa đơn'));

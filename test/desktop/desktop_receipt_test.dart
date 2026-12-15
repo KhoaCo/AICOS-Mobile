@@ -147,7 +147,7 @@ void main() {
   });
 
   testWidgets(
-    'a paid bill opens the invoice built from the Backend\'s payment proof',
+    'a paid bill opens the invoice built from the hệ thống\'s payment proof',
     (tester) async {
       final api = CashierApi()
         ..s1Paid = true

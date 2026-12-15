@@ -75,12 +75,12 @@ class MainBackendClient {
       throw const MainBackendException('Kết nối quá hạn. Vui lòng thử lại.');
     } on http.ClientException {
       throw const MainBackendException(
-        'Không kết nối được Backend. Kiểm tra máy chủ và kết nối thiết bị.',
+        'Không kết nối được hệ thống. Kiểm tra máy chủ và kết nối thiết bị.',
       );
     } on FormatException {
-      throw const MainBackendException('Phản hồi Backend không hợp lệ.');
+      throw const MainBackendException('Phản hồi hệ thống không hợp lệ.');
     } on TypeError {
-      throw const MainBackendException('Dữ liệu Backend không đúng định dạng.');
+      throw const MainBackendException('Dữ liệu hệ thống không đúng định dạng.');
     }
   }
 
@@ -133,7 +133,7 @@ class MainBackendClient {
     'cashier.open_shift_required' =>
       'Hãy mở ca thu ngân của bạn tại chi nhánh này trước khi thu tiền mặt.',
     'cashier.shift_unavailable' =>
-      'Backend chưa sẵn sàng kiểm tra ca thu ngân. Chưa thể thu tiền mặt.',
+      'Hệ thống chưa sẵn sàng kiểm tra ca thu ngân. Chưa thể thu tiền mặt.',
     'billing.session_frozen' =>
       'Phiên đang thu tiền hoặc đã thanh toán. Không thêm, sửa hoặc hủy món trong hóa đơn này.',
     'billing.stale' =>
@@ -165,7 +165,7 @@ class MainBackendClient {
     'qr.session_already_settled' =>
       'Phiên đã ghi nhận thanh toán đủ. Hãy phục vụ xong, đóng phiên rồi mở phiên mới để gọi thêm món.',
     'qr.session_verification_required' =>
-      'Backend chưa xác minh đủ hóa đơn, giao dịch và phục vụ để đóng phiên.',
+      'Hệ thống chưa xác minh đủ hóa đơn, giao dịch và phục vụ để đóng phiên.',
     'qr.session_unsettled' => 'Còn lượt gọi món chưa thanh toán.',
     'qr.session_unserved' => 'Còn món chưa có xác nhận phục vụ.',
     'payment.online_pending' =>
@@ -195,7 +195,7 @@ class MainBackendClient {
       401 => 'Sai tài khoản, mật khẩu hoặc phiên đăng nhập đã hết hạn.',
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',
       429 => 'Quá nhiều yêu cầu. Vui lòng thử lại sau.',
-      >= 500 => 'Backend đang gặp sự cố. Vui lòng thử lại sau.',
+      >= 500 => 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
       _ => genericRefusal,
     },
   };

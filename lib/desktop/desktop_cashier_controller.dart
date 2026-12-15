@@ -399,7 +399,7 @@ class DesktopCashierController extends ChangeNotifier {
     }
     if (e is MainBackendException) {
       if ({404, 503}.contains(e.statusCode)) {
-        return 'Backend chưa cung cấp hoặc chưa bật tính năng này.';
+        return 'Hệ thống chưa cung cấp hoặc chưa bật tính năng này.';
       }
       if (e.statusCode == 403) {
         return 'Tài khoản không đủ quyền xem dữ liệu này.';
@@ -514,7 +514,7 @@ class DesktopCashierController extends ChangeNotifier {
           invoice.sessionId != session.id ||
           invoice.branchId != branchId) {
         throw const FormatException(
-          'Backend chưa xác nhận hóa đơn đã thanh toán.',
+          'Hệ thống chưa xác nhận hóa đơn đã thanh toán.',
         );
       }
       final cashier = invoice.payment?.cashierId;
@@ -770,7 +770,7 @@ class DesktopCashierController extends ChangeNotifier {
     try {
       await operations.deliver(order.id);
       ok = true;
-      serveNotice = 'Backend đã ghi nhận giao món của đơn ${order.code}.';
+      serveNotice = 'Đã giao món của đơn ${order.code}.';
     } on SessionExpiredException {
       onExpired?.call();
     } on MainBackendException catch (e) {
@@ -780,12 +780,12 @@ class DesktopCashierController extends ChangeNotifier {
           ? (code == 409
                 ? 'Đơn đã thay đổi hoặc đã được giao. Đã tải lại; kiểm tra đơn.'
                 : e.message)
-          : 'Chưa nhận được phản hồi từ Backend. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
+          : 'Chưa nhận được phản hồi từ hệ thống. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
     } on AuthenticationException catch (e) {
       serveProblem = e.message;
     } catch (_) {
       serveProblem =
-          'Chưa nhận được phản hồi từ Backend. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
+          'Chưa nhận được phản hồi từ hệ thống. Đã đọc lại đơn để xem việc giao món có được ghi nhận không.';
     }
     try {
       await _readBill(quiet: true);
@@ -793,7 +793,7 @@ class DesktopCashierController extends ChangeNotifier {
       if (!ok && now?.deliveredAt != null) {
         serveProblem = null;
         serveNotice =
-            'Backend cho thấy đơn ${order.code} đã được giao món (phản hồi bị mất nhưng việc giao đã được ghi nhận).';
+            'Hệ thống cho thấy đơn ${order.code} đã được giao món (phản hồi bị mất nhưng việc giao đã được ghi nhận).';
         ok = true;
       }
     } finally {
@@ -821,7 +821,7 @@ class DesktopCashierController extends ChangeNotifier {
         if (!repo.canClose) {
           closeProblem = repo.eligibility != null && !repo.eligibility!.canClose
               ? 'Chưa đóng được phiên: ${repo.eligibility!.labels.join(' ')}'
-              : 'Backend chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.';
+              : 'Hệ thống chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.';
         } else {
           await repo.close();
         }

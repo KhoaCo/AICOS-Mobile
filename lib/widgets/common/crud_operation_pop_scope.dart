@@ -62,9 +62,9 @@ class CrudDiscardDialog extends StatelessWidget {
     content: SingleChildScrollView(
       child: Text(
         uncertain
-            ? 'Backend có thể đã nhận yêu cầu. Đóng màn hình không hủy tác vụ. Khi quay lại, cần xác minh đúng yêu cầu cũ trước khi thao tác tiếp.'
+            ? 'Hệ thống có thể đã nhận yêu cầu. Đóng màn hình không hủy tác vụ. Khi quay lại, cần xác minh đúng yêu cầu cũ trước khi thao tác tiếp.'
             : reloading
-            ? 'Tải lại sẽ thay nội dung đang nhập bằng dữ liệu Backend. Thao tác này không sửa đơn hàng hoặc hóa đơn.'
+            ? 'Tải lại sẽ thay nội dung đang nhập bằng dữ liệu hệ thống. Thao tác này không sửa đơn hàng hoặc hóa đơn.'
             : 'Nội dung đang nhập chưa được gửi. Thoát sẽ bỏ nội dung này, không thay đổi đơn hàng hoặc hóa đơn.',
       ),
     ),

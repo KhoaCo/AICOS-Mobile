@@ -121,6 +121,9 @@ abstract interface class CustomerRepository {
 
   /// Menu of [branchId]. Demo ignores it (one fixture menu); the real Backend needs it.
   Future<ProductCatalogData> catalog({String? branchId});
+
+  /// Product ids the branch sold most in the last 30 days, best first. Empty when nothing was sold yet.
+  Future<List<String>> bestSellers({String? branchId});
   Future<IndoorLayout?> indoorLayout(String branchId);
 
   Future<QrScanResult> resolveQr(String code);
@@ -216,6 +219,8 @@ class UnavailableCustomerRepository implements CustomerRepository {
   @override
   Future<ProductCatalogData> catalog({String? branchId}) async =>
       _unavailable();
+  @override
+  Future<List<String>> bestSellers({String? branchId}) async => const [];
   @override
   Future<IndoorLayout?> indoorLayout(String branchId) async => _unavailable();
   @override

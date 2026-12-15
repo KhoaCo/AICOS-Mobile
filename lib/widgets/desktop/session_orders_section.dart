@@ -50,7 +50,7 @@ class SessionOrdersSection extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Giao món cho bàn?'),
         content: Text(
-          'Đơn ${order.code} cho bàn ${table.code}. Backend ghi nhận đã giao món; không hoàn tác trong ứng dụng này.',
+          'Đơn ${order.code} cho bàn ${table.code}. Hệ thống ghi nhận đã giao món; không hoàn tác trong ứng dụng này.',
         ),
         actions: [
           TextButton(
@@ -218,7 +218,7 @@ class SessionCloseNote extends StatelessWidget {
         if (c.bill?.paid == true)
           if (eligibility == null)
             const Text(
-              'Backend chưa cho biết điều kiện đóng phiên nên chưa đóng được ở đây.',
+              'Hệ thống chưa cho biết điều kiện đóng phiên nên chưa đóng được ở đây.',
               key: Key('close-unknown'),
               style: TextStyle(fontSize: 12, color: AppColors.outline),
             )

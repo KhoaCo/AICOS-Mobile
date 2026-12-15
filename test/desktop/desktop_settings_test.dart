@@ -60,7 +60,7 @@ void main() {
   });
 
   group('the Settings section', () {
-    testWidgets('is a sidebar item and opens without asking the Backend', (
+    testWidgets('is a sidebar item and opens without asking the hệ thống', (
       tester,
     ) async {
       final (api, _) = await pumpCashier(tester);

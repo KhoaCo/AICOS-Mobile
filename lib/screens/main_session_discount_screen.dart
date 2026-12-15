@@ -65,7 +65,7 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend đang chạy chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.'
+              ? 'Hệ thống đang chạy chưa cung cấp hoặc chưa bật giảm giá thủ công. Chưa thay đổi hóa đơn.'
               : error is AuthenticationException
               ? error.message
               : 'Chưa xác minh được giảm giá. Vui lòng tải lại.',
@@ -82,7 +82,7 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
       builder: (context) => AlertDialog(
         title: Text(value == 0 ? 'Gỡ giảm giá?' : 'Áp dụng giảm giá?'),
         content: const Text(
-          'Backend sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
+          'Hệ thống sẽ tính lại và lưu lịch sử trên phiên này. Thao tác không thu tiền hoặc đóng phiên.',
         ),
         actions: [
           TextButton(
@@ -103,7 +103,7 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
         setState(() => _dirty = false);
         _formVersion++;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Backend đã lưu giảm giá.')),
+          const SnackBar(content: Text('Hệ thống đã lưu giảm giá.')),
         );
       }
     });
@@ -153,7 +153,7 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
                         'Tổng thanh toán: ${formatVnd(view.total)}',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      const Text('Số tiền đã được Backend xác minh.'),
+                      const Text('Số tiền đã được hệ thống xác minh.'),
                     ],
                   ),
                 ),
@@ -186,7 +186,7 @@ class _DiscountState extends State<MainSessionDiscountScreen> {
             OutlinedButton.icon(
               onPressed: _busy ? null : _reload,
               icon: const Icon(Icons.refresh),
-              label: const Text('Tải lại từ Backend'),
+              label: const Text('Tải lại từ hệ thống'),
             ),
           ],
         ),

@@ -223,7 +223,7 @@ class MainStaffController extends ChangeNotifier {
     }
     error = failure is AuthenticationException
         ? failure.message
-        : 'Không tải được dữ liệu Backend. Vui lòng thử lại.';
+        : 'Không tải được dữ liệu hệ thống. Vui lòng thử lại.';
   }
 
   void _clearData() {

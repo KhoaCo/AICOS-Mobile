@@ -337,7 +337,7 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
         builder: (context) => AlertDialog(
           title: const Text('Đóng phiên bàn?'),
           content: const Text(
-            'Backend sẽ kiểm tra hóa đơn, giao dịch và phục vụ. Thao tác này không thu thêm tiền.',
+            'Hệ thống sẽ kiểm tra hóa đơn, giao dịch và phục vụ. Thao tác này không thu thêm tiền.',
           ),
           actions: [
             TextButton(
@@ -622,10 +622,10 @@ class _SessionBillDetailState extends State<SessionBillDetailScreen> {
                     backendMessage: widget.payments?.bill == null
                         ? null
                         : _closed
-                        ? 'Backend đã xác nhận đóng phiên. Có thể xem lại hóa đơn đã thanh toán.'
+                        ? 'Hệ thống đã xác nhận đóng phiên. Có thể xem lại hóa đơn đã thanh toán.'
                         : widget.payments?.bill?.matchesRounds(table) == false
                         ? 'Danh sách đơn đang đồng bộ. Vui lòng tải lại trước khi thu tiền.'
-                        : 'Hóa đơn tổng hợp từ Backend. Thanh toán và hoàn tất phục vụ là hai bước độc lập.',
+                        : 'Hóa đơn tổng hợp từ hệ thống. Thanh toán và hoàn tất phục vụ là hai bước độc lập.',
                     canManageBill: widget.canManageBill,
                     showPaymentMethods: widget.payments == null,
                     isDemo: widget.onDemoTools != null,

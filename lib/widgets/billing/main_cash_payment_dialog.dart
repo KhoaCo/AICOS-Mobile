@@ -13,7 +13,7 @@ class MainCashPaymentDialog extends StatelessWidget {
     billCode: order.code,
     orderStyle: true,
     scopeLabel:
-        'Ch\u1ec9 thu ti\u1ec1n \u0111\u01a1n mang v\u1ec1 n\u00e0y. Backend x\u00e1c nh\u1eadn th\u00e0nh c\u00f4ng m\u1edbi ghi nh\u1eadn \u0111\u00e3 thanh to\u00e1n.',
+        'Ch\u1ec9 thu ti\u1ec1n \u0111\u01a1n mang v\u1ec1 n\u00e0y. Hệ thống x\u00e1c nh\u1eadn th\u00e0nh c\u00f4ng m\u1edbi ghi nh\u1eadn \u0111\u00e3 thanh to\u00e1n.',
   );
 }
 

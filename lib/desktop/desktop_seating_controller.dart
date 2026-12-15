@@ -7,7 +7,7 @@ import '../services/main_backend_client.dart';
 import 'desktop_cashier_controller.dart';
 
 /// "Ghép bàn": tables seated together get a shared label on the Backend and keep their own orders, bill and payment. Nothing moves between
-/// sessions (the Backend has no merge of bills). Uses the same calls as the phone.
+/// sessions; one bill for several tables is "Gộp bàn" (DesktopTableMergeController). Uses the same calls as the phone.
 class DesktopSeatingController extends ChangeNotifier {
   DesktopSeatingController(this.cashier);
   final DesktopCashierController cashier;

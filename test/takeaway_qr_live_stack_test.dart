@@ -104,7 +104,7 @@ void main() {
         ),
       );
       await waitFor(() => !reopened.busy && reopened.state == 'Confirmed');
-      expect(find.text('Backend đã xác nhận thanh toán'), findsOneWidget);
+      expect(find.text('Hệ thống đã xác nhận thanh toán'), findsOneWidget);
       expect(find.byType(QrImageView), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },

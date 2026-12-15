@@ -36,7 +36,7 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 
 void main() {
   testWidgets(
-    'Home shows real branches, no Demo UI, no fake featured/ordering/bell/cart',
+    'Home shows real branches, no Demo UI, best sellers, no fake ordering/bell/cart',
     (tester) async {
       setViewport(tester, const Size(390, 844));
       final log = RequestLog();
@@ -44,7 +44,15 @@ void main() {
       await pumpShell(tester, hub);
       expect(find.text('AICOS Hồ Con Rùa'), findsOneWidget);
       expect(find.text('DEMO'), findsNothing);
-      expect(find.text('Món nổi bật'), findsNothing);
+      // Món nổi bật: the branch best sellers (UC-54); this server has none, so the first dishes of the menu are shown.
+      await tester.scrollUntilVisible(
+        find.text('Món nổi bật'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Món nổi bật'), findsOneWidget);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('home-ordering-unavailable')),
         findsOneWidget,
@@ -72,6 +80,7 @@ void main() {
           'GET /api/v1/identity/branches/active?tenantCode=aicos-cashier-local',
           'GET /api/v1/identity/public/brands',
           'GET /api/v1/menu/public/branches/$branchQ3/menu',
+          'GET /api/v1/orders/recommendations?branchId=$branchQ3&limit=8',
           'GET /api/v1/tables/public/branches/$branchQ3/floor-plan',
         ],
         reason:
@@ -274,7 +283,7 @@ void main() {
       );
       await pumpShell(tester, hub);
       expect(find.text('Chưa tải được dữ liệu'), findsOneWidget);
-      expect(find.textContaining('Backend đang gặp sự cố'), findsOneWidget);
+      expect(find.textContaining('Hệ thống đang gặp sự cố'), findsOneWidget);
       branchesFail = false;
       await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();

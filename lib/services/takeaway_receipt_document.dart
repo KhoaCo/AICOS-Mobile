@@ -127,7 +127,7 @@ class TakeawayReceiptDocument {
                 'Cash' => 'Tiền mặt (Cash)',
                 'Transfer' => 'Chuyển khoản',
                 'QR' => 'QR Pay',
-                _ => '${payment!['method']} (theo Backend)',
+                _ => '${payment!['method']} (theo hệ thống)',
               },
               'Thời gian xác nhận': mainTime(
                 DateTime.parse('${payment!['paidAtUtc']}').toLocal(),

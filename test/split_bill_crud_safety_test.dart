@@ -240,7 +240,7 @@ void main() {
         groups: [
           {
             'id': 'existing',
-            'name': 'Nhóm từ Backend',
+            'name': 'Nhóm từ hệ thống',
             'items': <JsonObject>[],
           },
         ],
@@ -249,7 +249,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bỏ thay đổi và tải lại'));
       await tester.pumpAndSettle();
-      expect(find.text('Nhóm từ Backend'), findsOneWidget);
+      expect(find.text('Nhóm từ hệ thống'), findsOneWidget);
       expect(find.text('Nhóm A'), findsNothing);
       expect(find.textContaining('Có thay đổi chưa lưu'), findsNothing);
       expect(api.writes, hasLength(1));

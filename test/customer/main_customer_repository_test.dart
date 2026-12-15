@@ -132,7 +132,7 @@ void main() {
       (403, 'chưa cho phép'),
       (404, 'Không tìm thấy'),
       (429, 'Quá nhiều yêu cầu'),
-      (500, 'Backend đang gặp sự cố'),
+      (500, 'Hệ thống đang gặp sự cố'),
       (422, 'chưa hợp lệ'),
     ]) {
       test('HTTP $status → a Vietnamese message, never the raw body', () async {

@@ -24,7 +24,7 @@ class SessionCloseEligibility {
             'Hóa đơn chưa được thanh toán và đồng bộ đầy đủ.',
           'qr.session_verification_required' =>
             'Cần xác minh hóa đơn tổng hợp và giao dịch trước khi đóng phiên.',
-          _ => 'Backend chưa xác nhận đủ điều kiện đóng phiên.',
+          _ => 'Hệ thống chưa xác nhận đủ điều kiện đóng phiên.',
         },
       )
       .toList(growable: false);

@@ -35,7 +35,7 @@ class SessionBillHistoryView extends StatelessWidget {
         if (history['hasMore'] == true)
           const Text('Đang hiển thị tối đa 100 giao dịch/sự kiện gần nhất.'),
         const Text(
-          'Dữ liệu từ Backend; mở lịch sử không thu tiền hoặc phát hành bản in.',
+          'Dữ liệu từ hệ thống; mở lịch sử không thu tiền hoặc phát hành bản in.',
         ),
       ],
     ),

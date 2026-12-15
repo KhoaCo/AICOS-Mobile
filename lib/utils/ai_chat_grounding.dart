@@ -71,7 +71,9 @@ List<AiSuggestion> _localSoftCoffee(String q, List<AiMenuItem> menu) {
         return _softCoffee.hasMatch(blob) ||
             (_softCoffee.hasMatch(m.name) && !_bitterBlack.hasMatch(m.name));
       })
-      .where((m) => !_bitterBlack.hasMatch(m.name) || _softCoffee.hasMatch(m.name))
+      .where(
+        (m) => !_bitterBlack.hasMatch(m.name) || _softCoffee.hasMatch(m.name),
+      )
       .take(3)
       .map(
         (m) => AiSuggestion(
@@ -130,6 +132,35 @@ List<AiSuggestion> _localPregnancy(String q, List<AiMenuItem> menu) {
       .toList();
 }
 
+/// Reply for a question that has nothing to do with the shop (same text as the AI service).
+const String offTopicReply =
+    'Câu hỏi trên nằm ngoài phạm vi trả lời của mình. '
+    'Bạn hãy hỏi về các món của quán, mình sẽ gợi ý món phù hợp cho bạn nhé.';
+
+final RegExp _offTopic = RegExp(
+  r'du lịch|du lich|đi chơi|phượt|khách sạn|khach san|homestay|resort|vé máy bay|ve may bay|'
+  r'\btour\b|lịch trình|đà lạt|da lat|vũng tàu|nha trang|phú quốc|sa ?pa|hạ long|'
+  r'thời tiết|thoi tiet|dự báo|bóng đá|bong da|tỷ số|world cup|chứng khoán|cổ phiếu|bitcoin|crypto|'
+  r'tiền ảo|giá vàng|tỷ giá|chính trị|bầu cử|tổng thống|thủ đô|lịch sử|địa lý|'
+  r'giải (bài|toán|phương trình)|bài tập|bai tap|phương trình|lập trình|lap trinh|viết code|python|javascript|'
+  r'bài luận|viết văn|xem phim|bộ phim|bài hát|ca sĩ|chơi game|xổ số|tử vi|cung hoàng đạo|'
+  r'người yêu|thất tình|tin tức|thời sự|thuê nhà|xin việc',
+  caseSensitive: false,
+);
+
+final RegExp _shopWords = RegExp(
+  r'uống|uong|đồ uống|nước (ép|ngọt|mát|uống)|\bly\b|món|menu|thực đơn|cà phê|ca phe|cafe|coffee|'
+  r'trà|sữa|bánh|banh|ăn kèm|ăn vặt|topping|giá (bao|món|ly|nhiêu)|bao nhiêu tiền|quán|chi nhánh|'
+  r'đơn hàng|đơn của|đặt (món|bàn|trước|ly|đơn)|voucher|ưu đãi|khuyến mãi|tích điểm|điểm thưởng|'
+  r'thanh toán|nhân viên|wifi|mở cửa|gợi ý|goi y|ngọt|đắng|giải khát',
+  caseSensitive: false,
+);
+
+/// True for travel, news, homework... questions that mention nothing the shop sells,
+/// so "đi Đà Lạt nên uống gì" still goes to the AI for a drink suggestion.
+bool isOffTopicQuestion(String question) =>
+    _offTopic.hasMatch(question) && !_shopWords.hasMatch(question);
+
 String _stripMarkdown(String text) => text
     .replaceAllMapped(RegExp(r'\*\*([^*]+)\*\*'), (m) => m[1]!)
     .replaceAllMapped(RegExp(r'__([^_]+)__'), (m) => m[1]!)
@@ -170,8 +201,9 @@ String _stripMarkdown(String text) => text
         _denial.hasMatch(reply) ||
         suggestions.isEmpty ||
         kept.length < suggestions.length) {
-      final names =
-          finalList.map((s) => '${s.name} (${formatVnd(s.price)})').join(', ');
+      final names = finalList
+          .map((s) => '${s.name} (${formatVnd(s.price)})')
+          .join(', ');
       return (
         reply:
             'Theo menu chi nhánh này, lựa chọn nhẹ / không caffeine phù hợp mẹ bầu: $names.',
@@ -185,7 +217,9 @@ String _stripMarkdown(String text) => text
   if (sides.isNotEmpty) {
     final sideIds = sides.map((s) => s.productId).toSet();
     final kept = suggestions
-        .where((s) => sideIds.contains(s.productId) || _foodSide.hasMatch(s.name))
+        .where(
+          (s) => sideIds.contains(s.productId) || _foodSide.hasMatch(s.name),
+        )
         .toList();
     final leakedDrink = suggestions.any(
       (s) => _drinkName.hasMatch(s.name) && !_foodSide.hasMatch(s.name),
@@ -195,8 +229,9 @@ String _stripMarkdown(String text) => text
         _denial.hasMatch(reply) ||
         suggestions.isEmpty ||
         kept.length < suggestions.length) {
-      final names =
-          finalList.map((s) => '${s.name} (${formatVnd(s.price)})').join(', ');
+      final names = finalList
+          .map((s) => '${s.name} (${formatVnd(s.price)})')
+          .join(', ');
       return (
         reply: 'Theo menu chi nhánh này, món ăn kèm đang có: $names.',
         suggestions: finalList,
@@ -215,8 +250,9 @@ String _stripMarkdown(String text) => text
   if (_denial.hasMatch(reply) ||
       suggestions.isEmpty ||
       kept.length < (suggestions.length < 2 ? suggestions.length : 2)) {
-    final names =
-        finalList.map((s) => '${s.name} (${formatVnd(s.price)})').join(', ');
+    final names = finalList
+        .map((s) => '${s.name} (${formatVnd(s.price)})')
+        .join(', ');
     return (
       reply:
           'Theo menu chi nhánh này, những ly cà phê êm / ít đắng hơn là: $names.',

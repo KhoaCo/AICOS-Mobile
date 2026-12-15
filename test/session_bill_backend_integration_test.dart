@@ -267,7 +267,7 @@ void main() {
         } else {
           expect(find.byType(BillPaymentScreen), findsNothing);
           expect(
-            find.text('Backend chưa mở thanh toán theo hóa đơn phiên bàn.'),
+            find.text('Hệ thống chưa mở thanh toán theo hóa đơn phiên bàn.'),
             findsOneWidget,
           );
         }
@@ -353,7 +353,7 @@ void main() {
     },
   );
 
-  test('QR stays pending until a later Backend GET confirms payment', () async {
+  test('QR stays pending until a later hệ thống GET confirms payment', () async {
     final api = SessionBillApi();
     final repo = await api.billRepository();
     addTearDown(repo.dispose);

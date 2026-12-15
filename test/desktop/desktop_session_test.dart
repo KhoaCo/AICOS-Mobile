@@ -121,10 +121,10 @@ void main() {
         expect(api.deliverPosts, ['di-1']);
         await reveal(
           tester,
-          find.textContaining('Backend đã ghi nhận giao món'),
+          find.textContaining('Đã giao món của đơn'),
         );
         expect(
-          find.textContaining('Backend đã ghi nhận giao món'),
+          find.textContaining('Đã giao món của đơn'),
           findsOneWidget,
         );
         expect(find.byKey(const Key('serve-DI-001')), findsNothing);
@@ -202,7 +202,7 @@ void main() {
     });
 
     testWidgets(
-      'paid, but the Backend gives no answer on closing: the button is off and says why',
+      'paid, but the hệ thống gives no answer on closing: the button is off and says why',
       (tester) async {
         final api = CashierApi()
           ..s1Paid = true
@@ -216,7 +216,7 @@ void main() {
     );
 
     testWidgets(
-      'paid, but the Backend says it cannot close: its reasons are shown, the button is off, nothing is sent',
+      'paid, but the hệ thống says it cannot close: its reasons are shown, the button is off, nothing is sent',
       (tester) async {
         final api = CashierApi()
           ..s1Paid = true

@@ -23,33 +23,69 @@ class AiChatFab extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([hub.catalog, hub.context]),
       builder: (context, _) {
-        return FloatingActionButton.extended(
+        // A round button that only says "AI"; screen readers still hear "Hỏi AI".
+        return FloatingActionButton(
           key: const ValueKey('ai-chat-fab'),
           heroTag: 'customer-ai-chat',
+          shape: const CircleBorder(),
           backgroundColor: AppColors.primaryContainer,
           foregroundColor: AppColors.onPrimary,
-          icon: const Icon(Icons.smart_toy_outlined, size: 20),
-          label: const Text(
-            'Hỏi AI',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
+          tooltip: 'Hỏi AI',
           onPressed: () => openAiChatSheet(context, hub),
+          child: const Text(
+            'AI',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
         );
       },
     );
   }
 }
 
+/// Share of the screen width the chat panel takes; it is docked to the right.
+const double aiChatPanelWidthFactor = 0.9;
+
 Future<void> openAiChatSheet(BuildContext context, CustomerHub hub) {
+  // A panel docked to the bottom right, about 90% of the screen wide (the left edge shows the page behind it).
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.surfaceContainerLowest,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    constraints: const BoxConstraints(maxWidth: double.infinity),
+    builder: (sheetContext) => GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => Navigator.of(sheetContext).pop(),
+      child: Align(
+        alignment: Alignment.bottomRight,
+        child: GestureDetector(
+          onTap: () {},
+          child: Container(
+            key: const ValueKey('ai-chat-panel'),
+            width:
+                MediaQuery.sizeOf(sheetContext).width * aiChatPanelWidthFactor,
+            clipBehavior: Clip.antiAlias,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(20),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 16,
+                  offset: Offset(-2, 0),
+                ),
+              ],
+            ),
+            child: AiChatSheet(hub: hub),
+          ),
+        ),
+      ),
     ),
-    builder: (_) => AiChatSheet(hub: hub),
   );
 }
 
@@ -119,6 +155,16 @@ class _AiChatSheetState extends State<AiChatSheet> {
         );
         _input.clear();
       });
+      return;
+    }
+    // Questions about anything but the shop are answered here, even if the AI service is an older build.
+    if (isOffTopicQuestion(q)) {
+      setState(() {
+        hub.keepAiChat(AiChatMessage(role: 'user', text: q));
+        hub.keepAiChat(const AiChatMessage(role: 'ai', text: offTopicReply));
+        _input.clear();
+      });
+      _scrollToEnd();
       return;
     }
 

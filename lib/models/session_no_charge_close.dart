@@ -36,6 +36,6 @@ class SessionNoChargeClose {
     'payments.unavailable' =>
       'Chưa xác minh được với dịch vụ thanh toán. Vui lòng thử lại.',
     'qr.session_closed' => 'Phiên đã đóng.',
-    _ => 'Backend chưa xác nhận đủ điều kiện đóng phiên không thu tiền.',
+    _ => 'Hệ thống chưa xác nhận đủ điều kiện đóng phiên không thu tiền.',
   };
 }

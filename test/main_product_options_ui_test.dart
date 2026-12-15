@@ -205,7 +205,7 @@ void main() {
         name: isCombo ? 'Combo Bạc xỉu + Hotdog' : 'Bánh mì hotdog',
         category: ProductCategory.other,
         price: isCombo ? 55000 : 29000,
-        description: 'Dữ liệu menu Backend',
+        description: 'Dữ liệu menu hệ thống',
         icon: '🥪',
         available: true,
         sizes: const [ProductSize(name: 'Theo thực đơn', extraPrice: 0)],

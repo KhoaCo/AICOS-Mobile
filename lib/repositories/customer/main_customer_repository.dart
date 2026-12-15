@@ -360,6 +360,22 @@ class MainCustomerRepository implements CustomerRepository {
   @override
   Future<List<PromoBanner>> banners() async => const [];
 
+  /// UC-54 best sellers of the branch: GET /orders/recommendations (anonymous), the same list the web shows.
+  @override
+  Future<List<String>> bestSellers({String? branchId}) async {
+    if (branchId == null || branchId.isEmpty) return const [];
+    final json = await _get(
+      '/api/v1/orders/recommendations?branchId=${Uri.encodeQueryComponent(branchId)}&limit=8',
+    );
+    final list = json is Map<String, dynamic> ? json['bestSellers'] : null;
+    return [
+      if (list is List)
+        for (final item in list)
+          if (item is Map<String, dynamic> && item['productId'] is String)
+            item['productId'] as String,
+    ];
+  }
+
   @override
   Future<ProductCatalogData> catalog({String? branchId}) async {
     if (branchId == null || branchId.isEmpty) {
@@ -931,6 +947,19 @@ class MainCustomerRepository implements CustomerRepository {
       'tenant.deleted' => 'Thương hiệu hiện chưa hoạt động.',
       'auth.customer_only' =>
         'Đây không phải tài khoản khách hàng. Hãy dùng tài khoản thành viên.',
+      'auth.phone_invalid_token' =>
+        'Chưa xác minh được số điện thoại. Hãy gửi lại mã OTP.',
+      'auth.phone_not_configured' =>
+        'Máy chủ chưa bật đăng nhập bằng số điện thoại.',
+      'auth.phone_not_allowed' =>
+        'Số điện thoại này không dùng để đăng nhập được. Hãy liên hệ nhân viên.',
+      'auth.google_invalid_token' =>
+        'Chưa xác minh được tài khoản Google. Hãy thử lại.',
+      'auth.google_email_unverified' =>
+        'Email của tài khoản Google chưa được xác minh.',
+      'auth.google_not_configured' => 'Máy chủ chưa bật đăng nhập bằng Google.',
+      'auth.google_not_allowed' =>
+        'Tài khoản Google này không dùng để đăng nhập khách hàng được.',
       _ => switch (e.statusCode) {
         400 || 422 => 'Thông tin chưa hợp lệ. Hãy kiểm tra lại.',
         401 => 'Email hoặc mật khẩu chưa đúng.',
@@ -982,6 +1011,35 @@ class MainCustomerRepository implements CustomerRepository {
       ),
     );
   }
+
+  /// Signs in (or creates the account of) the customer whose number Firebase verified with an SMS code: `POST /identity/auth/phone` with
+  /// the Firebase ID token, then enters the brand in use like [login] does.
+  Future<CustomerIdentity> loginWithPhone(
+    String idToken, {
+    String? fullName,
+  }) async {
+    final name = fullName?.trim();
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/phone',
+        body: {
+          'idToken': idToken,
+          if (name != null && name.isNotEmpty) 'fullName': name,
+        },
+      ),
+    );
+  }
+
+  /// Signs in (or creates the account of) the customer with a Google ID token: the web's `POST /identity/auth/google`, then enters
+  /// the brand in use like [login] does.
+  Future<CustomerIdentity> loginWithGoogle(String idToken) => _signIn(
+    () => _client.requestJson(
+      'POST',
+      '$_auth/google',
+      body: {'idToken': idToken},
+    ),
+  );
 
   /// Creates a customer account with the web's `POST /identity/auth/register` (it signs the customer in at once), then enters the brand in
   /// use like [login] does.

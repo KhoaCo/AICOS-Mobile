@@ -84,7 +84,7 @@ class _OrderCancellationDialogState extends State<_OrderCancellationDialog> {
               : error is MainBackendException &&
                     {404, 503}.contains(error.statusCode) &&
                     error.errorCode == null
-              ? 'Backend chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
+              ? 'Hệ thống chưa cung cấp hoặc chưa bật hủy đơn an toàn. Chưa xác nhận hủy đơn.'
               : error is AuthenticationException
               ? error.message
               : 'Chưa xác minh được kết quả hủy. Vui lòng kiểm tra lại.',
@@ -106,7 +106,7 @@ class _OrderCancellationDialogState extends State<_OrderCancellationDialog> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Yêu cầu hủy cả đơn?'),
         content: Text(
-          'Đơn ${widget.order.code}. Chỉ hủy khi Bar chưa nhận, chưa pha và chưa có ly được nhận phục vụ. Backend là bên quyết định; thao tác không xóa lịch sử.',
+          'Đơn ${widget.order.code}. Chỉ hủy khi Bar chưa nhận, chưa pha và chưa có ly được nhận phục vụ. Hệ thống là bên quyết định; thao tác không xóa lịch sử.',
         ),
         actions: [
           TextButton(
@@ -145,7 +145,7 @@ class _OrderCancellationDialogState extends State<_OrderCancellationDialog> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Yêu cầu hủy chưa có phản hồi'),
           content: const Text(
-            'Chưa biết Backend đã nhận yêu cầu hủy hay chưa. Đóng cửa sổ này không hủy yêu cầu: mở lại để kiểm tra, đừng gửi yêu cầu hủy mới.',
+            'Chưa biết hệ thống đã nhận yêu cầu hủy hay chưa. Đóng cửa sổ này không hủy yêu cầu: mở lại để kiểm tra, đừng gửi yêu cầu hủy mới.',
           ),
           actions: [
             TextButton(

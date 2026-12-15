@@ -94,7 +94,7 @@ void main() {
         expect(find.byKey(const Key('payment-paid')), findsOneWidget);
         expect(find.textContaining('Tiền thối 10.000đ'), findsWidgets);
         expect(
-          find.textContaining('Backend đã ghi nhận thu tiền mặt'),
+          find.textContaining('Hệ thống đã ghi nhận thu tiền mặt'),
           findsOneWidget,
         );
         // Nothing left to collect.
@@ -191,7 +191,7 @@ void main() {
     );
 
     testWidgets(
-      'after a lost answer, "check the bill" lets the Backend say it was paid, with no second command',
+      'after a lost answer, "check the bill" lets the hệ thống say it was paid, with no second command',
       (tester) async {
         final api = CashierApi()..loseNextCashAnswer = true;
         await pumpCashier(tester, api: api, payments: true);
@@ -239,7 +239,7 @@ void main() {
     );
 
     testWidgets(
-      'a sign-in ended by the Backend while collecting returns to sign-in',
+      'a sign-in ended by the hệ thống while collecting returns to sign-in',
       (tester) async {
         final api = CashierApi()..refuseNextCashWith = 401;
         final (_, session) = await pumpCashier(

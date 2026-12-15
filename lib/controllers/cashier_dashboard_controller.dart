@@ -83,7 +83,7 @@ class CashierDashboardController extends ChangeNotifier {
       return 'Phiên đăng nhập đã hết hạn.';
     }
     return e is MainBackendException && {404, 503}.contains(e.statusCode)
-        ? 'Backend chưa cung cấp hoặc chưa bật tính năng này.'
+        ? 'Hệ thống chưa cung cấp hoặc chưa bật tính năng này.'
         : e is MainBackendException && e.statusCode == 403
         ? 'Tài khoản không đủ quyền xem dữ liệu này.'
         : e is MainBackendException

@@ -46,7 +46,7 @@ class _SessionQrPaymentState extends State<SessionQrPaymentScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Hủy QR payOS?'),
         content: const Text(
-          'Khách sẽ không thể thanh toán bằng QR này nữa. Backend kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt cho hóa đơn này.',
+          'Khách sẽ không thể thanh toán bằng QR này nữa. Hệ thống kiểm tra với payOS và chỉ hủy khi chưa có tiền về. Sau đó bạn thu tiền mặt cho hóa đơn này.',
         ),
         actions: [
           TextButton(
@@ -129,7 +129,7 @@ class _SessionQrPaymentState extends State<SessionQrPaymentScreen> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'Backend đã xác minh thanh toán. Phiên bàn chưa tự đóng.',
+                      'Hệ thống đã xác minh thanh toán. Phiên bàn chưa tự đóng.',
                       textAlign: TextAlign.center,
                     ),
                   ),

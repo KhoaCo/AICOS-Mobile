@@ -164,7 +164,7 @@ class CashierSettingsView extends StatelessWidget {
         ),
         if (pending > 0)
           const SettingsNote(
-            'Xử lý ở thanh cảnh báo phía trên: kiểm tra Backend rồi gửi lại hoặc bỏ.',
+            'Xử lý ở thanh cảnh báo phía trên: kiểm tra hệ thống rồi gửi lại hoặc bỏ.',
           ),
       ],
     );

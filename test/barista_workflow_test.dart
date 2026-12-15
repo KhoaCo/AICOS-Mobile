@@ -144,7 +144,7 @@ void main() {
     },
   );
   test(
-    'table and history filters reach Backend; list GET does not print',
+    'table and history filters reach hệ thống; list GET does not print',
     () async {
       final api = BaristaApi();
       final repo = MainBaristaRepository(await api.operations(), 'branch-id')

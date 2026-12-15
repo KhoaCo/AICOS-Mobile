@@ -285,7 +285,7 @@ void main() {
     }
 
     testWidgets('a served order has four filled steps, joined by filled bars, '
-        'with the time of each step the Backend gave', (tester) async {
+        'with the time of each step the hệ thống gave', (tester) async {
       await open(tester, CashierApi()..addDineIn(delivered: true));
       for (var i = 0; i < 4; i++) {
         expect(find.byKey(Key('step-$i')), findsOneWidget);
@@ -309,7 +309,7 @@ void main() {
       expect(barColor(tester, 'step-3-after'), Colors.transparent);
     });
 
-    testWidgets('each time is the Backend time of its step', (tester) async {
+    testWidgets('each time is the hệ thống time of its step', (tester) async {
       final ready = DateTime.utc(2026, 12, 4, 3, 15);
       final served = DateTime.now();
       await open(

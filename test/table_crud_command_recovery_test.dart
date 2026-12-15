@@ -430,7 +430,7 @@ void main() {
   );
 
   testWidgets(
-    'discount reload requires discard and then resets the form from Backend',
+    'discount reload requires discard and then resets the form from hệ thống',
     (tester) async {
       final api = DiscountApi();
       final repo = await api.repository();
@@ -441,21 +441,21 @@ void main() {
       // The text fields also contain Scrollables; the screen's list is the first.
       final list = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(
-        find.text('Tải lại từ Backend'),
+        find.text('Tải lại từ hệ thống'),
         200,
         scrollable: list,
       );
-      await tester.tap(find.text('Tải lại từ Backend'));
+      await tester.tap(find.text('Tải lại từ hệ thống'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ở lại'));
       await tester.pumpAndSettle();
       expect(find.text('10000'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Tải lại từ Backend'),
+        find.text('Tải lại từ hệ thống'),
         200,
         scrollable: list,
       );
-      await tester.tap(find.text('Tải lại từ Backend'));
+      await tester.tap(find.text('Tải lại từ hệ thống'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bỏ thay đổi và tải lại'));
       await tester.pumpAndSettle();

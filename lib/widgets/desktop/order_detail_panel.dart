@@ -224,7 +224,7 @@ class OrderDetailPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Phương thức: ${method ?? (order.paymentStatus == 'Paid' ? 'Chưa rõ (Backend không nêu)' : order.paymentLabel)}',
+                  'Phương thức: ${method ?? (order.paymentStatus == 'Paid' ? 'Chưa rõ (hệ thống không nêu)' : order.paymentLabel)}',
                   key: const Key('orders-method'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),

@@ -300,6 +300,10 @@ abstract final class MainCustomerMappers {
         : DateTime(parsed.year, parsed.month, parsed.day);
   }
 
+  /// Accounts created with a phone number carry a placeholder address nobody reads: it is not shown as their email.
+  static String _realEmail(String email) =>
+      email.toLowerCase().endsWith('@phone.aicos.invalid') ? '' : email;
+
   /// `AuthResponse.user` (who is signed in) plus, when the customer service answered, `GET /customers/me` (tier, points, birthday).
   /// Without the profile the tier and points stay unknown ([CustomerIdentity.detailsKnown] false), never zero.
   static CustomerIdentity identity(JsonObject user, [JsonObject? profile]) {
@@ -310,10 +314,15 @@ abstract final class MainCustomerMappers {
     return CustomerIdentity(
       id: user['id'] as String,
       displayName: name,
-      email: text(profile?['email']).isNotEmpty
-          ? text(profile?['email'])
-          : text(user['email']),
-      phone: profile != null ? text(profile['phone']) : text(user['phone']),
+      email: _realEmail(
+        text(profile?['email']).isNotEmpty
+            ? text(profile?['email'])
+            : text(user['email']),
+      ),
+      // An account made with a phone number has its number on the identity side even before the brand profile has one.
+      phone: text(profile?['phone']).isNotEmpty
+          ? text(profile?['phone'])
+          : text(user['phone']),
       tier: profile == null ? '' : tierLabel(profile['tier']),
       points: profile == null ? 0 : (profile['pointsBalance'] as num).toInt(),
       birthday: profile == null ? null : _date(profile['birthday']),

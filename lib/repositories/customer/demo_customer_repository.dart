@@ -124,6 +124,10 @@ class DemoCustomerRepository implements CustomerRepository {
   }
 
   @override
+  Future<List<String>> bestSellers({String? branchId}) async =>
+      CustomerDemoFixtures.featuredProductIds;
+
+  @override
   Future<ProductCatalogData> catalog({String? branchId}) async {
     await _gate();
     return ProductCatalogData(

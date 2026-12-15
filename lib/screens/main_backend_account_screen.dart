@@ -70,7 +70,7 @@ class _MainBackendAccountState extends State<MainBackendAccountScreen> {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Đã đăng xuất trên thiết bị. Chưa thể thu hồi phiên trên Backend.',
+            'Đã đăng xuất trên thiết bị. Chưa thể thu hồi phiên trên hệ thống.',
           ),
         ),
       );
@@ -123,7 +123,7 @@ class _MainBackendAccountState extends State<MainBackendAccountScreen> {
             ),
           const SizedBox(height: 16),
           const Text(
-            'Tài khoản được xác minh bởi Backend. Dữ liệu ca làm việc '
+            'Tài khoản được xác minh bởi hệ thống. Dữ liệu ca làm việc '
             'và quyền quản lý bổ sung chưa được đồng bộ.',
           ),
           const SizedBox(height: 16),

@@ -47,7 +47,7 @@ void main() {
       expect(find.byKey(const Key('cashier-table-actions')), findsNothing);
     });
 
-    testWidgets('is off while the Backend holds the bill of the session', (
+    testWidgets('is off while the hệ thống holds the bill of the session', (
       tester,
     ) async {
       final api = CashierApi()
@@ -150,7 +150,7 @@ void main() {
 
       expect(find.byKey(const Key('transfer-problem')), findsOneWidget);
       expect(
-        find.textContaining('Phiên hoặc bàn đích vừa thay đổi'),
+        find.textContaining('Bàn đích vừa có khách hoặc không nhận đơn'),
         findsOneWidget,
       );
       // Still choosing: nothing to verify, the move can be tried again.
@@ -227,11 +227,11 @@ void main() {
       await _openTable(tester, 'S01');
       await _move(tester);
 
-      expect(find.text('Đang chờ quầy pha chế xác nhận'), findsOneWidget);
+      expect(find.text('Đang báo sang màn hình pha chế'), findsOneWidget);
       expect(find.byKey(const Key('transfer-dialog')), findsOneWidget);
       await _tap(tester, 'transfer-verify');
       // Still waiting: the same words, and no new request was sent.
-      expect(find.text('Đang chờ quầy pha chế xác nhận'), findsOneWidget);
+      expect(find.text('Đang báo sang màn hình pha chế'), findsOneWidget);
       expect(api.tableTransferPosts, hasLength(1));
 
       api.completeTransferSync();
@@ -241,7 +241,7 @@ void main() {
       expect(find.text('Đã chuyển sang bàn S03.'), findsOneWidget);
     });
 
-    testWidgets('says so when the Backend has not turned the transfer on', (
+    testWidgets('says so when the hệ thống has not turned the transfer on', (
       tester,
     ) async {
       final api = CashierApi()
@@ -273,7 +273,7 @@ void main() {
       await _openDialog(tester);
       await _tap(tester, 'transfer-history');
       expect(find.text('S01 → S03'), findsOneWidget);
-      expect(find.text('Đã xác nhận'), findsOneWidget);
+      expect(find.text('Đã báo xong'), findsOneWidget);
     });
 
     testWidgets('a move still waiting can be checked from the list', (
@@ -292,11 +292,14 @@ void main() {
       await _tap(tester, 'transfer-history');
       expect(find.byKey(const Key('transfer-check-op-1')), findsOneWidget);
       await _tap(tester, 'transfer-check-op-1');
-      expect(find.textContaining('vẫn đang chờ quầy pha chế'), findsOneWidget);
+      expect(
+        find.textContaining('vẫn đang báo sang màn hình pha chế'),
+        findsOneWidget,
+      );
 
       api.completeTransferSync();
       await _tap(tester, 'transfer-check-op-1');
-      expect(find.text('Đã xác nhận'), findsOneWidget);
+      expect(find.text('Đã báo xong'), findsOneWidget);
       expect(find.byKey(const Key('transfer-check-op-1')), findsNothing);
     });
   });
