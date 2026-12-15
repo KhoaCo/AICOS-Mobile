@@ -98,7 +98,8 @@ class _Figure extends StatelessWidget {
   );
 }
 
-/// The shift picked in the grid, with what the employee can do about it.
+/// The shift picked in the grid, with what the employee can do about it. Until one is picked it shows the next shift to come, so the
+/// card is never empty while the week still has work in it; a week with no shift offers to sign up for one.
 class ScheduleSelectionPanel extends StatelessWidget {
   const ScheduleSelectionPanel({required this.controller, super.key});
   final DesktopScheduleController controller;
@@ -106,32 +107,99 @@ class ScheduleSelectionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = controller;
-    final a = s.selected;
+    final picked = s.selected;
+    final a = picked ?? s.upcoming;
     return DesktopPanel(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Ca đang chọn',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            Text(
+              picked == null && a != null
+                  ? 'Ca sắp tới của bạn'
+                  : 'Ca đang chọn',
+              key: const Key('schedule-selection-title'),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
             ),
             const SizedBox(height: 10),
-            if (a != null)
-              _AssignmentDetail(assignment: a, controller: s)
-            else if (s.assignments.isEmpty)
+            if (a != null) ...[
+              if (picked == null) _Countdown(assignment: a, now: s.now),
+              _AssignmentDetail(assignment: a, controller: s),
+            ] else if (s.assignments.isEmpty) ...[
               const Text(
                 'Tuần này Quản lý chưa xếp ca cho bạn. Bấm mũi tên để xem tuần khác.',
                 key: Key('schedule-empty-week'),
-              )
-            else
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  key: const Key('schedule-empty-register'),
+                  onPressed: () => s.setTab(ScheduleTab.register),
+                  icon: const Icon(Icons.event_available_outlined, size: 18),
+                  label: const Text('Đăng ký ca'),
+                ),
+              ),
+            ] else
               const Text(
-                'Bấm một ô trong bảng để xem và xử lý ca đó.',
+                'Tuần này không còn ca sắp tới. Bấm một ô trong bảng để xem ca đã làm.',
+                key: Key('schedule-no-upcoming'),
                 style: TextStyle(color: AppColors.onSurfaceVariant),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// How long until the shift starts, or that it is on now.
+class _Countdown extends StatelessWidget {
+  const _Countdown({required this.assignment, required this.now});
+  final ShiftAssignment assignment;
+  final DateTime now;
+
+  static String _span(Duration d) {
+    final days = d.inDays, hours = d.inHours % 24, minutes = d.inMinutes % 60;
+    if (days > 0) return hours == 0 ? '$days ngày' : '$days ngày $hours giờ';
+    if (d.inHours > 0) {
+      return minutes == 0
+          ? '${d.inHours} giờ'
+          : '${d.inHours} giờ $minutes phút';
+    }
+    return '${d.inMinutes.clamp(1, 59)} phút';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = assignment;
+    final left = a.date.add(Duration(minutes: a.start)).difference(now);
+    final started = left <= Duration.zero;
+    return Container(
+      key: const Key('schedule-countdown'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: started ? AppColors.tertiaryFixed : AppColors.secondaryFixed,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            started ? Icons.play_circle_outline : Icons.schedule_outlined,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              started
+                  ? 'Đang diễn ra · kết thúc lúc ${scheduleClock(a.end)}'
+                  : 'Bắt đầu sau ${_span(left)}',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
       ),
     );
   }

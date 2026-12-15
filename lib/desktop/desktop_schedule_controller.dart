@@ -80,6 +80,26 @@ class DesktopScheduleController extends ChangeNotifier {
     return null;
   }
 
+  /// The page's clock (the real one, or the one a test gives).
+  DateTime get now => _now();
+
+  /// The employee's next shift of the loaded week that counts and has not ended: the earliest start first, so today's shift comes before
+  /// tomorrow's. Null when the week has none left.
+  ShiftAssignment? get upcoming {
+    final n = _now();
+    DateTime starts(ShiftAssignment a) =>
+        a.date.add(Duration(minutes: a.start));
+    DateTime ends(ShiftAssignment a) => a.date.add(
+      Duration(minutes: a.end <= a.start ? a.end + 24 * 60 : a.end),
+    );
+    ShiftAssignment? next;
+    for (final a in assignments) {
+      if (!a.counts || a.isAbsent || !ends(a).isAfter(n)) continue;
+      if (next == null || starts(a).isBefore(starts(next))) next = a;
+    }
+    return next;
+  }
+
   /// The shifts that count for the employee this week (not declined, not replaced).
   List<ShiftAssignment> get counting => [
     for (final a in assignments)

@@ -123,13 +123,24 @@ class _DayHeader extends StatelessWidget {
       color: today ? AppColors.secondaryFixed : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Text(
-      '$label ${scheduleDm(day)}',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontWeight: today ? FontWeight.w900 : FontWeight.w700,
-        fontSize: 12,
-      ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label ${scheduleDm(day)}',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontWeight: today ? FontWeight.w900 : FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+        if (today)
+          const Text(
+            'Hôm nay',
+            key: Key('schedule-today-label'),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+      ],
     ),
   );
 }
@@ -183,29 +194,38 @@ class _GridRow extends StatelessWidget {
         for (final day in days)
           SizedBox(
             width: cell,
-            child: Column(
-              children: [
-                for (final a in controller.on(day).where(pick))
-                  _ShiftCell(
-                    assignment: a,
-                    selected: controller.selectedId == a.id,
-                    onTap: () => controller.select(a.id),
-                  ),
-                if (!controller.on(day).any(pick))
-                  Container(
-                    margin: const EdgeInsets.all(2),
-                    height: 64,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.outlineVariant),
+            child: DecoratedBox(
+              // Today's column is tinted all the way down, so the eye finds it at once.
+              decoration: BoxDecoration(
+                color: day == controller.today
+                    ? AppColors.secondaryFixed.withValues(alpha: 0.35)
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  for (final a in controller.on(day).where(pick))
+                    _ShiftCell(
+                      assignment: a,
+                      selected: controller.selectedId == a.id,
+                      onTap: () => controller.select(a.id),
                     ),
-                    child: const Text(
-                      '—',
-                      style: TextStyle(color: AppColors.outline),
+                  if (!controller.on(day).any(pick))
+                    Container(
+                      margin: const EdgeInsets.all(2),
+                      height: 64,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      child: const Text(
+                        '—',
+                        style: TextStyle(color: AppColors.outline),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
