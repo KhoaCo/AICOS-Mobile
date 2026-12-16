@@ -27,6 +27,9 @@ class WorkforceFake {
   /// The Backend's error code for a day in [refuseOn] (shift.overlap, or shift.weekly_hours_exceeded for a full week).
   String refuseCode = 'shift.overlap';
 
+  /// Error code the Backend answers (422) to a request for colleagues to take a shift, or to giving a shift up; null accepts it.
+  String? refuseHandBack;
+
   /// Also offer an afternoon shift and one that overlaps both, for the tests of the sign-up grid.
   bool moreShifts = false;
 
@@ -192,6 +195,11 @@ class WorkforceFake {
       final id = path.split('/').reversed.elementAt(1);
       assignments.removeWhere((a) => a['id'] == id);
       return http.Response('', 204);
+    }
+    if (request.method == 'POST' &&
+        refuseHandBack != null &&
+        (path.endsWith('/replacement-shifts') || path.endsWith('/decline'))) {
+      return http.Response('{"errorCode":"$refuseHandBack"}', 422);
     }
     if (request.method == 'POST') return ok(<String, dynamic>{});
     return http.Response('{}', 404);
