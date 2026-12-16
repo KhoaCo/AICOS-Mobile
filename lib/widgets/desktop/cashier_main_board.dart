@@ -10,7 +10,7 @@ import 'cashier_notifications_view.dart';
 import 'cashier_order_view.dart';
 import 'cashier_orders_view.dart';
 import 'cashier_reports_view.dart';
-import 'cashier_schedule_view.dart';
+import 'schedule_view.dart';
 import 'cashier_settings_view.dart';
 import 'cashier_transactions_view.dart';
 import 'cashier_shifts_view.dart';
@@ -252,7 +252,7 @@ class CashierMainBoard extends StatelessWidget {
               CashierSection.schedule => titled(
                 'Lịch làm & Đăng ký ca',
                 'Lịch Quản lý xếp cho bạn, xác nhận ca và nhận ca đang cần người',
-                CashierScheduleView(controller: c),
+                ScheduleView(controller: c.schedule),
               ),
               CashierSection.reports => CashierReportsView(
                 controller: c,

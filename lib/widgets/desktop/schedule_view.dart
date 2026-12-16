@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../desktop/desktop_cashier_controller.dart';
 import '../../desktop/desktop_schedule_controller.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
@@ -13,13 +12,13 @@ import 'schedule_week_grid.dart';
 
 /// Đăng ký ca: the signed-in employee's shifts of one week (the manager's schedule, from the Backend), the replacement shifts of the
 /// branch, and what the employee can do about each, including signing up for a shift the manager then approves or rejects.
-class CashierScheduleView extends StatelessWidget {
-  const CashierScheduleView({required this.controller, super.key});
-  final DesktopCashierController controller;
+class ScheduleView extends StatelessWidget {
+  const ScheduleView({required this.controller, super.key});
+  final DesktopScheduleController controller;
 
   @override
   Widget build(BuildContext context) {
-    final s = controller.schedule;
+    final s = controller;
     if (s.loading && !s.loaded && s.error == null) {
       return const DesktopMessageView(
         icon: Icons.hourglass_empty,
