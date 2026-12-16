@@ -26,6 +26,9 @@ class WorkforceFake {
 
   /// Also offer an afternoon shift and one that overlaps both, for the tests of the sign-up grid.
   bool moreShifts = false;
+
+  /// Makes the read of the fake's first week fail, which is "last week" once the page is on the week after it.
+  bool failLastWeek = false;
   final monday = scheduleWeekStart(DateTime.now());
   final assignments = <Map<String, dynamic>>[];
   final replacements = <Map<String, dynamic>>[];
@@ -132,6 +135,7 @@ class WorkforceFake {
     if (request.method == 'GET' && path.endsWith('/shift-assignments/mine')) {
       final from = request.url.queryParameters['from']!;
       final to = request.url.queryParameters['to']!;
+      if (failLastWeek && from == day(0)) return http.Response('{}', 500);
       return ok([
         for (final a in assignments)
           if (a['workDate'].compareTo(from) >= 0 &&
@@ -615,13 +619,15 @@ void main() {
     await tester.tap(find.byKey(const Key('schedule-next')));
     await tester.pumpAndSettle();
     final next = fake.monday.add(const Duration(days: 7));
-    final read = fake.requests.lastWhere(
-      (r) => r.path.endsWith('/shift-assignments/mine'),
-    );
-    expect(read.query['from'], scheduleDateKey(next));
+    final reads = fake.requests
+        .where((r) => r.path.endsWith('/shift-assignments/mine'))
+        .map((r) => (r.query['from'], r.query['to']));
     expect(
-      read.query['to'],
-      scheduleDateKey(next.add(const Duration(days: 6))),
+      reads,
+      contains((
+        scheduleDateKey(next),
+        scheduleDateKey(next.add(const Duration(days: 6))),
+      )),
     );
     expect(find.byKey(const Key('schedule-empty-week')), findsOneWidget);
   });
