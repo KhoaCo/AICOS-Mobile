@@ -5,7 +5,7 @@ import '../../widgets/desktop/aicos_logo_on_dark.dart';
 import '../../widgets/desktop/desktop_state_views.dart';
 import '../../widgets/desktop/cashier_main_board.dart';
 import '../../widgets/desktop/cashier_nav.dart';
-import '../../widgets/desktop/kds_board.dart';
+import '../../widgets/desktop/barista_board.dart';
 import '../../widgets/desktop/pos_board.dart';
 import '../desktop_auth.dart';
 import '../desktop_layout.dart';
@@ -77,8 +77,10 @@ class DesktopShell extends StatelessWidget {
           info: DesktopSettingsInfo.fromBuild(),
           onSignOut: () => _signOut(context),
         ),
-      DesktopWorkspace.barista when kds != null => KdsBoard(
-        controller: kds,
+      DesktopWorkspace.barista when kds != null => BaristaBoard(
+        kds: kds,
+        schedule: workbench.baristaSchedule,
+        section: workbench.baristaSection,
         realtime: workbench.kdsRealtime,
       ),
       _ => DesktopMessageView(
