@@ -390,6 +390,46 @@ class DesktopScheduleController extends ChangeNotifier {
     return true;
   }
 
+  /// The days of the week on screen.
+  List<DateTime> get weekDays => [
+    for (var i = 0; i < 7; i++) weekStart.add(Duration(days: i)),
+  ];
+
+  /// Whether the whole row of [t] is on the slip: nothing more of it can be added, and something is there to take off.
+  bool rowPicked(WorkShiftTemplate t) {
+    final days = weekDays;
+    return days.any((d) => inDraft(t, d)) &&
+        !days.any((d) => canPick(t, d) && !inDraft(t, d));
+  }
+
+  /// Picks every day of the week still open for [t], or, when all of them are already picked, takes the row off the slip.
+  void toggleRow(WorkShiftTemplate t) {
+    if (busy) return;
+    final days = weekDays;
+    final open = days.where((d) => canPick(t, d) && !inDraft(t, d)).toList();
+    if (open.isEmpty) {
+      for (final d in days) {
+        final key = _pickKey(t, d);
+        _draft.remove(key);
+        draftErrors.remove(key);
+      }
+    } else {
+      for (final d in open) {
+        _draft[_pickKey(t, d)] = DraftPick(t, d);
+      }
+    }
+    _notify();
+  }
+
+  /// Hours the employee would work on [day]: shifts given or waiting, and the picks of the slip.
+  double hoursOn(DateTime day) =>
+      assignments
+          .where((a) => a.date == day && (a.counts || a.status == 'Requested'))
+          .fold(0.0, (v, a) => v + a.hours) +
+      _draft.values
+          .where((p) => p.date == day)
+          .fold(0.0, (v, p) => v + p.template.hours);
+
   void removeDraft(DraftPick p) {
     final key = pickKeyOf(p);
     if (_draft.remove(key) == null) return;

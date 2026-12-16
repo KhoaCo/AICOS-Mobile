@@ -59,9 +59,7 @@ class _GridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = controller;
-    final days = [
-      for (var i = 0; i < 7; i++) s.weekStart.add(Duration(days: i)),
-    ];
+    final days = s.weekDays;
     return DesktopPanel(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -93,8 +91,10 @@ class _GridCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
+            _WeekStrip(controller: s),
+            const SizedBox(height: 10),
             Table(
-              columnWidths: const {0: FixedColumnWidth(112)},
+              columnWidths: const {0: FixedColumnWidth(124)},
               defaultColumnWidth: const FlexColumnWidth(),
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
@@ -107,11 +107,18 @@ class _GridCard extends StatelessWidget {
                 for (final t in s.templates.where((t) => t.isActive))
                   TableRow(
                     children: [
-                      _ShiftLabel(template: t),
+                      _ShiftLabel(controller: s, template: t),
                       for (final d in days)
                         _Cell(controller: s, template: t, day: d),
                     ],
                   ),
+                TableRow(
+                  children: [
+                    const _TotalLabel(),
+                    for (final d in days)
+                      _DayTotal(day: d, hours: s.hoursOn(d)),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -160,32 +167,144 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
+/// What the week holds, as counts that double as the key to the colours of the cells.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.controller});
+  final DesktopScheduleController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller;
+    final given = s.assignments.where((a) => a.counts).length;
+    Widget pill(Key key, Color color, Color ink, String label, int count) =>
+        Container(
+          key: key,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '$label · $count ca',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: ink,
+            ),
+          ),
+        );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        pill(
+          const Key('schedule-strip-given'),
+          AppColors.tertiaryFixed,
+          AppColors.tertiary,
+          'Đã xếp',
+          given,
+        ),
+        pill(
+          const Key('schedule-strip-waiting'),
+          AppColors.secondaryFixed,
+          AppColors.onSecondaryContainer,
+          'Chờ duyệt',
+          s.pendingSignUps.length,
+        ),
+        pill(
+          const Key('schedule-strip-picked'),
+          AppColors.primaryContainer,
+          AppColors.onPrimary,
+          'Đang chọn',
+          s.draftPicks.length,
+        ),
+      ],
+    );
+  }
+}
+
 class _ShiftLabel extends StatelessWidget {
-  const _ShiftLabel({required this.template});
+  const _ShiftLabel({required this.controller, required this.template});
+  final DesktopScheduleController controller;
   final WorkShiftTemplate template;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          template.name,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        Text(
-          '${template.range} · ${scheduleHoursText(template.hours)}h',
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.onSurfaceVariant,
+  Widget build(BuildContext context) {
+    final s = controller;
+    final t = template;
+    final full = s.rowPicked(t);
+    final canRow = full || s.weekDays.any((d) => s.canPick(t, d));
+    return Padding(
+      padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.name,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
+          Text(
+            '${t.range} · ${scheduleHoursText(t.hours)}h',
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.onSurfaceVariant,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          TextButton(
+            key: Key('schedule-row-${t.id}'),
+            onPressed: s.busy || !canRow ? null : () => s.toggleRow(t),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 24),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              alignment: Alignment.centerLeft,
+            ),
+            child: Text(
+              full ? 'Bỏ cả hàng' : 'Chọn cả tuần',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TotalLabel extends StatelessWidget {
+  const _TotalLabel();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 6),
+    child: Text(
+      'Giờ trong ngày',
+      style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+    ),
+  );
+}
+
+/// The hours the employee would work on a day once the slip is sent, so a long or empty day shows at a glance.
+class _DayTotal extends StatelessWidget {
+  const _DayTotal({required this.day, required this.hours});
+  final DateTime day;
+  final double hours;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(
+      hours == 0 ? '—' : '${scheduleHoursText(hours)} giờ',
+      key: Key('schedule-day-hours-${scheduleDateKey(day)}'),
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: hours == 0 ? FontWeight.w500 : FontWeight.w800,
+        color: hours == 0 ? AppColors.outline : AppColors.onSurface,
+      ),
     ),
   );
 }
@@ -323,21 +442,17 @@ class _Legend extends StatelessWidget {
       spacing: 16,
       runSpacing: 6,
       children: [
-        dot(AppColors.primaryContainer, 'Đã chọn (chưa gửi)'),
         dot(
           AppColors.surfaceContainerLowest,
           'Còn trống',
           border: AppColors.outline,
         ),
-        dot(AppColors.secondaryFixed, 'Chờ quản lý duyệt'),
-        dot(AppColors.tertiaryFixed, 'Đã xếp'),
         dot(AppColors.surfaceContainerHigh, 'Trùng giờ / đã qua'),
       ],
     );
   }
 }
 
-/// The slip on the right: the picks of the week, the sign-ups waiting for the manager, the hours, and the button that sends it.
 /// On an empty slip: what the week already holds and what last week held, with a button that picks the same shifts again.
 class _RepeatLastWeek extends StatelessWidget {
   const _RepeatLastWeek({required this.controller});
@@ -386,6 +501,7 @@ class _RepeatLastWeek extends StatelessWidget {
   }
 }
 
+/// The slip on the right: the picks of the week, the sign-ups waiting for the manager, the hours, and the button that sends it.
 class _SlipCard extends StatelessWidget {
   const _SlipCard({required this.controller});
   final DesktopScheduleController controller;
