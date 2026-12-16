@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
@@ -147,6 +147,16 @@ class DesktopWorkbench {
   final RealtimeCoordinator? cashierRealtime;
 
   bool get isDemo => kitchen != null;
+
+  /// Shows a part of the Barista workspace. The schedule is read again whenever it is opened; what is already on screen stays while the
+  /// quiet read runs.
+  void showBaristaSection(BaristaSection next) {
+    baristaSection.value = next;
+    final schedule = baristaSchedule;
+    if (next == BaristaSection.schedule && schedule != null) {
+      unawaited(schedule.load(quiet: schedule.loaded));
+    }
+  }
 
   void dispose() {
     kdsRealtime?.dispose();

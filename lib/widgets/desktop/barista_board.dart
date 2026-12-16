@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../desktop/desktop_kds_controller.dart';
@@ -16,7 +14,9 @@ class BaristaBoard extends StatelessWidget {
   const BaristaBoard({
     required this.kds,
     required this.section,
+    required this.onSelect,
     this.schedule,
+    this.sectionsInSidebar = false,
     this.realtime,
     super.key,
   });
@@ -28,13 +28,11 @@ class BaristaBoard extends StatelessWidget {
   final ValueNotifier<BaristaSection> section;
   final RealtimeCoordinator? realtime;
 
-  void _open(BaristaSection next) {
-    section.value = next;
-    // Read the schedule again whenever it is opened; what is already on screen stays while the quiet read runs.
-    if (next == BaristaSection.schedule) {
-      unawaited(schedule?.load(quiet: schedule?.loaded ?? false));
-    }
-  }
+  /// Opens a part (the workbench also reads the schedule when it is opened).
+  final ValueChanged<BaristaSection> onSelect;
+
+  /// Wide and medium windows list the parts in the sidebar; a narrow one keeps them as chips above the content.
+  final bool sectionsInSidebar;
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +43,15 @@ class BaristaBoard extends StatelessWidget {
       builder: (context, current, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListenableBuilder(
-            listenable: s,
-            builder: (context, _) => _SectionBar(
-              current: current,
-              toConfirm: s.toConfirm.length,
-              onSelect: _open,
+          if (!sectionsInSidebar)
+            ListenableBuilder(
+              listenable: s,
+              builder: (context, _) => _SectionBar(
+                current: current,
+                toConfirm: s.toConfirm.length,
+                onSelect: onSelect,
+              ),
             ),
-          ),
           Expanded(
             child: current == BaristaSection.tickets
                 ? KdsBoard(controller: kds, realtime: realtime)

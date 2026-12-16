@@ -116,6 +116,34 @@ void main() {
     expect(find.byKey(const Key('schedule-week')), findsOneWidget);
   });
 
+  testWidgets('a wide window lists the parts in the sidebar under Pha chế', (
+    tester,
+  ) async {
+    await pumpBarista(tester);
+    final item = tester.getTopLeft(
+      find.byKey(const Key('barista-section-schedule')),
+    );
+    final workspace = tester.getTopLeft(
+      find.byKey(const Key('desktop-nav-barista')),
+    );
+    expect(item.dx, lessThan(260), reason: 'inside the sidebar');
+    expect(item.dy, greaterThan(workspace.dy), reason: 'below the workspace');
+    await openSchedule(tester);
+    expect(find.byKey(const Key('schedule-week')), findsOneWidget);
+  });
+
+  testWidgets('a narrow window keeps the parts as chips above the content', (
+    tester,
+  ) async {
+    await pumpBarista(tester, size: const Size(640, 480));
+    final chip = tester.getTopLeft(
+      find.byKey(const Key('barista-section-schedule')),
+    );
+    expect(chip.dy, lessThan(120), reason: 'a chip at the top of the page');
+    await openSchedule(tester);
+    expect(find.byKey(const Key('schedule-week')), findsOneWidget);
+  });
+
   group('the schedule fits every window, with normal and big text', () {
     for (final entry in windowSizes.entries) {
       for (final scale in [1.0, 1.6]) {
