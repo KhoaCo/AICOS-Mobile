@@ -6,6 +6,7 @@ import '../../widgets/desktop/desktop_state_views.dart';
 import '../../widgets/desktop/cashier_main_board.dart';
 import '../../widgets/desktop/cashier_nav.dart';
 import '../../widgets/desktop/barista_board.dart';
+import '../../widgets/desktop/barista_nav.dart';
 import '../../widgets/desktop/pos_board.dart';
 import '../desktop_auth.dart';
 import '../desktop_layout.dart';
@@ -81,6 +82,8 @@ class DesktopShell extends StatelessWidget {
         kds: kds,
         schedule: workbench.baristaSchedule,
         section: workbench.baristaSection,
+        onSelect: workbench.showBaristaSection,
+        sectionsInSidebar: size != DesktopSize.compact,
         realtime: workbench.kdsRealtime,
       ),
       _ => DesktopMessageView(
@@ -112,12 +115,16 @@ class DesktopShell extends StatelessWidget {
         },
         onSignOut: () => _signOut(context),
         demo: session.gateway.isDemo,
-        // Wide and medium windows list the Cashier sections in the sidebar; a narrow one keeps them as chips above the content.
+        // Wide and medium windows list the Cashier and Barista sections in the sidebar; a narrow one keeps them as chips above the content.
         sections:
             workspace == DesktopWorkspace.cashier &&
                 workbench.cashier != null &&
                 size != DesktopSize.compact
             ? CashierSectionNav(controller: workbench.cashier!)
+            : workspace == DesktopWorkspace.barista &&
+                  workbench.baristaSchedule != null &&
+                  size != DesktopSize.compact
+            ? BaristaSectionNav(workbench: workbench)
             : null,
       );
       final body = KeyedSubtree(
