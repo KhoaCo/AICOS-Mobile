@@ -338,6 +338,54 @@ class _Legend extends StatelessWidget {
 }
 
 /// The slip on the right: the picks of the week, the sign-ups waiting for the manager, the hours, and the button that sends it.
+/// On an empty slip: what the week already holds and what last week held, with a button that picks the same shifts again.
+class _RepeatLastWeek extends StatelessWidget {
+  const _RepeatLastWeek({required this.controller});
+  final DesktopScheduleController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller;
+    final held = s.assignments.where((a) => a.counts).toList();
+    final before = s.lastWeekShifts;
+    const muted = TextStyle(color: AppColors.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (held.isNotEmpty)
+          Text(
+            'Tuần này bạn đã có ${held.length} ca (${scheduleHoursText(held.fold(0.0, (v, a) => v + a.hours))} giờ).',
+            key: const Key('schedule-slip-this-week'),
+            style: muted,
+          ),
+        if (before.isEmpty)
+          const Text(
+            'Tuần trước bạn không có ca nào để chép lại.',
+            key: Key('schedule-slip-last-week'),
+            style: muted,
+          )
+        else ...[
+          Text(
+            'Tuần trước bạn làm ${before.length} ca (${scheduleHoursText(s.lastWeekHours)} giờ).',
+            key: const Key('schedule-slip-last-week'),
+            style: muted,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              key: const Key('schedule-slip-copy'),
+              onPressed: s.busy ? null : s.copyLastWeek,
+              icon: const Icon(Icons.copy_all_outlined, size: 18),
+              label: const Text('Chọn lại các ca đó'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _SlipCard extends StatelessWidget {
   const _SlipCard({required this.controller});
   final DesktopScheduleController controller;
@@ -370,12 +418,15 @@ class _SlipCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            if (picks.isEmpty)
+            if (picks.isEmpty) ...[
               const Text(
                 'Bấm vào các ô "+ Chọn" ở bảng để thêm ca vào phiếu. Ca chỉ được xếp khi quản lý duyệt.',
                 key: Key('schedule-draft-empty'),
                 style: TextStyle(color: AppColors.onSurfaceVariant),
               ),
+              const SizedBox(height: 12),
+              _RepeatLastWeek(controller: s),
+            ],
             for (final p in picks) _PickRow(controller: s, pick: p),
             if (pending.isNotEmpty) ...[
               const SizedBox(height: 12),

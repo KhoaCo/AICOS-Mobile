@@ -57,6 +57,9 @@ class DesktopScheduleController extends ChangeNotifier {
   List<WorkShiftTemplate> templates = const [];
   List<ShiftAssignment> assignments = const [];
   List<ReplacementShift> replacements = const [];
+
+  /// What the employee had the week before the one on screen; read with the week, so the sign-up slip can offer to repeat it.
+  List<ShiftAssignment> lastWeek = const [];
   bool loading = false;
   bool loaded = false;
   String? error;
@@ -177,10 +180,12 @@ class DesktopScheduleController extends ChangeNotifier {
       final shifts = await repository.workShifts();
       final mine = await repository.mine(from, to);
       final others = await repository.replacements(from, to);
+      final before = await _lastWeekOrNone(from);
       if (_disposed || generation != _generation) return;
       templates = shifts;
       assignments = mine;
       replacements = others;
+      lastWeek = before;
       loaded = true;
       error = null;
       if (selectedId != null && selected == null) selectedId = null;
@@ -196,6 +201,26 @@ class DesktopScheduleController extends ChangeNotifier {
       }
     }
   }
+
+  /// The week before [monday]. Only a convenience for the slip, so a failure leaves it empty instead of failing the page.
+  Future<List<ShiftAssignment>> _lastWeekOrNone(DateTime monday) async {
+    final from = monday.subtract(const Duration(days: 7));
+    try {
+      return await repository.mine(from, from.add(const Duration(days: 6)));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// A shift of the week before that "copy last week" can repeat: worked or asked for, and still one of the branch's shifts.
+  bool _repeatable(ShiftAssignment a) =>
+      (a.counts || a.status == 'Requested') &&
+      templates.any((t) => t.id == a.workShiftId);
+
+  /// The shifts of last week the employee could repeat this week, and their hours.
+  List<ShiftAssignment> get lastWeekShifts =>
+      lastWeek.where(_repeatable).toList();
+  double get lastWeekHours => lastWeekShifts.fold(0.0, (v, a) => v + a.hours);
 
   String _failure(Object e) {
     if (e is SessionExpiredException) return 'Phiên đăng nhập đã hết hạn.';
@@ -397,11 +422,8 @@ class DesktopScheduleController extends ChangeNotifier {
         from.add(const Duration(days: 6)),
       );
       for (final a in before) {
-        if (!(a.counts || a.status == 'Requested') || a.workShiftId == null) {
-          continue;
-        }
-        final t = templates.where((t) => t.id == a.workShiftId).firstOrNull;
-        if (t == null) continue;
+        if (!_repeatable(a)) continue;
+        final t = templates.firstWhere((t) => t.id == a.workShiftId);
         final day = weekStart.add(
           Duration(days: a.date.difference(from).inDays),
         );
