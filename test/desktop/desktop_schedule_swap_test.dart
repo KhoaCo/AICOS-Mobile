@@ -214,4 +214,26 @@ void main() {
       });
     }
   });
+
+  Future<void> askRefused(WidgetTester tester, String code) async {
+    await openSwap(tester, seed: (fake) => fake.refuseHandBack = code);
+    await choose(tester, 'n-ok', 'Bận việc nhà');
+    await submit(tester);
+  }
+
+  testWidgets('a request for colleagues that is refused says why', (
+    tester,
+  ) async {
+    await askRefused(tester, 'replacement.duplicate');
+    expect(
+      find.textContaining('đã có yêu cầu nhờ thay đang mở'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('chưa hợp lệ'), findsNothing);
+  });
+
+  testWidgets('a shift that already has a replacement says so', (tester) async {
+    await askRefused(tester, 'replacement.already_replaced');
+    expect(find.textContaining('đã có người thay'), findsOneWidget);
+  });
 }

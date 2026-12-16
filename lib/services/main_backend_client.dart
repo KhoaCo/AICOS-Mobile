@@ -80,7 +80,9 @@ class MainBackendClient {
     } on FormatException {
       throw const MainBackendException('Phản hồi hệ thống không hợp lệ.');
     } on TypeError {
-      throw const MainBackendException('Dữ liệu hệ thống không đúng định dạng.');
+      throw const MainBackendException(
+        'Dữ liệu hệ thống không đúng định dạng.',
+      );
     }
   }
 
@@ -191,6 +193,26 @@ class MainBackendClient {
     'payment.amount_mismatch' =>
       'Số tiền đơn đã thay đổi. Vui lòng tải lại trước khi thu tiền.',
     'payment.order_cancelled' => 'Đơn đã hủy hoặc không còn được thanh toán.',
+    'shift.overlap' => 'Bạn đã có ca khác trùng giờ trong ngày này.',
+    'shift.weekly_hours_exceeded' =>
+      'Tổng giờ làm trong tuần sẽ vượt mức tối đa. Bỏ bớt ca rồi gửi lại.',
+    'shift.over' => 'Ca này đã kết thúc, không đăng ký được nữa.',
+    'shift.already_started' => 'Ca này đã bắt đầu, không thao tác được nữa.',
+    'shift.invalid_status' =>
+      'Ca không còn ở trạng thái này. Tải lại lịch rồi thử lại.',
+    'shift.has_replacement' =>
+      'Ca này đã có người nhận thay, không bỏ được nữa.',
+    'replacement.already_replaced' => 'Ca này đã có người thay.',
+    'replacement.shift_worked' =>
+      'Bạn đã làm ca này rồi nên không nhờ người thay được.',
+    'replacement.duplicate' =>
+      'Ca này đã có yêu cầu nhờ thay đang mở. Xem ở lịch sử yêu cầu.',
+    'replacement.not_open' => 'Yêu cầu nhờ thay này không còn mở.',
+    'replacement.shift_over' => 'Ca này đã kết thúc.',
+    'replacement.own_shift' => 'Bạn không thể nhận thay ca của chính mình.',
+    'replacement.already_registered' => 'Bạn đã đăng ký nhận ca này rồi.',
+    'replacement.role_mismatch' =>
+      'Ca này chỉ nhân viên cùng vai trò mới nhận thay được.',
     _ => switch (status) {
       401 => 'Sai tài khoản, mật khẩu hoặc phiên đăng nhập đã hết hạn.',
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',
