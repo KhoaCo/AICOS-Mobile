@@ -1,26 +1,34 @@
 import 'package:flutter/material.dart';
 
 import '../../desktop/desktop_auth.dart';
-import '../../desktop/desktop_cashier_controller.dart';
 import '../../desktop/desktop_settings_info.dart';
 import '../../desktop/realtime/realtime_coordinator.dart';
-import '../../desktop/receipts/desktop_receipt_printer.dart';
 import '../../utils/display_formatters.dart';
 import 'settings_card.dart';
 
-/// Cài đặt: who is signed in, how the app reaches the Backend, the printer, the money features and the version. It only shows facts the
-/// app already has; nothing here changes the Backend, and there is no password change because the Backend flow for it is not in the
-/// mobile app either.
-class CashierSettingsView extends StatelessWidget {
-  const CashierSettingsView({
-    required this.controller,
+/// Cài đặt, the same page for a Cashier and a Barista: who is signed in, how the app reaches the Backend, the card about the role's devices
+/// ([devices]) and the version. It only shows facts the app already has; nothing here changes the Backend, and there is no password change
+/// because the Backend flow for it is not in the mobile app either.
+class SettingsView extends StatelessWidget {
+  const SettingsView({
+    required this.listenable,
+    required this.devices,
+    required this.appName,
     required this.info,
     this.realtime,
     this.user,
     this.onSignOut,
     super.key,
   });
-  final DesktopCashierController controller;
+
+  /// What makes the page redraw (the controller of the workspace, the live connection).
+  final Listenable listenable;
+
+  /// The card about the devices of this role (the Cashier's printer and money, the Barista's slips and labels).
+  final Widget Function() devices;
+
+  /// The name of the app as the role knows it.
+  final String appName;
   final DesktopSettingsInfo info;
   final RealtimeCoordinator? realtime;
   final DesktopUser? user;
@@ -28,9 +36,9 @@ class CashierSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([controller, ?realtime]),
+    listenable: Listenable.merge([listenable, ?realtime]),
     builder: (context, _) {
-      final cards = [_account(), _connection(), _devices(), _app()];
+      final cards = [_account(), _connection(), devices(), _app()];
       return LayoutBuilder(
         builder: (context, box) {
           // Two columns need room for a label, a value and the text growth; below that one column reads better.
@@ -127,54 +135,11 @@ class CashierSettingsView extends StatelessWidget {
     );
   }
 
-  Widget _devices() {
-    final printer = controller.receiptPrinter;
-    final hasPrinter = printer is! UnavailableReceiptPrinter;
-    final pending = controller.recoverable.length;
-    return SettingsCard(
-      title: 'Máy in và thu tiền',
-      icon: Icons.print_outlined,
-      children: [
-        SettingsRow(
-          'Máy in K80',
-          hasPrinter ? printer.name : 'Chưa có máy in',
-          valueKey: const Key('settings-printer'),
-        ),
-        SettingsNote(
-          hasPrinter
-              ? 'Gửi lệnh in chỉ chứng minh đã chuyển cho máy in, không chứng minh giấy đã ra: hãy nhìn máy in.'
-              : 'Bản này chưa nối máy in: "In bill" chỉ mở bản xem trước, không có gì được gửi đi in.',
-          valueKey: const Key('settings-printer-note'),
-        ),
-        const SizedBox(height: 6),
-        SettingsRow(
-          'Thu tiền',
-          controller.payments.enabled ? 'Bật' : 'Tắt (chỉ xem)',
-          valueKey: const Key('settings-payments'),
-        ),
-        if (!controller.payments.enabled)
-          const SettingsNote(
-            'Thu tiền và mở/đóng ca bị khóa trong bản này.',
-            valueKey: Key('settings-payments-note'),
-          ),
-        SettingsRow(
-          'Chờ xác minh',
-          pending == 0 ? 'Không có' : '$pending yêu cầu',
-          valueKey: const Key('settings-pending'),
-        ),
-        if (pending > 0)
-          const SettingsNote(
-            'Xử lý ở thanh cảnh báo phía trên: kiểm tra hệ thống rồi gửi lại hoặc bỏ.',
-          ),
-      ],
-    );
-  }
-
   Widget _app() => SettingsCard(
     title: 'Ứng dụng',
     icon: Icons.info_outline,
     children: [
-      const SettingsRow('Tên', 'AICOS Quầy thu ngân (Windows)'),
+      SettingsRow('Tên', appName),
       SettingsRow(
         'Phiên bản',
         info.version,

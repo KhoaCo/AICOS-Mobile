@@ -1,22 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../../desktop/desktop_auth.dart';
+import '../../desktop/desktop_settings_info.dart';
 import '../../desktop/desktop_workbench.dart';
 import '../../theme/app_theme.dart';
+import 'barista_devices_card.dart';
 import 'kds_board.dart';
 import 'kds_history_view.dart';
 import 'notifications_view.dart';
 import 'page_header.dart';
 import 'schedule_view.dart';
+import 'settings_view.dart';
 
 /// The Barista workspace: the tickets to make and, beside them, the finished tickets, the notifications and the employee's own schedule and
 /// shift sign-ups. Without those pages (Demo has no workforce or history) it is just the tickets.
 class BaristaBoard extends StatelessWidget {
   const BaristaBoard({
     required this.workbench,
+    required this.info,
+    this.user,
+    this.onSignOut,
     this.sectionsInSidebar = false,
     super.key,
   });
   final DesktopWorkbench workbench;
+
+  /// Facts for the Cài đặt page (the app passes the build's own), who is signed in, and the sign-out the shell already confirms and performs.
+  final DesktopSettingsInfo info;
+  final DesktopUser? user;
+  final VoidCallback? onSignOut;
 
   /// Wide and medium windows list the parts in the sidebar; a narrow one keeps them as chips above the content.
   final bool sectionsInSidebar;
@@ -91,6 +103,19 @@ class BaristaBoard extends StatelessWidget {
                       builder: (context, _) =>
                           ScheduleView(controller: workbench.baristaSchedule!),
                     ),
+                  ),
+                ),
+                BaristaSection.settings => titled(
+                  'Cài đặt',
+                  'Tài khoản, kết nối và máy in của máy này',
+                  SettingsView(
+                    listenable: workbench.baristaSection,
+                    devices: BaristaDevicesCard.new,
+                    appName: 'AICOS Quầy pha chế (Windows)',
+                    info: info,
+                    realtime: workbench.kdsRealtime,
+                    user: user,
+                    onSignOut: onSignOut,
                   ),
                 ),
               },

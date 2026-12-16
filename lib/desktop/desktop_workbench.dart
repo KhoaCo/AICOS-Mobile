@@ -26,7 +26,8 @@ enum BaristaSection {
   tickets('Phiếu pha chế'),
   history('Lịch sử phiếu'),
   notifications('Thông báo'),
-  schedule('Lịch làm & Đăng ký ca');
+  schedule('Lịch làm & Đăng ký ca'),
+  settings('Cài đặt');
 
   const BaristaSection(this.label);
   final String label;
@@ -214,6 +215,8 @@ class DesktopWorkbench {
         if (notifications != null) {
           unawaited(notifications.load(quiet: notifications.items.isNotEmpty));
         }
+      case BaristaSection.settings:
+        break;
       case BaristaSection.schedule:
         final schedule = baristaSchedule;
         if (schedule != null) unawaited(schedule.load(quiet: schedule.loaded));

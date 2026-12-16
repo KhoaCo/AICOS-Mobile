@@ -11,7 +11,8 @@ import 'cashier_order_view.dart';
 import 'cashier_orders_view.dart';
 import 'cashier_reports_view.dart';
 import 'schedule_view.dart';
-import 'cashier_settings_view.dart';
+import 'cashier_devices_card.dart';
+import 'settings_view.dart';
 import 'cashier_transactions_view.dart';
 import 'cashier_shifts_view.dart';
 import 'cashier_work_orders_view.dart';
@@ -302,8 +303,10 @@ class CashierMainBoard extends StatelessWidget {
               CashierSection.settings => titled(
                 'Cài đặt',
                 'Tài khoản, kết nối và máy in của máy này',
-                CashierSettingsView(
-                  controller: c,
+                SettingsView(
+                  listenable: c,
+                  devices: () => CashierDevicesCard(controller: c),
+                  appName: 'AICOS Quầy thu ngân (Windows)',
                   info: info,
                   realtime: realtime,
                   user: user,
