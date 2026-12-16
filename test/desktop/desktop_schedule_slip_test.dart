@@ -78,4 +78,33 @@ void main() {
     expect(find.byKey(const Key('schedule-slip-copy')), findsNothing);
     expect(find.byKey(const Key('schedule-draft-submit')), findsOneWidget);
   });
+
+  Future<String> refusedWith(WidgetTester tester, String code) async {
+    final fake = WorkforceFake();
+    await openSchedule(tester, workforce: fake);
+    fake.refuseOn.add(fake.day(8));
+    fake.refuseCode = code;
+    await openRegister(tester, nextWeek: true);
+    await tester.tap(find.byKey(Key('schedule-cell-morning-${fake.day(8)}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('schedule-draft-submit')));
+    await tester.pumpAndSettle();
+    return tester
+        .widget<Text>(
+          find.byKey(Key('schedule-draft-error-morning-${fake.day(8)}')),
+        )
+        .data!;
+  }
+
+  testWidgets('a refused pick says the real reason, not a generic one', (
+    tester,
+  ) async {
+    expect(await refusedWith(tester, 'shift.overlap'), contains('trùng giờ'));
+  });
+
+  testWidgets('a pick over the weekly hours says so', (tester) async {
+    final reason = await refusedWith(tester, 'shift.weekly_hours_exceeded');
+    expect(reason, contains('vượt mức tối đa'));
+    expect(reason, isNot(contains('chưa hợp lệ')));
+  });
 }

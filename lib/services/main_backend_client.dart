@@ -80,7 +80,9 @@ class MainBackendClient {
     } on FormatException {
       throw const MainBackendException('Phản hồi hệ thống không hợp lệ.');
     } on TypeError {
-      throw const MainBackendException('Dữ liệu hệ thống không đúng định dạng.');
+      throw const MainBackendException(
+        'Dữ liệu hệ thống không đúng định dạng.',
+      );
     }
   }
 
@@ -191,6 +193,13 @@ class MainBackendClient {
     'payment.amount_mismatch' =>
       'Số tiền đơn đã thay đổi. Vui lòng tải lại trước khi thu tiền.',
     'payment.order_cancelled' => 'Đơn đã hủy hoặc không còn được thanh toán.',
+    'shift.overlap' => 'Bạn đã có ca khác trùng giờ trong ngày này.',
+    'shift.weekly_hours_exceeded' =>
+      'Tổng giờ làm trong tuần sẽ vượt mức tối đa. Bỏ bớt ca rồi gửi lại.',
+    'shift.over' => 'Ca này đã kết thúc, không đăng ký được nữa.',
+    'shift.already_started' => 'Ca này đã bắt đầu, không thao tác được nữa.',
+    'shift.invalid_status' =>
+      'Ca không còn ở trạng thái này. Tải lại lịch rồi thử lại.',
     _ => switch (status) {
       401 => 'Sai tài khoản, mật khẩu hoặc phiên đăng nhập đã hết hạn.',
       403 => 'Tài khoản chưa được phép thực hiện thao tác này.',

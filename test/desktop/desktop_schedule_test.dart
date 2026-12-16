@@ -21,8 +21,11 @@ class WorkforceFake {
   /// When set, signing up for a shift is refused with this status.
   int? refuseRegister;
 
-  /// Work dates (yyyy-MM-dd) whose sign-up is refused with 409.
+  /// Work dates (yyyy-MM-dd) whose sign-up is refused, with the error code in [refuseCode].
   final refuseOn = <String>{};
+
+  /// The Backend's error code for a day in [refuseOn] (shift.overlap, or shift.weekly_hours_exceeded for a full week).
+  String refuseCode = 'shift.overlap';
 
   /// Also offer an afternoon shift and one that overlaps both, for the tests of the sign-up grid.
   bool moreShifts = false;
@@ -161,8 +164,8 @@ class WorkforceFake {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (refuseOn.contains(body['workDate'])) {
         return http.Response(
-          '{"errorCode":"shift.overlap","message":"Trùng ca khác."}',
-          409,
+          '{"errorCode":"$refuseCode"}',
+          refuseCode == 'shift.overlap' ? 409 : 422,
         );
       }
       final created = assignment('signup-${assignments.length}', 0, 'Requested')
