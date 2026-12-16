@@ -107,47 +107,100 @@ class _Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final title = const Text(
+      'Hàng chờ pha chế',
+      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    );
+    final tables = DropdownMenu<String?>(
+      key: const Key('kds-table-filter'),
+      width: 190,
+      initialSelection: c.tableFilter,
+      label: const Text('Bàn / khu'),
+      dropdownMenuEntries: [
+        const DropdownMenuEntry(value: null, label: 'Tất cả'),
+        for (final table in c.tables)
+          DropdownMenuEntry(
+            value: table,
+            label: table.isEmpty ? 'Mang về' : 'Bàn $table',
+          ),
+      ],
+      onSelected: c.filterTable,
+    );
+    final search = SizedBox(
+      width: 220,
+      child: TextField(
+        key: const Key('kds-search'),
+        onChanged: c.setSearch,
+        decoration: const InputDecoration(
+          isDense: true,
+          border: OutlineInputBorder(),
+          prefixIcon: Icon(Icons.search),
+          hintText: 'Tìm mã đơn, bàn…',
+        ),
+      ),
+    );
+    final live = RealtimeChip(coordinator: realtime);
+    final refresh = IconButton.outlined(
+      key: const Key('kds-refresh'),
+      tooltip: 'Tải lại phiếu',
+      onPressed: c.loading || c.busy ? null : c.load,
+      icon: c.loading
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh),
+    );
+    final chips = [
+      for (final q in KdsQuick.values)
+        ChoiceChip(
+          key: Key('kds-quick-${q.name}'),
+          selected: c.quick == q,
+          showCheckmark: false,
+          selectedColor: AppColors.primaryContainer,
+          backgroundColor: AppColors.surfaceContainerLowest,
+          labelStyle: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: c.quick == q ? Colors.white : AppColors.onSurface,
+          ),
+          onSelected: (_) => c.setQuick(q),
+          label: Text('${q.label} (${c.countQuick(q)})'),
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          const Text(
-            'Hàng chờ pha chế',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          DropdownMenu<String?>(
-            key: const Key('kds-table-filter'),
-            width: 190,
-            initialSelection: c.tableFilter,
-            label: const Text('Bàn / khu'),
-            dropdownMenuEntries: [
-              const DropdownMenuEntry(value: null, label: 'Tất cả'),
-              for (final table in c.tables)
-                DropdownMenuEntry(
-                  value: table,
-                  label: table.isEmpty ? 'Mang về' : 'Bàn $table',
+      // A narrow window keeps its room for the tickets: everything sits on one line that scrolls sideways.
+      child: size == DesktopSize.compact
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final w in [
+                    title,
+                    tables,
+                    search,
+                    ...chips,
+                    live,
+                    refresh,
+                  ])
+                    Padding(padding: const EdgeInsets.only(right: 8), child: w),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [title, tables, search, live, refresh],
                 ),
-            ],
-            onSelected: c.filterTable,
-          ),
-          RealtimeChip(coordinator: realtime),
-          IconButton.outlined(
-            key: const Key('kds-refresh'),
-            tooltip: 'Tải lại phiếu',
-            onPressed: c.loading || c.busy ? null : c.load,
-            icon: c.loading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: chips),
+              ],
+            ),
     );
   }
 }

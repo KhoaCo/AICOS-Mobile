@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../desktop/desktop_cashier_controller.dart';
 import '../../desktop/desktop_shifts_controller.dart';
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
 import 'desktop_state_views.dart';
 import 'notifications_list.dart';
+
+/// Where a notification leads: the label of the button at its foot and what the button does.
+typedef NoticeAction = ({String label, VoidCallback open});
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -15,17 +17,20 @@ String _stamp(DateTime t) =>
     '${_two(t.day)}/${_two(t.month)}/${t.year} • ${hourMinute(t)}';
 
 /// The chosen notification in full: whether it was read, its kind and time, the title and the text, and at the foot a button to the page
-/// where it is dealt with (a ready order: Đơn mang về, where it is handed over; a bill asked for: Sơ đồ bàn). [onBack] (a narrow
+/// where it is dealt with (see [actionFor]: for a Cashier a ready order leads to Đơn hàng, a bill asked for to Sơ đồ bàn; for a Barista a new
+/// order to the tickets). [onBack] (a narrow
 /// window) goes back to the list.
 class NotificationDetailPanel extends StatelessWidget {
   const NotificationDetailPanel({
     required this.item,
-    required this.onOpen,
+    required this.actionFor,
     this.onBack,
     super.key,
   });
   final JsonObject? item;
-  final ValueChanged<CashierSection> onOpen;
+
+  /// Where the notification leads (null when it leads nowhere): the button at the foot.
+  final NoticeAction? Function(JsonObject item) actionFor;
   final VoidCallback? onBack;
 
   @override
@@ -41,11 +46,7 @@ class NotificationDetailPanel extends StatelessWidget {
     final (icon, background, foreground) = noticeStyle(n['kind']);
     final created = DateTime.tryParse('${n['createdAtUtc']}')?.toLocal();
     final unread = n['isRead'] != true;
-    final target = switch (n['kind']) {
-      'OrderReady' => CashierSection.takeaway,
-      'TableBillRequested' => CashierSection.tables,
-      _ => null,
-    };
+    final action = actionFor(n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -160,14 +161,14 @@ class NotificationDetailPanel extends StatelessWidget {
             ],
           ),
         ),
-        if (target != null)
+        if (action != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: FilledButton.icon(
               key: const Key('notice-open'),
-              onPressed: () => onOpen(target),
+              onPressed: action.open,
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: Text('Mở ${target.label}'),
+              label: Text(action.label),
             ),
           ),
       ],

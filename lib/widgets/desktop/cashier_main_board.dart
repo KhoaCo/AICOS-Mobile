@@ -6,7 +6,7 @@ import '../../desktop/desktop_settings_info.dart';
 import '../../desktop/realtime/realtime_coordinator.dart';
 import '../../theme/app_theme.dart';
 import 'cashier_home_view.dart';
-import 'cashier_notifications_view.dart';
+import 'notifications_view.dart';
 import 'cashier_order_view.dart';
 import 'cashier_orders_view.dart';
 import 'cashier_reports_view.dart';
@@ -272,7 +272,22 @@ class CashierMainBoard extends StatelessWidget {
               CashierSection.notifications => titled(
                 'Thông báo',
                 'Món sẵn sàng, bàn xin tính tiền và yêu cầu dịch vụ',
-                CashierNotificationsView(controller: c),
+                NotificationsView(
+                  notifications: c.notifications,
+                  actionFor: (item) {
+                    final target = switch (item['kind']) {
+                      'OrderReady' => CashierSection.takeaway,
+                      'TableBillRequested' => CashierSection.tables,
+                      _ => null,
+                    };
+                    return target == null
+                        ? null
+                        : (
+                            label: 'Mở ${target.label}',
+                            open: () => c.showSection(target),
+                          );
+                  },
+                ),
               ),
               CashierSection.order => CashierOrderView(
                 controller: c,

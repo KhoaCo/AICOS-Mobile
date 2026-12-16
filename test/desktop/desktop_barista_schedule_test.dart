@@ -44,7 +44,10 @@ void main() {
   }
 
   Future<void> openSchedule(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('barista-section-schedule')));
+    final chip = find.byKey(const Key('barista-section-schedule'));
+    await tester.ensureVisible(chip);
+    await tester.pump();
+    await tester.tap(chip);
     await tester.pumpAndSettle();
   }
 

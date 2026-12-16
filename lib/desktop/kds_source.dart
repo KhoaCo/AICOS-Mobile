@@ -53,6 +53,16 @@ class KdsTicket {
       row['printJobs'] == null ? const [] : jsonObjects(row['printJobs']);
   DateTime? get createdAt =>
       DateTime.tryParse('${ticket.data['createdAtUtc']}')?.toLocal();
+
+  /// The barista who accepted this ticket (for its current cycle) is [id] or, when the id is not known, is called [name].
+  bool acceptedBy({String? id, required String name}) {
+    final accepted = ticket.acceptance;
+    if (accepted == null) return false;
+    return id != null
+        ? accepted['acceptedBy'] == id
+        : accepted['acceptedName'] == name;
+  }
+
   int get cups => (ticket.data['totalCups'] as num?)?.toInt() ?? 0;
 }
 

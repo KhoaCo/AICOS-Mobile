@@ -9,8 +9,11 @@ import 'demo/demo_kitchen.dart';
 import 'desktop_auth.dart';
 import 'desktop_cashier_controller.dart';
 import 'desktop_kds_controller.dart';
+import 'desktop_kds_history_controller.dart';
 import 'desktop_pos_controller.dart';
 import 'desktop_schedule_controller.dart';
+import 'desktop_shifts_controller.dart';
+import 'main_kds_history_source.dart';
 import 'main_kds_source.dart';
 import 'realtime/realtime_coordinator.dart';
 import 'realtime/realtime_link.dart';
@@ -18,9 +21,11 @@ import 'receipts/desktop_receipt_printer.dart';
 import 'receipts/receipt_files.dart';
 import 'recovery_journal.dart';
 
-/// What the Barista workspace shows: the tickets to make, or the employee's own schedule.
+/// What the Barista workspace shows: the tickets to make, the ones already made, the notifications, or the employee's own schedule.
 enum BaristaSection {
   tickets('Phiếu pha chế'),
+  history('Lịch sử phiếu'),
+  notifications('Thông báo'),
   schedule('Lịch làm & Đăng ký ca');
 
   const BaristaSection(this.label);
@@ -39,6 +44,8 @@ class DesktopWorkbench {
     this.pos,
     this.cashier,
     this.baristaSchedule,
+    this.baristaHistory,
+    this.baristaNotifications,
     this.kdsRealtime,
     this.cashierRealtime,
   });
@@ -82,6 +89,7 @@ class DesktopWorkbench {
         ? (DesktopKdsController(
             source: MainKdsSource(operations, branch),
             actorName: user.name,
+            actorId: user.id,
             onExpired: onExpired,
           )..load())
         : null;
@@ -103,6 +111,25 @@ class DesktopWorkbench {
             onExpired: onExpired,
           )
         : null;
+    // The finished tickets and the staff notifications of the Barista: the same Backend reads the phone app has.
+    final baristaHistory = user.can(DesktopWorkspace.barista) && branch != null
+        ? DesktopKdsHistoryController(
+            source: MainKdsHistorySource(operations, branch),
+            actorName: user.name,
+            actorId: user.id,
+            onExpired: onExpired,
+          )
+        : null;
+    final baristaNotifications =
+        user.can(DesktopWorkspace.barista) && branch != null
+        ? DesktopNotificationsController(
+            read: operations.notifications,
+            markRead: operations.markNotificationRead,
+            markAllRead: operations.markAllNotificationsRead,
+            filters: NoticeFilter.barista,
+            onExpired: onExpired,
+          )
+        : null;
     // Live updates and the safety poll: hints become quiet reads. Each channel is the one the role may join (bar or cashier screens).
     RealtimeCoordinator? coordinator(
       RealtimeChannel channel,
@@ -118,6 +145,8 @@ class DesktopWorkbench {
       kds: kds,
       cashier: cashier,
       baristaSchedule: baristaSchedule,
+      baristaHistory: baristaHistory,
+      baristaNotifications: baristaNotifications,
       kdsRealtime: kds == null
           ? null
           : coordinator(RealtimeChannel.kitchen, kds.refreshLive),
@@ -137,6 +166,10 @@ class DesktopWorkbench {
   /// The Barista employee's schedule on the real Backend; null in Demo (there is no workforce there).
   final DesktopScheduleController? baristaSchedule;
 
+  /// The tickets the bar has finished, and the staff notifications; both null in Demo.
+  final DesktopKdsHistoryController? baristaHistory;
+  final DesktopNotificationsController? baristaNotifications;
+
   /// Which part of the Barista workspace is on screen. Kept here so a resize or a maximise does not send the employee back to the tickets.
   final ValueNotifier<BaristaSection> baristaSection = ValueNotifier(
     BaristaSection.tickets,
@@ -148,13 +181,42 @@ class DesktopWorkbench {
 
   bool get isDemo => kitchen != null;
 
-  /// Shows a part of the Barista workspace. The schedule is read again whenever it is opened; what is already on screen stays while the
+  /// The Barista pages beside the tickets (finished tickets, notifications, schedule) exist on the real Backend only.
+  bool get hasBaristaPages => baristaSchedule != null;
+
+  /// Changes to what the Barista sidebar and chips show: the chosen part, and the numbers on the schedule and the notifications.
+  Listenable get baristaChanges => Listenable.merge([
+    baristaSection,
+    ?baristaSchedule,
+    ?baristaNotifications,
+  ]);
+
+  /// The number shown on a Barista part: the shifts waiting for the employee's confirmation, or the notifications not read yet.
+  int baristaBadge(BaristaSection section) => switch (section) {
+    BaristaSection.schedule => baristaSchedule?.toConfirm.length ?? 0,
+    BaristaSection.notifications =>
+      baristaNotifications?.items.where((n) => n['isRead'] != true).length ?? 0,
+    _ => 0,
+  };
+
+  /// Shows a part of the Barista workspace. A page is read again whenever it is opened; what is already on screen stays while the
   /// quiet read runs.
   void showBaristaSection(BaristaSection next) {
     baristaSection.value = next;
-    final schedule = baristaSchedule;
-    if (next == BaristaSection.schedule && schedule != null) {
-      unawaited(schedule.load(quiet: schedule.loaded));
+    switch (next) {
+      case BaristaSection.tickets:
+        break;
+      case BaristaSection.history:
+        final history = baristaHistory;
+        if (history != null) unawaited(history.load(quiet: history.loaded));
+      case BaristaSection.notifications:
+        final notifications = baristaNotifications;
+        if (notifications != null) {
+          unawaited(notifications.load(quiet: notifications.items.isNotEmpty));
+        }
+      case BaristaSection.schedule:
+        final schedule = baristaSchedule;
+        if (schedule != null) unawaited(schedule.load(quiet: schedule.loaded));
     }
   }
 
@@ -165,6 +227,8 @@ class DesktopWorkbench {
     pos?.dispose();
     cashier?.dispose();
     baristaSchedule?.dispose();
+    baristaHistory?.dispose();
+    baristaNotifications?.dispose();
     baristaSection.dispose();
   }
 }
