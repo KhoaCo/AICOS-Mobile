@@ -18,6 +18,16 @@ import 'table_pager.dart';
     const Color(0xFFFCE8C8),
     const Color(0xFF7A4A12),
   ),
+  'NewOrder' => (
+    Icons.add_shopping_cart_outlined,
+    AppColors.primaryFixed,
+    AppColors.primary,
+  ),
+  'Remake' => (
+    Icons.replay_outlined,
+    const Color(0xFFFCE8C8),
+    const Color(0xFF7A4A12),
+  ),
   _ => (
     Icons.notifications_active_outlined,
     AppColors.primaryFixed,

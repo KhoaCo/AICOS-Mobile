@@ -11,33 +11,30 @@ class BaristaSectionNav extends StatelessWidget {
 
   static IconData _icon(BaristaSection section) => switch (section) {
     BaristaSection.tickets => Icons.local_cafe_outlined,
+    BaristaSection.history => Icons.history,
+    BaristaSection.notifications => Icons.notifications_outlined,
     BaristaSection.schedule => Icons.event_available_outlined,
   };
 
   @override
-  Widget build(BuildContext context) {
-    final schedule = workbench.baristaSchedule;
-    return ListenableBuilder(
-      listenable: Listenable.merge([workbench.baristaSection, ?schedule]),
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final section in BaristaSection.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: SidebarNavItem(
-                key: Key('barista-section-${section.name}'),
-                icon: _icon(section),
-                label: section.label,
-                badge: section == BaristaSection.schedule
-                    ? schedule?.toConfirm.length ?? 0
-                    : 0,
-                selected: workbench.baristaSection.value == section,
-                onTap: () => workbench.showBaristaSection(section),
-              ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: workbench.baristaChanges,
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final section in BaristaSection.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SidebarNavItem(
+              key: Key('barista-section-${section.name}'),
+              icon: _icon(section),
+              label: section.label,
+              badge: workbench.baristaBadge(section),
+              selected: workbench.baristaSection.value == section,
+              onTap: () => workbench.showBaristaSection(section),
             ),
-        ],
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
 }

@@ -323,15 +323,23 @@ enum NoticeFilter {
   unread('Chưa đọc'),
   ready('Món sẵn sàng'),
   bill('Xin tính tiền'),
-  service('Dịch vụ');
+  service('Dịch vụ'),
+  newOrder('Đơn mới'),
+  remake('Làm lại');
 
   const NoticeFilter(this.label);
   final String label;
+
+  /// The choices a Cashier gets, and the ones a Barista gets (the kinds of notification each role receives).
+  static const cashier = [all, unread, ready, bill, service];
+  static const barista = [all, unread, newOrder, remake];
 
   /// What the Backend calls the kind of a notification, in words. Anything it does not name is a service request.
   static String kindLabel(Object? kind) => switch (kind) {
     'OrderReady' => ready.label,
     'TableBillRequested' => bill.label,
+    'NewOrder' => newOrder.label,
+    'Remake' => remake.label,
     _ => service.label,
   };
 
@@ -341,6 +349,8 @@ enum NoticeFilter {
     ready => item['kind'] == 'OrderReady',
     bill => item['kind'] == 'TableBillRequested',
     service => kindLabel(item['kind']) == service.label,
+    newOrder => item['kind'] == 'NewOrder',
+    remake => item['kind'] == 'Remake',
   };
 }
 
@@ -360,6 +370,7 @@ class DesktopNotificationsController extends ChangeNotifier {
     required this.read,
     this.markRead,
     this.markAllRead,
+    this.filters = NoticeFilter.cashier,
     this.onExpired,
   });
 
@@ -368,6 +379,9 @@ class DesktopNotificationsController extends ChangeNotifier {
   /// Tells the Backend one notification (by id) / all of them were read. Null where the Backend does not offer it.
   final Future<void> Function(String id)? markRead;
   final Future<void> Function()? markAllRead;
+
+  /// The choices above the list: the kinds of notification this role receives.
+  final List<NoticeFilter> filters;
   final VoidCallback? onExpired;
 
   List<JsonObject> items = const [];
@@ -426,7 +440,8 @@ class DesktopNotificationsController extends ChangeNotifier {
       onExpired?.call();
     } catch (_) {
       items = before;
-      error = 'Chưa đánh dấu đã đọc được. Kiểm tra kết nối rồi thử lại, thông báo vẫn ở mục Chưa đọc.';
+      error =
+          'Chưa đánh dấu đã đọc được. Kiểm tra kết nối rồi thử lại, thông báo vẫn ở mục Chưa đọc.';
     } finally {
       marking = false;
       _notify();

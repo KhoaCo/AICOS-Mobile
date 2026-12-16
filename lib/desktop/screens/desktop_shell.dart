@@ -79,12 +79,8 @@ class DesktopShell extends StatelessWidget {
           onSignOut: () => _signOut(context),
         ),
       DesktopWorkspace.barista when kds != null => BaristaBoard(
-        kds: kds,
-        schedule: workbench.baristaSchedule,
-        section: workbench.baristaSection,
-        onSelect: workbench.showBaristaSection,
+        workbench: workbench,
         sectionsInSidebar: size != DesktopSize.compact,
-        realtime: workbench.kdsRealtime,
       ),
       _ => DesktopMessageView(
         icon: Icons.link_off,
@@ -122,7 +118,7 @@ class DesktopShell extends StatelessWidget {
                 size != DesktopSize.compact
             ? CashierSectionNav(controller: workbench.cashier!)
             : workspace == DesktopWorkspace.barista &&
-                  workbench.baristaSchedule != null &&
+                  workbench.hasBaristaPages &&
                   size != DesktopSize.compact
             ? BaristaSectionNav(workbench: workbench)
             : null,

@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 
-import '../../desktop/desktop_cashier_controller.dart';
 import '../../desktop/desktop_layout.dart';
 import '../../desktop/desktop_shifts_controller.dart';
+import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
 import 'notification_detail_panel.dart';
 import 'notifications_list.dart';
 import 'toolbar_card.dart';
 
-/// The 30 newest staff notifications of the Backend: a card to search them and narrow them (all, unread, or one kind), the list six to a
+/// The 30 newest staff notifications of the Backend, the same page for a Cashier and a Barista: a card to search them and narrow them (all, unread, or one kind), the list six to a
 /// page and, beside it (or instead of it in a narrow window), the chosen one in full. Opening one, or the button above, marks it read.
-class CashierNotificationsView extends StatelessWidget {
-  const CashierNotificationsView({required this.controller, super.key});
-  final DesktopCashierController controller;
+class NotificationsView extends StatelessWidget {
+  const NotificationsView({
+    required this.notifications,
+    required this.actionFor,
+    super.key,
+  });
+  final DesktopNotificationsController notifications;
+
+  /// Where a notification leads (the button at its foot), by role.
+  final NoticeAction? Function(JsonObject item) actionFor;
 
   @override
   Widget build(BuildContext context) {
-    final n = controller.notifications;
+    final n = notifications;
     if (n.loading && n.items.isEmpty && n.error == null) {
       return const DesktopMessageView(
         icon: Icons.hourglass_empty,
@@ -49,7 +56,7 @@ class CashierNotificationsView extends StatelessWidget {
       child: NotificationDetailPanel(
         item: n.selected,
         onBack: compact ? () => n.select(null) : null,
-        onOpen: controller.showSection,
+        actionFor: actionFor,
       ),
     );
     final toolbar = _Toolbar(notifications: n);
@@ -185,7 +192,7 @@ class _ToolbarState extends State<_Toolbar> {
         ),
       ],
       chips: [
-        for (final f in NoticeFilter.values)
+        for (final f in n.filters)
           ChoiceChip(
             key: Key('notices-filter-${f.name}'),
             selected: n.filter == f,

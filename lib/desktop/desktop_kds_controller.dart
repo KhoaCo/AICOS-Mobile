@@ -16,6 +16,18 @@ enum KdsColumn {
   final String label;
 }
 
+/// A quick narrowing of the queue next to the table filter and the search: every ticket, the ones this barista accepted, the ones being
+/// remade, and the ones that have waited long.
+enum KdsQuick {
+  all('Tất cả'),
+  mine('Của tôi'),
+  remake('Làm lại'),
+  late('Chờ lâu');
+
+  const KdsQuick(this.label);
+  final String label;
+}
+
 /// A ticket that moved to another table while the Barista screen was open: the order [code] left table [from] and is now at [to].
 class KdsTableChange {
   const KdsTableChange({
@@ -36,11 +48,20 @@ class DesktopKdsController extends ChangeNotifier {
   DesktopKdsController({
     required this.source,
     required this.actorName,
+    this.actorId,
+    DateTime Function()? now,
     this.onExpired,
-  });
+  }) : _now = now ?? DateTime.now;
 
   final KdsSource source;
   final String actorName;
+
+  /// The signed-in person's id, to tell which tickets they accepted; without it the name is compared.
+  final String? actorId;
+  final DateTime Function() _now;
+
+  /// A ticket that has waited this long since it was created, and is not ready yet, counts as "Chờ lâu".
+  static const lateAfter = Duration(minutes: 10);
 
   /// The sign-in ended (expired or revoked token): the app goes back to the sign-in screen.
   final VoidCallback? onExpired;
@@ -90,11 +111,66 @@ class DesktopKdsController extends ChangeNotifier {
     return list;
   }
 
+  KdsQuick quick = KdsQuick.all;
+
+  /// What the barista typed to find an order: found in its code or its table.
+  String search = '';
+
+  void setQuick(KdsQuick next) {
+    if (quick == next) return;
+    quick = next;
+    _notify();
+  }
+
+  void setSearch(String value) {
+    if (search == value) return;
+    search = value;
+    _notify();
+  }
+
+  /// The ticket was accepted by the signed-in barista.
+  bool isMine(KdsTicket t) => t.acceptedBy(id: actorId, name: actorName);
+
+  bool _isLate(KdsTicket t) {
+    final created = t.createdAt;
+    return columnOf(t) != KdsColumn.ready &&
+        created != null &&
+        _now().difference(created) >= lateAfter;
+  }
+
+  bool _quickMatches(KdsQuick q, KdsTicket t) => switch (q) {
+    KdsQuick.all => true,
+    KdsQuick.mine => isMine(t),
+    KdsQuick.remake => t.ticket.cycle > 0,
+    KdsQuick.late => _isLate(t),
+  };
+
+  bool _searchMatches(KdsTicket t) {
+    final text = search.trim().toLowerCase();
+    return text.isEmpty ||
+        t.ticket.code.toLowerCase().contains(text) ||
+        t.ticket.location.toLowerCase().contains(text);
+  }
+
+  bool _tableMatches(KdsTicket t) =>
+      tableFilter == null || (t.table ?? '') == tableFilter;
+
+  /// How many tickets of the queue [q] would show with the table and the search as they are.
+  int countQuick(KdsQuick q) => [
+    for (final t in tickets)
+      if (columnOf(t) != null &&
+          _tableMatches(t) &&
+          _searchMatches(t) &&
+          _quickMatches(q, t))
+        t,
+  ].length;
   List<KdsTicket> inColumn(KdsColumn c) =>
       [
         for (final t in tickets)
           if (columnOf(t) == c &&
-              (tableFilter == null || (t.table ?? '') == tableFilter))
+              _tableMatches(t) &&
+              _searchMatches(t) &&
+              _quickMatches(quick, t))
             t,
       ]..sort(
         (a, b) =>
