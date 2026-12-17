@@ -336,6 +336,19 @@ void main() {
     );
   });
 
+  group('the sidebar has settings last', () {
+    testWidgets('the fifth item is Cài đặt', (tester) async {
+      await pumpBarista(tester);
+      final settings = tester.getTopLeft(
+        find.byKey(const Key('barista-section-settings')),
+      );
+      final schedule = tester.getTopLeft(
+        find.byKey(const Key('barista-section-schedule')),
+      );
+      expect(settings.dy, greaterThan(schedule.dy));
+    });
+  });
+
   group('the notifications', () {
     testWidgets('list the Barista kinds, and opening one marks it read', (
       tester,
@@ -372,13 +385,46 @@ void main() {
     });
   });
 
+  group('the settings', () {
+    testWidgets('show the account, the connection, the slips and the version', (
+      tester,
+    ) async {
+      await pumpBarista(tester);
+      await open(tester, 'settings');
+      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.text('Kết nối'), findsOneWidget);
+      expect(find.text('Phiếu và tem'), findsOneWidget);
+      expect(find.text('AICOS Quầy pha chế (Windows)'), findsOneWidget);
+      expect(find.byKey(const Key('settings-version')), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings-barista-print-note')),
+        findsOneWidget,
+      );
+      expect(find.text('Máy in K80'), findsNothing, reason: 'a cashier thing');
+      expect(find.text('Thu tiền'), findsNothing);
+    });
+
+    testWidgets('sign out asks first and then leaves the workspace', (
+      tester,
+    ) async {
+      await pumpBarista(tester);
+      await open(tester, 'settings');
+      await tester.tap(find.byKey(const Key('settings-sign-out')));
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng xuất?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng xuất'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('barista-section-settings')), findsNothing);
+    });
+  });
+
   group('the new pages fit every window, with normal and big text', () {
     for (final entry in windowSizes.entries) {
       for (final scale in [1.0, 1.6]) {
         testWidgets('at ${entry.key} with text x$scale', (tester) async {
           await pumpBarista(tester, size: entry.value, textScale: scale);
           expect(tester.takeException(), isNull, reason: 'the tickets');
-          for (final section in ['history', 'notifications']) {
+          for (final section in ['history', 'notifications', 'settings']) {
             await open(tester, section);
             expect(tester.takeException(), isNull, reason: 'the $section page');
           }

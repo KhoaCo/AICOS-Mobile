@@ -80,6 +80,9 @@ class DesktopShell extends StatelessWidget {
         ),
       DesktopWorkspace.barista when kds != null => BaristaBoard(
         workbench: workbench,
+        info: DesktopSettingsInfo.fromBuild(),
+        user: session.user,
+        onSignOut: () => _signOut(context),
         sectionsInSidebar: size != DesktopSize.compact,
       ),
       _ => DesktopMessageView(
