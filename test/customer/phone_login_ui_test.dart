@@ -13,10 +13,11 @@ import 'table_ordering_fixtures.dart';
 // Phone number + SMS code sign-in against the fake Backend; Firebase is replaced by [_FakeOtp], so no SMS is sent.
 
 class _FakeOtp implements PhoneOtpService {
+  _FakeOtp({this.available = true});
   final sentTo = <String>[];
 
   @override
-  bool get available => true;
+  final bool available;
 
   @override
   Future<PhoneCodeSent> sendCode(String e164, {int? resendToken}) async {
@@ -189,6 +190,35 @@ void main() {
       expect(backend.requestsTo('/auth/google'), hasLength(1));
       expect(hub.context.identity, isNotNull);
       expect(find.byKey(const ValueKey('login-google')), findsNothing);
+    });
+
+    testWidgets('without phone sign-in the email form still offers Google', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final backend = FakeTableBackend();
+      final hub = CustomerHub(
+        repository: backend.repository(),
+        newKey: () => 'k',
+      );
+      addTearDown(() => hub.repository.watchSession(null));
+      await pumpShell(tester, hub, tab: CustomerTab.profile);
+      final context = tester.element(find.byType(CustomerScope).first);
+      final google = _FakeGoogle(FakeTableBackend.googleToken);
+      showCustomerLogin(
+        context,
+        hub,
+        otp: _FakeOtp(available: false),
+        google: google,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+      expect(find.byKey(const ValueKey('login-phone')), findsNothing);
+
+      await _tap(tester, 'login-google');
+      expect(google.asked, 1);
+      expect(backend.requestsTo('/auth/google'), hasLength(1));
+      expect(hub.context.identity, isNotNull);
     });
 
     testWidgets('closing the account picker keeps the sheet, no request', (
