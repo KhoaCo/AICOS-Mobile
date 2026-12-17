@@ -163,7 +163,7 @@ class _LoginSheetState extends State<_LoginSheet> {
     }
   }
 
-  /// "hoặc" + "Tiếp tục với Google", under the phone form (only before a code was sent).
+  /// "hoặc" + "Tiếp tục với Google", under the phone form (only before a code was sent) and under the email form.
   List<Widget> _googleButton() => [
     const SizedBox(height: 12),
     const Row(
@@ -472,6 +472,7 @@ class _LoginSheetState extends State<_LoginSheet> {
                 onPressed: _busy ? null : _submit,
                 child: Text(_busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
               ),
+              if (_googleReady) ..._googleButton(),
               if (widget.hub.isDemo) ...[
                 const SizedBox(height: 10),
                 Container(

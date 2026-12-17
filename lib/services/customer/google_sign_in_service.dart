@@ -3,13 +3,13 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../models/customer/customer_models.dart';
 
-/// Google sign-in for customers. The ID token is requested for the web client of the Firebase project aicos-mobile; the identity service
+/// Google sign-in for customers. The ID token is requested for the web client of the Firebase project aicos-e822e; the identity service
 /// accepts that client (Google__MobileClientId). The Android client (package name + SHA-1) lives in the same project.
 abstract final class GoogleAuthConfig {
   static const serverClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
     defaultValue:
-        '766009611444-4atlbmchh9jk9d4cfgvvtthfuqeitf4n.apps.googleusercontent.com',
+        '109888332796-mfofilkt47f9oel6nvcq2r9h28rmdtue.apps.googleusercontent.com',
   );
 
   static bool get configured =>
