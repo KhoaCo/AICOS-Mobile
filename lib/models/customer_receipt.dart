@@ -116,13 +116,7 @@ class CustomerReceipt {
   );
 
   String get html => toHtml();
-  String toHtml({String? logoDataUri}) {
-    if (logoDataUri != null &&
-        !RegExp(
-          r'^data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+$',
-        ).hasMatch(logoDataUri)) {
-      throw const FormatException('Logo in phải là ảnh nhúng hợp lệ.');
-    }
+  String toHtml() {
     String e(Object? value) => const HtmlEscape().convert('$value');
     String pair(String name, String value) =>
         '<div class="pair"><span class="k">${e(name)}</span><span class="v">${e(value)}</span></div>';
@@ -143,7 +137,7 @@ class CustomerReceipt {
     return '''<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="aicos-paper-width" content="80mm"><title>AICOS K80</title>
 <style>@page{margin:3mm}*{box-sizing:border-box}body{width:74mm;margin:0 auto;color:#000;background:#fff;font-family:sans-serif;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
-header,footer{text-align:center}h1{font-size:28px;letter-spacing:2px;margin:0}p{margin:2px 0}.logo{width:140px;height:114px;overflow:hidden;margin:auto}.logo img{width:224px;height:173px;max-width:none;transform:translate(-42px,-30px);filter:grayscale(1) brightness(.7) contrast(20)}
+header,footer{text-align:center}h1{font-size:28px;letter-spacing:2px;margin:0}p{margin:2px 0}
 .sub{font-size:10px;letter-spacing:1px}.store{font-size:13px;margin-top:6px}.rule{border:0;border-top:3px double #000;margin:10px 0}.thin{border:0;border-top:1px dashed #555;margin:10px 0}
 .banner{border:1.5px solid #000;padding:6px 4px;text-align:center;font-size:11.5px;font-weight:800;white-space:nowrap;margin:8px 0}.notice{font-weight:bold;text-align:center;margin:6px 0}
 .pair{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:4px 0}.k{flex:0 0 38%;font-weight:600}.v{flex:1;text-align:right}
@@ -153,7 +147,7 @@ th:nth-child(1){width:8%;text-align:center}th:nth-child(2){width:36%;text-align:
 .stamp{width:62%;margin:10px auto 6px;border:2px solid #000;padding:5px;text-align:center;font-weight:800;letter-spacing:1px}
 .qr{text-align:center;border:1.5px dashed #000;padding:8px;margin:12px 0 4px}.qr b{display:block;font-size:12px;letter-spacing:.5px;margin-bottom:6px}.qr svg{display:block;width:46mm;height:46mm;margin:0 auto}.qr small{display:block;font-size:9px;margin-top:6px}
 footer{margin-top:12px}footer strong{font-size:12px}</style></head>
-<body><header>${logoDataUri == null ? '<h1>AICOS</h1>' : '<div class="logo"><img src="$logoDataUri" alt="Logo AICOS"></div>'}<p class="sub">SMART COFFEE CHAIN</p>
+<body><header><h1>AICOS</h1><p class="sub">SMART COFFEE CHAIN</p>
 ${store.name == null ? '' : '<p class="store"><strong>${e(store.name)}</strong></p>'}${store.address == null ? '' : '<p>${e(store.address)}</p>'}${store.phone == null ? '' : '<p>Hotline: ${e(store.phone)}</p>'}</header>
 <hr class="rule"><div class="banner">${e(title)}</div>${testOutput ? '<p class="notice">DỮ LIỆU KIỂM THỬ — KHÔNG THU TIỀN THẬT</p>' : ''}
 ${metadata.entries.map((v) => pair(v.key, v.value)).join()}<hr class="thin">

@@ -10,7 +10,6 @@ import '../../desktop/receipts/receipt_pdf.dart';
 import '../../models/authentication_models.dart';
 import '../../models/customer_receipt.dart';
 import '../../theme/app_theme.dart';
-import '../aicos_logo.dart';
 import '../billing/customer_receipt_paper.dart';
 import 'desktop_state_views.dart';
 
@@ -100,10 +99,9 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
     try {
       final fresh = await _fetch();
       if (fresh == null) return;
-      final logo = await aicosLogoDataUri();
       if (!mounted) return;
       setState(() => _receipt = fresh);
-      final message = await action(fresh, fresh.toHtml(logoDataUri: logo));
+      final message = await action(fresh, fresh.toHtml());
       if (mounted) setState(() => _message = message);
     } on SessionExpiredException {
       return;

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import '../../models/authentication_models.dart';
 import '../../models/customer_receipt.dart';
 import '../../services/customer_receipt_printer.dart';
-import '../aicos_logo.dart';
 import 'customer_receipt_paper.dart';
 
 class CustomerReceiptPreview extends StatefulWidget {
@@ -115,10 +114,9 @@ class _CustomerReceiptPreviewState extends State<CustomerReceiptPreview> {
     try {
       final fresh = await widget.loadReceipt();
       revalidated = true;
-      final logo = await aicosLogoDataUri();
       if (!mounted) return;
       setState(() => _receipt = fresh);
-      final html = fresh.toHtml(logoDataUri: logo);
+      final html = fresh.toHtml();
       if (print) {
         await CustomerReceiptPrinter.printHtml(html);
       } else {

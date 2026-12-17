@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/customer_receipt.dart';
 import '../../utils/display_formatters.dart';
-import '../aicos_logo.dart';
 
 /// On-screen preview of the K80 slip; it mirrors the layout of [CustomerReceipt.toHtml] so what staff see is what prints.
 class CustomerReceiptPaper extends StatelessWidget {
@@ -31,7 +30,16 @@ class CustomerReceiptPaper extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Center(child: AicosLogo(width: 134, monochrome: true)),
+            const Text(
+              'AICOS',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 26,
+                letterSpacing: 2,
+                height: 1.2,
+              ),
+            ),
             const Text(
               'SMART COFFEE CHAIN',
               textAlign: TextAlign.center,

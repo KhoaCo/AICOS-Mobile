@@ -6,7 +6,6 @@ import 'package:aicos_mobile/models/table_model.dart';
 import 'package:aicos_mobile/models/session_backend_bill.dart';
 import 'package:aicos_mobile/services/customer_receipt_printer.dart';
 import 'package:aicos_mobile/services/session_paid_invoice_document.dart';
-import 'package:aicos_mobile/widgets/aicos_logo.dart';
 import 'package:aicos_mobile/widgets/billing/customer_receipt_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,68 +122,61 @@ void main() {
     payment['change'] = 15001;
     expect(() => SessionBackendBill.fromJson(json), throwsFormatException);
   });
-  test(
-    'logo HTML accepts only embedded images, not remote/tracking assets',
-    () {
-      expect(
-        () => paidReceipt().toHtml(logoDataUri: 'https://example.com/logo.png'),
-        throwsFormatException,
-      );
-      expect(
-        paidReceipt().toHtml(logoDataUri: 'data:image/png;base64,aGVsbG8='),
-        contains('<img'),
-      );
-    },
-  );
+  test('the slip names the brand in text, with no picture to print', () {
+    final html = paidReceipt().toHtml();
+    expect(html, contains('<h1>AICOS</h1>'));
+    expect(html, isNot(contains('<img')));
+  });
   for (final width in [360.0, 393.0, 430.0]) {
-    testWidgets('K80 preview and new logo fit $width with long topping names', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(Size(width, 850));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final original = paidReceipt();
-      final data = CustomerReceipt(
-        lines: List.generate(
-          35,
-          (i) => const OrderItem(
-            name:
-                'Cà phê sữa đá đặc biệt kèm nhiều loại topping theo yêu cầu của khách',
-            options:
-                'Size L · Đường 50% · Ít đá · Trân châu trắng · Thạch cà phê · Kem sữa · Hạt điều · Thêm espresso',
-            note:
-                'Đóng nắp riêng, không dùng ống hút và phục vụ cùng bánh mì nóng',
-            quantity: 1,
-            unitPrice: 45000,
-            status: OrderItemStatus.served,
+    testWidgets(
+      'K80 preview and its brand header fit $width with long topping names',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 850));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final original = paidReceipt();
+        final data = CustomerReceipt(
+          lines: List.generate(
+            35,
+            (i) => const OrderItem(
+              name:
+                  'Cà phê sữa đá đặc biệt kèm nhiều loại topping theo yêu cầu của khách',
+              options:
+                  'Size L · Đường 50% · Ít đá · Trân châu trắng · Thạch cà phê · Kem sữa · Hạt điều · Thêm espresso',
+              note:
+                  'Đóng nắp riêng, không dùng ống hút và phục vụ cùng bánh mì nóng',
+              quantity: 1,
+              unitPrice: 45000,
+              status: OrderItemStatus.served,
+            ),
           ),
-        ),
-        amounts: const SessionBillAmounts(subtotal: 1575000, total: 1575000),
-        printedAt: original.printedAt,
-        details: original.details,
-        store: original.store,
-        paymentDetails: original.paymentDetails,
-        paid: true,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: CustomerReceiptPreview(loadReceipt: () async => data),
+          amounts: const SessionBillAmounts(subtotal: 1575000, total: 1575000),
+          printedAt: original.printedAt,
+          details: original.details,
+          store: original.store,
+          paymentDetails: original.paymentDetails,
+          paid: true,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: CustomerReceiptPreview(loadReceipt: () async => data),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(AicosLogo), findsOneWidget);
-      expect(find.text('In hóa đơn'), findsOneWidget);
-      expect(find.text('Còn phải thu'), findsNothing);
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -10000),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Hẹn gặp lại tại AICOS Coffee.'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('AICOS'), findsOneWidget);
+        expect(find.text('In hóa đơn'), findsOneWidget);
+        expect(find.text('Còn phải thu'), findsNothing);
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, -10000),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Hẹn gặp lại tại AICOS Coffee.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
   testWidgets(
     'print/reprint revalidates, single-flight and never claims physical success',
@@ -227,7 +219,8 @@ void main() {
       expect(loads, 2);
       pending.complete('dialog_opened');
       await tester.pumpAndSettle();
-      expect(printed, contains('data:image/jpeg;base64,'));
+      expect(printed, contains('<h1>AICOS</h1>'));
+      expect(printed, isNot(contains('<img')));
       expect(printed, isNot(contains('Còn phải thu')));
       await tester.ensureVisible(find.textContaining('Chưa xác nhận đã in'));
       expect(find.textContaining('Chưa xác nhận đã in'), findsOneWidget);

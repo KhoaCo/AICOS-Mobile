@@ -1,13 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 const aicosLogoAsset = 'assets/images/aicos_logo.jpg';
-
-Future<String> aicosLogoDataUri() async {
-  final data = await rootBundle.load(aicosLogoAsset);
-  return 'data:image/jpeg;base64,${base64Encode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes))}';
-}
 
 /// Keeps the supplied artwork intact; crops only its outer white space in layout.
 class AicosLogo extends StatelessWidget {
