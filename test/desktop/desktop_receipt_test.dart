@@ -77,10 +77,10 @@ void main() {
     expect(find.text('In tạm tính'), findsNothing);
     await openReceipt(tester);
     expect(find.text('Xem trước bill'), findsOneWidget);
-    // The slip is a plain "BILL"; being unpaid it says so in its status, not in its title.
-    expect(find.text('BILL'), findsWidgets);
+    // The slip is a plain "HÓA ĐƠN" with no paid / unpaid box.
+    expect(find.text('HÓA ĐƠN'), findsWidgets);
     expect(find.textContaining('PHIẾU TẠM TÍNH'), findsNothing);
-    expect(find.textContaining('CHƯA THANH TOÁN'), findsWidgets);
+    expect(find.textContaining('THANH TOÁN'), findsNothing);
     expect(find.text('Phin Sữa Đá'), findsWidgets);
     expect(find.textContaining('90.000'), findsWidgets);
     expect(api.writes, isEmpty);
@@ -110,24 +110,6 @@ void main() {
         isEmpty,
         reason: 'the fixed QR is not even asked for when a live QR exists',
       );
-    },
-  );
-
-  testWidgets(
-    'copying puts the K80 HTML on the clipboard, prints nothing, changes nothing',
-    (tester) async {
-      final copied = captureClipboard(tester);
-      final printer = RecordingPrinter(PrintOutcome.handedOff);
-      final (api, _) = await pumpCashier(tester, receiptPrinter: printer);
-      await openTable(tester, 'S01');
-      await openReceipt(tester);
-      await tapDialog(tester, 'receipt-copy');
-      expect(copied, hasLength(1));
-      expect(copied.single, contains('Phin Sữa Đá'));
-      expect(copied.single, contains('<html'));
-      expect(find.textContaining('Chưa gửi máy in'), findsOneWidget);
-      expect(printer.jobs, isEmpty);
-      expect(api.writes, isEmpty);
     },
   );
 
@@ -165,21 +147,21 @@ void main() {
   );
 
   testWidgets(
-    'copying re-reads the bill first, so a changed bill is what gets copied',
+    'printing re-reads the bill first, so a changed bill is what gets printed',
     (tester) async {
-      final copied = captureClipboard(tester);
-      final (api, _) = await pumpCashier(tester);
+      final printer = RecordingPrinter(PrintOutcome.handedOff);
+      final (api, _) = await pumpCashier(tester, receiptPrinter: printer);
       await openTable(tester, 'S01');
       await openReceipt(tester);
       final reads = api.reads
           .where((r) => r.contains('/payments/bills?'))
           .length;
-      await tapDialog(tester, 'receipt-copy');
+      await tapDialog(tester, 'receipt-print');
       expect(
         api.reads.where((r) => r.contains('/payments/bills?')).length,
         greaterThan(reads),
       );
-      expect(copied, hasLength(1));
+      expect(printer.jobs, hasLength(1));
     },
   );
 

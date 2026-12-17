@@ -12,10 +12,7 @@ class CustomerReceiptPaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = receipt.payment['Trạng thái'];
-    final paymentRows = receipt.payment.entries.where(
-      (row) => row.key != 'Trạng thái',
-    );
+    final paymentRows = receipt.payment.entries;
     final qr = receipt.bankQr;
     return DefaultTextStyle(
       style: const TextStyle(
@@ -189,24 +186,6 @@ class CustomerReceiptPaper extends StatelessWidget {
                 ],
               ),
             ),
-            if (status != null)
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 4),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 5,
-                    horizontal: 18,
-                  ),
-                  decoration: BoxDecoration(border: Border.all(width: 2)),
-                  child: Text(
-                    status,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ),
             for (final row in paymentRows) _Pair(row.key, row.value),
             if (receipt.staticQr case final String fixed)
               Container(

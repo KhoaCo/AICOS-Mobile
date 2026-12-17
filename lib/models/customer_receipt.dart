@@ -70,11 +70,10 @@ class CustomerReceipt {
   final Map<String, String> details, paymentDetails;
   final bool paid, testOutput;
 
-  /// The Windows counter prints every slip as a plain "BILL" (paid or not); the phone app keeps the long titles. An unpaid one then says so
-  /// in the status stamp instead of in its title.
+  /// The Windows counter prints every slip as a plain "HÓA ĐƠN" (paid or not); the phone app keeps the long titles.
   final bool billTitle;
   String get title => billTitle
-      ? 'BILL'
+      ? 'HÓA ĐƠN'
       : paid
       ? 'HÓA ĐƠN THANH TOÁN'
       : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
@@ -90,15 +89,11 @@ class CustomerReceipt {
     ...details,
   };
 
-  /// A paid slip says so: a "Trạng thái: ĐÃ THANH TOÁN" stamp, then the payment lines (method, time). An unpaid slip has none (a "BILL" one
-  /// has "CHƯA THANH TOÁN").
-  Map<String, String> get payment => paid
-      ? {'Trạng thái': 'ĐÃ THANH TOÁN', ...paymentDetails}
-      : billTitle
-      ? const {'Trạng thái': 'CHƯA THANH TOÁN'}
-      : const {};
+  /// The payment lines of a paid slip (method, time); an unpaid slip has none. There is no status box: a paid slip is known by its payment
+  /// lines and, on the phone, by its title.
+  Map<String, String> get payment => paid ? paymentDetails : const {};
 
-  /// The same slip titled "BILL".
+  /// The same slip titled "HÓA ĐƠN".
   CustomerReceipt asBill() => CustomerReceipt(
     lines: lines,
     amounts: amounts,
@@ -127,11 +122,7 @@ class CustomerReceipt {
             '${lines[i].note?.trim().isNotEmpty != true ? '' : '<div class="detail">Ghi chú: ${e(lines[i].note)}</div>'}'
             '</td><td class="c">${lines[i].quantity}</td><td>${e(formatVnd(lines[i].unitPrice))}</td><td>${e(formatVnd(lines[i].totalPrice))}</td></tr>',
     ].join();
-    final status = payment['Trạng thái'];
-    final paymentRows = payment.entries
-        .where((v) => v.key != 'Trạng thái')
-        .map((v) => pair(v.key, v.value))
-        .join();
+    final paymentRows = payment.entries.map((v) => pair(v.key, v.value)).join();
     final qr = bankQr;
     final fixedQr = staticQr;
     return '''<!doctype html><html lang="vi"><head><meta charset="utf-8">
@@ -144,7 +135,7 @@ header,footer{text-align:center}h1{font-size:28px;letter-spacing:2px;margin:0}p{
 table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px;margin-top:4px}th{border-top:1px solid #000;border-bottom:1px solid #000;padding:5px 2px;font-size:9.5px;text-align:right}td{padding:6px 2px;vertical-align:top;text-align:right;border-bottom:1px dotted #777;overflow-wrap:anywhere}
 th:nth-child(1){width:8%;text-align:center}th:nth-child(2){width:36%;text-align:left}th:nth-child(3){width:8%;text-align:center}th:nth-child(4),th:nth-child(5){width:24%}td:nth-child(2){text-align:left}td.c{text-align:center}.detail{font-size:9px;margin-top:2px;white-space:pre-wrap;font-weight:400}tr{break-inside:avoid}
 .totals{margin-top:8px}.totals .pair .k{font-weight:400}.grand{display:flex;justify-content:space-between;align-items:center;border:2px solid #000;padding:8px 10px;margin:10px 0 4px;font-size:17px;font-weight:800}
-.stamp{width:62%;margin:10px auto 6px;border:2px solid #000;padding:5px;text-align:center;font-weight:800;letter-spacing:1px}
+
 .qr{text-align:center;border:1.5px dashed #000;padding:8px;margin:12px 0 4px}.qr b{display:block;font-size:12px;letter-spacing:.5px;margin-bottom:6px}.qr svg{display:block;width:46mm;height:46mm;margin:0 auto}.qr small{display:block;font-size:9px;margin-top:6px}
 footer{margin-top:12px}footer strong{font-size:12px}</style></head>
 <body><header><h1>AICOS</h1><p class="sub">SMART COFFEE CHAIN</p>
@@ -154,7 +145,7 @@ ${metadata.entries.map((v) => pair(v.key, v.value)).join()}<hr class="thin">
 <table><thead><tr><th>STT</th><th>Tên món</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>$rows</tbody></table>
 <div class="totals">${totals.entries.map((v) => pair(v.key, formatVnd(v.value))).join()}</div>
 <div class="grand"><span>Tổng thanh toán</span><span>${e(formatVnd(amounts.total))}</span></div>
-${status == null ? '' : '<div class="stamp">${e(status)}</div>'}${paymentRows.isEmpty ? '' : '<div>$paymentRows</div>'}
+${paymentRows.isEmpty ? '' : '<div>$paymentRows</div>'}
 ${fixedQr == null ? '' : '<div class="qr fixed"><b>CHUYỂN KHOẢN NHANH</b>${qrSvg(fixedQr)}<small>Quét bằng ứng dụng ngân hàng · nhập số tiền ${e(formatVnd(amounts.total))}</small>${staticQrContent == null ? '' : '<small><strong>Nội dung: ${e(staticQrContent)}</strong></small>'}<small>Thu ngân xác nhận sau khi nhận đủ tiền</small></div>'}
 ${qr == null ? '' : '<div class="qr"><b>QUÉT MÃ ĐỂ THANH TOÁN</b>${qrSvg(qr)}<small>Quét bằng ứng dụng ngân hàng · ${e(formatVnd(amounts.total))}</small>${qrExpiryNote == null ? '' : '<small><strong>${e(qrExpiryNote)}</strong></small>'}</div>'}
 <hr class="rule"><footer><strong>Cảm ơn quý khách!</strong><p>Hẹn gặp lại tại AICOS Coffee.</p></footer></body></html>''';

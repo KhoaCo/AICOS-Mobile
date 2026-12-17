@@ -60,7 +60,7 @@ void main() {
           : 'PHIẾU TẠM TÍNH – CHƯA THANH TOÁN';
       expect(find.text(title), findsOneWidget);
       expect(receipt.html, contains(title));
-      expect(find.text('ĐÃ THANH TOÁN'), paid ? findsOneWidget : findsNothing);
+      expect(find.text('ĐÃ THANH TOÁN'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

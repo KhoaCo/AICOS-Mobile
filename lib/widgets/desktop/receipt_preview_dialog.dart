@@ -2,14 +2,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 
 import '../../desktop/receipts/desktop_receipt_printer.dart';
 import '../../desktop/receipts/receipt_files.dart';
 import '../../desktop/receipts/receipt_pdf.dart';
 import '../../models/authentication_models.dart';
 import '../../models/customer_receipt.dart';
-import '../../theme/app_theme.dart';
 import '../billing/customer_receipt_paper.dart';
 import 'desktop_state_views.dart';
 
@@ -142,11 +140,6 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
     }
   }
 
-  Future<String> _copy(CustomerReceipt receipt, String html) async {
-    await Clipboard.setData(ClipboardData(text: html));
-    return 'Đã sao chép HTML K80. Chưa gửi máy in.';
-  }
-
   /// "In": to the receipt printer when this build has one; otherwise the receipt comes out as a PDF file, so pressing it always gives
   /// the cashier something to open or print from.
   Future<String> _print(CustomerReceipt receipt, String html) async {
@@ -210,17 +203,6 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Khổ K80 · bản in đơn sắc. Xem, sao chép hoặc in không phát sinh thanh toán và không đổi trạng thái bill.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.outline,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -237,13 +219,6 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
                   key: const Key('receipt-close'),
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Đóng'),
-                ),
-                OutlinedButton(
-                  key: const Key('receipt-copy'),
-                  onPressed: _busy || _receipt == null
-                      ? null
-                      : () => _export(_copy),
-                  child: const Text('Sao chép HTML'),
                 ),
                 OutlinedButton(
                   key: const Key('receipt-pdf'),

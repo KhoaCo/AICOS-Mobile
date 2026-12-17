@@ -1,10 +1,11 @@
+import 'package:aicos_mobile/desktop/receipts/desktop_receipt_printer.dart';
 import 'package:aicos_mobile/desktop/work_orders.dart';
 import 'package:aicos_mobile/models/main_operations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'cashier_api_fake.dart';
-import 'desktop_receipt_test.dart' show captureClipboard;
+import 'desktop_receipt_test.dart' show RecordingPrinter;
 import 'desktop_test_helpers.dart' show windowSizes;
 
 MainOrder order({
@@ -364,7 +365,7 @@ void main() {
     testWidgets(
       'a takeaway bill names the cashier: the one printing it while unpaid, the one who took the money once paid',
       (tester) async {
-        final copied = captureClipboard(tester);
+        final printer = RecordingPrinter(PrintOutcome.handedOff);
         final api = CashierApi()
           ..addTakeaway(id: 'ta-1', code: 'TA-001')
           ..addTakeaway(
@@ -391,19 +392,24 @@ void main() {
             'change': 10000,
           },
         ];
-        await pumpCashier(tester, api: api, payments: true);
+        await pumpCashier(
+          tester,
+          api: api,
+          payments: true,
+          receiptPrinter: printer,
+        );
         await openOrders(tester);
         Future<String> bill(String code) async {
           await pick(tester, code);
           await tester.tap(find.byKey(const Key('takeaway-print')));
           await settle(tester);
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('receipt-copy')));
+          await tester.tap(find.byKey(const Key('receipt-print')));
           await settle(tester);
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const Key('receipt-close')));
           await tester.pumpAndSettle();
-          return copied.last;
+          return printer.jobs.last;
         }
 
         final unpaid = await bill('TA-001');
