@@ -56,6 +56,18 @@ Map<String, dynamic> _voucher(String code, num value) => {
   'branchId': null,
 };
 
+/// The big number of one cell of the stats card under the account header.
+String _statValue(WidgetTester tester, String key) => tester
+    .widget<Text>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Text),
+          )
+          .first,
+    )
+    .data!;
+
 void main() {
   testWidgets(
     'a guest signs in, sees the member, and the real Backend hides Demo helpers',
@@ -102,7 +114,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Nguyễn Thu Hà'), findsOneWidget);
-      expect(find.text('Thành viên Bạc · 120 điểm'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('profile-tier'))).data,
+        'Thành viên Bạc',
+      );
+      // The three numbers under the header: vouchers, recent orders, points.
+      expect(_statValue(tester, 'profile-stat-points'), '120');
+      expect(_statValue(tester, 'profile-stat-vouchers'), '0');
+      expect(_statValue(tester, 'profile-stat-orders'), '0');
       expectNoFlutterError(tester);
     },
   );
@@ -118,12 +137,14 @@ void main() {
       expect(find.text('Nguyễn Thu Hà'), findsOneWidget);
       expect(find.text('Chưa cập nhật hạng và điểm'), findsOneWidget);
       expect(find.textContaining('0 điểm'), findsNothing);
+      expect(_statValue(tester, 'profile-stat-points'), '–');
 
       // The loyalty profile of a new member appears a moment after sign-in: the screen reads it again by itself.
       backend.customerServiceDown = false;
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.text('Thành viên Bạc · 120 điểm'), findsOneWidget);
+      expect(find.text('Thành viên Bạc'), findsOneWidget);
+      expect(_statValue(tester, 'profile-stat-points'), '120');
       expect(find.text('Chưa cập nhật hạng và điểm'), findsNothing);
       expectNoFlutterError(tester);
     },

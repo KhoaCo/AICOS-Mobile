@@ -1,3 +1,4 @@
+import 'package:aicos_mobile/theme/app_theme.dart';
 import 'package:aicos_mobile/widgets/customer/customer_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,4 +48,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ai-chat-fab')), findsNothing);
   });
+
+  testWidgets(
+    'a signed-in customer sees a masked phone, the three numbers and the grouped rows',
+    (tester) async {
+      await openProfile(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('profile-login')));
+      await tester.tap(find.byKey(const ValueKey('profile-login')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-fill-demo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pumpAndSettle();
+
+      // The number is shown without its middle, never in full.
+      expect(find.textContaining('••••'), findsOneWidget);
+      expect(find.text('0900 000 111'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('profile-stat-vouchers')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('profile-stat-orders')), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-stat-points')), findsOneWidget);
+      expect(find.text('Tài khoản & Tiện ích'), findsOneWidget);
+      expect(find.text('Thông tin cá nhân'), findsOneWidget);
+      expect(find.text('Hỗ trợ & Cài đặt'), findsOneWidget);
+      // Sign out is the last row of the support group, in the error colour.
+      final logout = find.byKey(const ValueKey('logout'));
+      await tester.ensureVisible(logout);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(of: logout, matching: find.text('Đăng xuất')),
+            )
+            .style
+            ?.color,
+        AppColors.error,
+      );
+      expectNoFlutterError(tester);
+    },
+  );
 }

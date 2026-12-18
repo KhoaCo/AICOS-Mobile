@@ -27,11 +27,44 @@ import 'customer_vouchers_screen.dart';
 /// How far the card under the header rides up over it.
 const _cardOverlap = 44.0;
 
-/// Account tab. A dark header with the avatar and the name, a card that rides over it (sign-in for a guest, the contact details of a
-/// signed-in customer), then grouped rows. Guests see sign-in and shortcuts; signed-in customers also see vouchers, history and Demo
-/// suggestions.
+/// Account tab. A dark header with the avatar, the name and the tier, a card that rides over it (sign-in for a guest; vouchers, recent
+/// orders and points for a signed-in customer), then grouped rows. Guests see sign-in and shortcuts; signed-in customers also see
+/// their details, vouchers, history and Demo suggestions.
 class CustomerProfileTab extends StatelessWidget {
   const CustomerProfileTab({super.key});
+
+  static void _open(BuildContext context, Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  static Widget _scanTile(CustomerScope scope, {required bool signedIn}) =>
+      _Tile(
+        icon: Icons.qr_code_scanner,
+        title: 'Quét QR gọi món tại bàn',
+        subtitle: signedIn
+            ? 'Đặt món trực tiếp tại bàn'
+            : 'Đặt món trực tiếp không cần đăng nhập',
+        onTap: () => scope.goToTab(CustomerTab.scan),
+      );
+
+  static Widget _ordersTile(CustomerScope scope) => _Tile(
+    icon: Icons.receipt_long_outlined,
+    title: 'Đơn hàng trên thiết bị này',
+    subtitle: 'Theo dõi đơn vừa đặt gần đây',
+    onTap: () => scope.goToTab(CustomerTab.orders),
+  );
+
+  static Widget _branchTile(BuildContext context, CustomerHub hub) => _Tile(
+    icon: Icons.storefront_outlined,
+    title: 'Thông tin chi nhánh',
+    subtitle: hub.context.branch?.name ?? '',
+    onTap: () {
+      final branch = hub.context.branch;
+      if (branch != null) {
+        showBranchInfoSheet(context, branch, hub.context.session);
+      }
+    },
+  );
 
   Future<void> _logout(BuildContext context, CustomerHub hub) async {
     final ok = await showDialog<bool>(
@@ -88,12 +121,14 @@ class CustomerProfileTab extends StatelessWidget {
                         ? (caps.scan
                               ? 'Bạn vẫn có thể xem menu & quét QR gọi món'
                               : 'Bạn vẫn có thể xem menu và thông tin chi nhánh')
-                        : identity.detailsKnown
-                        ? '${identity.tier} · ${identity.points} điểm'
-                        : 'Chưa cập nhật hạng và điểm',
-                    onEdit: identity == null
+                        : identity.phone.isNotEmpty
+                        ? _maskedPhone(identity.phone)
+                        : identity.email,
+                    badge: identity == null
                         ? null
-                        : () => showProfileEditSheet(context, hub.context),
+                        : identity.detailsKnown
+                        ? identity.tier
+                        : 'Chưa cập nhật hạng và điểm',
                   ),
                   // The card and everything after it ride up over the header; the empty strip this leaves at the end is the page's bottom space.
                   Transform.translate(
@@ -128,11 +163,58 @@ class CustomerProfileTab extends StatelessWidget {
                           else ...[
                             if (!identity.detailsKnown)
                               _DetailsRetry(controller: hub.context),
-                            _ContactCard(identity: identity),
-                            const SizedBox(height: 14),
+                            _StatsCard(
+                              vouchers: hub.account.status == LoadStatus.ready
+                                  ? '${hub.account.vouchers.length}'
+                                  : '–',
+                              // The server gives the last 30 orders: a full page is shown as «30+», never as the total.
+                              orders: hub.account.status == LoadStatus.ready
+                                  ? (hub.account.history.length >= 30
+                                        ? '30+'
+                                        : '${hub.account.history.length}')
+                                  : '–',
+                              points: identity.detailsKnown
+                                  ? '${identity.points}'
+                                  : '–',
+                              onVouchers: () => _open(
+                                context,
+                                CustomerVouchersScreen(hub: hub),
+                              ),
+                              onOrders: () => _open(
+                                context,
+                                CustomerHistoryScreen(hub: hub),
+                              ),
+                            ),
+                            if (hub.account.vouchers.any((v) => v.birthday))
+                              const _BirthdayCard(),
+                          ],
+                          const SizedBox(height: 14),
+                          if (identity == null)
                             _Section(
-                              title: 'Quyền lợi của tôi',
+                              title: 'Tiện ích nhanh',
                               children: [
+                                if (caps.scan)
+                                  _scanTile(scope, signedIn: false),
+                                _ordersTile(scope),
+                                if (branch != null) _branchTile(context, hub),
+                              ],
+                            )
+                          else ...[
+                            _Section(
+                              title: 'Tài khoản & Tiện ích',
+                              children: [
+                                _Tile(
+                                  key: const ValueKey('profile-edit'),
+                                  icon: Icons.person_outline,
+                                  title: 'Thông tin cá nhân',
+                                  subtitle: identity.email.isNotEmpty
+                                      ? identity.email
+                                      : 'Tên, số điện thoại, sinh nhật',
+                                  onTap: () => showProfileEditSheet(
+                                    context,
+                                    hub.context,
+                                  ),
+                                ),
                                 _Tile(
                                   key: const ValueKey('profile-vouchers'),
                                   icon: Icons.card_giftcard,
@@ -143,11 +225,9 @@ class CustomerProfileTab extends StatelessWidget {
                                       hub.account.status == LoadStatus.ready
                                       ? '${hub.account.vouchers.length} ưu đãi'
                                       : 'Đang tải…',
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          CustomerVouchersScreen(hub: hub),
-                                    ),
+                                  onTap: () => _open(
+                                    context,
+                                    CustomerVouchersScreen(hub: hub),
                                   ),
                                 ),
                                 _Tile(
@@ -158,11 +238,9 @@ class CustomerProfileTab extends StatelessWidget {
                                       hub.account.status == LoadStatus.ready
                                       ? '${hub.account.history.length} đơn gần đây'
                                       : 'Đang tải…',
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          CustomerHistoryScreen(hub: hub),
-                                    ),
+                                  onTap: () => _open(
+                                    context,
+                                    CustomerHistoryScreen(hub: hub),
                                   ),
                                 ),
                                 if (hub.engage != null) ...[
@@ -171,11 +249,9 @@ class CustomerProfileTab extends StatelessWidget {
                                     icon: Icons.star_outline,
                                     title: 'Đánh giá đơn hàng',
                                     subtitle: 'Chấm sao các đơn đã nhận',
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            CustomerFeedbackScreen(hub: hub),
-                                      ),
+                                    onTap: () => _open(
+                                      context,
+                                      CustomerFeedbackScreen(hub: hub),
                                     ),
                                   ),
                                   _Tile(
@@ -183,51 +259,17 @@ class CustomerProfileTab extends StatelessWidget {
                                     icon: Icons.tune,
                                     title: 'Khẩu vị',
                                     subtitle: 'Mức đường, mức đá, ghi chú',
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            CustomerPreferencesScreen(hub: hub),
-                                      ),
+                                    onTap: () => _open(
+                                      context,
+                                      CustomerPreferencesScreen(hub: hub),
                                     ),
                                   ),
                                 ],
+                                if (caps.scan) _scanTile(scope, signedIn: true),
                               ],
                             ),
-                            if (hub.account.vouchers.any((v) => v.birthday))
-                              const _BirthdayCard(),
                             _Suggestions(hub: hub),
                           ],
-                          const SizedBox(height: 14),
-                          _Section(
-                            title: 'Tiện ích nhanh',
-                            children: [
-                              if (caps.scan)
-                                _Tile(
-                                  icon: Icons.qr_code_scanner,
-                                  title: 'Quét QR gọi món tại bàn',
-                                  subtitle:
-                                      'Đặt món trực tiếp không cần đăng nhập',
-                                  onTap: () => scope.goToTab(CustomerTab.scan),
-                                ),
-                              _Tile(
-                                icon: Icons.receipt_long_outlined,
-                                title: 'Đơn hàng trên thiết bị này',
-                                subtitle: 'Theo dõi đơn vừa đặt gần đây',
-                                onTap: () => scope.goToTab(CustomerTab.orders),
-                              ),
-                              if (branch != null)
-                                _Tile(
-                                  icon: Icons.storefront_outlined,
-                                  title: 'Thông tin chi nhánh',
-                                  subtitle: branch.name,
-                                  onTap: () => showBranchInfoSheet(
-                                    context,
-                                    branch,
-                                    hub.context.session,
-                                  ),
-                                ),
-                            ],
-                          ),
                           const SizedBox(height: 14),
                           _Section(
                             title: 'Hỗ trợ & Cài đặt',
@@ -245,6 +287,8 @@ class CustomerProfileTab extends StatelessWidget {
                                 subtitle: 'Hotline và thông tin liên hệ',
                                 onTap: () => showSupportSheet(context, branch),
                               ),
+                              if (identity != null && branch != null)
+                                _branchTile(context, hub),
                               if (hub.demo != null)
                                 _Tile(
                                   key: const ValueKey('profile-demo-panel'),
@@ -253,27 +297,17 @@ class CustomerProfileTab extends StatelessWidget {
                                   subtitle: 'Giả lập Bar, thu ngân, lỗi mạng',
                                   onTap: () => showDemoPanel(context, hub),
                                 ),
+                              if (identity != null)
+                                _Tile(
+                                  key: const ValueKey('logout'),
+                                  icon: Icons.logout,
+                                  title: 'Đăng xuất',
+                                  subtitle: '',
+                                  danger: true,
+                                  onTap: () => _logout(context, hub),
+                                ),
                             ],
                           ),
-                          if (identity != null) ...[
-                            const SizedBox(height: 16),
-                            OutlinedButton.icon(
-                              key: const ValueKey('logout'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(50),
-                                foregroundColor: AppColors.error,
-                                side: const BorderSide(
-                                  color: AppColors.errorContainer,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              onPressed: () => _logout(context, hub),
-                              icon: const Icon(Icons.logout),
-                              label: const Text('Đăng xuất'),
-                            ),
-                          ],
                           const SizedBox(height: 18),
                           const Text(
                             'AICOS Smart Coffee',
@@ -306,15 +340,15 @@ class _AccountHeader extends StatelessWidget {
     required this.subtitle,
     required this.showDemo,
     this.initial,
-    this.onEdit,
+    this.badge,
   });
 
   final bool guest, showDemo;
   final String name, subtitle;
   final String? initial;
 
-  /// Null for a guest: nothing to edit yet.
-  final VoidCallback? onEdit;
+  /// The member tier (or the note that it is not known yet); null for a guest.
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -338,41 +372,22 @@ class _AccountHeader extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Room on both sides for the edit button, so the title stays centred and never runs under it.
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 48),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    children: [
-                      const Text(
-                        'Tài khoản',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (showDemo) const DemoBadge(),
-                    ],
-                  ),
-                ),
-                if (onEdit != null)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: IconButton(
-                        key: const ValueKey('profile-edit'),
-                        tooltip: 'Sửa hồ sơ',
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    const Text(
+                      'Tài khoản',
+                      style: TextStyle(
                         color: Colors.white,
-                        onPressed: onEdit,
-                        icon: const Icon(Icons.edit_outlined),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
+                    if (showDemo) const DemoBadge(),
+                  ],
+                ),
               ],
             ),
           ),
@@ -418,16 +433,39 @@ class _AccountHeader extends StatelessWidget {
                           height: 1.15,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        key: guest ? null : const ValueKey('profile-tier'),
-                        style: const TextStyle(
-                          color: AppColors.primaryFixed,
-                          fontSize: 14,
-                          height: 1.3,
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: AppColors.primaryFixed,
+                            fontSize: 14,
+                            height: 1.3,
+                          ),
                         ),
-                      ),
+                      ],
+                      if (badge != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .18),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            badge!,
+                            key: const ValueKey('profile-tier'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -573,41 +611,136 @@ class _GuestCard extends StatelessWidget {
 }
 
 /// Email, phone and birthday of the signed-in customer.
-class _ContactCard extends StatelessWidget {
-  const _ContactCard({required this.identity});
-  final CustomerIdentity identity;
+/// «098 •••• 5678»: the number without its middle, for a screen someone may look over a shoulder at.
+String _maskedPhone(String raw) {
+  var digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('84') && digits.length >= 11) {
+    digits = '0${digits.substring(2)}';
+  }
+  if (digits.length < 8) return raw;
+  return '${digits.substring(0, 3)} •••• ${digits.substring(digits.length - 4)}';
+}
+
+/// Three numbers of the member side by side: vouchers, recent orders and points. The first two open their lists.
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({
+    required this.vouchers,
+    required this.orders,
+    required this.points,
+    required this.onVouchers,
+    required this.onOrders,
+  });
+  final String vouchers, orders, points;
+  final VoidCallback onVouchers, onOrders;
 
   @override
-  Widget build(BuildContext context) {
-    final birthday = identity.birthday;
-    Widget line(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    decoration: _cardDecoration(),
+    child: IntrinsicHeight(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 20, color: AppColors.secondary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-      decoration: _cardDecoration(),
-      child: Column(
-        children: [
-          if (identity.email.isNotEmpty)
-            line(Icons.mail_outline, identity.email),
-          if (identity.phone.isNotEmpty)
-            line(Icons.phone_outlined, identity.phone),
-          if (birthday != null)
-            line(
-              Icons.cake_outlined,
-              'Sinh nhật: ${birthday.day.toString().padLeft(2, '0')}/${birthday.month.toString().padLeft(2, '0')}',
+          Expanded(
+            child: _Stat(
+              key: const ValueKey('profile-stat-vouchers'),
+              value: vouchers,
+              label: 'Voucher',
+              icon: Icons.confirmation_number_outlined,
+              onTap: onVouchers,
             ),
+          ),
+          const VerticalDivider(
+            width: 1,
+            indent: 10,
+            endIndent: 10,
+            color: AppColors.outlineVariant,
+          ),
+          Expanded(
+            child: _Stat(
+              key: const ValueKey('profile-stat-orders'),
+              value: orders,
+              label: 'Đơn gần đây',
+              icon: Icons.local_cafe_outlined,
+              onTap: onOrders,
+            ),
+          ),
+          const VerticalDivider(
+            width: 1,
+            indent: 10,
+            endIndent: 10,
+            color: AppColors.outlineVariant,
+          ),
+          Expanded(
+            child: _Stat(
+              key: const ValueKey('profile-stat-points'),
+              value: points,
+              label: 'Điểm',
+              icon: Icons.stars_outlined,
+            ),
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.value,
+    required this.label,
+    required this.icon,
+    this.onTap,
+    super.key,
+  });
+  final String value, label;
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: AppColors.secondary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12.5,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A titled group of rows in one card, separated by thin lines.
@@ -655,11 +788,15 @@ class _Tile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.danger = false,
     super.key,
   });
   final IconData icon;
   final String title, subtitle;
   final VoidCallback onTap;
+
+  /// A destructive row (sign out): red icon and title.
+  final bool danger;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -669,7 +806,11 @@ class _Tile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, size: 26, color: AppColors.secondary),
+          Icon(
+            icon,
+            size: 26,
+            color: danger ? AppColors.error : AppColors.secondary,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -677,8 +818,8 @@ class _Tile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: AppColors.onSurface,
+                  style: TextStyle(
+                    color: danger ? AppColors.error : AppColors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
