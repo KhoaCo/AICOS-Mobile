@@ -59,6 +59,13 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
+  test('phone sign-in is off unless the build switches it on', () {
+    // The test build has no --dart-define=AICOS_PHONE_LOGIN, so customers get email and Google only.
+    expect(PhoneAuthConfig.phoneLogin, isFalse);
+    expect(PhoneAuthConfig.configured, isFalse);
+    expect(FirebasePhoneOtpService.instance.available, isFalse);
+  });
+
   test('toE164Vn accepts the usual ways of typing a Vietnamese mobile', () {
     expect(toE164Vn('0912 345 678'), '+84912345678');
     expect(toE164Vn('912345678'), '+84912345678');
