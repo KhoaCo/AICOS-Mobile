@@ -257,6 +257,50 @@ void main() {
       expect(tester.getCenter(fab), left);
     });
 
+    testWidgets('a short label explains the button once, then folds away', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub);
+      Finder label() => find.text('Hỏi AI');
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(of: label(), matching: find.byType(AnimatedOpacity)),
+          )
+          .opacity;
+      expect(opacity(), 1);
+      // The label stays inside the screen, on the inner side of the button.
+      expect(tester.getTopLeft(label()).dx, greaterThanOrEqualTo(0));
+      expect(
+        tester.getTopRight(label()).dx,
+        lessThan(tester.getTopLeft(fab).dx),
+      );
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(opacity(), 0);
+
+      // Coming back to the page (a new shell on the same hub) does not show it again.
+      await tapTab(tester, CustomerTab.scan);
+      await tapTab(tester, CustomerTab.menu);
+      expect(opacity(), 0);
+    });
+
+    testWidgets(
+      'the «Chat» tag stays on the button and a tap on it opens the chat',
+      (tester) async {
+        setViewport(tester, const Size(390, 844));
+        await pumpShell(tester, newTestHub());
+        await tester.pump(
+          const Duration(seconds: 7),
+        ); // the «Hỏi AI» label has folded away
+        expect(find.text('Chat'), findsOneWidget);
+        await tester.tap(find.text('Chat'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('ai-chat-input')), findsOneWidget);
+      },
+    );
+
     testWidgets('a tap still opens the chat, also after a drag', (
       tester,
     ) async {

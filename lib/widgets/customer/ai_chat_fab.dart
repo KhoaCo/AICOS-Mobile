@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../config/main_backend_config.dart';
@@ -27,6 +29,29 @@ class _AiChatFabState extends State<AiChatFab> {
   static const _margin = 12.0;
 
   var _dragging = false;
+
+  /// The label beside the button: on for a few seconds the first time the button shows, then it folds away.
+  var _hint = false;
+  Timer? _hintTimer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hub = CustomerScope.of(context).hub;
+    if (!hub.aiFabHintShown) {
+      hub.aiFabHintShown = true;
+      _hint = true;
+      _hintTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _hint = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hintTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,8 +86,22 @@ class _AiChatFabState extends State<AiChatFab> {
           });
         }
 
+        final onRight = x > (maxX + _margin) / 2;
         return Stack(
           children: [
+            // The label sits on the inner side of the button, so it never runs off the screen.
+            Positioned(
+              top: y + (_size - 34) / 2,
+              left: onRight ? null : x + _size + 4,
+              right: onRight ? box.maxWidth - x + 4 : null,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _hint && !_dragging ? 1 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: const _FabHint(),
+                ),
+              ),
+            ),
             AnimatedPositioned(
               duration: _dragging
                   ? Duration.zero
@@ -84,8 +123,94 @@ class _AiChatFabState extends State<AiChatFab> {
   }
 }
 
+/// The «Chat» tag that stays on the button.
+class _ChatTag extends StatelessWidget {
+  const _ChatTag();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 20,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(
+      color: AppColors.secondaryContainer,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.surface, width: 1.5),
+    ),
+    child: const Text(
+      'Chat',
+      style: TextStyle(
+        color: AppColors.onSecondaryContainer,
+        fontSize: 11,
+        height: 1,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
+/// A small speech label that tells a new person what the round button is.
+class _FabHint extends StatelessWidget {
+  const _FabHint();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 34,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: AppColors.primary,
+      borderRadius: BorderRadius.circular(17),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33000000),
+          blurRadius: 8,
+          offset: Offset(0, 3),
+        ),
+      ],
+    ),
+    child: const Text(
+      'Hỏi AI',
+      style: TextStyle(
+        color: AppColors.onPrimary,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
 /// The assistant's round icon (a smiling coffee cup that is also a speech bubble); screen readers still hear "Hỏi AI".
 const aiChatIconAsset = 'assets/images/ai_chat_icon.webp';
+
+/// The picture's near-black brown is lifted to the app's own brown and the cream and gold stay as they are, so the button sits in the
+/// same palette as the cards instead of being the darkest thing on the page. The file itself is untouched.
+const _lighterBrown = ColorFilter.matrix(<double>[
+  0.69, 0, 0, 0, 78, //
+  0, 0.78, 0, 0, 55, //
+  0, 0, 0.83, 0, 40, //
+  0, 0, 0, 1, 0, //
+]);
+
+/// The assistant's round icon at [size]; every place that shows the assistant uses this one widget.
+class AiChatIcon extends StatelessWidget {
+  const AiChatIcon({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(
+    colorFilter: _lighterBrown,
+    child: Image.asset(
+      aiChatIconAsset,
+      width: size,
+      height: size,
+      cacheWidth: (size * 3).round(),
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+    ),
+  );
+}
 
 class _FabButton extends StatelessWidget {
   const _FabButton({required this.onTap});
@@ -105,7 +230,7 @@ class _FabButton extends StatelessWidget {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Color(0x55000000),
+                color: Color(0x40000000),
                 blurRadius: 12,
                 offset: Offset(0, 5),
               ),
@@ -117,13 +242,14 @@ class _FabButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: Image.asset(
-                aiChatIconAsset,
-                width: 64,
-                height: 64,
-                cacheWidth: 192,
-                filterQuality: FilterQuality.medium,
-                excludeFromSemantics: true,
+              child: const Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  AiChatIcon(size: 64),
+                  // A small tag under the cup, so the button reads as a chat even after the «Hỏi AI» label has folded away.
+                  Positioned(bottom: -6, child: _ChatTag()),
+                ],
               ),
             ),
           ),
@@ -617,14 +743,7 @@ class _AiAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      aiChatIconAsset,
-      width: size,
-      height: size,
-      cacheWidth: 128,
-      filterQuality: FilterQuality.medium,
-      excludeFromSemantics: true,
-    );
+    return AiChatIcon(size: size);
   }
 }
 

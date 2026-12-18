@@ -27,8 +27,7 @@ void main() {
       'Menu',
       'Quét QR',
       'Đơn hàng',
-      'Thông báo',
-      'Cá nhân',
+      'Tài khoản',
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
@@ -65,7 +64,11 @@ void main() {
     await pumpShell(tester, hub);
     for (final tab in CustomerTab.values) {
       await tapTab(tester, tab);
-      expect(find.byKey(ValueKey('customer-tab-${tab.name}')), findsOneWidget);
+      // Notifications are opened from the bell on the home page: no cell for them in the bottom bar.
+      expect(
+        find.byKey(ValueKey('customer-tab-${tab.name}')),
+        tab == CustomerTab.notifications ? findsNothing : findsOneWidget,
+      );
     }
     // From the last tab, system Back goes to Home, not out of the guest area.
     await tester.binding.handlePopRoute();

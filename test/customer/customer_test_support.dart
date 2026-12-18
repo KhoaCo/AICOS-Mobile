@@ -3,6 +3,7 @@ import 'package:aicos_mobile/models/order_creation_models.dart';
 import 'package:aicos_mobile/repositories/customer/demo_customer_repository.dart';
 import 'package:aicos_mobile/screens/customer/customer_shell.dart';
 import 'package:aicos_mobile/theme/app_theme.dart';
+import 'package:aicos_mobile/widgets/customer/customer_bottom_navigation.dart';
 import 'package:aicos_mobile/widgets/customer/customer_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,7 +73,15 @@ Future<void> pumpShell(
 }
 
 Future<void> tapTab(WidgetTester tester, CustomerTab tab) async {
-  await tester.tap(find.byKey(ValueKey('customer-tab-${tab.name}')));
+  final cell = find.byKey(ValueKey('customer-tab-${tab.name}'));
+  if (cell.evaluate().isNotEmpty) {
+    await tester.tap(cell);
+  } else {
+    // Notifications are not a cell of the bottom bar: the bell on the home page opens them.
+    CustomerScope.of(
+      tester.element(find.byType(CustomerBottomNavigation)),
+    ).goToTab(tab);
+  }
   await tester.pumpAndSettle();
 }
 

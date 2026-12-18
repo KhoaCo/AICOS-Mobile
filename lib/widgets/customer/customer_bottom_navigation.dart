@@ -3,20 +3,20 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'customer_scope.dart';
 
-/// Six-tab navigation for Guest and Customer. Labels wrap (never clip) on narrow screens and large text; every cell
-/// is at least 48 px tall. Staff's five-tab navigation is a separate widget and is untouched.
+/// Five equal cells for Guest and Customer, with «Quét QR» in the middle as a round button. Notifications are not a cell: the bell on
+/// the home page opens them. Labels wrap (never clip) on narrow screens and large text; every cell is at least 48 px tall and the
+/// icons and labels line up across the row. Staff's five-tab navigation is a separate widget and is untouched.
 class CustomerBottomNavigation extends StatelessWidget {
   const CustomerBottomNavigation({
     required this.selected,
     required this.onSelected,
     this.cartCount = 0,
-    this.unreadCount = 0,
     super.key,
   });
 
   final CustomerTab selected;
   final ValueChanged<CustomerTab> onSelected;
-  final int cartCount, unreadCount;
+  final int cartCount;
 
   static const _items = <(CustomerTab, IconData, IconData, String)>[
     (CustomerTab.home, Icons.home_outlined, Icons.home, 'Trang chủ'),
@@ -28,13 +28,7 @@ class CustomerBottomNavigation extends StatelessWidget {
       Icons.receipt_long,
       'Đơn hàng',
     ),
-    (
-      CustomerTab.notifications,
-      Icons.notifications_outlined,
-      Icons.notifications,
-      'Thông báo',
-    ),
-    (CustomerTab.profile, Icons.person_outline, Icons.person, 'Cá nhân'),
+    (CustomerTab.profile, Icons.person_outline, Icons.person, 'Tài khoản'),
   ];
 
   @override
@@ -59,11 +53,7 @@ class CustomerBottomNavigation extends StatelessWidget {
                       selectedIcon: item.$3,
                       label: item.$4,
                       selected: item.$1 == selected,
-                      badge: switch (item.$1) {
-                        CustomerTab.menu => cartCount,
-                        CustomerTab.notifications => unreadCount,
-                        _ => 0,
-                      },
+                      badge: item.$1 == CustomerTab.menu ? cartCount : 0,
                       onTap: () => onSelected(item.$1),
                     ),
                   ),
@@ -99,13 +89,13 @@ class _NavCell extends StatelessWidget {
     final isScan = tab == CustomerTab.scan;
     final glyph = Icon(
       selected ? selectedIcon : icon,
-      size: isScan ? 24 : 24,
+      size: isScan ? 26 : 24,
       color: isScan ? AppColors.onPrimary : color,
     );
     Widget iconWidget = isScan
         ? Container(
-            width: 44,
-            height: 44,
+            width: 46,
+            height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? AppColors.primary : AppColors.primaryContainer,
@@ -122,7 +112,7 @@ class _NavCell extends StatelessWidget {
           )
         : Container(
             width: 52,
-            height: 30,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? AppColors.primaryFixed : Colors.transparent,
@@ -136,6 +126,8 @@ class _NavCell extends StatelessWidget {
         child: iconWidget,
       );
     }
+    // One 46 px slot for every icon, so the labels line up whether the cell holds a pill or the round QR button.
+    iconWidget = SizedBox(height: 46, child: Center(child: iconWidget));
     return Semantics(
       button: true,
       selected: selected,
@@ -150,7 +142,7 @@ class _NavCell extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               iconWidget,
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 label,
                 maxLines: 2,

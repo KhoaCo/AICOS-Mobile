@@ -58,6 +58,24 @@ Future<void> _signInThroughTheSheet(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('home offers the two ways to order side by side, with no AI card', (
+    tester,
+  ) async {
+    setViewport(tester, const Size(390, 844));
+    final (hub, _) = _demoHub();
+    await pumpShell(tester, hub);
+    final scan = find.byKey(const ValueKey('home-scan-card'));
+    final pickup = find.byKey(const ValueKey('home-pickup'));
+    expect(find.text('Tại bàn'), findsOneWidget);
+    expect(find.text('Mang đi'), findsOneWidget);
+    expect(tester.getTopLeft(scan).dy, tester.getTopLeft(pickup).dy);
+    expect(tester.getTopLeft(scan).dx, lessThan(tester.getTopLeft(pickup).dx));
+    expect(find.textContaining('Hỏi Trợ lý'), findsNothing);
+    // They are above the featured drinks, and the first one is on the first screen.
+    expect(tester.getBottomLeft(pickup).dy, lessThan(844));
+    expectNoFlutterError(tester);
+  });
+
   testWidgets(
     'Demo: home card → branch → menu → cart → sign-in → slot → order, paid only after the test bank confirms',
     (tester) async {
