@@ -157,14 +157,44 @@ class CustomerFeaturedCard extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            Text(
-              formatVnd(product.price),
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontFamily: 'SpaceGrotesk',
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatVnd(product.price),
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontFamily: 'SpaceGrotesk',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (product.available)
+                  // A cue that the card is for choosing a drink; the tap (on the whole card) opens the drink to pick its options.
+                  const ExcludeSemantics(
+                    child: DecoratedBox(
+                      key: ValueKey('featured-plus'),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: SizedBox(
+                        width: 30,
+                        height: 30,
+                        child: Icon(
+                          Icons.add,
+                          size: 20,
+                          color: AppColors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),

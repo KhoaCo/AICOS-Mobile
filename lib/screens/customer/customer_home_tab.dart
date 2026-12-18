@@ -110,7 +110,7 @@ class _Header extends StatelessWidget {
     final name = ctx.identity?.displayName;
     return Row(
       children: [
-        const AicosLogo(width: 56),
+        const AicosLogo(width: 56, background: AppColors.surface),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
