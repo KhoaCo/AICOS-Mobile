@@ -123,6 +123,32 @@ class _AiChatFabState extends State<AiChatFab> {
   }
 }
 
+/// The «Chat» tag that stays on the button.
+class _ChatTag extends StatelessWidget {
+  const _ChatTag();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 20,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(
+      color: AppColors.secondaryContainer,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.surface, width: 1.5),
+    ),
+    child: const Text(
+      'Chat',
+      style: TextStyle(
+        color: AppColors.onSecondaryContainer,
+        fontSize: 11,
+        height: 1,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
 /// A small speech label that tells a new person what the round button is.
 class _FabHint extends StatelessWidget {
   const _FabHint();
@@ -216,7 +242,15 @@ class _FabButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: const AiChatIcon(size: 64),
+              child: const Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  AiChatIcon(size: 64),
+                  // A small tag under the cup, so the button reads as a chat even after the «Hỏi AI» label has folded away.
+                  Positioned(bottom: -6, child: _ChatTag()),
+                ],
+              ),
             ),
           ),
         ),

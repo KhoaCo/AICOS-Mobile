@@ -286,6 +286,21 @@ void main() {
       expect(opacity(), 0);
     });
 
+    testWidgets(
+      'the «Chat» tag stays on the button and a tap on it opens the chat',
+      (tester) async {
+        setViewport(tester, const Size(390, 844));
+        await pumpShell(tester, newTestHub());
+        await tester.pump(
+          const Duration(seconds: 7),
+        ); // the «Hỏi AI» label has folded away
+        expect(find.text('Chat'), findsOneWidget);
+        await tester.tap(find.text('Chat'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('ai-chat-input')), findsOneWidget);
+      },
+    );
+
     testWidgets('a tap still opens the chat, also after a drag', (
       tester,
     ) async {
