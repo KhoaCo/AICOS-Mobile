@@ -28,7 +28,7 @@ void main() {
       'Quét QR',
       'Đơn hàng',
       'Thông báo',
-      'Cá nhân',
+      'Tài khoản',
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }

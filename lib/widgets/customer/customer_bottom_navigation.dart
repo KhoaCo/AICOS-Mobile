@@ -34,7 +34,7 @@ class CustomerBottomNavigation extends StatelessWidget {
       Icons.notifications,
       'Thông báo',
     ),
-    (CustomerTab.profile, Icons.person_outline, Icons.person, 'Cá nhân'),
+    (CustomerTab.profile, Icons.person_outline, Icons.person, 'Tài khoản'),
   ];
 
   @override

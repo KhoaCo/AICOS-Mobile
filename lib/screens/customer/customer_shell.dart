@@ -93,6 +93,8 @@ class _CustomerShellState extends State<CustomerShell>
         },
         child: Scaffold(
           body: SafeArea(
+            // The account page has a dark header that reaches the top of the screen and pads itself below the status bar.
+            top: _tab != CustomerTab.profile,
             bottom: false,
             child: Stack(
               fit: StackFit.expand,

@@ -117,7 +117,7 @@ void main() {
       setViewport(tester, const Size(390, 844));
       final hub = newTestHub();
       await pumpShell(tester, hub, tab: CustomerTab.profile);
-      expect(find.text('Khách'), findsOneWidget);
+      expect(find.text('Khách chưa đăng nhập'), findsOneWidget);
       expect(find.byKey(const ValueKey('profile-vouchers')), findsNothing);
       await _tapKey(tester, 'profile-login');
       await _tapKey(tester, 'login-submit');
