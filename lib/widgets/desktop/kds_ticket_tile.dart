@@ -93,6 +93,12 @@ class KdsTicketTile extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     DesktopChip('${ticket.cups} món'),
+                    if (ticket.pickupLabel != null)
+                      DesktopChip(
+                        'Đặt trước · ${ticket.pickupLabel}',
+                        color: AppColors.secondaryContainer,
+                        onColor: AppColors.onSecondaryContainer,
+                      ),
                     if (movedFrom != null)
                       DesktopChip(
                         'Đổi từ bàn $movedFrom',
