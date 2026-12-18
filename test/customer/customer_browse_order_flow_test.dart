@@ -38,16 +38,15 @@ void main() {
     expect(find.text('Xin chào, Khách'), findsOneWidget);
     expect(find.text('DEMO'), findsWidgets);
     expect(find.text('Hồ Con Rùa (Q.3)'), findsOneWidget);
-    expect(find.text('Tại bàn'), findsOneWidget);
-    expect(find.text('Quét QR để gọi món'), findsOneWidget);
+    expect(find.text('Quét QR bàn'), findsOneWidget);
+    expect(find.text('Ưu đãi'), findsOneWidget);
+    expect(find.text('Bản đồ quán'), findsOneWidget);
     // The round chat button is the one way in to the assistant; the home page has no card for it any more.
     expect(find.text('Hỏi Trợ lý AICOS (AI)'), findsNothing);
     expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
-    await _scrollHome(tester, find.text('Món nổi bật'));
-    expect(find.text('Món nổi bật'), findsOneWidget);
+    await _scrollHome(tester, find.text('Món bán chạy'));
+    expect(find.text('Món bán chạy'), findsOneWidget);
     expect(find.text('Phin Sữa Đá Đậm Vị'), findsWidgets);
-    await _scrollHome(tester, find.text('Tiện ích'));
-    expect(find.text('Hỗ trợ'), findsOneWidget);
     expectNoFlutterError(tester);
   });
 
@@ -126,9 +125,9 @@ void main() {
   ) async {
     setViewport(tester, const Size(390, 844));
     await pumpShell(tester, newTestHub());
-    await _scrollHome(tester, find.text('Hỗ trợ'));
-    await tester.tap(find.text('Hỗ trợ'));
-    await tester.pumpAndSettle();
+    // Support is no longer on Home: it is a row of the Account tab.
+    await tapTab(tester, CustomerTab.profile);
+    await _tapKey(tester, 'profile-support');
     expect(find.textContaining('không gửi tin nhắn'), findsOneWidget);
     expect(find.text('1900 8888'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);

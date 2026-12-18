@@ -113,6 +113,16 @@ class CustomerProductCard extends StatelessWidget {
 }
 
 /// Vertical card for the "Món nổi bật" strip on Home.
+/// The name of the group a drink belongs to (the shop's own name for it, else the built-in one), or null when it has none.
+String? _group(Product product) {
+  final name = product.categoryName?.trim();
+  if (name != null && name.isNotEmpty) return name;
+  return switch (product.category) {
+    ProductCategory.all || ProductCategory.other => null,
+    final c => c.label,
+  };
+}
+
 class CustomerFeaturedCard extends StatelessWidget {
   const CustomerFeaturedCard({
     required this.product,
@@ -156,6 +166,25 @@ class CustomerFeaturedCard extends StatelessWidget {
                 height: 1.25,
               ),
             ),
+            if (_group(product) case final group?) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  group,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ],
             const Spacer(),
             Row(
               children: [

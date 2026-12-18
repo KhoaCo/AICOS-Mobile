@@ -7,6 +7,7 @@ import '../../repositories/customer/customer_repository.dart';
 import '../../widgets/customer/ai_chat_fab.dart';
 import '../../widgets/customer/customer_bottom_navigation.dart';
 import '../../widgets/customer/customer_cart_bar.dart';
+import '../../widgets/customer/customer_order_status_bar.dart';
 import '../../widgets/customer/customer_scope.dart';
 import 'customer_home_tab.dart';
 import 'customer_menu_tab.dart';
@@ -94,7 +95,7 @@ class _CustomerShellState extends State<CustomerShell>
         child: Scaffold(
           body: SafeArea(
             // The account page has a dark header that reaches the top of the screen and pads itself below the status bar.
-            top: _tab != CustomerTab.profile,
+            top: _tab != CustomerTab.profile && _tab != CustomerTab.home,
             bottom: false,
             child: Stack(
               fit: StackFit.expand,
@@ -118,6 +119,12 @@ class _CustomerShellState extends State<CustomerShell>
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // The drinks being made follow the person across the tabs; the scan tab stays clear and the orders tab shows them already.
+              if (_tab != CustomerTab.scan && _tab != CustomerTab.orders)
+                CustomerOrderStatusBar(
+                  hub: _hub,
+                  onOpen: () => _goTo(CustomerTab.orders),
+                ),
               if (_tab == CustomerTab.menu || _tab == CustomerTab.orders)
                 CustomerCartBar(hub: _hub),
               ListenableBuilder(

@@ -54,11 +54,11 @@ void main() {
       expect(find.text('DEMO'), findsNothing);
       // Món nổi bật: the branch best sellers (UC-54); this server has none, so the first dishes of the menu are shown.
       await tester.scrollUntilVisible(
-        find.text('Món nổi bật'),
+        find.text('Món bán chạy'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Món nổi bật'), findsOneWidget);
+      expect(find.text('Món bán chạy'), findsOneWidget);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
       await tester.pumpAndSettle();
       expect(
@@ -166,8 +166,7 @@ void main() {
       );
       await tester.tap(find.text('Đã hiểu'));
       await tester.pumpAndSettle();
-      await tapTab(tester, CustomerTab.home);
-      await _tapKey(tester, 'util-support');
+      await _tapKey(tester, 'profile-support');
       expect(find.text('028 3930 0000'), findsOneWidget);
       expect(find.text('1900 8888'), findsNothing);
       await tester.tap(find.text('Đóng'));
@@ -175,7 +174,7 @@ void main() {
       // a branch without phone/hours shows "Chưa cập nhật" instead of a hard-coded hotline
       hub.context.selectBranch(hub.context.branches[1]);
       await tester.pumpAndSettle();
-      await _tapKey(tester, 'util-support');
+      await _tapKey(tester, 'profile-support');
       expect(find.text('Chưa cập nhật'), findsWidgets);
       expect(find.text('1900 8888'), findsNothing);
     },
