@@ -157,6 +157,35 @@ class _FabHint extends StatelessWidget {
 /// The assistant's round icon (a smiling coffee cup that is also a speech bubble); screen readers still hear "Hỏi AI".
 const aiChatIconAsset = 'assets/images/ai_chat_icon.webp';
 
+/// The picture's near-black brown is lifted to the app's own brown and the cream and gold stay as they are, so the button sits in the
+/// same palette as the cards instead of being the darkest thing on the page. The file itself is untouched.
+const _lighterBrown = ColorFilter.matrix(<double>[
+  0.69, 0, 0, 0, 78, //
+  0, 0.78, 0, 0, 55, //
+  0, 0, 0.83, 0, 40, //
+  0, 0, 0, 1, 0, //
+]);
+
+/// The assistant's round icon at [size]; every place that shows the assistant uses this one widget.
+class AiChatIcon extends StatelessWidget {
+  const AiChatIcon({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(
+    colorFilter: _lighterBrown,
+    child: Image.asset(
+      aiChatIconAsset,
+      width: size,
+      height: size,
+      cacheWidth: (size * 3).round(),
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+    ),
+  );
+}
+
 class _FabButton extends StatelessWidget {
   const _FabButton({required this.onTap});
 
@@ -175,7 +204,7 @@ class _FabButton extends StatelessWidget {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Color(0x55000000),
+                color: Color(0x40000000),
                 blurRadius: 12,
                 offset: Offset(0, 5),
               ),
@@ -187,14 +216,7 @@ class _FabButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: Image.asset(
-                aiChatIconAsset,
-                width: 64,
-                height: 64,
-                cacheWidth: 192,
-                filterQuality: FilterQuality.medium,
-                excludeFromSemantics: true,
-              ),
+              child: const AiChatIcon(size: 64),
             ),
           ),
         ),
@@ -687,14 +709,7 @@ class _AiAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      aiChatIconAsset,
-      width: size,
-      height: size,
-      cacheWidth: 128,
-      filterQuality: FilterQuality.medium,
-      excludeFromSemantics: true,
-    );
+    return AiChatIcon(size: size);
   }
 }
 

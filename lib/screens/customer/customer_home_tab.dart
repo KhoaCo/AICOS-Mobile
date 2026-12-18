@@ -314,12 +314,7 @@ class _AiCard extends StatelessWidget {
         child: const Row(
           children: [
             // The same round icon as the floating button, so the two entries read as one assistant.
-            Image(
-              image: AssetImage(aiChatIconAsset),
-              width: 44,
-              height: 44,
-              excludeFromSemantics: true,
-            ),
+            AiChatIcon(size: 44),
             SizedBox(width: 14),
             Expanded(
               child: Column(
