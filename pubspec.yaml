@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/images/aicos_logo.jpg
+    - assets/images/ai_chat_icon.webp
 
   fonts:
     - family: BeVietnamPro

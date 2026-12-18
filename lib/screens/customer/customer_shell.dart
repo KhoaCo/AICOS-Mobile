@@ -94,22 +94,25 @@ class _CustomerShellState extends State<CustomerShell>
         child: Scaffold(
           body: SafeArea(
             bottom: false,
-            child: IndexedStack(
-              index: _tab.index,
-              children: const [
-                CustomerHomeTab(),
-                CustomerMenuTab(),
-                CustomerScanTab(),
-                CustomerOrdersTab(),
-                CustomerNotificationsTab(),
-                CustomerProfileTab(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                IndexedStack(
+                  index: _tab.index,
+                  children: const [
+                    CustomerHomeTab(),
+                    CustomerMenuTab(),
+                    CustomerScanTab(),
+                    CustomerOrdersTab(),
+                    CustomerNotificationsTab(),
+                    CustomerProfileTab(),
+                  ],
+                ),
+                // The «Hỏi AI» button floats over the page and can be dragged; the scan tab is left clear.
+                if (_tab != CustomerTab.scan) const AiChatFab(),
               ],
             ),
           ),
-          floatingActionButton: _tab == CustomerTab.scan
-              ? null
-              : const AiChatFab(),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
