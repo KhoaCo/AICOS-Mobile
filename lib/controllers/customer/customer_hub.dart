@@ -135,6 +135,10 @@ class CustomerHub {
   /// How many chat messages are kept; older ones fall off the top.
   static const aiChatLimit = 30;
 
+  /// Where the person left the round «Hỏi AI» button, as a share (0 to 1) of the free width and height: (1, 1) is the bottom right
+  /// corner it starts in. Kept here so it stays put when the screen is left and opened again.
+  double aiFabX = 1, aiFabY = 1;
+
   void keepAiChat(AiChatMessage message) {
     aiChat.add(message);
     if (aiChat.length > aiChatLimit) {

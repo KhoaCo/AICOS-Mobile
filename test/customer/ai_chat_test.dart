@@ -223,6 +223,54 @@ void main() {
     });
   });
 
+  group('AiChatFab dragging', () {
+    final fab = find.byKey(const ValueKey('ai-chat-fab'));
+
+    testWidgets('can be dragged and settles on the nearest side', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub);
+      final start = tester.getCenter(fab);
+      expect(start.dx, greaterThan(195)); // starts on the right
+
+      await tester.drag(fab, const Offset(-300, -200));
+      await tester.pumpAndSettle();
+      final moved = tester.getCenter(fab);
+      expect(moved.dx, lessThan(195)); // settled on the left edge
+      expect(moved.dy, lessThan(start.dy - 100)); // and higher up
+      expect(moved.dx, greaterThanOrEqualTo(0));
+    });
+
+    testWidgets('stays where it was left when the tab changes', (tester) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub);
+      await tester.drag(fab, const Offset(-300, -200));
+      await tester.pumpAndSettle();
+      final left = tester.getCenter(fab);
+
+      await tapTab(tester, CustomerTab.scan);
+      expect(fab, findsNothing);
+      await tapTab(tester, CustomerTab.menu);
+      expect(tester.getCenter(fab), left);
+    });
+
+    testWidgets('a tap still opens the chat, also after a drag', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      await pumpShell(tester, hub);
+      await tester.drag(fab, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(fab);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ai-chat-input')), findsOneWidget);
+    });
+  });
+
   group('AI chat history', () {
     test('keeps the last 30 messages for the person using the app', () {
       final hub = newTestHub();

@@ -13,66 +13,132 @@ import '../../utils/display_formatters.dart';
 import 'customer_scope.dart';
 import '../../utils/telex_input_formatter.dart';
 
-/// Floating «Hỏi AI» entry (web `AiChat` FAB) for the Guest/Customer shell.
-class AiChatFab extends StatelessWidget {
+/// Floating «Hỏi AI» entry (web `AiChat` FAB) for the Guest/Customer shell. It sits bottom right at first; the person can drag it
+/// anywhere, and on release it settles on the nearest side edge. Put it inside a [Stack] that covers the page.
+class AiChatFab extends StatefulWidget {
   const AiChatFab({super.key});
+
+  @override
+  State<AiChatFab> createState() => _AiChatFabState();
+}
+
+class _AiChatFabState extends State<AiChatFab> {
+  static const _size = 60.0;
+  static const _margin = 12.0;
+
+  var _dragging = false;
 
   @override
   Widget build(BuildContext context) {
     final hub = CustomerScope.of(context).hub;
-    return ListenableBuilder(
-      listenable: Listenable.merge([hub.catalog, hub.context]),
-      builder: (context, _) {
-        // A round brown button with a coffee cup and a small spark; screen readers still hear "Hỏi AI".
-        return Semantics(
-          button: true,
-          label: 'Hỏi AI',
-          child: Tooltip(
-            message: 'Hỏi AI',
-            child: DecoratedBox(
-              key: const ValueKey('ai-chat-fab'),
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [AppColors.primaryContainer, AppColors.primary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x55553722),
-                    blurRadius: 14,
-                    offset: Offset(0, 6),
-                  ),
-                ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        final maxX = (box.maxWidth - _size - _margin).clamp(_margin, 1e9);
+        final maxY = (box.maxHeight - _size - _margin).clamp(_margin, 1e9);
+        double left(double share) => _margin + share * (maxX - _margin);
+        double top(double share) => _margin + share * (maxY - _margin);
+        final x = left(hub.aiFabX.clamp(0.0, 1.0));
+        final y = top(hub.aiFabY.clamp(0.0, 1.0));
+
+        void move(Offset delta) {
+          final nx = (x + delta.dx).clamp(_margin, maxX);
+          final ny = (y + delta.dy).clamp(_margin, maxY);
+          setState(() {
+            _dragging = true;
+            hub.aiFabX = maxX == _margin
+                ? 1
+                : (nx - _margin) / (maxX - _margin);
+            hub.aiFabY = maxY == _margin
+                ? 1
+                : (ny - _margin) / (maxY - _margin);
+          });
+        }
+
+        void settle() {
+          setState(() {
+            _dragging = false;
+            hub.aiFabX = hub.aiFabX < 0.5 ? 0 : 1;
+          });
+        }
+
+        return Stack(
+          children: [
+            AnimatedPositioned(
+              duration: _dragging
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              left: x,
+              top: y,
+              child: GestureDetector(
+                onPanUpdate: (d) => move(d.delta),
+                onPanEnd: (_) => settle(),
+                onPanCancel: settle,
+                child: _FabButton(onTap: () => openAiChatSheet(context, hub)),
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => openAiChatSheet(context, hub),
-                  child: const SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.local_cafe_rounded,
-                          size: 28,
-                          color: AppColors.onPrimary,
-                        ),
-                        Positioned(top: 11, right: 11, child: _FabSpark()),
-                      ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The round brown button with a coffee cup and a small spark; screen readers still hear "Hỏi AI".
+class _FabButton extends StatelessWidget {
+  const _FabButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Hỏi AI',
+      child: Tooltip(
+        message: 'Hỏi AI',
+        child: DecoratedBox(
+          key: const ValueKey('ai-chat-fab'),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [AppColors.primaryContainer, AppColors.primary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x55553722),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: const SizedBox(
+                width: 60,
+                height: 60,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
+                      Icons.local_cafe_rounded,
+                      size: 28,
+                      color: AppColors.onPrimary,
                     ),
-                  ),
+                    Positioned(top: 11, right: 11, child: _FabSpark()),
+                  ],
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
