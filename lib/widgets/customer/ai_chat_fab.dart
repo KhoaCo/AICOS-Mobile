@@ -84,7 +84,9 @@ class _AiChatFabState extends State<AiChatFab> {
   }
 }
 
-/// The round brown button with a coffee cup and a small spark; screen readers still hear "Hỏi AI".
+/// The assistant's round icon (a smiling coffee cup that is also a speech bubble); screen readers still hear "Hỏi AI".
+const aiChatIconAsset = 'assets/images/ai_chat_icon.webp';
+
 class _FabButton extends StatelessWidget {
   const _FabButton({required this.onTap});
 
@@ -101,16 +103,11 @@ class _FabButton extends StatelessWidget {
           key: const ValueKey('ai-chat-fab'),
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [AppColors.primaryContainer, AppColors.primary],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
             boxShadow: [
               BoxShadow(
-                color: Color(0x55553722),
-                blurRadius: 14,
-                offset: Offset(0, 6),
+                color: Color(0x55000000),
+                blurRadius: 12,
+                offset: Offset(0, 5),
               ),
             ],
           ),
@@ -120,47 +117,17 @@ class _FabButton extends StatelessWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: const SizedBox(
-                width: 60,
-                height: 60,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      Icons.local_cafe_rounded,
-                      size: 28,
-                      color: AppColors.onPrimary,
-                    ),
-                    Positioned(top: 11, right: 11, child: _FabSpark()),
-                  ],
-                ),
+              child: Image.asset(
+                aiChatIconAsset,
+                width: 64,
+                height: 64,
+                cacheWidth: 192,
+                filterQuality: FilterQuality.medium,
+                excludeFromSemantics: true,
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The small amber spark on the corner of the button: it says "smart", without any text.
-class _FabSpark extends StatelessWidget {
-  const _FabSpark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 18,
-      height: 18,
-      decoration: BoxDecoration(
-        color: AppColors.secondaryContainer,
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.primary, width: 1.5),
-      ),
-      child: const Icon(
-        Icons.auto_awesome,
-        size: 10,
-        color: AppColors.onSecondaryContainer,
       ),
     );
   }
@@ -650,18 +617,13 @@ class _AiAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      aiChatIconAsset,
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: AppColors.primaryFixed,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        Icons.local_cafe_rounded,
-        size: size * 0.55,
-        color: AppColors.primary,
-      ),
+      cacheWidth: 128,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
     );
   }
 }
