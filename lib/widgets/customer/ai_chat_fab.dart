@@ -23,21 +23,79 @@ class AiChatFab extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([hub.catalog, hub.context]),
       builder: (context, _) {
-        // A round button that only says "AI"; screen readers still hear "Hỏi AI".
-        return FloatingActionButton(
-          key: const ValueKey('ai-chat-fab'),
-          heroTag: 'customer-ai-chat',
-          shape: const CircleBorder(),
-          backgroundColor: AppColors.primaryContainer,
-          foregroundColor: AppColors.onPrimary,
-          tooltip: 'Hỏi AI',
-          onPressed: () => openAiChatSheet(context, hub),
-          child: const Text(
-            'AI',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        // A round brown button with a coffee cup and a small spark; screen readers still hear "Hỏi AI".
+        return Semantics(
+          button: true,
+          label: 'Hỏi AI',
+          child: Tooltip(
+            message: 'Hỏi AI',
+            child: DecoratedBox(
+              key: const ValueKey('ai-chat-fab'),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [AppColors.primaryContainer, AppColors.primary],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x55553722),
+                    blurRadius: 14,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => openAiChatSheet(context, hub),
+                  child: const SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          Icons.local_cafe_rounded,
+                          size: 28,
+                          color: AppColors.onPrimary,
+                        ),
+                        Positioned(top: 11, right: 11, child: _FabSpark()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// The small amber spark on the corner of the button: it says "smart", without any text.
+class _FabSpark extends StatelessWidget {
+  const _FabSpark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: AppColors.secondaryContainer,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primary, width: 1.5),
+      ),
+      child: const Icon(
+        Icons.auto_awesome,
+        size: 10,
+        color: AppColors.onSecondaryContainer,
+      ),
     );
   }
 }
