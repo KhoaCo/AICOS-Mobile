@@ -42,11 +42,11 @@ class AiChatFab extends StatelessWidget {
   }
 }
 
-/// Share of the screen width the chat panel takes; it is docked to the right.
-const double aiChatPanelWidthFactor = 0.9;
+/// Share of the screen width the chat panel takes (it is a full-width sheet).
+const double aiChatPanelWidthFactor = 1.0;
 
 Future<void> openAiChatSheet(BuildContext context, CustomerHub hub) {
-  // A panel docked to the bottom right, about 90% of the screen wide (the left edge shows the page behind it).
+  // A rounded sheet rising from the bottom; tapping the dimmed page above closes it.
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -58,7 +58,7 @@ Future<void> openAiChatSheet(BuildContext context, CustomerHub hub) {
       behavior: HitTestBehavior.translucent,
       onTap: () => Navigator.of(sheetContext).pop(),
       child: Align(
-        alignment: Alignment.bottomRight,
+        alignment: Alignment.bottomCenter,
         child: GestureDetector(
           onTap: () {},
           child: Container(
@@ -67,17 +67,13 @@ Future<void> openAiChatSheet(BuildContext context, CustomerHub hub) {
                 MediaQuery.sizeOf(sheetContext).width * aiChatPanelWidthFactor,
             clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-                bottomLeft: Radius.circular(20),
-              ),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 16,
-                  offset: Offset(-2, 0),
+                  color: Color(0x40000000),
+                  blurRadius: 24,
+                  offset: Offset(0, -4),
                 ),
               ],
             ),
@@ -270,13 +266,14 @@ class _AiChatSheetState extends State<AiChatSheet> {
         ? keyboard
         : MediaQuery.viewPaddingOf(context).bottom;
     final screen = MediaQuery.sizeOf(context).height;
-    // A compact sheet: about 60% of the screen, and never taller than what the keyboard leaves free.
-    final height = (screen * 0.6).clamp(0.0, screen - bottom - 48).toDouble();
+    // About 72% of the screen, and never taller than what the keyboard leaves free.
+    final height = (screen * 0.72).clamp(0.0, screen - bottom - 48).toDouble();
     final canSend =
         _menuReady &&
         !_pending &&
         _cooldown == 0 &&
         _input.text.trim().isNotEmpty;
+    final busy = !_menuReady || _pending || _cooldown > 0;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
@@ -284,61 +281,33 @@ class _AiChatSheetState extends State<AiChatSheet> {
         height: height,
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-              decoration: const BoxDecoration(
-                color: AppColors.primaryContainer,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      branch == null || branch.isEmpty
-                          ? 'Trợ lý AICOS'
-                          : 'Trợ lý AICOS · $branch',
-                      style: const TextStyle(
-                        color: AppColors.onPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('ai-chat-close'),
-                    tooltip: 'Đóng',
-                    color: AppColors.onPrimary,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+            _ChatHeader(
+              subtitle: branch == null || branch.isEmpty
+                  ? 'Gợi ý món theo menu đang bán'
+                  : branch,
+              onClose: () => Navigator.of(context).pop(),
             ),
             Expanded(
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
                 itemCount: _messages.length + (_pending ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (_pending && i == _messages.length) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Đang soạn câu trả lời...',
-                        style: TextStyle(
-                          color: AppColors.onSurfaceVariant,
-                          fontSize: 13,
-                        ),
-                      ),
-                    );
+                    return const _TypingBubble();
                   }
                   return _Bubble(message: _messages[i]);
                 },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                border: Border(
+                  top: BorderSide(color: AppColors.outlineVariant),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -352,27 +321,37 @@ class _AiChatSheetState extends State<AiChatSheet> {
                     ),
                   // One scrolling row of quick questions, so they do not take half the sheet.
                   SizedBox(
-                    height: 34,
+                    height: 36,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: AiChatService.quickPrompts.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (context, i) {
                         final q = AiChatService.quickPrompts[i];
                         return ActionChip(
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
-                          label: Text(q, style: const TextStyle(fontSize: 12)),
-                          onPressed: !_menuReady || _pending || _cooldown > 0
-                              ? null
-                              : () => _send(q),
+                          backgroundColor: AppColors.primaryFixed,
+                          disabledColor: AppColors.surfaceContainer,
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          label: Text(
+                            q,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          onPressed: busy ? null : () => _send(q),
                         );
                       },
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: TextField(
@@ -385,50 +364,62 @@ class _AiChatSheetState extends State<AiChatSheet> {
                           onSubmitted: (_) {
                             if (canSend) _send(_input.text);
                           },
+                          style: const TextStyle(fontSize: 14.5),
                           decoration: InputDecoration(
                             counterText: '',
                             hintText: 'Hỏi về món...',
+                            hintStyle: const TextStyle(
+                              color: AppColors.outline,
+                            ),
                             filled: true,
                             fillColor: AppColors.surfaceContainerLow,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.outlineVariant,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppColors.outlineVariant,
-                              ),
-                            ),
                             isDense: true,
+                            border: _pill(AppColors.outlineVariant),
+                            enabledBorder: _pill(AppColors.outlineVariant),
+                            focusedBorder: _pill(AppColors.primaryContainer),
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
+                              horizontal: 18,
+                              vertical: 12,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        key: const ValueKey('ai-chat-send'),
-                        onPressed: canSend ? () => _send(_input.text) : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primaryContainer,
-                          foregroundColor: AppColors.onPrimary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: FilledButton(
+                          key: const ValueKey('ai-chat-send'),
+                          onPressed: canSend ? () => _send(_input.text) : null,
+                          style: FilledButton.styleFrom(
+                            shape: const CircleBorder(),
+                            padding: EdgeInsets.zero,
+                            backgroundColor: AppColors.primaryContainer,
+                            foregroundColor: AppColors.onPrimary,
+                            disabledBackgroundColor:
+                                AppColors.surfaceContainerHigh,
+                            disabledForegroundColor: AppColors.outline,
                           ),
+                          child: _cooldown > 0
+                              ? Text(
+                                  '${_cooldown}s',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.arrow_upward_rounded,
+                                  semanticLabel: 'Gửi',
+                                ),
                         ),
-                        child: Text(_cooldown > 0 ? '${_cooldown}s' : 'Gửi'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   const Text(
                     'Chỉ gợi ý món của chi nhánh đang xem. Giá cuối do hệ thống tính.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.onSurfaceVariant,
                       fontSize: 11,
@@ -442,7 +433,194 @@ class _AiChatSheetState extends State<AiChatSheet> {
       ),
     );
   }
+
+  OutlineInputBorder _pill(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(26),
+    borderSide: BorderSide(color: color),
+  );
 }
+
+/// Brown header with the assistant avatar, its name and the branch it answers for.
+class _ChatHeader extends StatelessWidget {
+  const _ChatHeader({required this.subtitle, required this.onClose});
+
+  final String subtitle;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryContainer],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const _AiAvatar(size: 40),
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3DDC84),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.primary, width: 2),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Trợ lý AICOS',
+                  style: TextStyle(
+                    color: AppColors.onPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.primaryFixed,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('ai-chat-close'),
+            tooltip: 'Đóng',
+            color: AppColors.onPrimary,
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiAvatar extends StatelessWidget {
+  const _AiAvatar({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: AppColors.primaryFixed,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.local_cafe_rounded,
+        size: size * 0.55,
+        color: AppColors.primary,
+      ),
+    );
+  }
+}
+
+/// Three bouncing dots while the assistant is writing its answer.
+class _TypingBubble extends StatefulWidget {
+  const _TypingBubble();
+
+  @override
+  State<_TypingBubble> createState() => _TypingBubbleState();
+}
+
+class _TypingBubbleState extends State<_TypingBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Đang soạn câu trả lời',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const _AiAvatar(size: 28),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: _aiBubbleDecoration,
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Container(
+                        width: 7,
+                        height: 7,
+                        margin: EdgeInsets.only(right: i == 2 ? 0 : 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer.withValues(
+                            alpha: 0.35 + 0.65 * _wave(i),
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 0..1 pulse of dot [i], each one a third of a cycle behind the previous.
+  double _wave(int i) {
+    final t = (_c.value - i / 3) % 1.0;
+    return t < 0.5 ? t * 2 : (1 - t) * 2;
+  }
+}
+
+const _aiBubbleDecoration = BoxDecoration(
+  color: AppColors.surfaceContainerLowest,
+  border: Border.fromBorderSide(BorderSide(color: AppColors.outlineVariant)),
+  borderRadius: BorderRadius.only(
+    topLeft: Radius.circular(18),
+    topRight: Radius.circular(18),
+    bottomRight: Radius.circular(18),
+    bottomLeft: Radius.circular(4),
+  ),
+);
 
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.message});
@@ -451,75 +629,149 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mine = message.role == 'user';
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.86,
+    final failed = message.failed;
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.78;
+
+    final decoration = mine
+        ? const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [AppColors.primaryContainer, AppColors.primary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(18),
+              bottomRight: Radius.circular(4),
+            ),
+          )
+        : failed
+        ? const BoxDecoration(
+            color: AppColors.errorContainer,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomRight: Radius.circular(18),
+              bottomLeft: Radius.circular(4),
+            ),
+          )
+        : _aiBubbleDecoration;
+
+    final bubble = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: decoration,
+      child: Text(
+        message.text,
+        style: TextStyle(
+          color: mine
+              ? AppColors.onPrimary
+              : failed
+              ? AppColors.onErrorContainer
+              : AppColors.onSurface,
+          fontSize: 14.5,
+          height: 1.4,
         ),
-        child: Column(
-          crossAxisAlignment: mine
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                color: mine
-                    ? AppColors.primaryContainer
-                    : message.failed
-                    ? AppColors.errorContainer
-                    : AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                message.text,
-                style: TextStyle(
-                  color: mine
-                      ? AppColors.onPrimary
-                      : message.failed
-                      ? AppColors.onErrorContainer
-                      : AppColors.onSurface,
-                  fontSize: 13,
-                  height: 1.3,
-                ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: mine
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!mine) ...[const _AiAvatar(size: 28), const SizedBox(width: 8)],
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Column(
+                crossAxisAlignment: mine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  bubble,
+                  for (final s in message.suggestions) _SuggestionCard(s: s),
+                ],
               ),
             ),
-            for (final s in message.suggestions)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 6, bottom: 2),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A dish the assistant recommends: icon, name, price and why it fits.
+class _SuggestionCard extends StatelessWidget {
+  const _SuggestionCard({required this.s});
+
+  final AiSuggestion s;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border.all(color: AppColors.primaryFixed, width: 1.5),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.primaryFixed,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.coffee_rounded,
+              size: 20,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${s.name} · ${formatVnd(s.price)}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppColors.onSurface,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${s.name} · ${formatVnd(s.price)}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
-                      ),
+                if (s.reason.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    s.reason,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      color: AppColors.onSurfaceVariant,
                     ),
-                    if (s.reason.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        s.reason,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -267,5 +267,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Có trà sữa không?'), findsOneWidget);
     });
+    testWidgets('shows the assistant header and a recommended dish card', (
+      tester,
+    ) async {
+      setViewport(tester, const Size(390, 844));
+      final hub = newTestHub();
+      hub.keepAiChat(
+        const AiChatMessage(
+          role: 'ai',
+          text: 'Bạn thử món này nhé',
+          suggestions: [
+            AiSuggestion(
+              productId: 'p1',
+              name: 'Cà phê muối',
+              price: 39000,
+              reason: 'Vị béo nhẹ, hợp buổi sáng',
+            ),
+          ],
+        ),
+      );
+      await pumpShell(tester, hub);
+      await tester.tap(find.byKey(const ValueKey('ai-chat-fab')));
+      await tester.pumpAndSettle();
+      expect(find.text('Trợ lý AICOS'), findsOneWidget);
+      expect(find.text('Bạn thử món này nhé'), findsOneWidget);
+      expect(find.textContaining('Cà phê muối'), findsOneWidget);
+      expect(find.text('Vị béo nhẹ, hợp buổi sáng'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-chat-send')), findsOneWidget);
+    });
   });
 }
