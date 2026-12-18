@@ -24,9 +24,18 @@ void main() {
     testWidgets('badge, read one, read all, filters', (tester) async {
       setViewport(tester, const Size(390, 844));
       final hub = newTestHub();
-      await pumpShell(tester, hub, tab: CustomerTab.notifications);
+      await pumpShell(tester, hub);
       expect(hub.notifications.unreadCount, 2);
-      expect(find.text('2'), findsWidgets); // badge on the tab
+      // The bell on the home page carries the badge; it opens the notifications.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-bell')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('home-bell')));
+      await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey('notification-promo-welcome')),
       );

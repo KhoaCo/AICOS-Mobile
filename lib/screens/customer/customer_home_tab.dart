@@ -164,9 +164,10 @@ class _Header extends StatelessWidget {
             key: const ValueKey('home-bell'),
             tooltip: unread == 0 ? 'Thông báo' : 'Thông báo, $unread chưa đọc',
             onPressed: () => scope.goToTab(CustomerTab.notifications),
+            // The bell is the only way into the notifications now, so it carries the number of unread ones.
             icon: Badge(
               isLabelVisible: unread > 0,
-              smallSize: 9,
+              label: Text(unread > 99 ? '99+' : '$unread'),
               child: const Icon(Icons.notifications_outlined, size: 26),
             ),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),

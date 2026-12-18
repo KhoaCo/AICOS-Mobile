@@ -121,12 +121,11 @@ class _CustomerShellState extends State<CustomerShell>
               if (_tab == CustomerTab.menu || _tab == CustomerTab.orders)
                 CustomerCartBar(hub: _hub),
               ListenableBuilder(
-                listenable: Listenable.merge([_hub.orders, _hub.notifications]),
+                listenable: _hub.orders,
                 builder: (context, _) => CustomerBottomNavigation(
                   selected: _tab,
                   onSelected: _goTo,
                   cartCount: _hub.orders.cartCount,
-                  unreadCount: _hub.notifications.unreadCount,
                 ),
               ),
             ],
