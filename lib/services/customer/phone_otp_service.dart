@@ -7,12 +7,16 @@ import 'package:flutter/foundation.dart';
 import '../../models/customer/customer_models.dart';
 
 /// Firebase project the SMS codes come from. The Android app id and Web API key are in Firebase console > Project settings > Your apps.
-/// Empty app id or key: phone sign-in is hidden and only the email form is shown.
+/// Phone sign-in is OFF unless the build says --dart-define=AICOS_PHONE_LOGIN=true (and has the Firebase app id and key): by default the
+/// customer signs in with email or Google.
 abstract final class PhoneAuthConfig {
   static const projectId = String.fromEnvironment(
     'FIREBASE_PROJECT_ID',
     defaultValue: 'aicos-e822e',
   );
+
+  /// Switches phone (SMS code) sign-in on. Off by default: the code stays and comes back with --dart-define=AICOS_PHONE_LOGIN=true.
+  static const phoneLogin = bool.fromEnvironment('AICOS_PHONE_LOGIN');
   static const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const appId = String.fromEnvironment('FIREBASE_APP_ID');
   static const senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
@@ -25,6 +29,7 @@ abstract final class PhoneAuthConfig {
   static const emailLogin = bool.fromEnvironment('AICOS_EMAIL_LOGIN');
 
   static bool get configured =>
+      phoneLogin &&
       apiKey.isNotEmpty &&
       appId.isNotEmpty &&
       projectId.isNotEmpty &&
