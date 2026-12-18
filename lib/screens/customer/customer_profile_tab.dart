@@ -24,9 +24,6 @@ import 'customer_history_screen.dart';
 import 'customer_preferences_screen.dart';
 import 'customer_vouchers_screen.dart';
 
-/// The dark brown of the account header and of its main button.
-const _ink = Color(0xFF2B1B12);
-
 /// How far the card under the header rides up over it.
 const _cardOverlap = 44.0;
 
@@ -325,7 +322,12 @@ class _AccountHeader extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(20, top + 12, 12, _cardOverlap + 20),
       decoration: const BoxDecoration(
-        color: _ink,
+        // The same brown gradient as the AI chat header and button.
+        gradient: LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryContainer],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
       ),
       child: Column(
@@ -381,17 +383,17 @@ class _AccountHeader extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 36,
-                  backgroundColor: const Color(0xFFEADBCB),
+                  backgroundColor: AppColors.primaryFixed,
                   child: guest
                       ? const Icon(
                           Icons.person,
                           size: 44,
-                          color: Color(0xFFB99B80),
+                          color: AppColors.primaryContainer,
                         )
                       : Text(
                           initial ?? '?',
                           style: const TextStyle(
-                            color: _ink,
+                            color: AppColors.primary,
                             fontSize: 30,
                             fontWeight: FontWeight.w800,
                           ),
@@ -421,7 +423,7 @@ class _AccountHeader extends StatelessWidget {
                         subtitle,
                         key: guest ? null : const ValueKey('profile-tier'),
                         style: const TextStyle(
-                          color: Color(0xFFE6D5C3),
+                          color: AppColors.primaryFixed,
                           fontSize: 14,
                           height: 1.3,
                         ),
@@ -442,7 +444,7 @@ class _AccountHeader extends StatelessWidget {
 BoxDecoration _cardDecoration() => BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: const Color(0xFFEDE3D8)),
+  border: Border.all(color: AppColors.outlineVariant),
   boxShadow: const [
     BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, 4)),
   ],
@@ -487,7 +489,7 @@ class _GuestCard extends StatelessWidget {
                         ? 'Đăng nhập để mở khóa quyền lợi'
                         : 'Xem thực đơn và chi nhánh',
                     style: const TextStyle(
-                      color: _ink,
+                      color: AppColors.primary,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       height: 1.2,
@@ -516,8 +518,8 @@ class _GuestCard extends StatelessWidget {
               child: FilledButton(
                 key: const ValueKey('profile-login'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _ink,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.primaryContainer,
+                  foregroundColor: AppColors.onPrimary,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -539,8 +541,11 @@ class _GuestCard extends StatelessWidget {
                 child: OutlinedButton(
                   key: const ValueKey('profile-register'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _ink,
-                    side: const BorderSide(color: _ink, width: 1.4),
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(
+                      color: AppColors.primaryContainer,
+                      width: 1.4,
+                    ),
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -616,7 +621,7 @@ class _Section extends StatelessWidget {
     final rows = <Widget>[
       for (var i = 0; i < children.length; i++) ...[
         if (i > 0)
-          const Divider(height: 1, indent: 54, color: Color(0xFFEDE3D8)),
+          const Divider(height: 1, indent: 54, color: AppColors.outlineVariant),
         children[i],
       ],
     ];
@@ -631,7 +636,7 @@ class _Section extends StatelessWidget {
             child: Text(
               title,
               style: const TextStyle(
-                color: Color(0xFF8A6A50),
+                color: AppColors.onSurfaceVariant,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
@@ -673,7 +678,7 @@ class _Tile extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    color: _ink,
+                    color: AppColors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
