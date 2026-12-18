@@ -38,9 +38,11 @@ void main() {
     expect(find.text('Xin chào, Khách'), findsOneWidget);
     expect(find.text('DEMO'), findsWidgets);
     expect(find.text('Hồ Con Rùa (Q.3)'), findsOneWidget);
-    expect(find.text('Quét QR tại bàn'), findsOneWidget);
-    expect(find.text('Để bắt đầu đặt món'), findsOneWidget);
-    expect(find.text('Hỏi Trợ lý AICOS (AI)'), findsOneWidget);
+    expect(find.text('Tại bàn'), findsOneWidget);
+    expect(find.text('Quét QR để gọi món'), findsOneWidget);
+    // The round chat button is the one way in to the assistant; the home page has no card for it any more.
+    expect(find.text('Hỏi Trợ lý AICOS (AI)'), findsNothing);
+    expect(find.byKey(const ValueKey('ai-chat-fab')), findsOneWidget);
     await _scrollHome(tester, find.text('Món nổi bật'));
     expect(find.text('Món nổi bật'), findsOneWidget);
     expect(find.text('Phin Sữa Đá Đậm Vị'), findsWidgets);

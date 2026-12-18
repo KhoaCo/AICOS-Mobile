@@ -5,7 +5,6 @@ import '../../controllers/customer/customer_hub.dart';
 import '../../controllers/customer/customer_notification_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/aicos_logo.dart';
-import '../../widgets/customer/ai_chat_fab.dart';
 import '../../widgets/customer/branch_picker_sheet.dart';
 import '../../widgets/customer/customer_cart_bar.dart';
 import '../../widgets/customer/customer_info_sheets.dart';
@@ -53,21 +52,29 @@ class CustomerHomeTab extends StatelessWidget {
               const SizedBox(height: 14),
               _Hero(onExplore: () => scope.goToTab(CustomerTab.menu)),
               const SizedBox(height: 14),
-              if (!caps.scan)
-                const _OrderingUnavailableCard()
-              else if (ctx.session == null)
-                _ScanCard(onTap: () => scope.goToTab(CustomerTab.scan))
-              else
+              if (!caps.scan) ...[
+                const _OrderingUnavailableCard(),
+                if (hub.pickup != null) ...[
+                  const SizedBox(height: 10),
+                  _PickupCard(onTap: () => openPickupFlow(context, hub)),
+                ],
+              ] else if (ctx.session != null) ...[
                 CustomerTableBanner(
                   controller: ctx,
                   onMap: () => openIndoorMap(context, hub),
                 ),
-              const SizedBox(height: 10),
-              _AiCard(onTap: () => openAiChatSheet(context, hub)),
-              if (hub.pickup != null) ...[
-                const SizedBox(height: 10),
-                _PickupCard(onTap: () => openPickupFlow(context, hub)),
-              ],
+                if (hub.pickup != null) ...[
+                  const SizedBox(height: 10),
+                  _PickupCard(onTap: () => openPickupFlow(context, hub)),
+                ],
+              ] else if (hub.pickup != null)
+                // Two ways to order, side by side: at the table, or take it away.
+                _OrderModes(
+                  onScan: () => scope.goToTab(CustomerTab.scan),
+                  onPickup: () => openPickupFlow(context, hub),
+                )
+              else
+                _ScanCard(onTap: () => scope.goToTab(CustomerTab.scan)),
               const SizedBox(height: 18),
               const _Title('Tiện ích'),
               const SizedBox(height: 10),
@@ -197,7 +204,7 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(20),
       gradient: const LinearGradient(
@@ -216,12 +223,12 @@ class _Hero extends StatelessWidget {
                 'Một chút cà phê,\nmột chút bình yên.',
                 style: TextStyle(
                   color: AppColors.onPrimary,
-                  fontSize: 21,
+                  fontSize: 19,
                   fontWeight: FontWeight.w800,
                   height: 1.25,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               FilledButton(
                 key: const ValueKey('hero-menu'),
                 style: FilledButton.styleFrom(
@@ -236,7 +243,7 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        const Text('☕', style: TextStyle(fontSize: 64)),
+        const Text('☕', style: TextStyle(fontSize: 52)),
       ],
     ),
   );
@@ -295,47 +302,94 @@ class _ScanCard extends StatelessWidget {
   );
 }
 
-/// Home entry to the Smart Barista chat (`POST /api/v1/ai/chat`), the same chat as the floating "Hỏi AI" button.
-class _AiCard extends StatelessWidget {
-  const _AiCard({required this.onTap});
+/// The two ways to order, side by side: at the table (scan the QR) or take it away (pre-order and pick up).
+class _OrderModes extends StatelessWidget {
+  const _OrderModes({required this.onScan, required this.onPickup});
+  final VoidCallback onScan, onPickup;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _ModeTile(
+            key: const ValueKey('home-scan-card'),
+            icon: Icons.qr_code_scanner,
+            title: 'Tại bàn',
+            subtitle: 'Quét QR để gọi món',
+            filled: true,
+            onTap: onScan,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ModeTile(
+            key: const ValueKey('home-pickup'),
+            icon: Icons.shopping_bag_outlined,
+            title: 'Mang đi',
+            subtitle: 'Đặt trước, chọn giờ lấy',
+            filled: false,
+            onTap: onPickup,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.filled,
+    required this.onTap,
+    super.key,
+  });
+  final IconData icon;
+  final String title, subtitle;
+  final bool filled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.primaryContainer,
+    color: filled
+        ? AppColors.secondaryFixed.withValues(alpha: .55)
+        : Colors.white,
     borderRadius: BorderRadius.circular(16),
     child: InkWell(
-      key: const ValueKey('home-ai-card'),
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 72),
+        constraints: const BoxConstraints(minHeight: 96),
         padding: const EdgeInsets.all(14),
-        child: const Row(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.secondaryContainer, width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The same round icon as the floating button, so the two entries read as one assistant.
-            AiChatIcon(size: 44),
-            SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hỏi Trợ lý AICOS (AI)',
-                    style: TextStyle(
-                      color: AppColors.onPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    'Gợi ý món theo khẩu vị, từ menu chi nhánh bạn đang xem',
-                    style: TextStyle(color: AppColors.onPrimary, fontSize: 13),
-                  ),
-                ],
+            Icon(icon, size: 30, color: AppColors.primary),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            Icon(Icons.chevron_right, color: AppColors.onPrimary),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: AppColors.onSurfaceVariant,
+                fontSize: 12.5,
+                height: 1.3,
+              ),
+            ),
           ],
         ),
       ),
