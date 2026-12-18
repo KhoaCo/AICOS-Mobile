@@ -64,6 +64,14 @@ class KdsTicket {
   }
 
   int get cups => (ticket.data['totalCups'] as num?)?.toInt() ?? 0;
+
+  /// "Hẹn lấy 20:15" (Vietnam time, like the other times on this screen) for a customer who ordered ahead (pickup); null for an order
+  /// made at the counter or a table.
+  String? get pickupLabel {
+    final at = ticket.data['scheduledPickupTimeUtc'];
+    if (DateTime.tryParse('$at') == null) return null;
+    return 'Hẹn lấy ${baristaTime(at).split(' ').last}';
+  }
 }
 
 /// The Backend (or the Demo kitchen) refused a command because the ticket is no longer what the screen showed: somebody took it, it was

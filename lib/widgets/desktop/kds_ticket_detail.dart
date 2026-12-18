@@ -91,6 +91,12 @@ class KdsTicketDetail extends StatelessWidget {
                   children: [
                     DesktopChip(t.label),
                     DesktopChip('${ticket.cups} món'),
+                    if (ticket.pickupLabel != null)
+                      DesktopChip(
+                        'Đặt trước · ${ticket.pickupLabel}',
+                        color: AppColors.secondaryContainer,
+                        onColor: AppColors.onSecondaryContainer,
+                      ),
                     DesktopChip(
                       t.mode == 'CupV1' ? 'Theo từng ly' : 'Theo toàn đơn',
                     ),
