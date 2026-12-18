@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../config/main_backend_config.dart';
@@ -27,6 +29,29 @@ class _AiChatFabState extends State<AiChatFab> {
   static const _margin = 12.0;
 
   var _dragging = false;
+
+  /// The label beside the button: on for a few seconds the first time the button shows, then it folds away.
+  var _hint = false;
+  Timer? _hintTimer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hub = CustomerScope.of(context).hub;
+    if (!hub.aiFabHintShown) {
+      hub.aiFabHintShown = true;
+      _hint = true;
+      _hintTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _hint = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hintTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,8 +86,22 @@ class _AiChatFabState extends State<AiChatFab> {
           });
         }
 
+        final onRight = x > (maxX + _margin) / 2;
         return Stack(
           children: [
+            // The label sits on the inner side of the button, so it never runs off the screen.
+            Positioned(
+              top: y + (_size - 34) / 2,
+              left: onRight ? null : x + _size + 4,
+              right: onRight ? box.maxWidth - x + 4 : null,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _hint && !_dragging ? 1 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: const _FabHint(),
+                ),
+              ),
+            ),
             AnimatedPositioned(
               duration: _dragging
                   ? Duration.zero
@@ -82,6 +121,37 @@ class _AiChatFabState extends State<AiChatFab> {
       },
     );
   }
+}
+
+/// A small speech label that tells a new person what the round button is.
+class _FabHint extends StatelessWidget {
+  const _FabHint();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 34,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: AppColors.primary,
+      borderRadius: BorderRadius.circular(17),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33000000),
+          blurRadius: 8,
+          offset: Offset(0, 3),
+        ),
+      ],
+    ),
+    child: const Text(
+      'Hỏi AI',
+      style: TextStyle(
+        color: AppColors.onPrimary,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 /// The assistant's round icon (a smiling coffee cup that is also a speech bubble); screen readers still hear "Hỏi AI".

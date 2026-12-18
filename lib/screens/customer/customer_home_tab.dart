@@ -313,10 +313,12 @@ class _AiCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: const Row(
           children: [
-            Icon(
-              Icons.smart_toy_outlined,
-              size: 32,
-              color: AppColors.onPrimary,
+            // The same round icon as the floating button, so the two entries read as one assistant.
+            Image(
+              image: AssetImage(aiChatIconAsset),
+              width: 44,
+              height: 44,
+              excludeFromSemantics: true,
             ),
             SizedBox(width: 14),
             Expanded(
@@ -324,7 +326,7 @@ class _AiCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hỏi Smart Barista (AI)',
+                    'Hỏi Trợ lý AICOS (AI)',
                     style: TextStyle(
                       color: AppColors.onPrimary,
                       fontSize: 16,

@@ -139,6 +139,10 @@ class CustomerHub {
   /// corner it starts in. Kept here so it stays put when the screen is left and opened again.
   double aiFabX = 1, aiFabY = 1;
 
+  /// Whether the short «Hỏi AI» label next to the round button has been shown (once per app run, so it explains the icon
+  /// to a new person without nagging).
+  bool aiFabHintShown = false;
+
   void keepAiChat(AiChatMessage message) {
     aiChat.add(message);
     if (aiChat.length > aiChatLimit) {
