@@ -382,7 +382,8 @@ class _Column extends StatelessWidget {
   }
 }
 
-/// "Phiếu hủy": an order that was in the queue has been cancelled, so it is not made (or, if the drink was already started, not served).
+/// "Phiếu hủy": an order that was in the queue has been cancelled, so it is not made. The Bar only agrees to a cancellation while the ticket
+/// is still waiting (not accepted, nothing brewed or printed), so a drink already started is never in this case.
 /// It stays until the barista says they have seen it, so the ticket does not just disappear.
 class _CancelSlip extends StatelessWidget {
   const _CancelSlip({required this.slip, required this.onSeen});
@@ -409,7 +410,7 @@ class _CancelSlip extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Phiếu hủy · Đơn ${slip.code} (${slip.location}) đã bị hủy ($time). Không pha nữa; nếu đã pha thì không mang ra.',
+              'Phiếu hủy · Đơn ${slip.code} (${slip.location}) đã bị hủy ($time). Không pha đơn này nữa.',
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: AppColors.onErrorContainer,
