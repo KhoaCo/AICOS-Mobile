@@ -75,6 +75,11 @@ class KdsBoard extends StatelessWidget {
               ),
             if (c.notice != null)
               DesktopBanner(message: c.notice!, onClose: c.dismissNotice),
+            for (final slip in c.cancelSlips)
+              _CancelSlip(
+                slip: slip,
+                onSeen: () => c.acknowledgeCancel(slip.ticketId),
+              ),
             for (final change in c.tableChanges)
               _TableChangeSlip(
                 change: change,
@@ -373,6 +378,51 @@ class _Column extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// "Phiếu hủy": an order that was in the queue has been cancelled, so it is not made (or, if the drink was already started, not served).
+/// It stays until the barista says they have seen it, so the ticket does not just disappear.
+class _CancelSlip extends StatelessWidget {
+  const _CancelSlip({required this.slip, required this.onSeen});
+  final KdsCancelSlip slip;
+  final VoidCallback onSeen;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = slip.at;
+    final time =
+        '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: Key('kds-cancel-${slip.code}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.error),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cancel_outlined, color: AppColors.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Phiếu hủy · Đơn ${slip.code} (${slip.location}) đã bị hủy ($time). Không pha nữa; nếu đã pha thì không mang ra.',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.onErrorContainer,
+              ),
+            ),
+          ),
+          TextButton(
+            key: Key('kds-cancel-seen-${slip.code}'),
+            onPressed: onSeen,
+            child: const Text('Đã biết'),
+          ),
+        ],
+      ),
     );
   }
 }

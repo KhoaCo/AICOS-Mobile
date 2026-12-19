@@ -41,6 +41,20 @@ class KdsTableChange {
   final DateTime at;
 }
 
+/// A ticket that was on the screen and was cancelled meanwhile (the guest or the cashier cancelled the order): the order [code] for
+/// [location] is no longer to be made. It stays as a slip until the barista says they have seen it, so a drink already started is not
+/// served by mistake and the ticket does not just vanish.
+class KdsCancelSlip {
+  const KdsCancelSlip({
+    required this.ticketId,
+    required this.code,
+    required this.location,
+    required this.at,
+  });
+  final String ticketId, code, location;
+  final DateTime at;
+}
+
 /// State of the Barista workspace. It lives above the layout widgets, so resizing (one column to three, list to list + detail) keeps the
 /// selected ticket, the filters and any message. Every command runs once at a time, checks the status/cycle it was read with, and a command
 /// without an answer blocks every other command until it is settled (retried with the same key, or the ticket re-read).
@@ -206,6 +220,8 @@ class DesktopKdsController extends ChangeNotifier {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
       _trackTables(next);
+      await _trackCancelled(next);
+      if (_disposed) return;
       tickets = next;
       if (tickets.every((t) => t.id != selectedId)) {
         selectedId = null;
@@ -256,6 +272,44 @@ class DesktopKdsController extends ChangeNotifier {
     _notify();
   }
 
+  /// Orders cancelled while this screen was open, until the barista says "Đã biết". The queue only lists open tickets, so a cancelled one
+  /// just leaves it; a ticket that left is read once more, and only one the Backend says is cancelled makes a slip (a ticket served
+  /// meanwhile, or one pushed off the page, does not). The first read has nothing to compare with, so it never produces one.
+  final List<KdsCancelSlip> cancelSlips = [];
+
+  Future<void> _trackCancelled(List<KdsTicket> next) async {
+    final ids = {for (final t in next) t.id};
+    final gone = [
+      for (final t in tickets)
+        if (columnOf(t) != null &&
+            !ids.contains(t.id) &&
+            cancelSlips.every((s) => s.ticketId != t.id))
+          t,
+    ];
+    for (final old in gone) {
+      try {
+        final now = await _guard(() => source.detail(old.id));
+        if (_disposed) return;
+        if (now == null || now.ticket.status != 'Cancelled') continue;
+        cancelSlips.add(
+          KdsCancelSlip(
+            ticketId: old.id,
+            code: old.ticket.code,
+            location: old.ticket.location,
+            at: _now(),
+          ),
+        );
+      } catch (_) {
+        // Not readable: it is not shown as cancelled, the list is already without it.
+      }
+    }
+  }
+
+  void acknowledgeCancel(String ticketId) {
+    cancelSlips.removeWhere((s) => s.ticketId == ticketId);
+    _notify();
+  }
+
   bool _quiet = false;
 
   /// A read triggered by the live connection, the safety poll, a wake or a return to the window. It changes nothing on the Backend and
@@ -268,6 +322,8 @@ class DesktopKdsController extends ChangeNotifier {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
       _trackTables(next);
+      await _trackCancelled(next);
+      if (_disposed) return;
       tickets = next;
       if (selectedId != null && tickets.every((t) => t.id != selectedId)) {
         selectedId = null;
