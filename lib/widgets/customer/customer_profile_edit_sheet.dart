@@ -45,7 +45,11 @@ class _EditSheetState extends State<_EditSheet> {
       initialDate: _birthday ?? DateTime(2000),
       firstDate: DateTime(1940),
       lastDate: DateTime.now(),
-      locale: const Locale('vi'),
+      // No `locale:` here: the app ships no Vietnamese Material strings, and asking for them makes the picker throw
+      // "No MaterialLocalizations found" (a red error screen). The buttons are worded in Vietnamese instead.
+      helpText: 'Chọn ngày sinh',
+      cancelText: 'Hủy',
+      confirmText: 'Chọn',
     );
     if (picked != null) setState(() => _birthday = picked);
   }

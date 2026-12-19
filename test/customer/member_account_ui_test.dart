@@ -179,6 +179,28 @@ void main() {
   );
 
   testWidgets(
+    'choosing a birthday opens the date picker without an error and keeps the date',
+    (tester) async {
+      setViewport(tester, const Size(390, 844));
+      final backend = FakeTableBackend();
+      final hub = _hub(backend);
+      await pumpShell(tester, hub, tab: CustomerTab.profile);
+      await _signInThroughTheSheet(tester);
+
+      await _tap(tester, 'profile-edit');
+      await _tap(tester, 'profile-birthday');
+      // The picker used to throw "No MaterialLocalizations found" (a red screen) because it asked for a language the app has no strings for.
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.text('Chọn ngày sinh'), findsWidgets);
+      await tester.tap(find.text('Chọn').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.textContaining('Ngày sinh: '), findsOneWidget);
+      expectNoFlutterError(tester);
+    },
+  );
+
+  testWidgets(
     'the history screen shows an order placed after sign-in and reloads when opened',
     (tester) async {
       setViewport(tester, const Size(390, 844));
