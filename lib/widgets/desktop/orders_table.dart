@@ -164,7 +164,7 @@ class OrdersTable extends StatelessWidget {
 
 /// Column widths shared by the titles and the rows so they line up: code · where · method · time · total · state, then the eye.
 List<int> _flexes(bool wide) =>
-    wide ? const [3, 3, 3, 3, 3, 4] : const [4, 3, 4];
+    wide ? const [6, 3, 4, 3, 3, 4] : const [5, 3, 4];
 
 class _Titles extends StatelessWidget {
   const _Titles({required this.wide});
