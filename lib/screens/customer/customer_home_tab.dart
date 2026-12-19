@@ -223,7 +223,7 @@ class _Header extends StatelessWidget {
                                   ctx.brand == null || ctx.brands.length < 2
                                       ? ctx.branch!.name
                                       : '${ctx.brand!.name} · ${ctx.branch!.name}',
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Colors.white,
