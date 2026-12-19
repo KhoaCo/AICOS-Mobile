@@ -38,6 +38,7 @@ class DemoKitchen {
     required String orderCode,
     required String? tableCode,
     String? areaName,
+    int minutesAgo = 0,
     required List<({String name, int quantity, String? note})> items,
   }) {
     _rows.add(
@@ -45,7 +46,7 @@ class DemoKitchen {
         orderCode: orderCode,
         table: tableCode,
         area: areaName,
-        minutesAgo: 0,
+        minutesAgo: minutesAgo,
         items: items,
       ),
     );
