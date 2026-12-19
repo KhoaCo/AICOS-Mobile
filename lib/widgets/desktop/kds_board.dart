@@ -152,6 +152,24 @@ class _Toolbar extends StatelessWidget {
             )
           : const Icon(Icons.refresh),
     );
+    final days = [
+      for (final d in KdsDay.values)
+        ChoiceChip(
+          key: Key('kds-day-${d.name}'),
+          selected: c.day == d,
+          showCheckmark: false,
+          selectedColor: AppColors.secondaryContainer,
+          backgroundColor: AppColors.surfaceContainerLowest,
+          labelStyle: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: c.day == d
+                ? AppColors.onSecondaryContainer
+                : AppColors.onSurface,
+          ),
+          onSelected: (_) => c.setDay(d),
+          label: Text('${d.label} (${c.countDay(d)})'),
+        ),
+    ];
     final chips = [
       for (final q in KdsQuick.values)
         ChoiceChip(
@@ -180,6 +198,7 @@ class _Toolbar extends StatelessWidget {
                     title,
                     tables,
                     search,
+                    ...days,
                     ...chips,
                     live,
                     refresh,
@@ -198,7 +217,12 @@ class _Toolbar extends StatelessWidget {
                   children: [title, tables, search, live, refresh],
                 ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: chips),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [...days, const SizedBox(width: 12), ...chips],
+                ),
               ],
             ),
     );

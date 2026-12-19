@@ -28,6 +28,17 @@ enum KdsQuick {
   final String label;
 }
 
+/// Which days of tickets the board shows. The Backend queue keeps a ticket until it is served, so tickets nobody closed pile up from one
+/// day to the next; the board opens on today and says how many more there are in the other ranges.
+enum KdsDay {
+  today('Hôm nay'),
+  week('7 ngày'),
+  all('Mọi ngày');
+
+  const KdsDay(this.label);
+  final String label;
+}
+
 /// A ticket that moved to another table while the Barista screen was open: the order [code] left table [from] and is now at [to].
 class KdsTableChange {
   const KdsTableChange({
@@ -102,9 +113,45 @@ class DesktopKdsController extends ChangeNotifier {
     return null;
   }
 
+  /// A trading day starts at this hour (local time), so an order taken just after midnight still belongs to the evening before.
+  static const dayStartsAtHour = 4;
+
+  KdsDay day = KdsDay.today;
+
+  void setDay(KdsDay next) {
+    if (day == next) return;
+    day = next;
+    _notify();
+  }
+
+  DateTime get _dayStart {
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day, dayStartsAtHour);
+    return now.isBefore(today)
+        ? today.subtract(const Duration(days: 1))
+        : today;
+  }
+
+  /// The ticket is inside the days [d] shows. One without a creation time cannot be placed, so it is always shown.
+  bool _dayMatches(KdsTicket t, KdsDay d) {
+    final created = t.createdAt;
+    if (created == null || d == KdsDay.all) return true;
+    final from = d == KdsDay.today
+        ? _dayStart
+        : _dayStart.subtract(const Duration(days: 6));
+    return !created.isBefore(from);
+  }
+
+  /// How many open tickets fall in the days [d], whatever the other filters are.
+  int countDay(KdsDay d) => [
+    for (final t in tickets)
+      if (columnOf(t) != null && _dayMatches(t, d)) t,
+  ].length;
+
   List<String> get tables {
     final seen = <String>{};
     for (final t in tickets) {
+      if (!_dayMatches(t, day)) continue;
       seen.add(t.table ?? '');
     }
     final list = seen.toList()..sort();
@@ -159,6 +206,7 @@ class DesktopKdsController extends ChangeNotifier {
   int countQuick(KdsQuick q) => [
     for (final t in tickets)
       if (columnOf(t) != null &&
+          _dayMatches(t, day) &&
           _tableMatches(t) &&
           _searchMatches(t) &&
           _quickMatches(q, t))
@@ -168,6 +216,7 @@ class DesktopKdsController extends ChangeNotifier {
       [
         for (final t in tickets)
           if (columnOf(t) == c &&
+              _dayMatches(t, day) &&
               _tableMatches(t) &&
               _searchMatches(t) &&
               _quickMatches(quick, t))
