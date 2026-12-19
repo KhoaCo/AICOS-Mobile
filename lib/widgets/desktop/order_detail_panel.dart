@@ -103,9 +103,14 @@ class OrderDetailPanel extends StatelessWidget {
           )
         : ordersPaymentChip(order);
     final method = order.methodLabel;
-    return Scrollbar(
+    final meta = const TextStyle(
+      fontSize: 13,
+      height: 1.4,
+      color: AppColors.onSurfaceVariant,
+    );
+    final content = Scrollbar(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         children: [
           if (onBack != null)
             Align(
@@ -117,79 +122,102 @@ class OrderDetailPanel extends StatelessWidget {
                 label: const Text('Danh sách đơn'),
               ),
             ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Chi tiết hóa đơn',
-                      key: Key('orders-title'),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '#${order.code}',
-                      key: const Key('orders-code'),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: DesktopChip(
-                  chipLabel,
-                  color: chipBackground,
-                  onColor: chipForeground,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            [
-              ordersPlace(order, counter: h.isCounter(order)),
-              if (order.type == 'DineIn') 'Tại chỗ',
-              ?name,
-              if (order.sessionId != null) 'Phiên #${shortId(order.sessionId)}',
-            ].join(' • '),
-            key: const Key('orders-place'),
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          if (order.cashierName != null) Text('Thu ngân: ${order.cashierName}'),
-          Text('Thời gian: ${mainTime(order.createdAt)}'),
-          if (order.deliveredAt != null)
-            Text('Giao món lúc: ${mainTime(order.deliveredAt!)}'),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: DesktopChip(order.statusLabel),
+          const Text(
+            'Chi tiết hóa đơn',
+            key: Key('orders-title'),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.onSurfaceVariant,
             ),
           ),
-          const Divider(height: 24),
+          const SizedBox(height: 2),
+          // The code is one line that shrinks to fit, never one that breaks in the middle of the number.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '#${order.code}',
+              key: const Key('orders-code'),
+              maxLines: 1,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              DesktopChip(
+                chipLabel,
+                color: chipBackground,
+                onColor: chipForeground,
+              ),
+              DesktopChip(order.statusLabel),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [
+                    ordersPlace(order, counter: h.isCounter(order)),
+                    if (order.type == 'DineIn') 'Tại chỗ',
+                    ?name,
+                    if (order.sessionId != null)
+                      'Phiên #${shortId(order.sessionId)}',
+                  ].join(' • '),
+                  key: const Key('orders-place'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (order.cashierName != null)
+                  Text('Thu ngân: ${order.cashierName}', style: meta),
+                Text('Thời gian: ${mainTime(order.createdAt)}', style: meta),
+                if (order.deliveredAt != null)
+                  Text(
+                    'Giao món lúc: ${mainTime(order.deliveredAt!)}',
+                    style: meta,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           if (h.detailLoading) const LinearProgressIndicator(),
           for (final item in order.items)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 34,
+                  Container(
+                    width: 36,
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryFixed,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: Text(
                       '${item['quantity'] ?? '?'}x',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,23 +237,39 @@ class OrderDetailPanel extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (item['totalPrice'] is num)
-                    Text(formatVnd((item['totalPrice'] as num).toInt())),
+                    Text(
+                      formatVnd((item['totalPrice'] as num).toInt()),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                 ],
               ),
             ),
-          const Divider(height: 24),
-          _Amount('Tạm tính', order.originalAmount ?? order.amount),
-          _Amount('Giảm giá', -(order.discountAmount ?? 0)),
-          const SizedBox(height: 4),
-          _Amount('Tổng cộng', order.amount, bold: true),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.outlineVariant),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                _Amount('Tạm tính', order.originalAmount ?? order.amount),
+                _Amount('Giảm giá', -(order.discountAmount ?? 0)),
+                const Divider(height: 16),
+                _Amount('Tổng cộng', order.amount, bold: true),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Container(
             key: const Key('orders-payment-box'),
+            width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: const Color(0xFFFBF1DD),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFEBD9B4)),
             ),
             child: Column(
@@ -234,22 +278,25 @@ class OrderDetailPanel extends StatelessWidget {
                 Text(
                   'Phương thức: ${method ?? (order.paymentStatus == 'Paid' ? 'Chưa rõ (hệ thống không nêu)' : order.paymentLabel)}',
                   key: const Key('orders-method'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (settlement != null)
-                  Text(
-                    '${paidOnTableBill ? 'Đã thanh toán theo hóa đơn chung của bàn' : settlement.label}${settlement.netReceived > 0 ? ' · đã ghi nhận ${formatVnd(settlement.netReceived)}' : ''}',
-                    key: const Key('orders-settlement'),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.onSurfaceVariant,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${paidOnTableBill ? 'Đã thanh toán theo hóa đơn chung của bàn' : settlement.label}${settlement.netReceived > 0 ? ' · đã ghi nhận ${formatVnd(settlement.netReceived)}' : ''}',
+                      key: const Key('orders-settlement'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                     ),
                   ),
               ],
             ),
           ),
           const Padding(
-            padding: EdgeInsets.only(top: 14, bottom: 6),
+            padding: EdgeInsets.only(top: 16, bottom: 8),
             child: Text(
               'Giao dịch',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
@@ -269,15 +316,16 @@ class OrderDetailPanel extends StatelessWidget {
                   ? 'Đơn này được trả chung trên hóa đơn của cả bàn nên không có giao dịch riêng.'
                   : 'Đơn này chưa thanh toán. Tiền được thu chung trên hóa đơn của bàn.',
               key: const Key('orders-no-payments'),
-              style: const TextStyle(color: AppColors.onSurfaceVariant),
+              style: meta,
             ),
           for (final row in h.payments)
             Container(
+              width: double.infinity,
               margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,8 +346,32 @@ class OrderDetailPanel extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 12),
-          Wrap(
+          if (order.type != 'Takeaway')
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Đơn tại bàn: bill của cả phiên được in ở chi tiết bàn (Sơ đồ bàn).',
+                key: Key('orders-print-hint'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    // The buttons stay at the foot of the panel instead of at the end of a long list, so they are always in reach.
+    return Column(
+      children: [
+        Expanded(child: content),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.outlineVariant)),
+          ),
+          child: Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
@@ -329,20 +401,8 @@ class OrderDetailPanel extends StatelessWidget {
                 ),
             ],
           ),
-          if (order.type != 'Takeaway')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Đơn tại bàn: bill của cả phiên được in ở chi tiết bàn (Sơ đồ bàn).',
-                key: Key('orders-print-hint'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.onSurfaceVariant,
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
