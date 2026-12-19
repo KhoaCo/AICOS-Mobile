@@ -282,6 +282,7 @@ class CustomerProfileTab extends StatelessWidget {
                                 onTap: () => openAiChatSheet(context, hub),
                               ),
                               _Tile(
+                                key: const ValueKey('profile-support'),
                                 icon: Icons.support_agent,
                                 title: 'Hỗ trợ khách hàng',
                                 subtitle: 'Hotline và thông tin liên hệ',

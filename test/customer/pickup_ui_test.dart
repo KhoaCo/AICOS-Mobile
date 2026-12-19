@@ -58,7 +58,7 @@ Future<void> _signInThroughTheSheet(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('home offers the two ways to order side by side, with no AI card', (
+  testWidgets('home offers scan and pre-order side by side, with no AI card', (
     tester,
   ) async {
     setViewport(tester, const Size(390, 844));
@@ -66,8 +66,8 @@ void main() {
     await pumpShell(tester, hub);
     final scan = find.byKey(const ValueKey('home-scan-card'));
     final pickup = find.byKey(const ValueKey('home-pickup'));
-    expect(find.text('Tại bàn'), findsOneWidget);
-    expect(find.text('Mang đi'), findsOneWidget);
+    expect(find.text('Quét QR bàn'), findsOneWidget);
+    expect(find.text('Đặt hẹn lấy'), findsOneWidget);
     expect(tester.getTopLeft(scan).dy, tester.getTopLeft(pickup).dy);
     expect(tester.getTopLeft(scan).dx, lessThan(tester.getTopLeft(pickup).dx));
     expect(find.textContaining('Hỏi Trợ lý'), findsNothing);
