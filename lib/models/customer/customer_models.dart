@@ -441,6 +441,34 @@ class CustomerPastOrder {
   final int total;
 }
 
+/// Where an open order of the signed-in member was placed, in the words the app shows.
+enum CustomerLiveKind {
+  counter('Tại quầy'),
+  takeaway('Mang về'),
+  preOrder('Đặt trước'),
+  table('Tại bàn');
+
+  const CustomerLiveKind(this.label);
+  final String label;
+}
+
+/// An order of the signed-in member that is still being made (received, preparing or ready), whoever placed it: the shop at the counter,
+/// the app ahead of time, or a table. The status is the one the Backend holds; the app adds nothing of its own.
+class CustomerLiveOrder {
+  const CustomerLiveOrder({
+    required this.id,
+    required this.code,
+    required this.kind,
+    required this.status,
+    required this.branchName,
+    required this.createdAt,
+  });
+  final String id, code, branchName;
+  final CustomerLiveKind kind;
+  final GuestOrderStatus status;
+  final DateTime createdAt;
+}
+
 class PromoBanner {
   const PromoBanner({
     required this.id,

@@ -19,16 +19,23 @@ class CustomerOrderStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: hub.orders,
+    listenable: Listenable.merge([hub.orders, hub.liveOrders]),
     builder: (context, _) {
-      final open = [
+      // The table's rounds first (newest round first), then the member's counter, take-away and pre-orders; an order the table already
+      // lists is not counted twice.
+      final open = <({String code, GuestOrderStatus status})>[
         for (final order in hub.orders.orders)
           if (order.status != GuestOrderStatus.served &&
               order.status != GuestOrderStatus.cancelled)
-            order,
+            (code: order.code, status: order.status),
       ];
+      for (final live in hub.liveOrders.orders) {
+        if (open.every((o) => o.code != live.code)) {
+          open.add((code: live.code, status: live.status));
+        }
+      }
       if (open.isEmpty) return const SizedBox.shrink();
-      final order = open.first; // newest round first
+      final order = open.first;
       final steps = switch (order.status) {
         GuestOrderStatus.received => 1,
         GuestOrderStatus.preparing => 2,

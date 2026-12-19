@@ -1357,6 +1357,26 @@ class MainCustomerRepository implements CustomerRepository {
     }
   }
 
+  @override
+  Future<List<CustomerLiveOrder>> liveOrders(String customerId) async {
+    _requireMember(customerId);
+    final json = await _member('GET', '/api/v1/orders/mine?limit=20');
+    final names = {for (final b in _knownBranches) b.id: b.name};
+    try {
+      return [
+        for (final raw in jsonObjects(json))
+          ?MainCustomerMappers.liveOrder(
+            raw,
+            (id) => names[id] ?? 'Chưa cập nhật',
+          ),
+      ];
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
+  }
+
   /// The Backend has no suggestion service: nothing is suggested (and nothing is invented).
   @override
   Future<List<String>> suggestedProductIds(String customerId) async => const [];

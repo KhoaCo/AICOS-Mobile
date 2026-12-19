@@ -13,6 +13,7 @@ import '../../widgets/customer/customer_table_banner.dart';
 import '../../widgets/customer/order_status_widgets.dart';
 import '../../widgets/customer/product_thumb.dart';
 import 'customer_order_detail_screen.dart';
+import 'live_orders_section.dart';
 import 'pickup/pickup_orders_section.dart';
 import 'table_bill_pay_screen.dart';
 
@@ -67,6 +68,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
         hub.context,
         hub.account,
         hub.live,
+        hub.liveOrders,
       ]),
       builder: (context, _) {
         final session = hub.context.session;
@@ -77,6 +79,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
               await hub.context.refreshSession();
               await hub.orders.refresh();
               await hub.pickup?.refreshOrders(silent: true);
+              await hub.liveOrders.refresh();
             },
             child: ListView(
               key: const PageStorageKey('customer-orders'),
@@ -100,6 +103,7 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      LiveOrdersSection(hub: hub),
                       if (hub.pickup != null) PickupOrdersSection(hub: hub),
                       SegmentedButton<bool>(
                         key: const ValueKey('orders-segments'),
