@@ -186,6 +186,9 @@ abstract interface class CustomerRepository {
   });
   Future<List<CustomerVoucher>> vouchers(String customerId);
   Future<List<CustomerPastOrder>> history(String customerId);
+
+  /// The member's orders that are still being made, whoever placed them (counter, take-away, pre-order or table).
+  Future<List<CustomerLiveOrder>> liveOrders(String customerId);
   Future<List<String>> suggestedProductIds(String customerId);
 }
 
@@ -291,6 +294,9 @@ class UnavailableCustomerRepository implements CustomerRepository {
       _unavailable();
   @override
   Future<List<CustomerPastOrder>> history(String customerId) async =>
+      _unavailable();
+  @override
+  Future<List<CustomerLiveOrder>> liveOrders(String customerId) async =>
       _unavailable();
   @override
   Future<List<String>> suggestedProductIds(String customerId) async =>

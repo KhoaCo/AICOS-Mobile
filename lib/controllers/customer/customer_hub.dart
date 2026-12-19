@@ -20,6 +20,7 @@ import '../../repositories/customer/pickup_repository.dart';
 import 'customer_account_controller.dart';
 import 'customer_catalog_controller.dart';
 import 'customer_context_controller.dart';
+import 'customer_live_orders_controller.dart';
 import 'customer_notification_controller.dart';
 import 'customer_order_controller.dart';
 import 'pickup_controller.dart';
@@ -31,6 +32,7 @@ class CustomerHub {
     String Function()? newKey,
     PickupRepository? pickupRepository,
     DateTime Function()? clock,
+    Duration? liveOrdersPollInterval,
   }) {
     context = CustomerContextController(repository);
     context.onCapabilitiesLearned = _onCapabilitiesLearned;
@@ -43,6 +45,11 @@ class CustomerHub {
     );
     notifications = CustomerNotificationController(repository, context, orders);
     account = CustomerAccountController(repository, context);
+    liveOrders = CustomerLiveOrdersController(
+      repository,
+      context,
+      pollInterval: liveOrdersPollInterval,
+    );
     vouchers = repository is MainCustomerRepository
         ? MainVoucherRepository(repository as MainCustomerRepository)
         : null;
@@ -76,6 +83,7 @@ class CustomerHub {
     // Signing in loads the customer's pickup orders; signing out drops them (the draft cart stays on the phone, unsent).
     // Either way the AI chat of the previous person is dropped.
     _lastIdentity = context.identity?.id;
+    if (_lastIdentity != null) liveOrders.onSignedIn();
     context.addListener(_onIdentityChanged);
     _subscription = repository.events.listen((event) {
       context.onEvent(event);
@@ -105,6 +113,7 @@ class CustomerHub {
           ),
           tenantCode: MainBackendConfig.tenantCode,
         ),
+        liveOrdersPollInterval: const Duration(seconds: 30),
       );
     } on FormatException {
       // A bad gateway URL must not silently fall back to Demo data.
@@ -127,6 +136,9 @@ class CustomerHub {
   late final CustomerOrderController orders;
   late final CustomerNotificationController notifications;
   late final CustomerAccountController account;
+
+  /// The member's open orders placed at the counter, to take away or ahead of time (read from the account, not from the table).
+  late final CustomerLiveOrdersController liveOrders;
 
   /// The Smart Barista chat of whoever uses the app now (guest or member), kept while the app runs so closing the chat loses nothing.
   /// It is dropped when the person changes (sign-in or sign-out): a member never sees the guest's chat, nor the next person theirs.
@@ -197,8 +209,10 @@ class CustomerHub {
     aiChat.clear();
     if (id == null) {
       pickup?.onSignedOut();
+      liveOrders.onSignedOut();
     } else {
       unawaited(pickup?.refreshOrders());
+      liveOrders.onSignedIn();
     }
   }
 
@@ -242,6 +256,7 @@ class CustomerHub {
   Future<void> onResumed() async {
     if (repository.isDemo) return;
     unawaited(notifications.refresh());
+    unawaited(liveOrders.refresh());
     unawaited(context.refreshIdentity(force: true));
     unawaited(context.recheckCapabilities());
     if (context.session == null) return;
@@ -254,6 +269,7 @@ class CustomerHub {
     context.removeListener(_onIdentityChanged);
     _pickupListenable?.removeListener(_onPickupRepositoryChanged);
     pickup?.dispose();
+    liveOrders.dispose();
     orders.dispose();
     notifications.dispose();
     account.dispose();

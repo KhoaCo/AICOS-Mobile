@@ -421,6 +421,11 @@ class DemoCustomerRepository implements CustomerRepository {
         : const [];
   }
 
+  /// The Demo has no shop counter that attaches customers to orders, so nothing is made up.
+  @override
+  Future<List<CustomerLiveOrder>> liveOrders(String customerId) async =>
+      const [];
+
   @override
   Future<List<CustomerPastOrder>> history(String customerId) async {
     await _gate();

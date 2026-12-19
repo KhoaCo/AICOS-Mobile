@@ -383,6 +383,43 @@ abstract final class MainCustomerMappers {
     );
   }
 
+  /// `GET /orders/mine` row → an order still being made, or null (finished, cancelled, served, or a pre-order not paid yet, which the
+  /// pre-order screens already show). Counter and take-away orders the shop attached to the member come through here too.
+  static CustomerLiveOrder? liveOrder(
+    JsonObject map,
+    String Function(String branchId) branchName,
+  ) {
+    final status = switch (map['status']) {
+      'Pending' || 'Confirmed' => GuestOrderStatus.received,
+      'Preparing' => GuestOrderStatus.preparing,
+      'Ready' => GuestOrderStatus.ready,
+      _ => null,
+    };
+    if (status == null) return null;
+    // A ready order that was already handed over, or one the Backend closed, is finished.
+    if (map['deliveredAtUtc'] != null || map['completedAtUtc'] != null) {
+      return null;
+    }
+    final preOrder = map['pickupSlotStartUtc'] != null;
+    if (preOrder && map['paymentStatus'] != 'Paid') return null;
+    final table = ((map['tableNumber'] as String?) ?? '').trim();
+    final kind = preOrder
+        ? CustomerLiveKind.preOrder
+        : map['type'] == 'Takeaway'
+        ? CustomerLiveKind.takeaway
+        : table.isEmpty
+        ? CustomerLiveKind.counter
+        : CustomerLiveKind.table;
+    return CustomerLiveOrder(
+      id: map['id'] as String,
+      code: map['orderCode'] as String,
+      kind: kind,
+      status: status,
+      branchName: branchName(map['branchId'] as String),
+      createdAt: DateTime.parse(map['createdAtUtc'] as String).toLocal(),
+    );
+  }
+
   // ---- Notifications (R6) ---------------------------------------------------------------------------------------
 
   /// One row of `GET /customers/me/notifications` (the member's inbox). It belongs to the account, not to a table: [CustomerNotification.sessionId]
