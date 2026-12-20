@@ -17,6 +17,23 @@ enum ScheduleTab {
   final String label;
 }
 
+/// How the signed-in employee is paid and scheduled. A full-timer has a fixed schedule the manager makes (the employee confirms or asks to
+/// swap); a part-timer signs up for the shifts they can work, which the manager approves.
+enum ScheduleContract {
+  fullTime('Toàn thời gian', 'Quản lý xếp lịch cố định cho bạn'),
+  partTime('Bán thời gian', 'Tự đăng ký ca, chờ quản lý duyệt');
+
+  const ScheduleContract(this.label, this.hint);
+  final String label;
+  final String hint;
+
+  static ScheduleContract? parse(String? value) => switch (value) {
+    'FullTime' => ScheduleContract.fullTime,
+    'PartTime' => ScheduleContract.partTime,
+    _ => null,
+  };
+}
+
 /// The first day (Monday) of the week that holds [day].
 DateTime scheduleWeekStart(DateTime day) {
   final d = DateTime(day.year, day.month, day.day);
@@ -40,6 +57,44 @@ class DesktopScheduleController extends ChangeNotifier {
   final DateTime Function() _now;
 
   ScheduleTab tab = ScheduleTab.mine;
+
+  /// The kind of contract, once the Backend said it; null before that or when it did not (then nothing is hidden).
+  ScheduleContract? contract;
+
+  /// A full-timer does not sign up for shifts: the manager schedules them. Without a known contract the sign-up stays open.
+  bool get canSelfRegister => contract != ScheduleContract.fullTime;
+
+  /// The day-off requests of a full-timer (empty for everybody else).
+  List<LeaveRequestItem> leaves = const [];
+
+  /// A full-timer asks the manager for a day off; a part-timer just does not sign up for the shifts they cannot work.
+  bool get canAskLeave => contract == ScheduleContract.fullTime;
+
+  /// Requests that still wait for the manager.
+  List<LeaveRequestItem> get pendingLeaves => [
+    for (final l in leaves)
+      if (l.pending) l,
+  ];
+
+  /// The days from today on that can still be asked for: no request waits or is granted for them yet.
+  List<DateTime> get leaveDays {
+    final taken = {
+      for (final l in leaves)
+        if (l.holdsDay) l.date,
+    };
+    final first = today;
+    return [
+      for (var i = 0; i < 30; i++)
+        if (!taken.contains(DateTime(first.year, first.month, first.day + i)))
+          DateTime(first.year, first.month, first.day + i),
+    ];
+  }
+
+  /// The tabs this employee sees: the sign-up slip is only for those who sign up themselves.
+  List<ScheduleTab> get tabs => [
+    for (final t in ScheduleTab.values)
+      if (t != ScheduleTab.register || canSelfRegister) t,
+  ];
   late DateTime weekStart;
   DateTime get weekEnd => weekStart.add(const Duration(days: 6));
   DateTime get today {
@@ -140,6 +195,7 @@ class DesktopScheduleController extends ChangeNotifier {
   }
 
   void setTab(ScheduleTab next) {
+    if (next == ScheduleTab.register && !canSelfRegister) return;
     if (tab == next) return;
     tab = next;
     _notify();
@@ -181,7 +237,16 @@ class DesktopScheduleController extends ChangeNotifier {
       final mine = await repository.mine(from, to);
       final others = await repository.replacements(from, to);
       final before = await _lastWeekOrNone(from);
+      final kind = await _contractOrNone();
+      final asked = (kind ?? contract) == ScheduleContract.fullTime
+          ? await _leavesOrNone()
+          : const <LeaveRequestItem>[];
       if (_disposed || generation != _generation) return;
+      contract = kind ?? contract;
+      leaves = asked;
+      if (!canSelfRegister && tab == ScheduleTab.register) {
+        tab = ScheduleTab.mine;
+      }
       templates = shifts;
       assignments = mine;
       replacements = others;
@@ -199,6 +264,26 @@ class DesktopScheduleController extends ChangeNotifier {
         loading = false;
         _notify();
       }
+    }
+  }
+
+  /// The kind of contract. A failure leaves it unknown instead of failing the page (the sign-up then stays as it was).
+  Future<ScheduleContract?> _contractOrNone() async {
+    try {
+      return ScheduleContract.parse(await repository.contractType());
+    } catch (e) {
+      if (e is SessionExpiredException) onExpired?.call();
+      return null;
+    }
+  }
+
+  /// The day-off requests. A failure leaves the list empty instead of failing the page.
+  Future<List<LeaveRequestItem>> _leavesOrNone() async {
+    try {
+      return await repository.leaveRequests();
+    } catch (e) {
+      if (e is SessionExpiredException) onExpired?.call();
+      return const [];
     }
   }
 
@@ -294,6 +379,7 @@ class DesktopScheduleController extends ChangeNotifier {
 
   /// A shift can be signed up for until it is over: a day before today, or today after the shift ended, is closed.
   bool canSignUp(WorkShiftTemplate t, DateTime day) {
+    if (!canSelfRegister) return false;
     if (!t.isActive || signUpFor(t, day) != null) return false;
     if (day.isBefore(today)) return false;
     if (day == today) {
@@ -302,6 +388,18 @@ class DesktopScheduleController extends ChangeNotifier {
     }
     return true;
   }
+
+  /// A full-timer asks the manager for the whole of [day] off. The manager approves it (a paid leave day) or rejects it.
+  Future<bool> askLeave(DateTime day, String reason) => _act(
+    () => repository.requestLeave(day, reason),
+    'Đã gửi đơn xin nghỉ ngày ${_dm(day)}. Đang chờ quản lý duyệt.',
+  );
+
+  /// Takes back a day-off request the manager has not answered.
+  Future<bool> withdrawLeave(LeaveRequestItem l) => _act(
+    () => repository.withdrawLeave(l.id),
+    'Đã rút đơn xin nghỉ ngày ${_dm(l.date)}.',
+  );
 
   /// Signs the employee up for a shift; the manager approves or rejects it.
   Future<bool> signUp(WorkShiftTemplate t, DateTime day) => _act(

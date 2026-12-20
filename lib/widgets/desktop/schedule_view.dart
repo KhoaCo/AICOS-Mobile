@@ -93,7 +93,7 @@ class _Toolbar extends StatelessWidget {
             ),
             child: Wrap(
               children: [
-                for (final tab in ScheduleTab.values)
+                for (final tab in s.tabs)
                   _TabButton(
                     tab: tab,
                     selected: s.tab == tab,
@@ -135,6 +135,29 @@ class _Toolbar extends StatelessWidget {
               ),
             ],
           ),
+          if (s.contract != null)
+            Tooltip(
+              message: s.contract!.hint,
+              child: Container(
+                key: const Key('schedule-contract'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${s.contract!.label} · ${s.contract!.hint}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ),
           if (!thisWeek)
             TextButton(
               key: const Key('schedule-today'),
