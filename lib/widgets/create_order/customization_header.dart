@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/order_creation_models.dart';
 import '../../theme/app_theme.dart';
+import '../customer/product_thumb.dart';
 import 'customization_options.dart';
 
 class ProductCustomizationHeader extends StatelessWidget {
@@ -18,17 +19,7 @@ class ProductCustomizationHeader extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.surfaceContainerHighest),
-          ),
-          child: Text(product.icon, style: const TextStyle(fontSize: 27)),
-        ),
+        ProductThumb(product: product, size: 56, radius: 12),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
