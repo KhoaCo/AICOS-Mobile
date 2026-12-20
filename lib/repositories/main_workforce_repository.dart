@@ -43,6 +43,15 @@ class MainWorkforceRepository {
     return [for (final row in rows) WorkShiftTemplate.fromJson(row)];
   }
 
+  /// The signed-in employee's kind of contract (`FullTime` or `PartTime`), or null when the Backend does not say. It decides how the
+  /// employee gets shifts: a full-timer is scheduled by the manager, a part-timer signs up for shifts.
+  Future<String?> contractType() async {
+    _authorize();
+    final json = await identity.request('GET', '$_base/employees/me');
+    final value = json is Map ? json['contractType'] : null;
+    return value is String ? value : null;
+  }
+
   /// The shifts given to the signed-in employee from [from] to [to] (dates, both included).
   Future<List<ShiftAssignment>> mine(DateTime from, DateTime to) async {
     _authorize();
