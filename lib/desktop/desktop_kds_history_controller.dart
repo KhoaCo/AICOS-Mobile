@@ -16,6 +16,19 @@ enum KdsHistoryScope {
   final String label;
 }
 
+/// Which day of the bar the history page shows. The bar's day starts at [DesktopKdsHistoryController.dayStartsAtHour] in the morning, so
+/// an order made at 1 a.m. still belongs to the evening before.
+enum KdsHistoryDay {
+  all('Mọi ngày'),
+  today('Hôm nay'),
+  yesterday('Hôm qua'),
+  week('7 ngày'),
+  picked('Chọn ngày');
+
+  const KdsHistoryDay(this.label);
+  final String label;
+}
+
 /// The history page of the Barista workspace: the tickets the bar has finished (made, served or cancelled), newest first, narrowed to the
 /// ones this barista accepted, to the cancelled ones or left whole, and found by order code or table. Read only. The state lives above
 /// the layout, so a resize keeps the choice, the search and the selected ticket.
@@ -25,7 +38,13 @@ class DesktopKdsHistoryController extends ChangeNotifier {
     required this.actorName,
     this.actorId,
     this.onExpired,
-  });
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+
+  /// The hour the bar's day starts (the same as on the ticket board).
+  static const dayStartsAtHour = 4;
 
   final KdsHistorySource source;
   final String actorName;
@@ -36,6 +55,10 @@ class DesktopKdsHistoryController extends ChangeNotifier {
 
   List<KdsTicket> tickets = const [];
   KdsHistoryScope scope = KdsHistoryScope.mine;
+  KdsHistoryDay day = KdsHistoryDay.all;
+
+  /// The date chosen with [KdsHistoryDay.picked] (only its year, month and day count).
+  DateTime? pickedDate;
   String search = '';
   bool loading = false;
   bool loaded = false;
@@ -58,6 +81,43 @@ class DesktopKdsHistoryController extends ChangeNotifier {
     KdsHistoryScope.cancelled => t.ticket.status == 'Cancelled',
   };
 
+  DateTime get _todayStart {
+    final now = _now();
+    final start = DateTime(now.year, now.month, now.day, dayStartsAtHour);
+    return now.isBefore(start)
+        ? start.subtract(const Duration(days: 1))
+        : start;
+  }
+
+  /// The day [d] as a half open range [from, to); null when it has no bound ([KdsHistoryDay.all], or a day not chosen yet).
+  (DateTime, DateTime)? _range(KdsHistoryDay d) {
+    final today = _todayStart;
+    final tomorrow = today.add(const Duration(days: 1));
+    switch (d) {
+      case KdsHistoryDay.all:
+        return null;
+      case KdsHistoryDay.today:
+        return (today, tomorrow);
+      case KdsHistoryDay.yesterday:
+        return (today.subtract(const Duration(days: 1)), today);
+      case KdsHistoryDay.week:
+        return (today.subtract(const Duration(days: 6)), tomorrow);
+      case KdsHistoryDay.picked:
+        final p = pickedDate;
+        if (p == null) return null;
+        final from = DateTime(p.year, p.month, p.day, dayStartsAtHour);
+        return (from, from.add(const Duration(days: 1)));
+    }
+  }
+
+  /// The ticket was made inside day [d]. One without a creation time cannot be placed, so it is always shown.
+  bool _dayMatches(KdsTicket t, KdsHistoryDay d) {
+    final created = t.createdAt;
+    final range = _range(d);
+    if (created == null || range == null) return true;
+    return !created.isBefore(range.$1) && created.isBefore(range.$2);
+  }
+
   bool _found(KdsTicket t) {
     final text = search.trim().toLowerCase();
     return text.isEmpty ||
@@ -66,14 +126,19 @@ class DesktopKdsHistoryController extends ChangeNotifier {
   }
 
   /// How many loaded tickets [s] would show with the search as it is.
-  int count(KdsHistoryScope s) =>
-      tickets.where((t) => _inScope(s, t) && _found(t)).length;
+  int count(KdsHistoryScope s) => tickets
+      .where((t) => _inScope(s, t) && _found(t) && _dayMatches(t, day))
+      .length;
+
+  /// How many loaded tickets fall in day [d], whatever the scope and the search are.
+  int countDay(KdsHistoryDay d) =>
+      tickets.where((t) => _dayMatches(t, d)).length;
 
   /// The tickets of the chosen scope that match the search, the newest first.
   List<KdsTicket> get shown =>
       [
         for (final t in tickets)
-          if (_inScope(scope, t) && _found(t)) t,
+          if (_inScope(scope, t) && _found(t) && _dayMatches(t, day)) t,
       ]..sort(
         (a, b) =>
             (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
@@ -90,6 +155,19 @@ class DesktopKdsHistoryController extends ChangeNotifier {
   void setScope(KdsHistoryScope next) {
     if (scope == next) return;
     scope = next;
+    _notify();
+  }
+
+  void setDay(KdsHistoryDay next) {
+    if (day == next) return;
+    day = next;
+    _notify();
+  }
+
+  /// Shows the one day [date] (a day picked in the calendar).
+  void pickDate(DateTime date) {
+    pickedDate = DateTime(date.year, date.month, date.day);
+    day = KdsHistoryDay.picked;
     _notify();
   }
 
