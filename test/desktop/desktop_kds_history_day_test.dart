@@ -162,11 +162,11 @@ void main() {
       find.byKey(const Key('history-ticket-ORD-YESTERDAY')),
       findsOneWidget,
     );
-    expect(find.text('Hôm qua'), findsOneWidget);
+    expect(find.text('Ngày: Hôm qua'), findsOneWidget);
 
     c.pickDate(DateTime(2026, 12, 18));
     await tester.pumpAndSettle();
-    expect(find.text('18/12'), findsOneWidget);
+    expect(find.text('Ngày: 18/12'), findsOneWidget);
     expect(
       find.byKey(const Key('history-ticket-ORD-TWO-DAYS')),
       findsOneWidget,

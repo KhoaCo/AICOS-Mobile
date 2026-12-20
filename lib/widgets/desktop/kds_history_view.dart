@@ -208,17 +208,24 @@ class _DayMenu extends StatelessWidget {
           color: c.day == KdsHistoryDay.all
               ? AppColors.surfaceContainerLowest
               : AppColors.secondaryContainer,
-          border: Border.all(color: AppColors.outlineVariant),
+          border: Border.all(color: AppColors.primary),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.calendar_today_outlined, size: 18),
+            const Icon(
+              Icons.calendar_today_outlined,
+              size: 18,
+              color: AppColors.primary,
+            ),
             const SizedBox(width: 8),
             Text(
-              _name(c.day),
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              'Ngày: ${_name(c.day)}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
             ),
             const Icon(Icons.arrow_drop_down),
           ],
