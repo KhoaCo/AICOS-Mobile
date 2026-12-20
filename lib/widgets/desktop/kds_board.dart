@@ -5,6 +5,7 @@ import '../../desktop/desktop_kds_controller.dart';
 import '../../desktop/desktop_layout.dart';
 import '../../desktop/realtime/realtime_coordinator.dart';
 import '../../theme/app_theme.dart';
+import 'day_menu_button.dart';
 import 'desktop_state_views.dart';
 import 'kds_ticket_detail.dart';
 import 'realtime_chip.dart';
@@ -158,22 +159,20 @@ class _Toolbar extends StatelessWidget {
           : const Icon(Icons.refresh),
     );
     final days = [
-      for (final d in KdsDay.values)
-        ChoiceChip(
-          key: Key('kds-day-${d.name}'),
-          selected: c.day == d,
-          showCheckmark: false,
-          selectedColor: AppColors.secondaryContainer,
-          backgroundColor: AppColors.surfaceContainerLowest,
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: c.day == d
-                ? AppColors.onSecondaryContainer
-                : AppColors.onSurface,
-          ),
-          onSelected: (_) => c.setDay(d),
-          label: Text('${d.label} (${c.countDay(d)})'),
-        ),
+      DayMenuButton<KdsDay>(
+        key: const Key('kds-day'),
+        values: KdsDay.values,
+        selected: c.day,
+        highlight: c.day != KdsDay.today,
+        buttonLabel: c.day == KdsDay.picked && c.pickedDate != null
+            ? '${c.pickedDate!.day.toString().padLeft(2, '0')}/${c.pickedDate!.month.toString().padLeft(2, '0')}'
+            : c.day.label,
+        itemLabel: (d) => d == KdsDay.all || d == KdsDay.picked
+            ? d.label
+            : '${d.label} (${c.countDay(d)})',
+        onSelected: (d) =>
+            d == KdsDay.picked ? _pickKdsDate(context, c) : c.setDay(d),
+      ),
     ];
     final chips = [
       for (final q in KdsQuick.values)
@@ -492,4 +491,19 @@ class _TableChangeSlip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the calendar to pick the one day of tickets to look at; closing it without a choice leaves the board as it was.
+Future<void> _pickKdsDate(BuildContext context, DesktopKdsController c) async {
+  final now = DateTime.now();
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: c.pickedDate ?? now,
+    firstDate: DateTime(now.year - 2),
+    lastDate: now,
+    helpText: 'Chọn ngày xem phiếu',
+    cancelText: 'Hủy',
+    confirmText: 'Chọn',
+  );
+  if (picked != null) c.pickDate(picked);
 }

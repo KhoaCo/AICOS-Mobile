@@ -32,8 +32,10 @@ enum KdsQuick {
 /// day to the next; the board opens on today and says how many more there are in the other ranges.
 enum KdsDay {
   today('Hôm nay'),
+  yesterday('Hôm qua'),
   week('7 ngày'),
-  all('Mọi ngày');
+  all('Mọi ngày'),
+  picked('Chọn ngày');
 
   const KdsDay(this.label);
   final String label;
@@ -132,9 +134,19 @@ class DesktopKdsController extends ChangeNotifier {
 
   KdsDay day = KdsDay.today;
 
+  /// The date chosen with [KdsDay.picked] (only its year, month and day count).
+  DateTime? pickedDate;
+
   void setDay(KdsDay next) {
     if (day == next) return;
     day = next;
+    _notify();
+  }
+
+  /// Shows the one day [date] (a day picked in the calendar).
+  void pickDate(DateTime date) {
+    pickedDate = DateTime(date.year, date.month, date.day);
+    day = KdsDay.picked;
     _notify();
   }
 
@@ -149,11 +161,24 @@ class DesktopKdsController extends ChangeNotifier {
   /// The ticket is inside the days [d] shows. One without a creation time cannot be placed, so it is always shown.
   bool _dayMatches(KdsTicket t, KdsDay d) {
     final created = t.createdAt;
-    if (created == null || d == KdsDay.all) return true;
-    final from = d == KdsDay.today
-        ? _dayStart
-        : _dayStart.subtract(const Duration(days: 6));
-    return !created.isBefore(from);
+    if (created == null) return true;
+    final today = _dayStart;
+    final (DateTime from, DateTime? to)? range = switch (d) {
+      KdsDay.all => null,
+      KdsDay.today => (today, null),
+      KdsDay.yesterday => (today.subtract(const Duration(days: 1)), today),
+      KdsDay.week => (today.subtract(const Duration(days: 6)), null),
+      KdsDay.picked => switch (pickedDate) {
+        final p? => (
+          DateTime(p.year, p.month, p.day, dayStartsAtHour),
+          DateTime(p.year, p.month, p.day + 1, dayStartsAtHour),
+        ),
+        null => null,
+      },
+    };
+    if (range == null) return true;
+    return !created.isBefore(range.$1) &&
+        (range.$2 == null || created.isBefore(range.$2!));
   }
 
   /// How many open tickets fall in the days [d], whatever the other filters are.

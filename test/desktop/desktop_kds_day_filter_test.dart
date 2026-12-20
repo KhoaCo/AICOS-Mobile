@@ -70,28 +70,50 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('the board shows the day chips with their counts', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1600, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  test('"Hôm qua" and a picked date show that day only', () async {
     final c = await _start();
-    addTearDown(c.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(body: KdsBoard(controller: c)),
-      ),
-    );
-    final base = c.countDay(KdsDay.today);
-    expect(find.text('Hôm nay ($base)'), findsOneWidget);
-    expect(find.text('7 ngày (${base + 1})'), findsOneWidget);
-    expect(find.text('Mọi ngày (${base + 2})'), findsOneWidget);
-    expect(find.text('ORD-OLD'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('kds-day-all')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('ORD-OLD'), findsWidgets);
+    c.setDay(KdsDay.yesterday);
+    expect(_codes(c), contains('ORD-YESTERDAY'));
+    expect(_codes(c), isNot(contains('ORD-TODAY')));
+    expect(c.countDay(KdsDay.yesterday), 1);
+    c.pickDate(DateTime.now().subtract(const Duration(days: 9)));
+    expect(c.day, KdsDay.picked);
+    c.pickDate(DateTime(2026, 12, 20, 22));
+    expect(_codes(c), contains('ORD-TODAY'));
+    expect(_codes(c), isNot(contains('ORD-YESTERDAY')));
+    c.pickDate(DateTime(2026, 12, 19));
+    expect(_codes(c), contains('ORD-YESTERDAY'));
+    expect(_codes(c), isNot(contains('ORD-TODAY')));
+    c.dispose();
   });
+
+  testWidgets(
+    'the board names the day on one button and the menu has the counts',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final c = await _start();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: KdsBoard(controller: c)),
+        ),
+      );
+      final base = c.countDay(KdsDay.today);
+      expect(find.text('Ngày: Hôm nay'), findsOneWidget);
+      expect(find.text('ORD-OLD'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('kds-day')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hôm nay ($base)'), findsOneWidget);
+      expect(find.text('Hôm qua (1)'), findsOneWidget);
+      expect(find.text('7 ngày (${base + 1})'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('day-menu-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ngày: Mọi ngày'), findsOneWidget);
+      expect(find.textContaining('ORD-OLD'), findsWidgets);
+    },
+  );
 }
