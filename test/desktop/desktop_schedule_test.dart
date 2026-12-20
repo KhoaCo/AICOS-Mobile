@@ -33,6 +33,12 @@ class WorkforceFake {
   /// The kind of contract the Backend reports for the signed-in employee (FullTime or PartTime); null answers 404, as an old Backend would.
   String? contractType;
 
+  /// The day-off requests of the signed-in full-timer, as the Backend lists them.
+  final leaves = <Map<String, dynamic>>[];
+
+  /// Error code (422) the Backend answers to a new day-off request; null accepts it.
+  String? refuseLeave;
+
   /// Also offer an afternoon shift and one that overlaps both, for the tests of the sign-up grid.
   bool moreShifts = false;
 
@@ -108,6 +114,32 @@ class WorkforceFake {
       200,
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
+    if (path.contains('/leave-requests')) {
+      if (request.method == 'GET') return ok(leaves);
+      if (request.method == 'DELETE') {
+        final id = path.split('/').last;
+        leaves.removeWhere((l) => l['id'] == id);
+        return http.Response('', 204);
+      }
+      if (refuseLeave != null) {
+        return http.Response('{"errorCode":"$refuseLeave"}', 422);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final created = {
+        'id': 'leave-${leaves.length + 1}',
+        'branchId': 'branch-id',
+        'date': body['date'],
+        'reason': body['reason'],
+        'status': 'Pending',
+        'reviewNote': null,
+      };
+      leaves.add(created);
+      return http.Response(
+        jsonEncode(created),
+        201,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }
     if (request.method == 'GET' && path.endsWith('/employees/me')) {
       return contractType == null
           ? http.Response('{}', 404)

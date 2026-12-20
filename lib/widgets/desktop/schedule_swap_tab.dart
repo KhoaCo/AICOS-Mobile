@@ -5,6 +5,7 @@ import '../../models/work_schedule.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_state_views.dart';
 import 'schedule_format.dart';
+import 'schedule_leave_card.dart';
 
 /// What the employee asks for on the form.
 enum _Mode {
@@ -126,6 +127,10 @@ class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
     final side = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (s.canAskLeave) ...[
+          ScheduleLeaveCard(controller: s),
+          const SizedBox(height: 12),
+        ],
         _Summary(controller: s),
         const SizedBox(height: 12),
         _HistoryCard(

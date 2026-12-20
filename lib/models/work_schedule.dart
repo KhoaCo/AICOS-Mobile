@@ -131,3 +131,29 @@ class ReplacementShift {
     _ => 'Chưa xác định',
   };
 }
+
+/// A full-time employee's request for a whole day off, which the branch manager answers. Approving it makes the day a paid leave day.
+class LeaveRequestItem {
+  LeaveRequestItem.fromJson(JsonObject json)
+    : id = json['id'] as String,
+      date = scheduleDate(json['date']),
+      reason = json['reason'] as String? ?? '',
+      status = json['status'] as String,
+      reviewNote = json['reviewNote'] as String?;
+  final String id, reason, status;
+  final String? reviewNote;
+  final DateTime date;
+
+  bool get pending => status == 'Pending';
+  bool get approved => status == 'Approved';
+
+  /// Still in the way of asking for the same day again: waiting for the manager, or already granted.
+  bool get holdsDay => pending || approved;
+  String get statusLabel => switch (status) {
+    'Pending' => 'Chờ quản lý duyệt',
+    'Approved' => 'Đã duyệt · nghỉ có lương',
+    'Rejected' => 'Quản lý từ chối',
+    'Withdrawn' => 'Đã rút đơn',
+    _ => status,
+  };
+}

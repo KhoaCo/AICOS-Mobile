@@ -52,6 +52,37 @@ class MainWorkforceRepository {
     return value is String ? value : null;
   }
 
+  /// The signed-in full-timer's day-off requests (the last 30 days and everything ahead).
+  Future<List<LeaveRequestItem>> leaveRequests() async {
+    _authorize();
+    final rows = jsonObjects(
+      await identity.request('GET', '$_base/leave-requests/mine'),
+    );
+    for (final row in rows) {
+      _scope(row);
+    }
+    return [for (final row in rows) LeaveRequestItem.fromJson(row)];
+  }
+
+  /// Asks the branch manager for a whole day off; nothing changes until the manager approves it.
+  Future<void> requestLeave(DateTime date, String reason) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/leave-requests',
+      body: {'date': scheduleDateKey(date), 'reason': reason},
+    );
+  }
+
+  /// Takes back a day-off request the manager has not answered yet.
+  Future<void> withdrawLeave(String id) async {
+    _authorize();
+    await identity.request(
+      'DELETE',
+      '$_base/leave-requests/${Uri.encodeComponent(id)}',
+    );
+  }
+
   /// The shifts given to the signed-in employee from [from] to [to] (dates, both included).
   Future<List<ShiftAssignment>> mine(DateTime from, DateTime to) async {
     _authorize();
