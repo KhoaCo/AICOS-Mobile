@@ -205,176 +205,174 @@ class _Navigation extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: DesktopColors.sidebar,
     child: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: box.maxHeight - 28 > 0 ? box.maxHeight - 28 : 0,
-            ),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // The brand artwork redrawn for the dark sidebar: no white tile, the brown parts in the sidebar's cream.
-                  const Center(child: AicosLogoOnDark(width: 108)),
-                  const SizedBox(height: 6),
-                  const Center(
-                    child: Text(
-                      'Smart Coffee Chain',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: DesktopColors.sidebarMuted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      DesktopChip(
-                        demo ? 'DEMO' : 'MÁY CHỦ',
-                        color: demo
-                            ? AppColors.secondaryContainer
-                            : AppColors.tertiaryFixed,
-                        onColor: demo
-                            ? AppColors.onSecondaryContainer
-                            : AppColors.tertiary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.storefront_outlined,
-                        size: 16,
-                        color: DesktopColors.sidebarMuted,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          user.branchName,
-                          key: const Key('desktop-branch'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: DesktopColors.sidebarText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  for (final w in user.orderedWorkspaces)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Material(
-                        color: w == workspace && sections == null
-                            ? DesktopColors.sidebarSelected
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          key: Key('desktop-nav-${w.name}'),
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => onSelect(w),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  w.icon,
-                                  size: 20,
-                                  color: DesktopColors.sidebarText,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    w.label,
-                                    style: TextStyle(
-                                      fontWeight: w == workspace
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: DesktopColors.sidebarText,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (sections != null) ...[
-                    const Divider(
-                      height: 24,
-                      color: DesktopColors.sidebarDivider,
-                    ),
-                    sections!,
-                  ],
-                  const Spacer(),
-                  const Divider(
-                    height: 24,
-                    color: DesktopColors.sidebarDivider,
-                  ),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: DesktopColors.sidebarSelected,
-                        child: Text(
-                          user.name.trim().isEmpty
-                              ? '?'
-                              : user.name.trim()[0].toUpperCase(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: DesktopColors.sidebarText,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.name,
-                              key: const Key('desktop-user'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: DesktopColors.sidebarText,
-                              ),
-                            ),
-                            Text(
-                              user.roleLabel,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: DesktopColors.sidebarMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    key: const Key('desktop-logout'),
-                    onPressed: onSignOut,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: DesktopColors.sidebarText,
-                      side: const BorderSide(color: DesktopColors.sidebarMuted),
-                    ),
-                    icon: const Icon(Icons.logout, size: 18),
-                    label: const Text('Đăng xuất'),
-                  ),
-                ],
+      // The logo and the branch stay at the top and the user with the sign-out at the bottom; only the list of sections in
+      // between scrolls, so a short window never pushes the brand out of sight.
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The brand artwork redrawn for the dark sidebar: no white tile, the brown parts in the sidebar's cream.
+            const Center(child: AicosLogoOnDark(width: 108)),
+            const SizedBox(height: 6),
+            const Center(
+              child: Text(
+                'Smart Coffee Chain',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: DesktopColors.sidebarMuted,
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                DesktopChip(
+                  demo ? 'DEMO' : 'MÁY CHỦ',
+                  color: demo
+                      ? AppColors.secondaryContainer
+                      : AppColors.tertiaryFixed,
+                  onColor: demo
+                      ? AppColors.onSecondaryContainer
+                      : AppColors.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.storefront_outlined,
+                  size: 16,
+                  color: DesktopColors.sidebarMuted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    user.branchName,
+                    key: const Key('desktop-branch'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: DesktopColors.sidebarText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final w in user.orderedWorkspaces)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Material(
+                          color: w == workspace && sections == null
+                              ? DesktopColors.sidebarSelected
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            key: Key('desktop-nav-${w.name}'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => onSelect(w),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    w.icon,
+                                    size: 20,
+                                    color: DesktopColors.sidebarText,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      w.label,
+                                      style: TextStyle(
+                                        fontWeight: w == workspace
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: DesktopColors.sidebarText,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (sections != null) ...[
+                      const Divider(
+                        height: 24,
+                        color: DesktopColors.sidebarDivider,
+                      ),
+                      sections!,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 24, color: DesktopColors.sidebarDivider),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: DesktopColors.sidebarSelected,
+                  child: Text(
+                    user.name.trim().isEmpty
+                        ? '?'
+                        : user.name.trim()[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: DesktopColors.sidebarText,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user.name,
+                        key: const Key('desktop-user'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: DesktopColors.sidebarText,
+                        ),
+                      ),
+                      Text(
+                        user.roleLabel,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DesktopColors.sidebarMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('desktop-logout'),
+              onPressed: onSignOut,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: DesktopColors.sidebarText,
+                side: const BorderSide(color: DesktopColors.sidebarMuted),
+              ),
+              icon: const Icon(Icons.logout, size: 18),
+              label: const Text('Đăng xuất'),
+            ),
+          ],
         ),
       ),
     ),
