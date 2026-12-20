@@ -139,6 +139,7 @@ class _ToolbarState extends State<_Toolbar> {
         ),
       ),
       actions: [
+        _DayMenu(controller: c),
         IconButton(
           key: const Key('history-refresh'),
           tooltip: 'Tải lại lịch sử',
@@ -167,6 +168,83 @@ class _ToolbarState extends State<_Toolbar> {
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+/// The day shown, as a button that opens the choices (every day, today, yesterday, a week, or a day picked in the calendar).
+class _DayMenu extends StatelessWidget {
+  const _DayMenu({required this.controller});
+  final DesktopKdsHistoryController controller;
+
+  String _name(KdsHistoryDay d) =>
+      d == KdsHistoryDay.picked && controller.pickedDate != null
+      ? '${_two(controller.pickedDate!.day)}/${_two(controller.pickedDate!.month)}'
+      : d.label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return PopupMenuButton<KdsHistoryDay>(
+      key: const Key('history-day'),
+      tooltip: 'Chọn ngày xem phiếu',
+      onSelected: (d) =>
+          d == KdsHistoryDay.picked ? _pickDate(context, c) : c.setDay(d),
+      itemBuilder: (_) => [
+        for (final d in KdsHistoryDay.values)
+          PopupMenuItem(
+            key: Key('history-day-${d.name}'),
+            value: d,
+            child: Text(
+              d == KdsHistoryDay.all || d == KdsHistoryDay.picked
+                  ? d.label
+                  : '${d.label} (${c.countDay(d)})',
+              style: TextStyle(
+                fontWeight: c.day == d ? FontWeight.w800 : FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: c.day == KdsHistoryDay.all
+              ? AppColors.surfaceContainerLowest
+              : AppColors.secondaryContainer,
+          border: Border.all(color: AppColors.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.calendar_today_outlined, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              _name(c.day),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the calendar to pick the one day to look at; closing it without a choice leaves the list as it was.
+Future<void> _pickDate(
+  BuildContext context,
+  DesktopKdsHistoryController c,
+) async {
+  final now = DateTime.now();
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: c.pickedDate ?? now,
+    firstDate: DateTime(now.year - 2),
+    lastDate: now,
+    helpText: 'Chọn ngày xem phiếu',
+    cancelText: 'Hủy',
+    confirmText: 'Chọn',
+  );
+  if (picked != null) c.pickDate(picked);
+}
 
 /// "05/12 10:25" in the local zone, or "—" when the Backend did not say.
 String _stamp(DateTime? t) =>
