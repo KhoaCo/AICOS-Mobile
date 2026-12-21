@@ -79,6 +79,9 @@ class CashierApi {
 
   /// The bill of session s1 has been paid in cash (the fake Backend recorded it).
   bool s1Paid = false;
+
+  /// Every round of the session was paid on its own (online), so the Backend has nothing to bill for it.
+  bool s1BillEmpty = false;
   int s1Tendered = 0;
 
   /// Bumped by a test to make the bill of s1 a different bill (new fingerprint), like a new order arriving.
@@ -2126,7 +2129,9 @@ class CashierApi {
     }
     if (path.endsWith('/payments/bills')) {
       final id = request.url.queryParameters['sessionId'];
-      if (id == 's1') return jsonResponse(bill('s1', 't1', 'S01'));
+      if (id == 's1' && !s1BillEmpty) {
+        return jsonResponse(bill('s1', 't1', 'S01'));
+      }
       return http.Response(
         jsonEncode({'errorCode': 'billing.empty'}),
         409,

@@ -185,7 +185,7 @@ class _RulesNote extends StatelessWidget {
           Expanded(
             child: Text(
               '• Tiền chỉ được tính là đã thu khi hệ thống xác nhận; app không tự đánh dấu đã thanh toán.\n'
-              '• Chỉ đóng phiên được khi bill đã thanh toán. Đóng phiên không thu tiền và không có nghĩa là bàn đã dọn.',
+              '• Chỉ đóng phiên được khi bill đã thanh toán, hoặc khi mọi đơn đã được khách trả riêng và không còn gì để thu. Đóng phiên không thu tiền và không có nghĩa là bàn đã dọn.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ),

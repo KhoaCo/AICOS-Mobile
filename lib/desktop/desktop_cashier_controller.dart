@@ -237,6 +237,9 @@ class DesktopCashierController extends ChangeNotifier {
 
   /// Why there is no bill to show for the selected table (no session, nothing ordered yet, Backend without billing, failure).
   String? billMessage;
+
+  /// The session the Backend last answered "nothing to bill" for (every round was paid on its own, so no bill exists).
+  String? _emptyBillSessionId;
   int _billGeneration = 0;
   int _tablesGeneration = 0;
   bool _disposed = false;
@@ -639,6 +642,7 @@ class DesktopCashierController extends ChangeNotifier {
       if (generation == _billGeneration && !_disposed) {
         bill = read;
         billMessage = null;
+        _emptyBillSessionId = null;
         read.paid
             ? _paidSessionIds.add(session.id)
             : _paidSessionIds.remove(session.id);
@@ -647,6 +651,9 @@ class DesktopCashierController extends ChangeNotifier {
       if (quiet && e.errorCode != 'billing.empty') return;
       if (generation == _billGeneration && !_disposed) {
         bill = null;
+        _emptyBillSessionId = e.errorCode == 'billing.empty'
+            ? session.id
+            : null;
         billMessage = e.errorCode == 'billing.empty'
             ? 'Phiên này chưa có món nào để tính bill.'
             : _failure(e);
@@ -805,12 +812,26 @@ class DesktopCashierController extends ChangeNotifier {
     return ok;
   }
 
+  /// The Backend says this session has nothing left to bill and its own close answer lets it end. This is the case when every round
+  /// was paid on its own (online on the phone): no bill exists, so the bill-based close does not apply.
+  bool canCloseWithoutBill(MainDiningTable table) {
+    final session = sessionOf(table);
+    return session != null &&
+        bill == null &&
+        _emptyBillSessionId == session.id &&
+        eligibility?.sessionId == session.id &&
+        eligibility?.canClose == true &&
+        !closing &&
+        !serving;
+  }
+
   /// Ends the table's session. It needs a bill the Backend says is paid and the Backend's own "can close" answer; nothing is taken from
   /// the screen. The same session bill repository as on the phone does the checks and the verification afterwards (both services must
   /// say closed). Closing again is harmless, so a lost answer is settled by reading and, if the session is still open, pressing again.
   Future<bool> closeSession(MainDiningTable table) async {
     final session = sessionOf(table);
     if (closing || session == null) return false;
+    final withoutBill = canCloseWithoutBill(table);
     closing = true;
     closeNotice = null;
     closeProblem = null;
@@ -818,14 +839,19 @@ class DesktopCashierController extends ChangeNotifier {
     var ok = false;
     final repo = MainSessionBillRepository(operations, session.id, branchId);
     try {
-      await repo.refresh();
-      if (!repo.closedConfirmed) {
-        if (!repo.canClose) {
-          closeProblem = repo.eligibility != null && !repo.eligibility!.canClose
-              ? 'Chưa đóng được phiên: ${repo.eligibility!.labels.join(' ')}'
-              : 'Hệ thống chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.';
-        } else {
-          await repo.close();
+      if (withoutBill) {
+        await repo.closeWithoutBill();
+      } else {
+        await repo.refresh();
+        if (!repo.closedConfirmed) {
+          if (!repo.canClose) {
+            closeProblem =
+                repo.eligibility != null && !repo.eligibility!.canClose
+                ? 'Chưa đóng được phiên: ${repo.eligibility!.labels.join(' ')}'
+                : 'Hệ thống chưa xác nhận đủ thanh toán và phục vụ để đóng phiên.';
+          } else {
+            await repo.close();
+          }
         }
       }
       ok = repo.closedConfirmed;
@@ -845,8 +871,12 @@ class DesktopCashierController extends ChangeNotifier {
       // No definite answer: look at what the Backend says now.
       final check = MainSessionBillRepository(operations, session.id, branchId);
       try {
-        await check.refresh();
-        ok = check.closedConfirmed;
+        if (withoutBill) {
+          ok = await check.sessionClosed();
+        } else {
+          await check.refresh();
+          ok = check.closedConfirmed;
+        }
         closeProblem = ok
             ? null
             : 'Chưa xác nhận đã đóng phiên (không nhận được phản hồi). Không cần thu tiền lại. Kiểm tra bàn rồi bấm lại nếu phiên còn mở: đóng lại là an toàn.';

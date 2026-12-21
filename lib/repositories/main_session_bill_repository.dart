@@ -105,16 +105,13 @@ class MainSessionBillRepository extends ChangeNotifier {
     if (!received || tendered < current.total) {
       throw const AuthenticationException('Cần xác nhận đã nhận đủ tiền.');
     }
-    _pending = _BillCommand(
-      '/api/v1/payments/bills/${current.id}/payments/cash',
-      {
-        'sessionId': sessionId,
-        'fingerprint': current.fingerprint,
-        'amountTendered': tendered,
-        'confirmReceived': true,
-      },
-      operations.identity.user!.id,
-    );
+    _pending =
+        _BillCommand('/api/v1/payments/bills/${current.id}/payments/cash', {
+          'sessionId': sessionId,
+          'fingerprint': current.fingerprint,
+          'amountTendered': tendered,
+          'confirmReceived': true,
+        }, operations.identity.user!.id);
     await retryUncertain();
   }
 
@@ -162,16 +159,13 @@ class MainSessionBillRepository extends ChangeNotifier {
         'Cần xác nhận đã nhận đủ tiền chuyển khoản.',
       );
     }
-    _pending = _BillCommand(
-      '/api/v1/payments/bills/${current.id}/payments/transfer',
-      {
-        'sessionId': sessionId,
-        'fingerprint': current.fingerprint,
-        'amountTendered': received,
-        'confirmReceived': true,
-      },
-      operations.identity.user!.id,
-    );
+    _pending =
+        _BillCommand('/api/v1/payments/bills/${current.id}/payments/transfer', {
+          'sessionId': sessionId,
+          'fingerprint': current.fingerprint,
+          'amountTendered': received,
+          'confirmReceived': true,
+        }, operations.identity.user!.id);
     await retryUncertain();
   }
 
@@ -182,15 +176,12 @@ class MainSessionBillRepository extends ChangeNotifier {
         'Chưa có nhà cung cấp QR được cấu hình và xác minh.',
       );
     }
-    _pending = _BillCommand(
-      '/api/v1/payments/bills/${current.id}/payments/qr',
-      {
-        'sessionId': sessionId,
-        'fingerprint': current.fingerprint,
-        'providerCode': current.effectiveQrProvider,
-      },
-      operations.identity.user!.id,
-    );
+    _pending =
+        _BillCommand('/api/v1/payments/bills/${current.id}/payments/qr', {
+          'sessionId': sessionId,
+          'fingerprint': current.fingerprint,
+          'providerCode': current.effectiveQrProvider,
+        }, operations.identity.user!.id);
     await retryUncertain();
   }
 
@@ -422,6 +413,51 @@ class MainSessionBillRepository extends ChangeNotifier {
         );
       }
       bill = saved;
+      closedConfirmed = true;
+    } finally {
+      sending = false;
+      _notify();
+    }
+  }
+
+  /// Whether Ordering says the session is closed.
+  Future<bool> sessionClosed() => _orderingClosed();
+
+  /// Ends a session the Backend says has nothing left to bill: every round was paid on its own (online on the phone) and no bill was
+  /// ever opened. Only the Backend's own close answer decides; nothing is taken from the screen. Closing again is harmless.
+  Future<void> closeWithoutBill() async {
+    if (sending) return;
+    if (operations.identity.user?.canOperateCounter != true) {
+      throw const AuthenticationException('Tài khoản chưa đủ quyền thu ngân.');
+    }
+    if (await _orderingClosed()) {
+      closedConfirmed = true;
+      _notify();
+      return;
+    }
+    final answer = await operations.closeEligibility(sessionId, branchId);
+    eligibility = answer;
+    if (answer == null || !answer.canClose) {
+      throw AuthenticationException(
+        answer == null
+            ? 'Hệ thống chưa cho biết điều kiện đóng phiên.'
+            : 'Chưa đóng được phiên: ${answer.labels.join(' ')}',
+      );
+    }
+    sending = true;
+    error = null;
+    _notify();
+    try {
+      await operations.identity.request(
+        'POST',
+        '/api/v1/orders/qr/sessions/$sessionId/close',
+        body: {},
+      );
+      if (!await _orderingClosed()) {
+        throw const AuthenticationException(
+          'Chưa xác minh phiên đã đóng. Không cần thu tiền lại.',
+        );
+      }
       closedConfirmed = true;
     } finally {
       sending = false;
