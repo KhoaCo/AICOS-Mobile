@@ -119,14 +119,8 @@ void main() {
         await openS01(tester);
         await serve(tester, 'DI-001');
         expect(api.deliverPosts, ['di-1']);
-        await reveal(
-          tester,
-          find.textContaining('Đã giao món của đơn'),
-        );
-        expect(
-          find.textContaining('Đã giao món của đơn'),
-          findsOneWidget,
-        );
+        await reveal(tester, find.textContaining('Đã giao món của đơn'));
+        expect(find.textContaining('Đã giao món của đơn'), findsOneWidget);
         expect(find.byKey(const Key('serve-DI-001')), findsNothing);
         expect(find.textContaining('Giao lúc'), findsOneWidget);
       },
@@ -264,6 +258,62 @@ void main() {
       expect(api.closePosts, isEmpty);
       expect(api.s1Closed, isFalse);
     });
+
+    testWidgets(
+      'every round paid on its own (no bill) and the hệ thống allows it: the button is on, and closing releases the table',
+      (tester) async {
+        final api = CashierApi()
+          ..s1BillEmpty = true
+          ..allowClose();
+        await pumpCashier(tester, api: api);
+        await openS01(tester);
+        expect(enabled(tester, 'cashier-close-session'), isTrue);
+        await closeSession(tester);
+        expect(api.closePosts, hasLength(1));
+        expect(api.s1Closed, isTrue);
+        expect(find.textContaining('Bàn chưa có phiên'), findsOneWidget);
+        expect(find.byKey(const Key('cashier-close-session')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'no bill and the hệ thống says it cannot close, or gives no answer: the button stays off and nothing is sent',
+      (tester) async {
+        final blocked = CashierApi()
+          ..s1BillEmpty = true
+          ..blockClose(['qr.session_unserved']);
+        await pumpCashier(tester, api: blocked);
+        await openS01(tester);
+        expect(enabled(tester, 'cashier-close-session'), isFalse);
+        expect(blocked.closePosts, isEmpty);
+      },
+    );
+
+    testWidgets('no bill and no answer on closing: the button stays off', (
+      tester,
+    ) async {
+      final api = CashierApi()..s1BillEmpty = true;
+      await pumpCashier(tester, api: api);
+      await openS01(tester);
+      expect(enabled(tester, 'cashier-close-session'), isFalse);
+      expect(api.closePosts, isEmpty);
+    });
+
+    testWidgets(
+      'no bill: a lost answer is settled by reading, the session is closed',
+      (tester) async {
+        final api = CashierApi()
+          ..s1BillEmpty = true
+          ..allowClose()
+          ..loseNextCloseAnswer = true;
+        await pumpCashier(tester, api: api);
+        await openS01(tester);
+        await closeSession(tester);
+        expect(api.closePosts, hasLength(1));
+        expect(api.s1Closed, isTrue);
+        expect(find.textContaining('Bàn chưa có phiên'), findsOneWidget);
+      },
+    );
 
     testWidgets('a lost answer is settled by reading: the session is closed', (
       tester,

@@ -249,12 +249,13 @@ class CloseSessionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    // Only a bill the Backend says is paid, and only when the Backend lets the session end.
+    // Only a bill the Backend says is paid, or a session it says has nothing left to bill, and only when the Backend lets it end.
     final enabled =
-        c.bill?.paid == true &&
-        c.eligibility?.canClose == true &&
-        !c.closing &&
-        !c.serving;
+        (c.bill?.paid == true &&
+            c.eligibility?.canClose == true &&
+            !c.closing &&
+            !c.serving) ||
+        c.canCloseWithoutBill(table);
     return OutlinedButton.icon(
       key: const Key('cashier-close-session'),
       style: OutlinedButton.styleFrom(
