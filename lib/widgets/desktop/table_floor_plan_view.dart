@@ -155,7 +155,7 @@ class _TableFloorPlanViewState extends State<TableFloorPlanView> {
       height,
       inset: 1,
       child: DecoratedBox(
-        key: Key('facility-${f.facility.type}-${f.column}-${f.row}'),
+        key: Key('facility-${f.facility.type}-${f.cellKey}'),
         decoration: BoxDecoration(
           color: tint,
           borderRadius: BorderRadius.circular(12),
@@ -174,7 +174,7 @@ class _TableFloorPlanViewState extends State<TableFloorPlanView> {
       cell,
       height,
       child: DecoratedBox(
-        key: Key('facility-${f.facility.type}-${f.column}-${f.row}'),
+        key: Key('facility-${f.facility.type}-${f.cellKey}'),
         decoration: BoxDecoration(
           color: bar ? const Color(0xFFEBD9C4) : const Color(0xFFF1E9DF),
           borderRadius: BorderRadius.circular(bar ? 14 : 10),
@@ -215,8 +215,8 @@ class _TableFloorPlanViewState extends State<TableFloorPlanView> {
   Widget _table(PlacedTable placed, double cell, double height) => Positioned(
     left: _pad + placed.column * cell + 5,
     top: _pad + placed.row * height + 5,
-    width: cell - 10,
-    height: height - 10,
+    width: cell * widget.plan.tableSpan - 10,
+    height: height * widget.plan.tableSpan - 10,
     child: TableCard(controller: widget.controller, table: placed.table),
   );
 }
