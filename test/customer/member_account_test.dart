@@ -185,6 +185,112 @@ void main() {
       },
     );
 
+    group('sign up with an emailed code', () {
+      const newEmail = 'moi@aicos.test';
+      const newPassword = 'Matkhau-789';
+
+      test(
+        'register only asks for a code; the code then signs the new member in',
+        () async {
+          final (backend, hub) = await _hub();
+          final pending = await hub.context.register(
+            fullName: 'Lê Mới',
+            email: ' $newEmail ',
+            password: newPassword,
+          );
+          expect(pending.email, newEmail);
+          expect(pending.expiresInSeconds, 600);
+          expect(pending.resendAfterSeconds, 60);
+          expect(
+            hub.context.identity,
+            isNull,
+            reason: 'nobody is signed in before the code',
+          );
+          expect(backend.requestsTo('/auth/select-brand'), isEmpty);
+
+          await hub.context.verifyRegistration(newEmail, '123456');
+          await pumpEventQueue();
+          expect(hub.context.identity, isNotNull);
+          expect(backend.chosenBrand, 'aicos-cashier-local');
+          expect(backend.requestsTo('/auth/register/verify'), hasLength(1));
+        },
+      );
+
+      test(
+        'a wrong code is refused in Vietnamese and signs nobody in',
+        () async {
+          final (backend, hub) = await _hub();
+          await hub.context.register(
+            fullName: 'Lê Mới',
+            email: newEmail,
+            password: newPassword,
+          );
+          await expectLater(
+            hub.context.verifyRegistration(newEmail, '000000'),
+            throwsA(
+              isA<CustomerApiException>().having(
+                (e) => e.message,
+                'message',
+                contains('Mã xác thực không đúng hoặc đã hết hạn'),
+              ),
+            ),
+          );
+          expect(hub.context.identity, isNull);
+          expect(backend.requestsTo('/auth/select-brand'), isEmpty);
+        },
+      );
+
+      test('after 5 wrong tries even the right code is refused', () async {
+        final (_, hub) = await _hub();
+        await hub.context.register(
+          fullName: 'Lê Mới',
+          email: newEmail,
+          password: newPassword,
+        );
+        for (var i = 0; i < 5; i++) {
+          await expectLater(
+            hub.context.verifyRegistration(newEmail, '00000$i'),
+            throwsA(isA<CustomerApiException>()),
+          );
+        }
+        await expectLater(
+          hub.context.verifyRegistration(newEmail, '123456'),
+          throwsA(isA<CustomerApiException>()),
+        );
+        expect(hub.context.identity, isNull);
+      });
+
+      test('an email that has an account is refused', () async {
+        final (_, hub) = await _hub();
+        await expectLater(
+          hub.context.register(
+            fullName: 'Khách',
+            email: _email,
+            password: newPassword,
+          ),
+          throwsA(
+            isA<CustomerApiException>().having(
+              (e) => e.message,
+              'message',
+              contains('đã có tài khoản'),
+            ),
+          ),
+        );
+      });
+
+      test('the code can be asked for again', () async {
+        final (backend, hub) = await _hub();
+        await hub.context.register(
+          fullName: 'Lê Mới',
+          email: newEmail,
+          password: newPassword,
+        );
+        final again = await hub.context.resendRegistration(newEmail);
+        expect(again.resendAfterSeconds, 60);
+        expect(backend.requestsTo('/auth/register/resend'), hasLength(1));
+      });
+    });
+
     test('empty fields are refused before any request', () async {
       final (backend, hub) = await _hub();
       await expectLater(
@@ -529,39 +635,46 @@ void main() {
       },
     );
 
-    test("signing in leaves the guest's table and cart, and sends or orders nothing", () async {
-      final (backend, hub) = await _hub(seat: true);
-      await hub.orders.addItem(
-        CartItem(
-          id: 'local',
-          product: _latte,
-          size: const ProductSize(name: '', extraPrice: 0),
-          quantity: 1,
-          toppings: const [],
-        ),
-      );
-      final scans = backend.requestsTo('/qr/scan').length;
-      final cartPuts = backend.requestsTo('/cart/items', 'PUT').length;
-      await _signIn(hub);
-      await pumpEventQueue();
-      expect(
-        backend.requestsTo('/qr/scan').length,
-        scans,
-        reason: 'no new scan',
-      );
-      expect(
-        backend.requestsTo('/cart/items', 'PUT').length,
-        cartPuts,
-        reason: 'the cart is not sent again',
-      );
-      expect(hub.context.session, isNull, reason: "the table was the guest's");
-      expect(hub.orders.cartCount, 0, reason: "the cart was the guest's");
-      expect(
-        backend.requestsTo('/checkout'),
-        isEmpty,
-        reason: 'nothing is ordered by signing in',
-      );
-    });
+    test(
+      "signing in leaves the guest's table and cart, and sends or orders nothing",
+      () async {
+        final (backend, hub) = await _hub(seat: true);
+        await hub.orders.addItem(
+          CartItem(
+            id: 'local',
+            product: _latte,
+            size: const ProductSize(name: '', extraPrice: 0),
+            quantity: 1,
+            toppings: const [],
+          ),
+        );
+        final scans = backend.requestsTo('/qr/scan').length;
+        final cartPuts = backend.requestsTo('/cart/items', 'PUT').length;
+        await _signIn(hub);
+        await pumpEventQueue();
+        expect(
+          backend.requestsTo('/qr/scan').length,
+          scans,
+          reason: 'no new scan',
+        );
+        expect(
+          backend.requestsTo('/cart/items', 'PUT').length,
+          cartPuts,
+          reason: 'the cart is not sent again',
+        );
+        expect(
+          hub.context.session,
+          isNull,
+          reason: "the table was the guest's",
+        );
+        expect(hub.orders.cartCount, 0, reason: "the cart was the guest's");
+        expect(
+          backend.requestsTo('/checkout'),
+          isEmpty,
+          reason: 'nothing is ordered by signing in',
+        );
+      },
+    );
 
     test(
       'the checkout of a signed-in member carries the member token, a guest\'s does not',

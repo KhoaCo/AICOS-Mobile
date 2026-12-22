@@ -482,6 +482,34 @@ class PromoBanner {
 }
 
 /// Raised by repositories when a call cannot be completed; the message is already Vietnamese UI text.
+/// The answer to a sign-up step that mails a code: where it went, how long it stays valid and how long before another can be asked for.
+class SignUpPending {
+  const SignUpPending({
+    required this.email,
+    required this.expiresInSeconds,
+    required this.resendAfterSeconds,
+  });
+
+  final String email;
+  final int expiresInSeconds;
+  final int resendAfterSeconds;
+
+  /// A missing or odd number falls back to the Backend defaults (10 minutes, 60 seconds), never to zero.
+  factory SignUpPending.fromJson(
+    Map<String, dynamic> json,
+    String fallbackEmail,
+  ) {
+    int seconds(Object? v, int fallback) =>
+        v is num && v > 0 ? v.toInt() : fallback;
+    final email = json['email'];
+    return SignUpPending(
+      email: email is String && email.isNotEmpty ? email : fallbackEmail,
+      expiresInSeconds: seconds(json['expiresInSeconds'], 600),
+      resendAfterSeconds: seconds(json['resendAfterSeconds'], 60),
+    );
+  }
+}
+
 class CustomerApiException implements Exception {
   const CustomerApiException(
     this.message, {

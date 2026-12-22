@@ -975,8 +975,28 @@ class MainCustomerRepository implements CustomerRepository {
         'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email khác.',
       'auth.email_send_failed' =>
         'Chưa gửi được email xác minh. Hãy thử lại sau.',
+      _ when e.statusCode == 429 =>
+        'Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.',
       _ when e.statusCode == 400 || e.statusCode == 422 =>
         'Thông tin đăng ký chưa hợp lệ. Mật khẩu cần từ 8 ký tự, có chữ cái và chữ số.',
+      _ => null,
+    };
+    return message == null
+        ? _accountError(e)
+        : CustomerApiException(message, code: e.errorCode);
+  }
+
+  /// Errors of the code step: a wrong, expired or used-up code all read the same, as on the web.
+  static CustomerApiException _verifyError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'auth.verification_code_invalid' =>
+        'Mã xác thực không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc gửi lại mã.',
+      'auth.email_send_failed' =>
+        'Chưa gửi được email xác minh. Hãy thử lại sau.',
+      _ when e.statusCode == 429 =>
+        'Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.',
+      _ when e.statusCode == 400 || e.statusCode == 422 =>
+        'Mã xác thực gồm 6 chữ số. Hãy nhập lại.',
       _ => null,
     };
     return message == null
@@ -1041,9 +1061,9 @@ class MainCustomerRepository implements CustomerRepository {
     ),
   );
 
-  /// Creates a customer account with the web's `POST /identity/auth/register` (it signs the customer in at once), then enters the brand in
-  /// use like [login] does.
-  Future<CustomerIdentity> register({
+  /// Step 1 of the sign-up, the web's `POST /identity/auth/register`: the account waits for the code that was just mailed (202). The member
+  /// is signed in only by [verifyRegistration].
+  Future<SignUpPending> register({
     required String fullName,
     required String email,
     required String password,
@@ -1052,7 +1072,8 @@ class MainCustomerRepository implements CustomerRepository {
     if (name.isEmpty || address.isEmpty || password.isEmpty) {
       throw const CustomerApiException('Nhập họ tên, email và mật khẩu.');
     }
-    return _signIn(
+    return _pending(
+      address,
       () => _client.requestJson(
         'POST',
         '$_auth/register',
@@ -1063,24 +1084,66 @@ class MainCustomerRepository implements CustomerRepository {
           'confirmPassword': password,
         },
       ),
-      registering: true,
     );
+  }
+
+  /// Asks for another code (the Backend holds it back until the resend delay has passed and answers how long that is).
+  Future<SignUpPending> resendRegistration(String email) {
+    final address = email.trim();
+    return _pending(
+      address,
+      () => _client.requestJson(
+        'POST',
+        '$_auth/register/resend',
+        body: {'email': address},
+      ),
+    );
+  }
+
+  /// Step 2: the emailed code activates the account and signs the member in; then the brand in use is entered like [login] does.
+  Future<CustomerIdentity> verifyRegistration(String email, String code) {
+    final address = email.trim(), digits = code.trim();
+    if (digits.isEmpty) {
+      throw const CustomerApiException('Nhập mã xác thực đã gửi qua email.');
+    }
+    return _signIn(
+      () => _client.requestJson(
+        'POST',
+        '$_auth/register/verify',
+        body: {'email': address, 'code': digits},
+      ),
+      verifying: true,
+    );
+  }
+
+  Future<SignUpPending> _pending(
+    String address,
+    Future<Object?> Function() send,
+  ) async {
+    try {
+      return SignUpPending.fromJson(jsonObject(await send()), address);
+    } on MainBackendException catch (e) {
+      throw _registerError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    } on FormatException {
+      throw const CustomerApiException(_malformed);
+    } on TypeError {
+      throw const CustomerApiException(_malformed);
+    }
   }
 
   /// Login or register answer → the member at the brand in use (`select-brand`). Anything that fails ends the session it opened.
   Future<CustomerIdentity> _signIn(
     Future<Object?> Function() authenticate, {
-    bool registering = false,
+    bool verifying = false,
   }) async {
     String? refreshToken;
     try {
       if (tenantCode.isEmpty) await branches();
       final first = jsonObject(await authenticate());
       if (first['accessToken'] is! String) {
-        // A server that still asks for an email code before the first sign-in.
-        throw const CustomerApiException(
-          'Đã tạo tài khoản. Hãy xác minh email rồi đăng nhập.',
-        );
+        throw const CustomerApiException(_malformed);
       }
       refreshToken = first['refreshToken'] as String;
       final user = jsonObject(first['user']);
@@ -1105,7 +1168,7 @@ class MainCustomerRepository implements CustomerRepository {
       return await _loadIdentity(jsonObject(branded['user']));
     } on MainBackendException catch (e) {
       await _revoke(refreshToken);
-      throw registering ? _registerError(e) : _accountError(e);
+      throw verifying ? _verifyError(e) : _accountError(e);
     } on AuthenticationException catch (e) {
       await _revoke(refreshToken);
       throw CustomerApiException(e.message);
