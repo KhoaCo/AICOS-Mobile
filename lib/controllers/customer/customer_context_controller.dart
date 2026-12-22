@@ -190,6 +190,34 @@ class CustomerContextController extends ChangeNotifier {
     return main.register(fullName: fullName, email: email, password: password);
   }
 
+  Future<void> requestPasswordReset(String email) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Khôi phục mật khẩu chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return main.requestPasswordReset(email);
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Khôi phục mật khẩu chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return main.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+    );
+  }
+
   Future<SignUpPending> resendRegistration(String email) {
     final main = _main;
     if (main == null) {

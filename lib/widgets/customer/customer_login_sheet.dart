@@ -9,6 +9,7 @@ import '../../repositories/customer/customer_demo_fixtures.dart';
 import '../../services/customer/google_sign_in_service.dart';
 import '../../services/customer/phone_otp_service.dart';
 import '../../theme/app_theme.dart';
+import 'customer_forgot_password_sheet.dart';
 import 'customer_state_views.dart';
 
 /// Customer sign-in. It only sets identity: the cart, table session and operation keys are left untouched, and no
@@ -471,6 +472,23 @@ class _LoginSheetState extends State<_LoginSheet> {
                 ),
                 onPressed: _busy ? null : _submit,
                 child: Text(_busy ? 'Đang đăng nhập…' : 'Đăng nhập'),
+              ),
+              TextButton(
+                key: const ValueKey('login-forgot'),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final done = await showCustomerForgotPassword(
+                          context,
+                          widget.hub,
+                          email: _email.text,
+                        );
+                        if (done && mounted) {
+                          _password.clear();
+                          setState(() => _error = null);
+                        }
+                      },
+                child: const Text('Quên mật khẩu?'),
               ),
               if (_googleReady) ..._googleButton(),
               if (widget.hub.isDemo) ...[
