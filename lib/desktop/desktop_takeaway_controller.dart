@@ -15,24 +15,17 @@ import 'desktop_takeaway_qr.dart';
 String counterNote(String name) =>
     name.isEmpty ? counterLabel : '$counterLabel\n$_pickupPrefix$name';
 
-/// The note of a takeaway or counter order: what it is (counter only), the name it was taken under and the phone the customer gave, one
-/// per line. Null when there is nothing to say (a takeaway order with neither name nor phone).
-String? takeawayNote({
-  required bool counter,
-  required String name,
-  String phone = '',
-  String email = '',
-}) {
+/// The note of a takeaway or counter order: what it is (counter only) and the name it was taken under, one per line. The customer's
+/// phone or email is not written: it only finds the member the order is linked to. Null when there is nothing to say.
+String? takeawayNote({required bool counter, required String name}) {
   final lines = [
     if (counter) counterLabel,
     if (name.isNotEmpty) '$_pickupPrefix$name',
-    if (phone.isNotEmpty) '$_phonePrefix$phone',
-    if (email.isNotEmpty) '$_emailPrefix$email',
   ];
   return lines.isEmpty ? null : lines.join('\n');
 }
 
-/// The phone the customer gave at the counter, written in the note of the order. Null when there is none.
+/// The phone an older order has in its note (the counter used to write it there). Null when there is none.
 String? phoneFromNote(String? note) {
   for (final line in (note ?? '').split('\n')) {
     final l = line.trim();
@@ -46,18 +39,6 @@ String? phoneFromNote(String? note) {
 const counterLabel = 'Đơn tại quầy';
 const _pickupPrefix = 'Tên nhận hàng: ';
 const _phonePrefix = 'SĐT: ';
-const _emailPrefix = 'Email: ';
-
-/// The email the customer gave at the counter, written in the note of the order. Null when there is none.
-String? emailFromNote(String? note) {
-  for (final line in (note ?? '').split('\n')) {
-    final l = line.trim();
-    if (l.startsWith(_emailPrefix) && l.length > _emailPrefix.length) {
-      return l.substring(_emailPrefix.length).trim();
-    }
-  }
-  return null;
-}
 
 /// Whether a note is the one of a counter order ("Đơn tại quầy").
 bool isCounterNote(String? note) =>

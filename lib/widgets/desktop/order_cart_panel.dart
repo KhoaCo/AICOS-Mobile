@@ -880,7 +880,7 @@ class _CustomerCard extends StatelessWidget {
             ),
             SizedBox(height: 4),
             Text(
-              'Thông tin khách vẫn được ghi vào đơn để liên hệ khi cần.',
+              'Đơn không gắn tài khoản nào nên không tích điểm.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ],
@@ -895,7 +895,7 @@ class _CustomerCard extends StatelessWidget {
             ),
             SizedBox(height: 4),
             Text(
-              'Chưa gắn khách vào đơn. Thông tin khách vẫn được ghi vào đơn.',
+              'Chưa gắn khách vào đơn nên không tích điểm.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ],
@@ -917,7 +917,7 @@ class _CustomerCard extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Vẫn gửi đơn được, thông tin khách được ghi vào đơn.',
+                    'Vẫn gửi đơn được, nhưng đơn chưa gắn tài khoản để tích điểm.',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.onSurfaceVariant,

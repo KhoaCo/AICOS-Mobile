@@ -1,5 +1,5 @@
 import 'package:aicos_mobile/desktop/desktop_takeaway_controller.dart'
-    show emailFromNote, phoneFromNote, takeawayNote;
+    show phoneFromNote, takeawayNote;
 import 'package:aicos_mobile/models/main_customer_lookup.dart'
     show normalizePhone;
 import 'package:flutter/material.dart';
@@ -58,36 +58,24 @@ void main() {
       expect(normalizePhone(''), '');
     });
 
-    test('are written into the note of the order and read back from it', () {
-      expect(
-        takeawayNote(counter: false, name: 'Lan', phone: '0901234567'),
-        'Tên nhận hàng: Lan\nSĐT: 0901234567',
-      );
-      expect(
-        takeawayNote(counter: true, name: '', phone: '0901234567'),
-        'Đơn tại quầy\nSĐT: 0901234567',
-      );
-      expect(takeawayNote(counter: false, name: '', phone: ''), isNull);
-      expect(
-        takeawayNote(counter: true, name: 'Lan'),
-        'Đơn tại quầy\nTên nhận hàng: Lan',
-      );
-      expect(
-        phoneFromNote('Tên nhận hàng: Lan\nSĐT: 0901234567'),
-        '0901234567',
-      );
-      expect(phoneFromNote('Tên nhận hàng: Lan'), isNull);
-      expect(
-        takeawayNote(counter: false, name: 'Lan', email: 'lan@gmail.com'),
-        'Tên nhận hàng: Lan\nEmail: lan@gmail.com',
-      );
-      expect(
-        emailFromNote('Tên nhận hàng: Lan\nEmail: lan@gmail.com'),
-        'lan@gmail.com',
-      );
-      expect(emailFromNote('SĐT: 0901234567'), isNull);
-      expect(phoneFromNote(null), isNull);
-    });
+    test(
+      'are not written into the note of the order; an older note is still read',
+      () {
+        expect(takeawayNote(counter: false, name: 'Lan'), 'Tên nhận hàng: Lan');
+        expect(takeawayNote(counter: true, name: ''), 'Đơn tại quầy');
+        expect(takeawayNote(counter: false, name: ''), isNull);
+        expect(
+          takeawayNote(counter: true, name: 'Lan'),
+          'Đơn tại quầy\nTên nhận hàng: Lan',
+        );
+        expect(
+          phoneFromNote('Tên nhận hàng: Lan\nSĐT: 0901234567'),
+          '0901234567',
+        );
+        expect(phoneFromNote('Tên nhận hàng: Lan'), isNull);
+        expect(phoneFromNote(null), isNull);
+      },
+    );
   });
 
   group('the phone of a takeaway or counter customer', () {
@@ -126,7 +114,7 @@ void main() {
       await sendOrder(tester);
       final body = api.orderPosts.single.body;
       expect(body['customerId'], 'user-minh');
-      expect(body['note'], 'Tên nhận hàng: Trần Minh\nSĐT: 0901234567');
+      expect(body['note'], 'Tên nhận hàng: Trần Minh');
       // The next customer starts clean.
       expect(find.byKey(const Key('customer-lookup-member')), findsNothing);
       expect(
@@ -158,8 +146,8 @@ void main() {
       );
     });
 
-    testWidgets('a number nobody has is "khách lạ": no account is linked, the '
-        'number is still written into the order', (tester) async {
+    testWidgets('a number nobody has is "khách lạ": no account is linked and '
+        'nothing is written into the order', (tester) async {
       final api = CashierApi()..members.add(_member());
       await pumpCashier(tester, api: api);
       await startTakeawayOrder(tester);
@@ -172,7 +160,7 @@ void main() {
       await sendOrder(tester);
       final body = api.orderPosts.single.body;
       expect(body.containsKey('customerId'), isFalse);
-      expect(body['note'], 'SĐT: 0912345678');
+      expect(body['note'], isNull);
     });
 
     testWidgets('a number two accounts share links nobody', (tester) async {
@@ -257,10 +245,7 @@ void main() {
         await sendOrder(tester);
         final body = api.orderPosts.single.body;
         expect(body['customerId'], 'user-minh');
-        expect(
-          body['note'],
-          'Tên nhận hàng: Trần Minh\nEmail: user-minh@example.com',
-        );
+        expect(body['note'], 'Tên nhận hàng: Trần Minh');
       },
     );
 
@@ -317,21 +302,22 @@ void main() {
       expect(find.byKey(const Key('customer-lookup-failed')), findsNothing);
     });
 
-    testWidgets('a counter order carries the phone too', (tester) async {
-      final api = CashierApi();
-      await pumpCashier(tester, api: api);
-      await openTakeaway(tester);
-      await tester.tap(find.byKey(const Key('takeaway-new-counter')));
-      await settle(tester);
-      await tester.pumpAndSettle();
-      await addProduct(tester, 'prod-1');
-      await _type(tester, 'takeaway-phone', '0901234567');
-      await sendOrder(tester);
-      expect(
-        api.orderPosts.single.body['note'],
-        'Đơn tại quầy\nSĐT: 0901234567',
-      );
-    });
+    testWidgets(
+      'a counter order looks the phone up too, and its note does not carry it',
+      (tester) async {
+        final api = CashierApi();
+        await pumpCashier(tester, api: api);
+        await openTakeaway(tester);
+        await tester.tap(find.byKey(const Key('takeaway-new-counter')));
+        await settle(tester);
+        await tester.pumpAndSettle();
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', '0901234567');
+        await sendOrder(tester);
+        expect(api.customerQueries, hasLength(1));
+        expect(api.orderPosts.single.body['note'], 'Đơn tại quầy');
+      },
+    );
   });
 
   group('the voucher of a takeaway or counter order', () {

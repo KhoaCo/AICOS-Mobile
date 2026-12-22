@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../desktop/desktop_cashier_controller.dart';
-import '../../desktop/desktop_takeaway_controller.dart'
-    show emailFromNote, phoneFromNote;
+import '../../desktop/desktop_takeaway_controller.dart' show phoneFromNote;
 import '../../desktop/recovery_journal.dart';
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
@@ -193,8 +192,7 @@ class TakeawayDetail extends StatelessWidget {
                         color: AppColors.tertiaryFixed,
                         onColor: AppColors.tertiary,
                       )
-                    else if (phoneFromNote(order.note) != null ||
-                        emailFromNote(order.note) != null)
+                    else if (phoneFromNote(order.note) != null)
                       const DesktopChip(
                         'Khách lạ',
                         key: Key('takeaway-customer-stranger'),
@@ -203,11 +201,6 @@ class TakeawayDetail extends StatelessWidget {
                       DesktopChip(
                         'SĐT $phone',
                         key: const Key('takeaway-customer-phone'),
-                      ),
-                    if (emailFromNote(order.note) case final email?)
-                      DesktopChip(
-                        email,
-                        key: const Key('takeaway-customer-email'),
                       ),
                   ],
                 ),

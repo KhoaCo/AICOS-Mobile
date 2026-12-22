@@ -466,12 +466,7 @@ class DesktopOrderController extends ChangeNotifier {
     if (t != null) 'expectedSessionId': ?sessionId,
     if (t == null) ...{
       // A takeaway order with neither name nor phone has no note; a counter order always says it is one.
-      'note': ?takeawayNote(
-        counter: counter,
-        name: customerName.trim(),
-        phone: phoneDigits,
-        email: customerEmail,
-      ),
+      'note': ?takeawayNote(counter: counter, name: customerName.trim()),
       // The member the phone belongs to, and a voucher the Backend accepted for this cart.
       'customerId': ?_linkedMember,
       'promotionCode': ?_promotion,
