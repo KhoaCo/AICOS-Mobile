@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/customer_receipt.dart';
+import '../../utils/brand_logo_picture.dart';
 import '../../utils/display_formatters.dart';
 
 /// On-screen preview of the K80 slip; it mirrors the layout of [CustomerReceipt.toHtml] so what staff see is what prints.
@@ -14,6 +15,9 @@ class CustomerReceiptPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     final paymentRows = receipt.payment.entries;
     final qr = receipt.bankQr;
+    final store = receipt.store;
+    final logo = brandLogoPicture(store.printableLogo);
+    final tagline = store.tagline;
     return DefaultTextStyle(
       style: const TextStyle(
         fontFamily: 'BeVietnamPro',
@@ -27,21 +31,45 @@ class CustomerReceiptPaper extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'AICOS',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 26,
-                letterSpacing: 2,
-                height: 1.2,
+            if (logo != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Image.memory(
+                    logo,
+                    key: const Key('receipt-brand-logo'),
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
               ),
-            ),
-            const Text(
-              'SMART COFFEE CHAIN',
+            Text(
+              store.heading,
+              key: const Key('receipt-heading'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 9, letterSpacing: 1),
+              style: tagline == null
+                  ? const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
+                      letterSpacing: .5,
+                      height: 1.25,
+                    )
+                  : const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 26,
+                      letterSpacing: 2,
+                      height: 1.2,
+                    ),
             ),
+            if (tagline != null)
+              Text(
+                tagline,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 9, letterSpacing: 1),
+              ),
             if (receipt.store.name != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -283,10 +311,7 @@ class CustomerReceiptPaper extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
             ),
-            const Text(
-              'Hẹn gặp lại tại AICOS Coffee.',
-              textAlign: TextAlign.center,
-            ),
+            Text(store.farewell, textAlign: TextAlign.center),
           ],
         ),
       ),

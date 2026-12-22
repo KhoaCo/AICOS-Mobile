@@ -40,6 +40,20 @@ class MainIdentityRepository {
   /// The public card of a brand (`GET /api/v1/identity/public/brands`): its name and the logo its manager set on the website. Null when
   /// the brand is not listed (not active yet).
   Future<({String name, String? logoUrl})?> brand(String tenantId) async {
+    final kept = _brand;
+    if (kept != null &&
+        kept.$1 == tenantId &&
+        DateTime.now().difference(kept.$2) < const Duration(minutes: 10)) {
+      return kept.$3;
+    }
+    final read = await _readBrand(tenantId);
+    _brand = (tenantId, DateTime.now(), read);
+    return read;
+  }
+
+  (String, DateTime, ({String name, String? logoUrl})?)? _brand;
+
+  Future<({String name, String? logoUrl})?> _readBrand(String tenantId) async {
     final result = await _client.requestJson(
       'GET',
       '/api/v1/identity/public/brands',

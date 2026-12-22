@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../desktop/desktop_auth.dart';
 import '../../desktop/desktop_style.dart';
+import '../../utils/brand_logo_picture.dart';
 import 'aicos_logo_on_dark.dart';
 
 /// The logo of the brand the account works for, on the dark sidebar, with the brand's name under it. The manager sets it on the website
@@ -16,22 +16,7 @@ class BrandLogo extends StatelessWidget {
   final double size;
 
   /// The picture of a logo saved as a data link ("data:image/png;base64,..."); null for a web link or anything this app cannot read.
-  static Uint8List? pictureOf(String? logo) {
-    final value = logo?.trim() ?? '';
-    if (!value.startsWith('data:image/') ||
-        value.startsWith('data:image/svg')) {
-      return null;
-    }
-    final comma = value.indexOf(',');
-    if (comma < 0 || !value.substring(0, comma).endsWith(';base64')) {
-      return null;
-    }
-    try {
-      return base64Decode(value.substring(comma + 1));
-    } on FormatException {
-      return null;
-    }
-  }
+  static Uint8List? pictureOf(String? logo) => brandLogoPicture(logo);
 
   static bool _isWebLink(String? logo) {
     final uri = Uri.tryParse(logo?.trim() ?? '');
