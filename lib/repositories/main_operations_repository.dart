@@ -727,6 +727,26 @@ class MainOperationsRepository {
     ];
   }
 
+  /// The members of the brand with exactly this email (the Backend search also matches names and parts of emails, so the answer is
+  /// narrowed to the whole address, case ignored).
+  Future<List<MainCustomerMatch>> findCustomersByEmail(String email) async {
+    _requireCounter();
+    final wanted = email.trim().toLowerCase();
+    if (!wanted.contains('@')) return const [];
+    final json = jsonObject(
+      await _get(
+        '/api/v1/customers/',
+        query: {'search': wanted, 'pageSize': '20'},
+      ),
+    );
+    return [
+      for (final row in jsonObjects(json['items']))
+        if (row['email'] is String &&
+            (row['email'] as String).trim().toLowerCase() == wanted)
+          MainCustomerMatch.fromJson(row),
+    ];
+  }
+
   /// What a voucher code takes off an order of `amount` for this branch (and this member, when the order is linked to one). Nothing is
   /// used up: the voucher is redeemed when the order is created.
   Future<MainVoucherQuote> quoteVoucher({

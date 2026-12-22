@@ -1294,7 +1294,9 @@ class CashierApi {
       return jsonResponse({
         'items': [
           for (final m in members)
-            if (((m['phone'] as String?) ?? '').contains(term)) m,
+            if (((m['phone'] as String?) ?? '').contains(term) ||
+                ((m['email'] as String?) ?? '').toLowerCase().contains(term))
+              m,
         ],
       });
     }

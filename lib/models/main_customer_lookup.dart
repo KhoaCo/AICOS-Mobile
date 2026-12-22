@@ -15,12 +15,36 @@ String normalizePhone(String raw) {
   return digits.replaceAll('+', '');
 }
 
-/// A member of the brand, found by phone at the counter (`GET /api/v1/customers?search=`).
+/// Whether what the cashier typed as the customer's contact is an email (it has an "@"); otherwise it is read as a phone.
+bool isEmailContact(String text) => text.contains('@');
+
+final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+/// Why the customer's contact (a phone or an email, optional) cannot be used yet; null when it is empty or fine.
+String? customerContactProblem(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return null;
+  if (isEmailContact(t)) {
+    return _emailPattern.hasMatch(t)
+        ? null
+        : 'Email chưa đúng (ví dụ: ten@gmail.com).';
+  }
+  if (RegExp(r'[^0-9+ .\-]').hasMatch(t)) {
+    return 'Nhập số điện thoại, hoặc email có dấu @.';
+  }
+  final digits = normalizePhone(t);
+  return digits.length >= 10 && digits.length <= 15
+      ? null
+      : 'Số điện thoại cần đủ 10 số.';
+}
+
+/// A member of the brand, found by phone or email at the counter (`GET /api/v1/customers?search=`).
 class MainCustomerMatch {
   const MainCustomerMatch({
     required this.userId,
     required this.name,
     required this.phone,
+    this.email,
     required this.tier,
     required this.points,
   });
@@ -29,6 +53,7 @@ class MainCustomerMatch {
     userId: json['userId'] as String,
     name: (json['fullName'] as String?)?.trim() ?? '',
     phone: json['phone'] as String?,
+    email: json['email'] as String?,
     tier: json['tier'] as String? ?? 'Member',
     points: (json['pointsBalance'] as num?)?.toInt() ?? 0,
   );
@@ -37,6 +62,7 @@ class MainCustomerMatch {
   final String userId;
   final String name;
   final String? phone;
+  final String? email;
   final String tier;
   final int points;
 

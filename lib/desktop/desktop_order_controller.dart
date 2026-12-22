@@ -197,7 +197,8 @@ class DesktopOrderController extends ChangeNotifier {
 
   // ---- Who the customer is (takeaway and counter orders) ----------------------------------------------------------------------------
 
-  /// The phone the customer gave, as typed. Optional; when it is a whole number the Backend is asked whether it belongs to a member.
+  /// The customer's contact as typed: a phone or an email. Optional; once it is whole the Backend is asked whether it belongs to a
+  /// member, and the order is linked to them for their points.
   String customerPhone = '';
   CustomerLookup lookup = CustomerLookup.none;
 
@@ -206,12 +207,16 @@ class DesktopOrderController extends ChangeNotifier {
   Timer? _lookupTimer;
   int _lookupRun = 0;
 
-  String get phoneDigits => normalizePhone(customerPhone);
+  /// The contact is an email (it has an "@").
+  bool get contactIsEmail => isEmailContact(customerPhone);
 
-  /// The phone may stay empty; once something is typed it has to be a whole number.
-  bool get phoneValid =>
-      customerPhone.trim().isEmpty ||
-      (phoneDigits.length >= 10 && phoneDigits.length <= 15);
+  String get phoneDigits => contactIsEmail ? '' : normalizePhone(customerPhone);
+
+  String get customerEmail =>
+      contactIsEmail ? customerPhone.trim().toLowerCase() : '';
+
+  /// The contact may stay empty; once something is typed it has to be a whole phone number or email.
+  bool get phoneValid => customerContactProblem(customerPhone) == null;
 
   void setCustomerPhone(String value) {
     if (locked) return;
@@ -238,7 +243,9 @@ class DesktopOrderController extends ChangeNotifier {
     lookup = CustomerLookup.checking;
     _notify();
     try {
-      final found = await operations.findCustomersByPhone(phoneDigits);
+      final found = contactIsEmail
+          ? await operations.findCustomersByEmail(customerEmail)
+          : await operations.findCustomersByPhone(phoneDigits);
       if (run != _lookupRun) return;
       if (found.length == 1) {
         member = found.single;
@@ -428,7 +435,7 @@ class DesktopOrderController extends ChangeNotifier {
       guests: takeaway ? 1 : guests,
       customerName: takeaway ? customerName.trim() : '',
       customer: takeaway
-          ? '$phoneDigits|${_linkedMember ?? ''}|$_promotion'
+          ? '$phoneDigits|$customerEmail|${_linkedMember ?? ''}|$_promotion'
           : '',
       items: items,
     );
@@ -459,11 +466,7 @@ class DesktopOrderController extends ChangeNotifier {
     if (t != null) 'expectedSessionId': ?sessionId,
     if (t == null) ...{
       // A takeaway order with neither name nor phone has no note; a counter order always says it is one.
-      'note': ?takeawayNote(
-        counter: counter,
-        name: customerName.trim(),
-        phone: phoneDigits,
-      ),
+      'note': ?takeawayNote(counter: counter, name: customerName.trim()),
       // The member the phone belongs to, and a voucher the Backend accepted for this cart.
       'customerId': ?_linkedMember,
       'promotionCode': ?_promotion,

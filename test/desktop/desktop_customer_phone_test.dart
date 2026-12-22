@@ -58,27 +58,24 @@ void main() {
       expect(normalizePhone(''), '');
     });
 
-    test('are written into the note of the order and read back from it', () {
-      expect(
-        takeawayNote(counter: false, name: 'Lan', phone: '0901234567'),
-        'Tên nhận hàng: Lan\nSĐT: 0901234567',
-      );
-      expect(
-        takeawayNote(counter: true, name: '', phone: '0901234567'),
-        'Đơn tại quầy\nSĐT: 0901234567',
-      );
-      expect(takeawayNote(counter: false, name: '', phone: ''), isNull);
-      expect(
-        takeawayNote(counter: true, name: 'Lan'),
-        'Đơn tại quầy\nTên nhận hàng: Lan',
-      );
-      expect(
-        phoneFromNote('Tên nhận hàng: Lan\nSĐT: 0901234567'),
-        '0901234567',
-      );
-      expect(phoneFromNote('Tên nhận hàng: Lan'), isNull);
-      expect(phoneFromNote(null), isNull);
-    });
+    test(
+      'are not written into the note of the order; an older note is still read',
+      () {
+        expect(takeawayNote(counter: false, name: 'Lan'), 'Tên nhận hàng: Lan');
+        expect(takeawayNote(counter: true, name: ''), 'Đơn tại quầy');
+        expect(takeawayNote(counter: false, name: ''), isNull);
+        expect(
+          takeawayNote(counter: true, name: 'Lan'),
+          'Đơn tại quầy\nTên nhận hàng: Lan',
+        );
+        expect(
+          phoneFromNote('Tên nhận hàng: Lan\nSĐT: 0901234567'),
+          '0901234567',
+        );
+        expect(phoneFromNote('Tên nhận hàng: Lan'), isNull);
+        expect(phoneFromNote(null), isNull);
+      },
+    );
   });
 
   group('the phone of a takeaway or counter customer', () {
@@ -117,7 +114,7 @@ void main() {
       await sendOrder(tester);
       final body = api.orderPosts.single.body;
       expect(body['customerId'], 'user-minh');
-      expect(body['note'], 'Tên nhận hàng: Trần Minh\nSĐT: 0901234567');
+      expect(body['note'], 'Tên nhận hàng: Trần Minh');
       // The next customer starts clean.
       expect(find.byKey(const Key('customer-lookup-member')), findsNothing);
       expect(
@@ -149,8 +146,8 @@ void main() {
       );
     });
 
-    testWidgets('a number nobody has is "khách lạ": no account is linked, the '
-        'number is still written into the order', (tester) async {
+    testWidgets('a number nobody has is "khách lạ": no account is linked and '
+        'nothing is written into the order', (tester) async {
       final api = CashierApi()..members.add(_member());
       await pumpCashier(tester, api: api);
       await startTakeawayOrder(tester);
@@ -163,7 +160,7 @@ void main() {
       await sendOrder(tester);
       final body = api.orderPosts.single.body;
       expect(body.containsKey('customerId'), isFalse);
-      expect(body['note'], 'SĐT: 0912345678');
+      expect(body['note'], isNull);
     });
 
     testWidgets('a number two accounts share links nobody', (tester) async {
@@ -208,19 +205,81 @@ void main() {
       expect(_sendEnabled(tester), isTrue);
     });
 
-    testWidgets('letters are not accepted in the phone', (tester) async {
-      await pumpCashier(tester);
-      await startTakeawayOrder(tester);
-      await tester.enterText(find.byKey(const Key('takeaway-phone')), '09ab01');
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('takeaway-phone')))
-            .controller!
-            .text,
-        '0901',
-      );
-    });
+    testWidgets(
+      'letters without an "@" are neither a phone nor an email and cannot be sent',
+      (tester) async {
+        final api = CashierApi();
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', '09ab01');
+        expect(api.customerQueries, isEmpty);
+        expect(
+          find.text('Nhập số điện thoại, hoặc email có dấu @.'),
+          findsOneWidget,
+        );
+        expect(_sendEnabled(tester), isFalse);
+      },
+    );
+
+    testWidgets(
+      'a Gmail that belongs to a member links the order to the account for its points and is written into the note',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        expect(find.text('Thông tin khách hàng'), findsOneWidget);
+
+        await _type(tester, 'takeaway-phone', ' User-Minh@Example.com ');
+        expect(api.customerQueries.single['search'], 'user-minh@example.com');
+        expect(find.byKey(const Key('customer-lookup-member')), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('customer-name'))).data,
+          'Trần Minh',
+        );
+
+        await sendOrder(tester);
+        final body = api.orderPosts.single.body;
+        expect(body['customerId'], 'user-minh');
+        expect(body['note'], 'Tên nhận hàng: Trần Minh');
+      },
+    );
+
+    testWidgets(
+      'an email nobody has is "khách lạ", and one that is only part of a member\'s email links nobody',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', 'minh@example.com');
+        // The Backend search matches "user-minh@example.com" too; only the whole address counts.
+        expect(
+          find.byKey(const Key('customer-lookup-stranger')),
+          findsOneWidget,
+        );
+        await sendOrder(tester);
+        expect(api.orderPosts.single.body['customerId'], isNull);
+      },
+    );
+
+    testWidgets(
+      'an email that is not whole is not looked up and cannot be sent',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', 'minh@gmail');
+        expect(api.customerQueries, isEmpty);
+        expect(
+          find.text('Email chưa đúng (ví dụ: ten@gmail.com).'),
+          findsOneWidget,
+        );
+        expect(_sendEnabled(tester), isFalse);
+      },
+    );
 
     testWidgets('when the Backend cannot be asked the order can still be sent '
         'with the number, and the lookup can be tried again', (tester) async {
@@ -240,21 +299,22 @@ void main() {
       expect(find.byKey(const Key('customer-lookup-failed')), findsNothing);
     });
 
-    testWidgets('a counter order carries the phone too', (tester) async {
-      final api = CashierApi();
-      await pumpCashier(tester, api: api);
-      await openTakeaway(tester);
-      await tester.tap(find.byKey(const Key('takeaway-new-counter')));
-      await settle(tester);
-      await tester.pumpAndSettle();
-      await addProduct(tester, 'prod-1');
-      await _type(tester, 'takeaway-phone', '0901234567');
-      await sendOrder(tester);
-      expect(
-        api.orderPosts.single.body['note'],
-        'Đơn tại quầy\nSĐT: 0901234567',
-      );
-    });
+    testWidgets(
+      'a counter order looks the phone up too, and its note does not carry it',
+      (tester) async {
+        final api = CashierApi();
+        await pumpCashier(tester, api: api);
+        await openTakeaway(tester);
+        await tester.tap(find.byKey(const Key('takeaway-new-counter')));
+        await settle(tester);
+        await tester.pumpAndSettle();
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', '0901234567');
+        await sendOrder(tester);
+        expect(api.customerQueries, hasLength(1));
+        expect(api.orderPosts.single.body['note'], 'Đơn tại quầy');
+      },
+    );
   });
 
   group('the voucher of a takeaway or counter order', () {
