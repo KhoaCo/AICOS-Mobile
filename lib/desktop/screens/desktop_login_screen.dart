@@ -21,9 +21,15 @@ class DesktopLoginScreen extends StatefulWidget {
 class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
   final _account = TextEditingController();
   final _password = TextEditingController();
+  final _newPassword = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final _changeKey = GlobalKey<FormState>();
   String? _pickedBranchId;
   bool _obscure = true;
+
+  /// The password the account just signed in with, to refuse a "new" password that is the same.
+  String _signedInWith = '';
 
   DesktopSession get _session => widget.session;
 
@@ -31,12 +37,15 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
   void dispose() {
     _account.dispose();
     _password.dispose();
+    _newPassword.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
   Future<void> _submitCredentials() async {
     if (_session.busy) return;
     if (!_formKey.currentState!.validate()) return;
+    _signedInWith = _password.text;
     final ok = await _session.beginSignIn(
       account: _account.text,
       password: _password.text,
@@ -51,6 +60,33 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
     }
   }
 
+  Future<void> _submitNewPassword() async {
+    if (_session.busy) return;
+    if (!_changeKey.currentState!.validate()) return;
+    await _session.changePassword(_newPassword.text);
+    if (!mounted) return;
+    _newPassword.clear();
+    _confirmPassword.clear();
+    setState(() => _pickedBranchId = _session.branches.firstOrNull?.id);
+  }
+
+  /// The Backend's own rules for a new password: 8 to 100 characters with a letter and a digit.
+  String? _newPasswordProblem(String? value) {
+    final v = value ?? '';
+    if (v.isEmpty) return 'Nhập mật khẩu mới.';
+    if (v.length < 8 || v.length > 100) {
+      return 'Mật khẩu mới dài từ 8 đến 100 ký tự.';
+    }
+    if (!RegExp(r'\p{L}', unicode: true).hasMatch(v) ||
+        !RegExp(r'\d').hasMatch(v)) {
+      return 'Mật khẩu mới cần có chữ cái và chữ số.';
+    }
+    if (v == _signedInWith) {
+      return 'Mật khẩu mới phải khác mật khẩu cũ.';
+    }
+    return null;
+  }
+
   Future<void> _submitBranch() async {
     if (_session.busy || _pickedBranchId == null) return;
     final ok = await _session.completeSignIn(_pickedBranchId!);
@@ -62,7 +98,11 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
     listenable: _session,
     builder: (context, _) {
       final wide = DesktopSize.of(context) != DesktopSize.compact;
-      final form = _session.selectingBranch ? _branchStep(context) : _credentialsForm(context);
+      final form = _session.selectingBranch
+          ? _branchStep(context)
+          : _session.changingPassword
+          ? _changePasswordForm(context)
+          : _credentialsForm(context);
       return Scaffold(
         body: SafeArea(
           child: wide
@@ -118,6 +158,7 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
             style: const TextStyle(color: AppColors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
+          if (s.notice != null) DesktopBanner(message: s.notice!),
           if (s.error != null) DesktopBanner(message: s.error!, isError: true),
           TextFormField(
             key: const Key('login-account'),
@@ -180,9 +221,102 @@ class _DesktopLoginScreenState extends State<DesktopLoginScreen> {
               'NV1024 / cashier@caphenha.local · thu ngân\n'
               'PC3001 / barista@caphenha.local · pha chế\n'
               'QL0001 / manager@caphenha.local · quản lý (cả hai).',
-              style: TextStyle(fontSize: 12, color: AppColors.outline, height: 1.35),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.outline,
+                height: 1.35,
+              ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Shown when the account signs in but the Backend asks for a new password first. The password it just signed in with is the current one.
+  Widget _changePasswordForm(BuildContext context) {
+    final s = _session;
+    return Form(
+      key: _changeKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Đổi mật khẩu lần đầu',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Tài khoản mới phải đặt mật khẩu của riêng bạn trước khi dùng máy quầy. Mật khẩu dài 8 ký tự trở lên, có chữ cái và chữ số.',
+            style: TextStyle(color: AppColors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          if (s.error != null) DesktopBanner(message: s.error!, isError: true),
+          TextFormField(
+            key: const Key('change-new-password'),
+            controller: _newPassword,
+            enabled: !s.busy,
+            obscureText: _obscure,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: 'Mật khẩu mới',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: _obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+            validator: _newPasswordProblem,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('change-confirm-password'),
+            controller: _confirmPassword,
+            enabled: !s.busy,
+            obscureText: _obscure,
+            onFieldSubmitted: (_) => _submitNewPassword(),
+            decoration: const InputDecoration(
+              labelText: 'Nhập lại mật khẩu mới',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                v != _newPassword.text ? 'Hai mật khẩu chưa giống nhau.' : null,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('change-submit'),
+            onPressed: s.busy ? null : _submitNewPassword,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: s.busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Đổi mật khẩu và đăng nhập'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            key: const Key('change-cancel'),
+            onPressed: s.busy
+                ? null
+                : () {
+                    _newPassword.clear();
+                    _confirmPassword.clear();
+                    s.cancelPasswordChange();
+                  },
+            child: const Text('Quay lại'),
+          ),
         ],
       ),
     );
@@ -272,7 +406,9 @@ class _BranchTile extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? DesktopColors.sidebarSelected : AppColors.outlineVariant,
+          color: selected
+              ? DesktopColors.sidebarSelected
+              : AppColors.outlineVariant,
           width: selected ? 1.5 : 1,
         ),
       ),
