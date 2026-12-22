@@ -21,11 +21,13 @@ String? takeawayNote({
   required bool counter,
   required String name,
   String phone = '',
+  String email = '',
 }) {
   final lines = [
     if (counter) counterLabel,
     if (name.isNotEmpty) '$_pickupPrefix$name',
     if (phone.isNotEmpty) '$_phonePrefix$phone',
+    if (email.isNotEmpty) '$_emailPrefix$email',
   ];
   return lines.isEmpty ? null : lines.join('\n');
 }
@@ -44,6 +46,18 @@ String? phoneFromNote(String? note) {
 const counterLabel = 'Đơn tại quầy';
 const _pickupPrefix = 'Tên nhận hàng: ';
 const _phonePrefix = 'SĐT: ';
+const _emailPrefix = 'Email: ';
+
+/// The email the customer gave at the counter, written in the note of the order. Null when there is none.
+String? emailFromNote(String? note) {
+  for (final line in (note ?? '').split('\n')) {
+    final l = line.trim();
+    if (l.startsWith(_emailPrefix) && l.length > _emailPrefix.length) {
+      return l.substring(_emailPrefix.length).trim();
+    }
+  }
+  return null;
+}
 
 /// Whether a note is the one of a counter order ("Đơn tại quầy").
 bool isCounterNote(String? note) =>

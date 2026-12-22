@@ -704,10 +704,7 @@ class _PhoneFieldState extends State<_PhoneField> {
 
   @override
   Widget build(BuildContext context) {
-    final digits = normalizePhone(_text.text);
-    final incomplete =
-        _text.text.trim().isNotEmpty &&
-        (digits.length < 10 || digits.length > 15);
+    final problem = customerContactProblem(_text.text);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TextField(
@@ -715,19 +712,17 @@ class _PhoneFieldState extends State<_PhoneField> {
         controller: _text,
         enabled: widget.enabled,
         onChanged: _changed,
-        keyboardType: TextInputType.phone,
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9+ .\-]')),
-          LengthLimitingTextInputFormatter(18),
-        ],
+        keyboardType: TextInputType.emailAddress,
+        inputFormatters: [LengthLimitingTextInputFormatter(100)],
         decoration: InputDecoration(
-          labelText: 'Số điện thoại khách (tích điểm / tra cứu)',
-          prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+          labelText: 'Thông tin khách hàng (SĐT hoặc Gmail để tích điểm)',
+          hintText: '0901234567 hoặc ten@gmail.com',
+          prefixIcon: const Icon(Icons.person_search_outlined, size: 20),
           suffixIcon: _text.text.isEmpty
               ? null
               : IconButton(
                   key: const Key('takeaway-phone-clear'),
-                  tooltip: 'Xóa số điện thoại',
+                  tooltip: 'Xóa thông tin khách',
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: widget.enabled
                       ? () {
@@ -736,7 +731,7 @@ class _PhoneFieldState extends State<_PhoneField> {
                         }
                       : null,
                 ),
-          errorText: incomplete ? 'Số điện thoại cần đủ 10 số.' : null,
+          errorText: problem,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           isDense: true,
         ),
@@ -885,7 +880,7 @@ class _CustomerCard extends StatelessWidget {
             ),
             SizedBox(height: 4),
             Text(
-              'Số điện thoại vẫn được ghi vào đơn để gọi khi cần.',
+              'Thông tin khách vẫn được ghi vào đơn để liên hệ khi cần.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ],
@@ -895,12 +890,12 @@ class _CustomerCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Nhiều tài khoản dùng số này',
+              'Nhiều tài khoản dùng thông tin này',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             SizedBox(height: 4),
             Text(
-              'Chưa gắn khách vào đơn. Số điện thoại vẫn được ghi vào đơn.',
+              'Chưa gắn khách vào đơn. Thông tin khách vẫn được ghi vào đơn.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
           ],
@@ -922,7 +917,7 @@ class _CustomerCard extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Vẫn gửi đơn được, số điện thoại được ghi vào đơn.',
+                    'Vẫn gửi đơn được, thông tin khách được ghi vào đơn.',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.onSurfaceVariant,

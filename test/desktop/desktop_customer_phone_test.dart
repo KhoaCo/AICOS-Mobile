@@ -1,5 +1,5 @@
 import 'package:aicos_mobile/desktop/desktop_takeaway_controller.dart'
-    show phoneFromNote, takeawayNote;
+    show emailFromNote, phoneFromNote, takeawayNote;
 import 'package:aicos_mobile/models/main_customer_lookup.dart'
     show normalizePhone;
 import 'package:flutter/material.dart';
@@ -77,6 +77,15 @@ void main() {
         '0901234567',
       );
       expect(phoneFromNote('Tên nhận hàng: Lan'), isNull);
+      expect(
+        takeawayNote(counter: false, name: 'Lan', email: 'lan@gmail.com'),
+        'Tên nhận hàng: Lan\nEmail: lan@gmail.com',
+      );
+      expect(
+        emailFromNote('Tên nhận hàng: Lan\nEmail: lan@gmail.com'),
+        'lan@gmail.com',
+      );
+      expect(emailFromNote('SĐT: 0901234567'), isNull);
       expect(phoneFromNote(null), isNull);
     });
   });
@@ -208,19 +217,87 @@ void main() {
       expect(_sendEnabled(tester), isTrue);
     });
 
-    testWidgets('letters are not accepted in the phone', (tester) async {
-      await pumpCashier(tester);
-      await startTakeawayOrder(tester);
-      await tester.enterText(find.byKey(const Key('takeaway-phone')), '09ab01');
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('takeaway-phone')))
-            .controller!
-            .text,
-        '0901',
-      );
-    });
+    testWidgets(
+      'letters without an "@" are neither a phone nor an email and cannot be sent',
+      (tester) async {
+        final api = CashierApi();
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', '09ab01');
+        expect(api.customerQueries, isEmpty);
+        expect(
+          find.text('Nhập số điện thoại, hoặc email có dấu @.'),
+          findsOneWidget,
+        );
+        expect(_sendEnabled(tester), isFalse);
+      },
+    );
+
+    testWidgets(
+      'a Gmail that belongs to a member links the order to the account for its points and is written into the note',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        expect(
+          find.text('Thông tin khách hàng (SĐT hoặc Gmail để tích điểm)'),
+          findsOneWidget,
+        );
+
+        await _type(tester, 'takeaway-phone', ' User-Minh@Example.com ');
+        expect(api.customerQueries.single['search'], 'user-minh@example.com');
+        expect(find.byKey(const Key('customer-lookup-member')), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('customer-name'))).data,
+          'Trần Minh',
+        );
+
+        await sendOrder(tester);
+        final body = api.orderPosts.single.body;
+        expect(body['customerId'], 'user-minh');
+        expect(
+          body['note'],
+          'Tên nhận hàng: Trần Minh\nEmail: user-minh@example.com',
+        );
+      },
+    );
+
+    testWidgets(
+      'an email nobody has is "khách lạ", and one that is only part of a member\'s email links nobody',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', 'minh@example.com');
+        // The Backend search matches "user-minh@example.com" too; only the whole address counts.
+        expect(
+          find.byKey(const Key('customer-lookup-stranger')),
+          findsOneWidget,
+        );
+        await sendOrder(tester);
+        expect(api.orderPosts.single.body['customerId'], isNull);
+      },
+    );
+
+    testWidgets(
+      'an email that is not whole is not looked up and cannot be sent',
+      (tester) async {
+        final api = CashierApi()..members.add(_member());
+        await pumpCashier(tester, api: api);
+        await startTakeawayOrder(tester);
+        await addProduct(tester, 'prod-1');
+        await _type(tester, 'takeaway-phone', 'minh@gmail');
+        expect(api.customerQueries, isEmpty);
+        expect(
+          find.text('Email chưa đúng (ví dụ: ten@gmail.com).'),
+          findsOneWidget,
+        );
+        expect(_sendEnabled(tester), isFalse);
+      },
+    );
 
     testWidgets('when the Backend cannot be asked the order can still be sent '
         'with the number, and the lookup can be tried again', (tester) async {
