@@ -209,14 +209,59 @@ class MainOperationsRepository {
 
   Future<JsonObject> branch(String id) async =>
       jsonObject(await _get('/api/v1/identity/branches/$id'));
+
+  /// The areas of a branch with their tables and, as on the website, their facilities (toilets, bar, stairs, zones). The staff floor plan
+  /// carries no facility, so they are read from `GET /api/v1/tables/facilities` and kept for a minute (the plan is read again every few
+  /// seconds; facilities change only when the manager edits the map). The floor plan does not wait on them: when they cannot be read the
+  /// tables are drawn without them.
   Future<List<MainTableArea>> floorPlan(String branchId) async {
-    final json = jsonObject(
-      await _get('/api/v1/tables/floor-plan', query: {'branchId': branchId}),
-    );
+    final results = await Future.wait([
+      _get('/api/v1/tables/floor-plan', query: {'branchId': branchId}),
+      _facilitiesOf(branchId),
+    ]);
+    final json = jsonObject(results[0]);
     if (json['branchId'] != branchId) {
       throw const FormatException('Chi nhánh không khớp.');
     }
-    return jsonObjects(json['areas']).map(MainTableArea.fromJson).toList();
+    final facilities = results[1] as List<JsonObject>?;
+    return [
+      for (final area in jsonObjects(json['areas']))
+        MainTableArea.fromJson(
+          area['facilities'] != null || facilities == null
+              ? area
+              : {
+                  ...area,
+                  'facilities': [
+                    for (final f in facilities)
+                      if (f['areaId'] == area['id']) f,
+                  ],
+                },
+        ),
+    ];
+  }
+
+  (String, DateTime, List<JsonObject>)? _facilities;
+
+  Future<List<JsonObject>?> _facilitiesOf(String branchId) async {
+    final cached = _facilities;
+    if (cached != null &&
+        cached.$1 == branchId &&
+        DateTime.now().difference(cached.$2) < const Duration(minutes: 1)) {
+      return cached.$3;
+    }
+    try {
+      final rows = jsonObjects(
+        await _get('/api/v1/tables/facilities', query: {'branchId': branchId}),
+      );
+      _facilities = (branchId, DateTime.now(), rows);
+      return rows;
+    } on SessionExpiredException {
+      rethrow;
+    } on Exception {
+      return cached?.$1 == branchId ? cached!.$3 : null;
+    } on TypeError {
+      return null;
+    }
   }
 
   Future<MainDiningTable> table(String id, String branchId) async {

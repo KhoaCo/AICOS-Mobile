@@ -57,7 +57,8 @@ class CashierApi {
   /// A plan like the design: a bar row, 3 rows of 4 tables, toilets and the entrance (for screenshots).
   bool mockupPlan = false;
 
-  /// A plan as the website saves it (Quận 1, Tầng trệt on Railway): tables in layout units (40 to a cell), facilities in cells.
+  /// A plan as the website saves it (Quận 1, Tầng trệt on Railway): tables in layout units (40 to a cell), facilities in cells and
+  /// served by their own route (the staff floor plan carries none).
   bool layoutUnitsPlan = false;
 
   /// A second area ('Tầng 2') with one table (T201) and no places.
@@ -1993,6 +1994,28 @@ class CashierApi {
         ],
       });
     }
+    if (request.method == 'GET' && path.endsWith('/tables/facilities')) {
+      return jsonResponse([
+        if (layoutUnitsPlan)
+          for (final (type, x, y, w, h) in const [
+            ('Bar', 8, 5, 2, 1),
+            ('Outdoor', 0, 1, 6, 4),
+            ('Outdoor', 0, 5, 11, 4),
+            ('Stairs', 1, 4, 1, 1),
+            ('Wc', 9, 7, 1, 1),
+          ])
+            {
+              'id': 'f-$type-$x-$y',
+              'branchId': 'branch-id',
+              'areaId': 'area-1',
+              'type': type,
+              'positionX': x,
+              'positionY': y,
+              'width': w,
+              'height': h,
+            },
+      ]);
+    }
     if (path.endsWith('/floor-plan')) {
       if (floorPlanFails) return http.Response('{}', 503);
       return jsonResponse({
@@ -2015,22 +2038,6 @@ class CashierApi {
                   ('T3', 60, 40),
                 ].indexed)
                   table('t${i + 1}', code, 'Available', x: x, y: y),
-              ],
-              'facilities': [
-                for (final (type, x, y, w, h) in const [
-                  ('Bar', 8, 5, 2, 1),
-                  ('Outdoor', 0, 1, 6, 4),
-                  ('Outdoor', 0, 5, 11, 4),
-                  ('Stairs', 1, 4, 1, 1),
-                  ('Wc', 9, 7, 1, 1),
-                ])
-                  {
-                    'type': type,
-                    'positionX': x,
-                    'positionY': y,
-                    'width': w,
-                    'height': h,
-                  },
               ],
             }
           else if (mockupPlan)

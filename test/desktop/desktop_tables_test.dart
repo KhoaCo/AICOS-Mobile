@@ -105,64 +105,73 @@ void main() {
     });
 
     test(
-      'a plan the website saved in layout units is drawn tidy: the order across and down is kept, the empty floor is not',
+      'a plan the website saved in layout units (40 to a cell) is read as the website draws it, from the top-left corner',
       () {
         // As saved on Railway for Quận 1, Tầng trệt: tables in layout units, facilities in cells.
         final plan = TableFloorPlan.of(
           areaOf(
             [
               tableJson('A01', x: 200, y: 210),
-              tableJson('A02', x: 200, y: 300),
               tableJson('A03', x: 30, y: 210),
-              tableJson('A04', x: 30, y: 300),
-              tableJson('A05', x: 120, y: 300),
-              tableJson('A06', x: 120, y: 210),
-              tableJson('T1', x: 140, y: 40),
-              tableJson('T2', x: 140, y: 110),
               tableJson('T3', x: 60, y: 40),
             ],
             facilities: [facility('Outdoor', 0, 5, 11, 4)],
           ),
         );
-        expect((plan.columns, plan.rows), (5, 4));
         expect(
-          {for (final p in plan.placed) p.table.code: (p.column, p.row)},
-          {
-            'T3': (1, 0),
-            'T1': (3, 0),
-            'T2': (3, 1),
-            'A03': (0, 2),
-            'A06': (2, 2),
-            'A01': (4, 2),
-            'A04': (0, 3),
-            'A05': (2, 3),
-            'A02': (4, 3),
-          },
+          [for (final p in plan.placed) (p.table.code, p.column, p.row)],
+          [('A01', 5, 5.25), ('A03', 0.75, 5.25), ('T3', 1.5, 1)],
         );
-        // Facilities are in cells and no longer line up with the tables: not drawn.
-        expect(plan.facilities, isEmpty);
-        expect(plan.unplaced, isEmpty);
+        final zone = plan.facilities.single;
+        expect((zone.column, zone.row, zone.columns, zone.rows), (0, 5, 11, 4));
+        expect(zone.cellKey, '0-5');
+        // The website's floor: 440 x 360 layout units. The tables are drawn as large as their neighbours allow.
+        expect((plan.columns, plan.rows), (11, 9));
+        expect(plan.tableSpan, maxTableSpan);
       },
     );
 
     test(
-      'tables closer than half a cell share a column, and two on one cell stand side by side',
+      'tables are drawn as large as their closest neighbours allow, never under a cell',
       () {
         final plan = TableFloorPlan.of(
           areaOf([
-            tableJson('B01', x: 30, y: 90),
-            tableJson('B02', x: 100, y: 90),
-            tableJson('B03', x: 110, y: 90),
-            tableJson('B04', x: 210, y: 95),
+            tableJson('A', x: 140, y: 40),
+            tableJson('B', x: 140, y: 110),
+            tableJson('C', x: 300, y: 40),
           ]),
         );
-        expect(
-          [for (final p in plan.placed) (p.table.code, p.column, p.row)],
-          [('B01', 0, 0), ('B02', 1, 0), ('B03', 2, 0), ('B04', 3, 0)],
+        // A and B are 70 units (1.75 cells) apart down the floor.
+        expect(plan.tableSpan, 1.75);
+        final tight = TableFloorPlan.of(
+          areaOf([tableJson('A', x: 40, y: 40), tableJson('B', x: 60, y: 40)]),
         );
-        expect((plan.columns, plan.rows), (4, 1));
+        expect(tight.tableSpan, 1);
+        final cells = TableFloorPlan.of(
+          areaOf([tableJson('A', x: 0, y: 0), tableJson('B', x: 3, y: 0)]),
+        );
+        expect(cells.tableSpan, 1);
       },
     );
+
+    test('a facility saved in layout units is read as cells too', () {
+      final plan = TableFloorPlan.of(
+        areaOf(
+          [tableJson('B01', x: 40, y: 80)],
+          facilities: [facility('Bar', 120, 80, 80, 40)],
+        ),
+      );
+      expect(plan.placed.single.column, 1);
+      expect(plan.placed.single.row, 2);
+      final bar = plan.facilities.single;
+      expect((bar.column, bar.row, bar.columns, bar.rows), (3, 2, 2, 1));
+      expect((plan.columns, plan.rows), (11, 9));
+    });
+
+    test('a floor larger than the website\'s grows to hold every table', () {
+      final plan = TableFloorPlan.of(areaOf([tableJson('X', x: 600, y: 40)]));
+      expect((plan.columns, plan.rows), (17, 9));
+    });
 
     test('a table without a place, or on a taken cell, is never hidden', () {
       final plan = TableFloorPlan.of(
@@ -434,7 +443,7 @@ void main() {
     );
 
     testWidgets(
-      'a plan the website saved in layout units shows every table inside the plan, in its order',
+      'a plan the website saved in layout units shows every table and facility where the website draws them',
       (tester) async {
         await pumpCashier(tester, api: CashierApi()..layoutUnitsPlan = true);
         await openTables(tester);
@@ -453,7 +462,7 @@ void main() {
           );
           final r = tester.getRect(card);
           // A table is a card a cashier can read, inside the plan.
-          expect(r.width, greaterThan(60), reason: code);
+          expect(r.width, greaterThan(90), reason: code);
           expect(
             box.contains(r.topLeft) && box.contains(r.bottomRight),
             isTrue,
@@ -467,7 +476,10 @@ void main() {
         expect(a01.left, greaterThan(a06.right));
         expect(a01.top, a06.top);
         expect(a02.top, greaterThan(a01.bottom));
-        expect(find.byKey(const Key('facility-Bar-8-5')), findsNothing);
+        // The facilities are drawn as on the website: the bar, the toilets, the stairs.
+        expect(find.byKey(const Key('facility-Bar-8-5')), findsOneWidget);
+        expect(find.byKey(const Key('facility-Wc-9-7')), findsOneWidget);
+        expect(find.byKey(const Key('facility-Stairs-1-4')), findsOneWidget);
       },
     );
 

@@ -1,16 +1,25 @@
+import 'dart:math' as math;
+
 import '../models/main_operations.dart';
 
 /// One cell of the website's floor editor, in its layout units.
 const layoutUnitsPerCell = 40;
 
-/// A table on the plan: its cell counted from the top-left cell the plan uses.
+/// The floor the website draws for an area (440 × 360 layout units), in cells.
+const websiteFloorColumns = 11.0, websiteFloorRows = 9.0;
+
+/// The most cells a table may cover on a plan from the website, when its neighbours leave room.
+const maxTableSpan = 1.8;
+
+/// A table on the plan: where it starts, in cells, counted from the top-left of the plan (a part of a cell when the website placed it
+/// freely). A table covers [TableFloorPlan.tableSpan] cells across and down.
 class PlacedTable {
   const PlacedTable(this.table, this.column, this.row);
   final MainDiningTable table;
-  final int column, row;
+  final double column, row;
 }
 
-/// A facility (bar, cashier, toilets...) with the cells it covers, counted from the top-left cell the plan uses.
+/// A facility (bar, cashier, toilets...) with the cells it covers, counted from the top-left of the plan.
 class PlacedFacility {
   const PlacedFacility(
     this.facility,
@@ -20,17 +29,24 @@ class PlacedFacility {
     this.rows,
   );
   final MainAreaFacility facility;
-  final int column, row, columns, rows;
+  final double column, row, columns, rows;
+
+  /// "column-row" of its first cell, whole numbers written without decimals (for keys).
+  String get cellKey => '${_short(column)}-${_short(row)}';
 }
 
+String _short(double v) =>
+    v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
+
 /// The floor plan of one area, from the places the manager gave. It never hides a table: a table with no place (or one that shares a
-/// cell with a table already placed) goes to [unplaced], and an area where nothing is placed has no plan at all ([hasPlan] is false), so
-/// the screen shows its tables as a grid. The grid is the manager's (cells, not metres); only the part that is used is kept.
+/// place with a table already placed) goes to [unplaced], and an area where nothing is placed has no plan at all ([hasPlan] is false), so
+/// the screen shows its tables as a grid.
 ///
-/// The website's floor editor saves a table in layout units ([layoutUnitsPerCell] to a cell) where it was dropped, not on a cell. Such a
-/// plan is drawn tidy: its tables keep their order across and down the floor but stand on even cells next to each other, without the empty
-/// floor between them, and its facilities (placed in cells, so they no longer line up with the tables) are left out. An older plan whose
-/// tables all sit below one cell's worth of units is in cells, as the website reads it too, and is drawn as it is.
+/// A plan made in the website's floor editor is drawn as the website draws it: the editor saves a table in layout units
+/// ([layoutUnitsPerCell] to a cell) where it was dropped, and a facility (toilets, bar, stairs, zones) in cells when its first cell is below
+/// one cell's worth of units, in layout units otherwise. The floor starts at the top-left corner and is at least the website's
+/// ([websiteFloorColumns] × [websiteFloorRows] cells). An older plan whose tables all sit below one cell's worth of units is in cells, as
+/// the website reads it too: only the part of its grid that is used is kept.
 class TableFloorPlan {
   const TableFloorPlan._({
     required this.columns,
@@ -38,13 +54,18 @@ class TableFloorPlan {
     required this.placed,
     required this.facilities,
     required this.unplaced,
+    this.tableSpan = 1,
   });
 
-  /// Size of the used part of the grid, in cells.
-  final int columns, rows;
+  /// Size of the floor, in cells.
+  final double columns, rows;
   final List<PlacedTable> placed;
   final List<PlacedFacility> facilities;
   final List<MainDiningTable> unplaced;
+
+  /// How many cells a table covers across and down. On a plan from the website the tables are drawn as large as their neighbours allow
+  /// (up to [maxTableSpan]) so that they stay readable on the website's small floor; an older plan in cells keeps one cell a table.
+  final double tableSpan;
 
   bool get hasPlan => placed.isNotEmpty;
 
@@ -59,14 +80,6 @@ class TableFloorPlan {
         unplaced.add(table);
       }
     }
-    if (inPlace.isNotEmpty &&
-        inPlace.any(
-          (t) =>
-              t.positionX! >= layoutUnitsPerCell ||
-              t.positionY! >= layoutUnitsPerCell,
-        )) {
-      return _tidy(inPlace, unplaced);
-    }
     if (inPlace.isEmpty) {
       return TableFloorPlan._(
         columns: 0,
@@ -76,86 +89,87 @@ class TableFloorPlan {
         unplaced: List.unmodifiable(area.tables),
       );
     }
-    // The part of the grid that is used: every placed table and every cell a facility covers.
-    final xs = [
-      for (final t in inPlace) t.positionX!,
-      for (final f in area.facilities) f.x,
+    const unit = layoutUnitsPerCell;
+    final website = inPlace.any(
+      (t) => t.positionX! >= unit || t.positionY! >= unit,
+    );
+    final tables = [
+      for (final t in inPlace)
+        website
+            ? (t, t.positionX! / unit, t.positionY! / unit)
+            : (t, t.positionX!.toDouble(), t.positionY!.toDouble()),
     ];
-    final ys = [
-      for (final t in inPlace) t.positionY!,
-      for (final f in area.facilities) f.y,
+    final facilities = [
+      for (final f in area.facilities)
+        if (!website || (f.x < unit && f.y < unit))
+          (
+            f,
+            f.x.toDouble(),
+            f.y.toDouble(),
+            f.width.toDouble(),
+            f.height.toDouble(),
+          )
+        else
+          (
+            f,
+            f.x / unit,
+            f.y / unit,
+            math.max(unit, f.width) / unit,
+            math.max(unit, f.height) / unit,
+          ),
     ];
-    final endXs = [
-      for (final t in inPlace) t.positionX!,
-      for (final f in area.facilities) f.x + f.width - 1,
-    ];
-    final endYs = [
-      for (final t in inPlace) t.positionY!,
-      for (final f in area.facilities) f.y + f.height - 1,
-    ];
-    final minX = xs.reduce((a, b) => a < b ? a : b);
-    final minY = ys.reduce((a, b) => a < b ? a : b);
-    final maxX = endXs.reduce((a, b) => a > b ? a : b);
-    final maxY = endYs.reduce((a, b) => a > b ? a : b);
+    // Two tables overlap when they are closer than a span both across and down.
+    var span = website ? maxTableSpan : 1.0;
+    if (website) {
+      for (var i = 0; i < tables.length; i++) {
+        for (var j = i + 1; j < tables.length; j++) {
+          final gap = math.max(
+            (tables[i].$2 - tables[j].$2).abs(),
+            (tables[i].$3 - tables[j].$3).abs(),
+          );
+          span = math.min(span, gap);
+        }
+      }
+      span = math.max(1.0, span);
+    }
+    // Every placed table and every cell a facility covers.
+    final maxX = [
+      for (final t in tables) t.$2 + span,
+      for (final f in facilities) f.$2 + f.$4,
+    ].reduce(math.max);
+    final maxY = [
+      for (final t in tables) t.$3 + span,
+      for (final f in facilities) f.$3 + f.$5,
+    ].reduce(math.max);
+    // The website's floor starts at its top-left corner; an older plan keeps only the part of its grid that is used.
+    final minX = website
+        ? 0.0
+        : [
+            for (final t in tables) t.$2,
+            for (final f in facilities) f.$2,
+          ].reduce(math.min);
+    final minY = website
+        ? 0.0
+        : [
+            for (final t in tables) t.$3,
+            for (final f in facilities) f.$3,
+          ].reduce(math.min);
     return TableFloorPlan._(
-      columns: maxX - minX + 1,
-      rows: maxY - minY + 1,
+      columns: website
+          ? math.max(websiteFloorColumns, maxX.ceilToDouble())
+          : maxX - minX,
+      rows: website
+          ? math.max(websiteFloorRows, maxY.ceilToDouble())
+          : maxY - minY,
       placed: [
-        for (final t in inPlace)
-          PlacedTable(t, t.positionX! - minX, t.positionY! - minY),
+        for (final (t, x, y) in tables) PlacedTable(t, x - minX, y - minY),
       ],
       facilities: [
-        for (final f in area.facilities)
-          PlacedFacility(f, f.x - minX, f.y - minY, f.width, f.height),
+        for (final (f, x, y, w, h) in facilities)
+          PlacedFacility(f, x - minX, y - minY, w, h),
       ],
       unplaced: unplaced,
-    );
-  }
-
-  /// Tables placed in layout units, on even cells: a column for each place across the floor and a row for each place down it, places
-  /// closer than half a cell being one. Two tables that land on one cell stand side by side in that row.
-  static TableFloorPlan _tidy(
-    List<MainDiningTable> inPlace,
-    List<MainDiningTable> unplaced,
-  ) {
-    List<int> ranks(List<int> values) {
-      final sorted = values.toSet().toList()..sort();
-      final rankOf = <int, int>{};
-      var rank = -1;
-      int? last;
-      for (final v in sorted) {
-        if (last == null || v - last >= layoutUnitsPerCell / 2) rank++;
-        rankOf[v] = rank;
-        last = v;
-      }
-      return [for (final v in values) rankOf[v]!];
-    }
-
-    final columnOf = ranks([for (final t in inPlace) t.positionX!]);
-    final rowOf = ranks([for (final t in inPlace) t.positionY!]);
-    final order = [for (var i = 0; i < inPlace.length; i++) i]
-      ..sort((a, b) {
-        final byRow = rowOf[a].compareTo(rowOf[b]);
-        if (byRow != 0) return byRow;
-        final byColumn = columnOf[a].compareTo(columnOf[b]);
-        if (byColumn != 0) return byColumn;
-        return inPlace[a].positionX!.compareTo(inPlace[b].positionX!);
-      });
-    final taken = <(int, int)>{};
-    final placed = <PlacedTable>[];
-    for (final i in order) {
-      var column = columnOf[i];
-      while (!taken.add((column, rowOf[i]))) {
-        column++;
-      }
-      placed.add(PlacedTable(inPlace[i], column, rowOf[i]));
-    }
-    return TableFloorPlan._(
-      columns: placed.map((p) => p.column).reduce((a, b) => a > b ? a : b) + 1,
-      rows: placed.map((p) => p.row).reduce((a, b) => a > b ? a : b) + 1,
-      placed: placed,
-      facilities: const [],
-      unplaced: unplaced,
+      tableSpan: span,
     );
   }
 }
