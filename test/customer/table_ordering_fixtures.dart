@@ -155,6 +155,8 @@ class FakeTableBackend {
   /// Sign-ups that wait for their emailed code (the code every one of them was mailed is [signUpCode]).
   final pendingSignUps = <String, ({String password, int tries})>{};
   static const signUpCode = '123456';
+  final resetRequests = <String>[];
+  final resetPasswords = <String>[];
   final _validAccess = <String, String>{}; // access token -> user id
   final _validRefresh = <String, String>{}; // refresh token -> user id
   var _tokenSeq = 0;
@@ -296,6 +298,19 @@ class FakeTableBackend {
         'expiresInSeconds': 600,
         'resendAfterSeconds': 60,
       }, 202);
+    }
+    if (path == '$auth/forgot-password' && request.method == 'POST') {
+      final login = (body()['email'] as String? ?? '').trim().toLowerCase();
+      resetRequests.add(login);
+      return jsonOk({'message': 'ok'}, 202);
+    }
+    if (path == '$auth/reset-password' && request.method == 'POST') {
+      final b = body();
+      if (b['code'] != signUpCode) {
+        return _error(422, 'auth.reset_code_invalid');
+      }
+      resetPasswords.add(b['newPassword'] as String? ?? '');
+      return http.Response('', 204);
     }
     if (path == '$auth/register/resend' && request.method == 'POST') {
       final login = (body()['email'] as String? ?? '').trim().toLowerCase();

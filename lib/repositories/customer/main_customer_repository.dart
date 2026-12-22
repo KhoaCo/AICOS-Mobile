@@ -1116,6 +1116,64 @@ class MainCustomerRepository implements CustomerRepository {
     );
   }
 
+  /// Step 1 of "Quên mật khẩu": the Backend answers the same whether or not the email has an account.
+  Future<void> requestPasswordReset(String email) async {
+    final address = email.trim();
+    if (address.isEmpty || !address.contains('@')) {
+      throw const CustomerApiException('Nhập email đã đăng ký.');
+    }
+    try {
+      await _client.requestJson(
+        'POST',
+        '$_auth/forgot-password',
+        body: {'email': address},
+      );
+    } on MainBackendException catch (e) {
+      throw _resetError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  /// Step 2: the emailed code and the new password. Every old session of the account is signed out by the Backend.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      await _client.requestJson(
+        'POST',
+        '$_auth/reset-password',
+        body: {
+          'email': email.trim(),
+          'code': code.trim(),
+          'newPassword': newPassword,
+          'confirmNewPassword': newPassword,
+        },
+      );
+    } on MainBackendException catch (e) {
+      throw _resetError(e);
+    } on AuthenticationException catch (e) {
+      throw CustomerApiException(e.message);
+    }
+  }
+
+  static CustomerApiException _resetError(MainBackendException e) {
+    final message = switch (e.errorCode) {
+      'auth.reset_code_invalid' =>
+        'Mã xác thực không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc gửi lại mã.',
+      _ when e.statusCode == 429 =>
+        'Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.',
+      _ when e.statusCode == 400 || e.statusCode == 422 =>
+        'Thông tin chưa hợp lệ. Mật khẩu cần từ 8 ký tự, có chữ cái và chữ số.',
+      _ => null,
+    };
+    return message == null
+        ? _accountError(e)
+        : CustomerApiException(message, code: e.errorCode);
+  }
+
   Future<SignUpPending> _pending(
     String address,
     Future<Object?> Function() send,
