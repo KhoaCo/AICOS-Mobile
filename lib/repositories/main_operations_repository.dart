@@ -257,10 +257,9 @@ class MainOperationsRepository {
       return rows;
     } on SessionExpiredException {
       rethrow;
-    } on Exception {
+    } catch (_) {
+      // Whatever goes wrong here, the tables are still drawn: only the facilities are missing.
       return cached?.$1 == branchId ? cached!.$3 : null;
-    } on TypeError {
-      return null;
     }
   }
 
