@@ -229,10 +229,7 @@ void main() {
         await pumpCashier(tester, api: api);
         await startTakeawayOrder(tester);
         await addProduct(tester, 'prod-1');
-        expect(
-          find.text('Thông tin khách hàng (SĐT hoặc Gmail để tích điểm)'),
-          findsOneWidget,
-        );
+        expect(find.text('Thông tin khách hàng'), findsOneWidget);
 
         await _type(tester, 'takeaway-phone', ' User-Minh@Example.com ');
         expect(api.customerQueries.single['search'], 'user-minh@example.com');

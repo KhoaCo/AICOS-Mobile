@@ -715,8 +715,7 @@ class _PhoneFieldState extends State<_PhoneField> {
         keyboardType: TextInputType.emailAddress,
         inputFormatters: [LengthLimitingTextInputFormatter(100)],
         decoration: InputDecoration(
-          labelText: 'Thông tin khách hàng (SĐT hoặc Gmail để tích điểm)',
-          hintText: '0901234567 hoặc ten@gmail.com',
+          labelText: 'Thông tin khách hàng',
           prefixIcon: const Icon(Icons.person_search_outlined, size: 20),
           suffixIcon: _text.text.isEmpty
               ? null
