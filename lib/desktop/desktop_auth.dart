@@ -244,10 +244,24 @@ class MainDesktopAuth implements DesktopAuthGateway {
   @override
   String get label => 'Máy chủ AICOS';
 
+  /// Before sign-in: the branches of the configured brand. After the credentials were checked: the branches of the account's own brand,
+  /// and only its own branch when the account is assigned to one (a cashier or barista never picks another branch).
   @override
   Future<List<DesktopBranch>> branches() async {
-    final list = await _identity.branches(_tenant);
-    _known = [for (final b in list) DesktopBranch(id: b.id, name: b.name)];
+    final me = _identity.user;
+    final list = me == null
+        ? await _identity.branches(_tenant)
+        : await _identity.ownBranches();
+    final assigned = me?.branchId;
+    final visible = assigned == null
+        ? list
+        : list.where((b) => b.id == assigned).toList();
+    if (assigned != null && visible.isEmpty) {
+      throw const AuthenticationException(
+        'Chi nhánh được phân công cho tài khoản này đang ngừng hoạt động. Liên hệ quản lý.',
+      );
+    }
+    _known = [for (final b in visible) DesktopBranch(id: b.id, name: b.name)];
     return _known;
   }
 

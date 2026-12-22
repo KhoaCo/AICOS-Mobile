@@ -34,7 +34,15 @@ class MainIdentityRepository {
       path: '/api/v1/identity/branches/active',
       queryParameters: {'tenantCode': tenantCode.trim()},
     );
-    final result = await _client.requestJson('GET', path.toString());
+    return _branchList(await _client.requestJson('GET', path.toString()));
+  }
+
+  /// The active branches of the signed-in account's own brand: the Backend takes the brand from the token, so an account of another
+  /// brand than the configured one gets its own branches.
+  Future<List<MainBranch>> ownBranches() async =>
+      _branchList(await request('GET', '/api/v1/identity/branches/active'));
+
+  static List<MainBranch> _branchList(Object? result) {
     if (result is! List) {
       throw const FormatException('Danh sách chi nhánh không hợp lệ.');
     }

@@ -17,7 +17,11 @@ http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-http.Response _auth(String role, {bool mustChangePassword = false}) => _json({
+http.Response _auth(
+  String role, {
+  bool mustChangePassword = false,
+  String? branchId = _branchId,
+}) => _json({
   'accessToken': 'test-access',
   'refreshToken': 'test-refresh',
   'tokenType': 'Bearer',
@@ -31,7 +35,7 @@ http.Response _auth(String role, {bool mustChangePassword = false}) => _json({
     'email': 'staff@example.test',
     'role': role,
     'tenantId': 'tenant-1',
-    'branchId': role == 'BrandAdmin' ? null : _branchId,
+    'branchId': role == 'BrandAdmin' ? null : branchId,
     'mustChangePassword': mustChangePassword,
   },
 });
@@ -43,12 +47,23 @@ MainDesktopAuth _main(
   bool mustChangePassword = false,
   List<Map<String, dynamic>>? changeBodies,
   bool changeRefused = false,
+  List<http.Request>? branchReads,
+  String? assignedBranch = _branchId,
 }) {
   var mustChange = mustChangePassword;
   final client = MockClient((request) async {
     log?.add('${request.method} ${request.url.path}');
     final path = request.url.path;
     if (path.endsWith('/branches/active')) {
+      branchReads?.add(request);
+      // Signed in: the branches of the account's own brand (three here); anonymous: the configured brand's.
+      if (request.headers['Authorization'] != null) {
+        return _json([
+          {'id': 'branch-q3', 'name': 'Quận 3', 'status': 'Active'},
+          {'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'},
+          {'id': 'branch-td', 'name': 'Thủ Đức', 'status': 'Active'},
+        ]);
+      }
       return _json([
         {'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'},
       ]);
@@ -56,7 +71,11 @@ MainDesktopAuth _main(
     if (path.endsWith('/auth/login')) {
       return loginFails
           ? _json({'errorCode': 'invalid'}, 401)
-          : _auth(role, mustChangePassword: mustChange);
+          : _auth(
+              role,
+              mustChangePassword: mustChange,
+              branchId: assignedBranch,
+            );
     }
     if (path.endsWith('/auth/change-password')) {
       changeBodies?.add(jsonDecode(request.body) as Map<String, dynamic>);
@@ -360,6 +379,51 @@ void main() {
         expect(session.changingPassword, isTrue);
         expect(session.error, isNotNull);
         expect(session.signedIn, isFalse);
+      },
+    );
+
+    test(
+      'after the credentials the branches come from the account (its brand, by token) and an assigned account goes straight to its branch',
+      () async {
+        final reads = <http.Request>[];
+        final session = DesktopSession(_main('Cashier', branchReads: reads));
+        expect(await session.beginSignIn(account: 'a', password: 'b'), isTrue);
+        // Only its own branch, so no picker: straight in.
+        expect(session.selectingBranch, isFalse);
+        expect(session.signedIn, isTrue);
+        expect(session.user!.branchId, _branchId);
+        expect(session.user!.branchName, 'Nguyễn Huệ');
+        final signedRead = reads.last;
+        expect(signedRead.headers['Authorization'], 'Bearer test-access');
+        expect(signedRead.url.queryParameters, isNot(contains('tenantCode')));
+      },
+    );
+
+    test(
+      'a brand admin (no branch of its own) picks among all branches of its own brand',
+      () async {
+        final session = DesktopSession(_main('BrandAdmin'));
+        expect(await session.beginSignIn(account: 'a', password: 'b'), isTrue);
+        expect(session.selectingBranch, isTrue);
+        expect(session.branches.map((b) => b.id), [
+          'branch-q3',
+          _branchId,
+          'branch-td',
+        ]);
+      },
+    );
+
+    test(
+      'an account whose branch is not active is told so and signed out',
+      () async {
+        final log = <String>[];
+        final session = DesktopSession(
+          _main('Barista', log: log, assignedBranch: 'branch-closed'),
+        );
+        expect(await session.beginSignIn(account: 'a', password: 'b'), isFalse);
+        expect(session.error, contains('ngừng hoạt động'));
+        expect(session.signedIn, isFalse);
+        expect(log, contains('POST /api/v1/identity/auth/logout'));
       },
     );
 
