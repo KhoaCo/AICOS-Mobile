@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
-import '../../widgets/desktop/aicos_logo_on_dark.dart';
+import '../../widgets/desktop/brand_logo.dart';
 import '../../widgets/desktop/desktop_state_views.dart';
 import '../../widgets/desktop/cashier_main_board.dart';
 import '../../widgets/desktop/cashier_nav.dart';
@@ -212,18 +212,8 @@ class _Navigation extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The brand artwork redrawn for the dark sidebar: no white tile, the brown parts in the sidebar's cream.
-            const Center(child: AicosLogoOnDark(width: 108)),
-            const SizedBox(height: 6),
-            const Center(
-              child: Text(
-                'Smart Coffee Chain',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: DesktopColors.sidebarMuted,
-                ),
-              ),
-            ),
+            // The logo and name of the account's brand, as the website shows them; the AICOS artwork when the brand has none.
+            BrandLogo(brand: user.brand),
             const SizedBox(height: 10),
             Row(
               children: [

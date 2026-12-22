@@ -48,6 +48,7 @@ MainDesktopAuth _main(
   List<Map<String, dynamic>>? changeBodies,
   bool changeRefused = false,
   List<http.Request>? branchReads,
+  bool brandsFail = false,
   String? assignedBranch = _branchId,
 }) {
   var mustChange = mustChangePassword;
@@ -84,6 +85,19 @@ MainDesktopAuth _main(
       return http.Response('', 204);
     }
     if (path.endsWith('/auth/logout')) return http.Response('{}', 200);
+    if (path.endsWith('/public/brands')) {
+      if (brandsFail) return http.Response('{}', 503);
+      return _json([
+        {'id': 'tenant-2', 'code': 'other', 'name': 'Quán khác'},
+        {
+          'id': 'tenant-1',
+          'code': 'caphenha',
+          'name': 'Cà phê Nhà',
+          'logoUrl':
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        },
+      ]);
+    }
     if (path.contains('/branches/')) {
       return _json({'id': _branchId, 'name': 'Nguyễn Huệ', 'status': 'Active'});
     }
@@ -426,6 +440,23 @@ void main() {
         expect(log, contains('POST /api/v1/identity/auth/logout'));
       },
     );
+
+    test(
+      'the account signs in with the name and logo of its own brand, as the website shows them',
+      () async {
+        final session = DesktopSession(_main('Cashier'));
+        expect(await session.beginSignIn(account: 'a', password: 'b'), isTrue);
+        expect(session.user!.brand!.name, 'Cà phê Nhà');
+        expect(session.user!.brand!.logo, startsWith('data:image/png;base64,'));
+      },
+    );
+
+    test('a brand that cannot be read never stops the sign-in', () async {
+      final session = DesktopSession(_main('Cashier', brandsFail: true));
+      expect(await session.beginSignIn(account: 'a', password: 'b'), isTrue);
+      expect(session.signedIn, isTrue);
+      expect(session.user!.brand, isNull);
+    });
 
     test(
       'leaving the change-password form goes back to the credentials',
