@@ -33,6 +33,12 @@ class AuthenticationException implements Exception {
   String toString() => message;
 }
 
+/// The account signs in with the right password but the Backend still requires a new one first (every account an admin creates).
+/// A sign-in screen answers it with a change-password form instead of an error.
+class PasswordChangeRequiredException extends AuthenticationException {
+  const PasswordChangeRequiredException(super.message);
+}
+
 class SessionExpiredException implements Exception {
   const SessionExpiredException();
 

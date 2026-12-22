@@ -72,6 +72,13 @@ abstract interface class DesktopAuthGateway {
     required String branchId,
   });
   Future<void> signOut();
+
+  /// Sets the first password of an account the Backend asks to change it. The account is signed out afterwards: sign in again with the new one.
+  Future<void> changePassword({
+    required String account,
+    required String currentPassword,
+    required String newPassword,
+  });
 }
 
 /// Demo accounts shared with web CapheNha (`Brand@12345`). Codes NV/PC/QL are aliases of the emails.
@@ -196,6 +203,15 @@ class DemoDesktopAuth implements DesktopAuthGateway {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> changePassword({
+    required String account,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    throw const AuthenticationException('Chế độ Demo không có đổi mật khẩu.');
+  }
 }
 
 /// Main API sign-in through the same Identity repository as the mobile app. Which workspaces open comes from the role the Backend
@@ -216,8 +232,8 @@ class MainDesktopAuth implements DesktopAuthGateway {
       tenantCode.isEmpty ? MainBackendConfig.tenantCode : tenantCode;
 
   /// An account the Backend still marks "must change password" (every account an admin creates starts that way) is refused by every
-  /// cashier and barista read. Saying so at sign-in beats opening workspaces whose pages all fail. The desktop has no change-password
-  /// screen: the password is changed elsewhere, then the account signs in again.
+  /// cashier and barista read. Saying so at sign-in beats opening workspaces whose pages all fail, so the sign-in screen asks for the
+  /// new password right away ([PasswordChangeRequiredException]) and then signs in again.
   static const mustChangePasswordMessage =
       'Tài khoản này đang bị yêu cầu đổi mật khẩu nên chưa dùng được ở máy quầy hoặc pha chế. '
       'Hãy đổi mật khẩu rồi đăng nhập lại.';
@@ -245,7 +261,7 @@ class MainDesktopAuth implements DesktopAuthGateway {
     if (identity == null) throw const SessionExpiredException();
     if (identity.mustChangePassword) {
       await _identity.logout();
-      throw const AuthenticationException(mustChangePasswordMessage);
+      throw const PasswordChangeRequiredException(mustChangePasswordMessage);
     }
     final workspaces = <DesktopWorkspace>{
       if (identity.canOperateCounter) DesktopWorkspace.cashier,
@@ -272,7 +288,7 @@ class MainDesktopAuth implements DesktopAuthGateway {
     if (identity == null) throw const SessionExpiredException();
     if (identity.mustChangePassword) {
       await _identity.logout();
-      throw const AuthenticationException(mustChangePasswordMessage);
+      throw const PasswordChangeRequiredException(mustChangePasswordMessage);
     }
     final workspaces = <DesktopWorkspace>{
       if (identity.canOperateCounter) DesktopWorkspace.cashier,
@@ -305,6 +321,24 @@ class MainDesktopAuth implements DesktopAuthGateway {
   @override
   Future<void> signOut() async {
     await _identity.logout();
+  }
+
+  @override
+  Future<void> changePassword({
+    required String account,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    // The Backend lets an account with a required change sign in; the token is only used for this one call and then revoked.
+    await _identity.login(account, currentPassword);
+    try {
+      await _identity.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+    } finally {
+      await _identity.logout();
+    }
   }
 }
 

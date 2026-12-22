@@ -236,6 +236,23 @@ class MainIdentityRepository {
     }
   }
 
+  /// Sets a new password for the signed-in account (the Backend checks the current one). It then ends every session of the account,
+  /// so the caller signs in again with the new password.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await request(
+      'POST',
+      '/api/v1/identity/auth/change-password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+        'confirmNewPassword': newPassword,
+      },
+    );
+  }
+
   Future<bool> logout() async {
     ++_generation;
     final tokens = _tokens;

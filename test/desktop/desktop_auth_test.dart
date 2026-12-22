@@ -41,7 +41,10 @@ MainDesktopAuth _main(
   List<String>? log,
   bool loginFails = false,
   bool mustChangePassword = false,
+  List<Map<String, dynamic>>? changeBodies,
+  bool changeRefused = false,
 }) {
+  var mustChange = mustChangePassword;
   final client = MockClient((request) async {
     log?.add('${request.method} ${request.url.path}');
     final path = request.url.path;
@@ -53,7 +56,13 @@ MainDesktopAuth _main(
     if (path.endsWith('/auth/login')) {
       return loginFails
           ? _json({'errorCode': 'invalid'}, 401)
-          : _auth(role, mustChangePassword: mustChangePassword);
+          : _auth(role, mustChangePassword: mustChange);
+    }
+    if (path.endsWith('/auth/change-password')) {
+      changeBodies?.add(jsonDecode(request.body) as Map<String, dynamic>);
+      if (changeRefused) return _json({'errorCode': 'validation'}, 400);
+      mustChange = false;
+      return http.Response('', 204);
     }
     if (path.endsWith('/auth/logout')) return http.Response('{}', 200);
     if (path.contains('/branches/')) {
@@ -277,7 +286,9 @@ void main() {
             isFalse,
             reason: role,
           );
-          expect(session.error, MainDesktopAuth.mustChangePasswordMessage);
+          // The sign-in screen is asked to collect the new password.
+          expect(session.changingPassword, isTrue, reason: role);
+          expect(session.error, isNull);
           expect(session.signedIn, isFalse);
           expect(log, contains('POST /api/v1/identity/auth/logout'));
           // Step two with a branch chosen: the same refusal.
@@ -291,10 +302,78 @@ void main() {
             isFalse,
             reason: role,
           );
-          expect(session.error, MainDesktopAuth.mustChangePasswordMessage);
+          expect(session.changingPassword, isTrue, reason: role);
           expect(session.signedIn, isFalse);
           expect(log, contains('POST /api/v1/identity/auth/logout'));
         }
+      },
+    );
+
+    test(
+      'a new password is set with the one the account signed in with, the token is revoked, and the account then signs in',
+      () async {
+        final log = <String>[];
+        final bodies = <Map<String, dynamic>>[];
+        final session = DesktopSession(
+          _main(
+            'Cashier',
+            log: log,
+            mustChangePassword: true,
+            changeBodies: bodies,
+          ),
+        );
+        await session.loadBranches();
+        expect(
+          await session.beginSignIn(account: 'a', password: 'Temp1234'),
+          isFalse,
+        );
+        expect(session.changingPassword, isTrue);
+
+        log.clear();
+        expect(await session.changePassword('Newpass123'), isTrue);
+        expect(bodies, [
+          {
+            'currentPassword': 'Temp1234',
+            'newPassword': 'Newpass123',
+            'confirmNewPassword': 'Newpass123',
+          },
+        ]);
+        // Signed in to change it, revoked after, then the normal sign-in with the new password.
+        expect(log.first, 'POST /api/v1/identity/auth/login');
+        expect(log, contains('POST /api/v1/identity/auth/change-password'));
+        expect(log, contains('POST /api/v1/identity/auth/logout'));
+        expect(session.changingPassword, isFalse);
+        expect(session.error, isNull);
+        expect(session.signedIn, isTrue);
+      },
+    );
+
+    test(
+      'a refused new password keeps the form open with the reason and signs nothing in',
+      () async {
+        final session = DesktopSession(
+          _main('Cashier', mustChangePassword: true, changeRefused: true),
+        );
+        await session.loadBranches();
+        await session.beginSignIn(account: 'a', password: 'Temp1234');
+        expect(await session.changePassword('Newpass123'), isFalse);
+        expect(session.changingPassword, isTrue);
+        expect(session.error, isNotNull);
+        expect(session.signedIn, isFalse);
+      },
+    );
+
+    test(
+      'leaving the change-password form goes back to the credentials',
+      () async {
+        final session = DesktopSession(
+          _main('Cashier', mustChangePassword: true),
+        );
+        await session.loadBranches();
+        await session.beginSignIn(account: 'a', password: 'Temp1234');
+        session.cancelPasswordChange();
+        expect(session.changingPassword, isFalse);
+        expect(session.error, isNull);
       },
     );
 

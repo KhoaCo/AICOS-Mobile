@@ -40,6 +40,12 @@ class _MainGateway implements DesktopAuthGateway {
   );
   @override
   Future<void> signOut() async => signOuts++;
+  @override
+  Future<void> changePassword({
+    required String account,
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
 }
 
 Future<DesktopSession> _pump(WidgetTester tester, _MainGateway gateway) async {

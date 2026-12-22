@@ -25,10 +25,33 @@ class DesktopSession extends ChangeNotifier {
   String? _pendingAccount;
   String? _pendingPassword;
 
+  /// The account the Backend asked to set a new password, and the password it just signed in with (kept in memory only).
+  String? _changeAccount;
+  String? _changeCurrentPassword;
+
+  /// Said on the sign-in screen after the password was changed and the account is signing in again.
+  String? notice;
+
   bool get signedIn => user != null;
 
   /// Step 2 of sign-in: account is known, pick the working branch.
   bool get selectingBranch => _pendingAccount != null && user == null;
+
+  /// The sign-in found the account must set a new password: the screen asks for it before anything else.
+  bool get changingPassword => _changeAccount != null && user == null;
+
+  void _askPasswordChange(String account, String password) {
+    _changeAccount = account.trim();
+    _changeCurrentPassword = password;
+    _pendingAccount = null;
+    _pendingPassword = null;
+    error = null;
+  }
+
+  void _clearPasswordChange() {
+    _changeAccount = null;
+    _changeCurrentPassword = null;
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -64,8 +87,10 @@ class DesktopSession extends ChangeNotifier {
     busy = true;
     error = null;
     branchError = null;
+    notice = null;
     _pendingAccount = null;
     _pendingPassword = null;
+    _clearPasswordChange();
     _notify();
     try {
       await gateway.verifyCredentials(account: account, password: password);
@@ -90,6 +115,9 @@ class DesktopSession extends ChangeNotifier {
         return await _finishSignIn(list.first.id, generation);
       }
       return true;
+    } on PasswordChangeRequiredException {
+      _askPasswordChange(account, password);
+      await gateway.signOut();
     } on AuthenticationException catch (e) {
       error = e.message;
       await gateway.signOut();
@@ -109,7 +137,8 @@ class DesktopSession extends ChangeNotifier {
 
   /// Step 2: activate the chosen branch with the pending credentials.
   Future<bool> completeSignIn(String branchId) async {
-    if (busy || _pendingAccount == null || _pendingPassword == null) return false;
+    if (busy || _pendingAccount == null || _pendingPassword == null)
+      return false;
     final generation = ++_generation;
     busy = true;
     error = null;
@@ -167,6 +196,8 @@ class DesktopSession extends ChangeNotifier {
       user = signed;
       workspace = signed.orderedWorkspaces.first;
       return true;
+    } on PasswordChangeRequiredException {
+      _askPasswordChange(account, password);
     } on AuthenticationException catch (e) {
       error = e.message;
     } on SessionExpiredException {
@@ -177,6 +208,56 @@ class DesktopSession extends ChangeNotifier {
       error = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
     }
     return false;
+  }
+
+  /// Sets the new password asked for at sign-in, then signs in again with it (the branch step follows as usual). Returns whether the
+  /// password was changed; the sign-in that follows reports its own result through [user] / [selectingBranch] / [error].
+  Future<bool> changePassword(String newPassword) async {
+    final account = _changeAccount;
+    final current = _changeCurrentPassword;
+    if (busy || account == null || current == null) return false;
+    final generation = ++_generation;
+    busy = true;
+    error = null;
+    _notify();
+    var changed = false;
+    try {
+      await gateway.changePassword(
+        account: account,
+        currentPassword: current,
+        newPassword: newPassword,
+      );
+      changed = true;
+    } on AuthenticationException catch (e) {
+      error = e.message;
+    } on SessionExpiredException {
+      error = 'Phiên đăng nhập đã hết hạn. Đăng nhập lại.';
+    } on FormatException {
+      error = 'Cần cấu hình URL gốc của API Gateway.';
+    } catch (_) {
+      error =
+          'Chưa nhận được phản hồi từ máy chủ. Thử đăng nhập bằng mật khẩu mới; nếu không được, đổi lại.';
+    } finally {
+      busy = false;
+      _notify();
+    }
+    if (!changed || _disposed || generation != _generation) return false;
+    _clearPasswordChange();
+    await beginSignIn(account: account, password: newPassword);
+    if (error == null) {
+      notice = 'Đã đổi mật khẩu.';
+      _notify();
+    }
+    return true;
+  }
+
+  /// Back to the credentials from the change-password form.
+  void cancelPasswordChange() {
+    ++_generation;
+    _clearPasswordChange();
+    error = null;
+    notice = null;
+    _notify();
   }
 
   /// Back to credentials from the branch step (wrong account / change user).
@@ -206,8 +287,10 @@ class DesktopSession extends ChangeNotifier {
     user = null;
     workspace = null;
     error = null;
+    notice = null;
     _pendingAccount = null;
     _pendingPassword = null;
+    _clearPasswordChange();
     _notify();
     try {
       await gateway.signOut();
