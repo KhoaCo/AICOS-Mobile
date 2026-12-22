@@ -175,8 +175,8 @@ class CustomerContextController extends ChangeNotifier {
     }
   }
 
-  /// Creates a customer account (Main API) and signs it in at the brand in use.
-  Future<void> register({
+  /// Step 1 of the sign-up (Main API): the account is created pending and a code is mailed; nobody is signed in yet.
+  Future<SignUpPending> register({
     required String fullName,
     required String email,
     required String password,
@@ -187,12 +187,29 @@ class CustomerContextController extends ChangeNotifier {
         'Đăng ký chỉ dùng được khi kết nối Backend thật.',
       );
     }
+    return main.register(fullName: fullName, email: email, password: password);
+  }
+
+  Future<SignUpPending> resendRegistration(String email) {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng ký chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
+    return main.resendRegistration(email);
+  }
+
+  /// Step 2: the emailed code activates the account and signs the new member in at the brand in use.
+  Future<void> verifyRegistration(String email, String code) async {
+    final main = _main;
+    if (main == null) {
+      throw const CustomerApiException(
+        'Đăng ký chỉ dùng được khi kết nối Backend thật.',
+      );
+    }
     final wasGuest = identity == null;
-    identity = await main.register(
-      fullName: fullName,
-      email: email,
-      password: password,
-    );
+    identity = await main.verifyRegistration(email, code);
     // The new member is not the guest who scanned the table: the guest's table stays with the guest and the cashier.
     if (wasGuest && session != null) {
       session = null;

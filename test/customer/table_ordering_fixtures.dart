@@ -151,6 +151,10 @@ class FakeTableBackend {
     'khach2@aicos.test': (password: 'Matkhau-456', role: 'Customer'),
     'nhanvien@aicos.test': (password: 'Nhanvien-123', role: 'Cashier'),
   };
+
+  /// Sign-ups that wait for their emailed code (the code every one of them was mailed is [signUpCode]).
+  final pendingSignUps = <String, ({String password, int tries})>{};
+  static const signUpCode = '123456';
   final _validAccess = <String, String>{}; // access token -> user id
   final _validRefresh = <String, String>{}; // refresh token -> user id
   var _tokenSeq = 0;
@@ -276,6 +280,48 @@ class FakeTableBackend {
         return _error(401, 'auth.invalid_credentials');
       }
       return jsonOk(_authResponse(login, known.role));
+    }
+    if (path == '$auth/register' && request.method == 'POST') {
+      final b = body();
+      final login = (b['email'] as String? ?? '').trim().toLowerCase();
+      if (accounts.containsKey(login)) {
+        return _error(409, 'user.duplicate_email');
+      }
+      pendingSignUps[login] = (
+        password: b['password'] as String? ?? '',
+        tries: 0,
+      );
+      return jsonOk({
+        'email': login,
+        'expiresInSeconds': 600,
+        'resendAfterSeconds': 60,
+      }, 202);
+    }
+    if (path == '$auth/register/resend' && request.method == 'POST') {
+      final login = (body()['email'] as String? ?? '').trim().toLowerCase();
+      return jsonOk({
+        'email': login,
+        'expiresInSeconds': 600,
+        'resendAfterSeconds': 60,
+      }, 202);
+    }
+    if (path == '$auth/register/verify' && request.method == 'POST') {
+      final b = body();
+      final login = (b['email'] as String? ?? '').trim().toLowerCase();
+      final pending = pendingSignUps[login];
+      if (pending == null || pending.tries >= 5) {
+        return _error(422, 'auth.verification_code_invalid');
+      }
+      if (b['code'] != signUpCode) {
+        pendingSignUps[login] = (
+          password: pending.password,
+          tries: pending.tries + 1,
+        );
+        return _error(422, 'auth.verification_code_invalid');
+      }
+      pendingSignUps.remove(login);
+      accounts[login] = (password: pending.password, role: 'Customer');
+      return jsonOk(_authResponse(login, 'Customer'));
     }
     if (path == '$auth/phone' && request.method == 'POST') {
       // Firebase stand-in: only [phoneToken] proves a number; it belongs to the customer account khach@aicos.test.
