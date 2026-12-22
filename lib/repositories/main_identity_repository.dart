@@ -37,6 +37,44 @@ class MainIdentityRepository {
     return _branchList(await _client.requestJson('GET', path.toString()));
   }
 
+  /// The public card of a brand (`GET /api/v1/identity/public/brands`): its name and the logo its manager set on the website. Null when
+  /// the brand is not listed (not active yet).
+  Future<({String name, String? logoUrl})?> brand(String tenantId) async {
+    final kept = _brand;
+    if (kept != null &&
+        kept.$1 == tenantId &&
+        DateTime.now().difference(kept.$2) < const Duration(minutes: 10)) {
+      return kept.$3;
+    }
+    final read = await _readBrand(tenantId);
+    _brand = (tenantId, DateTime.now(), read);
+    return read;
+  }
+
+  (String, DateTime, ({String name, String? logoUrl})?)? _brand;
+
+  Future<({String name, String? logoUrl})?> _readBrand(String tenantId) async {
+    final result = await _client.requestJson(
+      'GET',
+      '/api/v1/identity/public/brands',
+    );
+    final rows = result is List
+        ? result
+        : result is Map
+        ? (result['items'] as List? ?? const [])
+        : const [];
+    for (final row in rows) {
+      if (row is Map && row['id'] == tenantId) {
+        final logo = (row['logoUrl'] as String?)?.trim();
+        return (
+          name: (row['name'] as String? ?? '').trim(),
+          logoUrl: logo == null || logo.isEmpty ? null : logo,
+        );
+      }
+    }
+    return null;
+  }
+
   /// The active branches of the signed-in account's own brand: the Backend takes the brand from the token, so an account of another
   /// brand than the configured one gets its own branches.
   Future<List<MainBranch>> ownBranches() async =>

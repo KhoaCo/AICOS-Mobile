@@ -25,6 +25,13 @@ class DesktopBranch {
   final String name;
 }
 
+/// The brand an account works for, as the website shows it: its name and its logo (a picture saved as a data link, or a web link).
+class DesktopBrand {
+  const DesktopBrand({required this.name, this.logo});
+  final String name;
+  final String? logo;
+}
+
 class DesktopUser {
   const DesktopUser({
     required this.id,
@@ -33,11 +40,15 @@ class DesktopUser {
     required this.branchId,
     required this.branchName,
     required this.workspaces,
+    this.brand,
   });
 
   final String id;
   final String name;
   final String roleLabel;
+
+  /// The brand of the account; null when it could not be read (the AICOS artwork is shown then).
+  final DesktopBrand? brand;
   final String? branchId;
   final String branchName;
   final Set<DesktopWorkspace> workspaces;
@@ -329,7 +340,21 @@ class MainDesktopAuth implements DesktopAuthGateway {
           _known.where((b) => b.id == selected).firstOrNull?.name ??
           'Chi nhánh đã chọn',
       workspaces: workspaces,
+      brand: await _brandOf(identity.tenantId),
     );
+  }
+
+  /// The name and logo of the account's brand. Signing in never waits on it failing: without it the AICOS artwork is shown.
+  Future<DesktopBrand?> _brandOf(String? tenantId) async {
+    if (tenantId == null) return null;
+    try {
+      final brand = await _identity.brand(tenantId);
+      return brand == null
+          ? null
+          : DesktopBrand(name: brand.name, logo: brand.logoUrl);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

@@ -23,9 +23,25 @@ Future<ReceiptStore> loadReceiptStore(
   if (field('name') == null) {
     throw const FormatException('Chưa xác minh tên chi nhánh.');
   }
+  final brand = await _brandOf(identity);
   return ReceiptStore(
     name: field('name'),
     address: field('address'),
     phone: field('phone'),
+    brandName: brand?.name.isNotEmpty == true ? brand!.name : null,
+    brandLogo: brand?.logoUrl,
   );
+}
+
+/// The brand of the signed-in account for the slip's heading. A slip is never held back by it: without it the slip says "AICOS".
+Future<({String name, String? logoUrl})?> _brandOf(
+  MainIdentityRepository identity,
+) async {
+  final tenantId = identity.user?.tenantId;
+  if (tenantId == null) return null;
+  try {
+    return await identity.brand(tenantId);
+  } catch (_) {
+    return null;
+  }
 }

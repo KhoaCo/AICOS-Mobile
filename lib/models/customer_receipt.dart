@@ -1,13 +1,46 @@
 import 'dart:convert';
 import 'session_bill_view.dart';
 import 'table_model.dart';
+import '../utils/brand_logo_picture.dart';
 import '../utils/display_formatters.dart';
 import '../utils/qr_svg.dart';
 import '../utils/vietqr_payload.dart';
 
 class ReceiptStore {
-  const ReceiptStore({this.name, this.address, this.phone});
+  const ReceiptStore({
+    this.name,
+    this.address,
+    this.phone,
+    this.brandName,
+    this.brandLogo,
+  });
   final String? name, address, phone;
+
+  /// The brand printed at the top of the slip and in its thank-you line, as the website shows it; null keeps "AICOS".
+  final String? brandName;
+
+  /// The brand's logo as the website saved it (a picture as a data link); only such a picture is printed.
+  final String? brandLogo;
+
+  /// The logo to print: a PNG, JPEG or WebP picture saved as a data link, written again from its own bytes so that nothing but the
+  /// picture reaches the printed page; else null.
+  String? get printableLogo {
+    final picture = brandLogoPicture(brandLogo);
+    if (picture == null) return null;
+    final type = brandLogo!.trim().substring(11).split(';').first;
+    if (!const {'png', 'jpeg', 'jpg', 'webp'}.contains(type)) return null;
+    return 'data:image/$type;base64,${base64Encode(picture)}';
+  }
+
+  String get heading =>
+      brandName?.trim().isNotEmpty == true ? brandName!.trim() : 'AICOS';
+
+  /// The tagline under the heading: only the AICOS heading has one.
+  String? get tagline =>
+      brandName?.trim().isNotEmpty == true ? null : 'SMART COFFEE CHAIN';
+
+  String get farewell =>
+      'Hẹn gặp lại tại ${brandName?.trim().isNotEmpty == true ? brandName!.trim() : 'AICOS Coffee'}.';
 }
 
 /// Print snapshot only, not a Bill, ledger or payment command.
@@ -128,7 +161,7 @@ class CustomerReceipt {
     return '''<!doctype html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="aicos-paper-width" content="80mm"><title>AICOS K80</title>
 <style>@page{margin:3mm}*{box-sizing:border-box}body{width:74mm;margin:0 auto;color:#000;background:#fff;font-family:sans-serif;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
-header,footer{text-align:center}h1{font-size:28px;letter-spacing:2px;margin:0}p{margin:2px 0}
+header,footer{text-align:center}h1{font-size:28px;letter-spacing:2px;margin:0}h1.brand{font-size:20px;letter-spacing:.5px}p{margin:2px 0}.logo{display:block;width:22mm;height:22mm;object-fit:contain;margin:0 auto 4px}
 .sub{font-size:10px;letter-spacing:1px}.store{font-size:13px;margin-top:6px}.rule{border:0;border-top:3px double #000;margin:10px 0}.thin{border:0;border-top:1px dashed #555;margin:10px 0}
 .banner{border:1.5px solid #000;padding:6px 4px;text-align:center;font-size:11.5px;font-weight:800;white-space:nowrap;margin:8px 0}.notice{font-weight:bold;text-align:center;margin:6px 0}
 .pair{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:4px 0}.k{flex:0 0 38%;font-weight:600}.v{flex:1;text-align:right}
@@ -138,7 +171,7 @@ th:nth-child(1){width:8%;text-align:center}th:nth-child(2){width:36%;text-align:
 
 .qr{text-align:center;border:1.5px dashed #000;padding:8px;margin:12px 0 4px}.qr b{display:block;font-size:12px;letter-spacing:.5px;margin-bottom:6px}.qr svg{display:block;width:46mm;height:46mm;margin:0 auto}.qr small{display:block;font-size:9px;margin-top:6px}
 footer{margin-top:12px}footer strong{font-size:12px}</style></head>
-<body><header><h1>AICOS</h1><p class="sub">SMART COFFEE CHAIN</p>
+<body><header>${store.printableLogo == null ? '' : '<img class="logo" alt="" src="${store.printableLogo}">'}${store.tagline == null ? '<h1 class="brand">${e(store.heading)}</h1>' : '<h1>AICOS</h1><p class="sub">${e(store.tagline)}</p>'}
 ${store.name == null ? '' : '<p class="store"><strong>${e(store.name)}</strong></p>'}${store.address == null ? '' : '<p>${e(store.address)}</p>'}${store.phone == null ? '' : '<p>Hotline: ${e(store.phone)}</p>'}</header>
 <hr class="rule"><div class="banner">${e(title)}</div>${testOutput ? '<p class="notice">DỮ LIỆU KIỂM THỬ — KHÔNG THU TIỀN THẬT</p>' : ''}
 ${metadata.entries.map((v) => pair(v.key, v.value)).join()}<hr class="thin">
@@ -148,6 +181,6 @@ ${metadata.entries.map((v) => pair(v.key, v.value)).join()}<hr class="thin">
 ${paymentRows.isEmpty ? '' : '<div>$paymentRows</div>'}
 ${fixedQr == null ? '' : '<div class="qr fixed"><b>CHUYỂN KHOẢN NHANH</b>${qrSvg(fixedQr)}<small>Quét bằng ứng dụng ngân hàng · nhập số tiền ${e(formatVnd(amounts.total))}</small>${staticQrContent == null ? '' : '<small><strong>Nội dung: ${e(staticQrContent)}</strong></small>'}<small>Thu ngân xác nhận sau khi nhận đủ tiền</small></div>'}
 ${qr == null ? '' : '<div class="qr"><b>QUÉT MÃ ĐỂ THANH TOÁN</b>${qrSvg(qr)}<small>Quét bằng ứng dụng ngân hàng · ${e(formatVnd(amounts.total))}</small>${qrExpiryNote == null ? '' : '<small><strong>${e(qrExpiryNote)}</strong></small>'}</div>'}
-<hr class="rule"><footer><strong>Cảm ơn quý khách!</strong><p>Hẹn gặp lại tại AICOS Coffee.</p></footer></body></html>''';
+<hr class="rule"><footer><strong>Cảm ơn quý khách!</strong><p>${e(store.farewell)}</p></footer></body></html>''';
   }
 }

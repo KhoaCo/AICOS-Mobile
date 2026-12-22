@@ -1,6 +1,8 @@
 import 'package:aicos_mobile/desktop/desktop_app.dart';
 import 'package:aicos_mobile/desktop/desktop_auth.dart';
 import 'package:aicos_mobile/desktop/desktop_session.dart';
+import 'package:aicos_mobile/widgets/desktop/aicos_logo_on_dark.dart';
+import 'package:aicos_mobile/widgets/desktop/brand_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +13,7 @@ class _MainGateway implements DesktopAuthGateway {
   _MainGateway(this.workspaces);
   final Set<DesktopWorkspace> workspaces;
   int signOuts = 0;
+  DesktopBrand? brand;
 
   @override
   bool get isDemo => false;
@@ -37,6 +40,7 @@ class _MainGateway implements DesktopAuthGateway {
     branchId: branchId,
     branchName: 'Nguyễn Huệ',
     workspaces: workspaces,
+    brand: brand,
   );
   @override
   Future<void> signOut() async => signOuts++;
@@ -80,6 +84,47 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'the sidebar shows the logo and name of the brand; a brand without a logo keeps the AICOS artwork with its name',
+    (tester) async {
+      setWindow(tester, const Size(1366, 768));
+      final gateway = _MainGateway({DesktopWorkspace.cashier})
+        ..brand = const DesktopBrand(
+          name: 'Cà phê Nhà',
+          logo:
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        );
+      await _pump(tester, gateway);
+      expect(find.byKey(const Key('brand-logo')), findsOneWidget);
+      expect(find.text('Cà phê Nhà'), findsOneWidget);
+      expect(find.text('Smart Coffee Chain'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a brand without a logo keeps the AICOS artwork', (tester) async {
+    setWindow(tester, const Size(1366, 768));
+    final gateway = _MainGateway({DesktopWorkspace.cashier})
+      ..brand = const DesktopBrand(name: 'Chú bảy');
+    await _pump(tester, gateway);
+    expect(find.byKey(const Key('brand-logo')), findsNothing);
+    expect(find.byType(AicosLogoOnDark), findsOneWidget);
+    expect(find.text('Chú bảy'), findsOneWidget);
+  });
+
+  test('only a picture saved as a data link is read; a link or SVG is not', () {
+    expect(
+      BrandLogo.pictureOf(
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      ),
+      isNotNull,
+    );
+    expect(BrandLogo.pictureOf('https://example.com/logo.png'), isNull);
+    expect(BrandLogo.pictureOf('data:image/svg+xml;base64,PHN2Zy8+'), isNull);
+    expect(BrandLogo.pictureOf('data:image/png;base64,***'), isNull);
+    expect(BrandLogo.pictureOf(null), isNull);
+  });
 
   testWidgets('a server cashier is offered only the Cashier workspace', (
     tester,

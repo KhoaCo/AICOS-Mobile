@@ -122,6 +122,81 @@ void main() {
     payment['change'] = 15001;
     expect(() => SessionBackendBill.fromJson(json), throwsFormatException);
   });
+  CustomerReceipt brandedReceipt({
+    String? logo =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  }) {
+    final original = paidReceipt();
+    return CustomerReceipt(
+      lines: original.lines,
+      amounts: original.amounts,
+      printedAt: original.printedAt,
+      store: ReceiptStore(
+        name: 'Quận 1',
+        address: '123 Nguyễn Văn Cừ',
+        brandName: 'Cà phê Nhà',
+        brandLogo: logo,
+      ),
+      details: original.details,
+      paymentDetails: original.paymentDetails,
+      paid: true,
+    ).asBill();
+  }
+
+  test(
+    'a slip of a brand is headed with its logo and name and thanks in its name',
+    () {
+      final html = brandedReceipt().toHtml();
+      expect(
+        html,
+        contains('<img class="logo" alt="" src="data:image/png;base64,'),
+      );
+      expect(html, contains('<h1 class="brand">Cà phê Nhà</h1>'));
+      expect(html, isNot(contains('SMART COFFEE CHAIN')));
+      expect(html, contains('Hẹn gặp lại tại Cà phê Nhà.'));
+      expect(html, isNot(contains('AICOS Coffee')));
+    },
+  );
+
+  test(
+    'a brand logo that is a web link or an SVG is not printed; the name still is',
+    () {
+      for (final logo in [
+        'https://example.com/logo.png',
+        'data:image/svg+xml;base64,PHN2Zy8+',
+        'data:image/png;base64,***',
+        null,
+      ]) {
+        final html = brandedReceipt(logo: logo).toHtml();
+        expect(html, isNot(contains('<img')), reason: '$logo');
+        expect(html, contains('<h1 class="brand">Cà phê Nhà</h1>'));
+      }
+    },
+  );
+
+  testWidgets('the slip preview shows the brand logo and name as it prints', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: CustomerReceiptPaper(receipt: brandedReceipt()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('receipt-brand-logo')), findsOneWidget);
+    expect(find.text('Cà phê Nhà'), findsOneWidget);
+    expect(find.text('SMART COFFEE CHAIN'), findsNothing);
+    expect(find.text('Hẹn gặp lại tại Cà phê Nhà.'), findsOneWidget);
+    expect(find.text('HÓA ĐƠN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('the slip names the brand in text, with no picture to print', () {
     final html = paidReceipt().toHtml();
     expect(html, contains('<h1>AICOS</h1>'));
