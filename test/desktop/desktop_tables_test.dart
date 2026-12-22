@@ -104,6 +104,66 @@ void main() {
       expect((bar.column, bar.row, bar.columns, bar.rows), (1, 0, 2, 3));
     });
 
+    test(
+      'a plan the website saved in layout units is drawn tidy: the order across and down is kept, the empty floor is not',
+      () {
+        // As saved on Railway for Quận 1, Tầng trệt: tables in layout units, facilities in cells.
+        final plan = TableFloorPlan.of(
+          areaOf(
+            [
+              tableJson('A01', x: 200, y: 210),
+              tableJson('A02', x: 200, y: 300),
+              tableJson('A03', x: 30, y: 210),
+              tableJson('A04', x: 30, y: 300),
+              tableJson('A05', x: 120, y: 300),
+              tableJson('A06', x: 120, y: 210),
+              tableJson('T1', x: 140, y: 40),
+              tableJson('T2', x: 140, y: 110),
+              tableJson('T3', x: 60, y: 40),
+            ],
+            facilities: [facility('Outdoor', 0, 5, 11, 4)],
+          ),
+        );
+        expect((plan.columns, plan.rows), (5, 4));
+        expect(
+          {for (final p in plan.placed) p.table.code: (p.column, p.row)},
+          {
+            'T3': (1, 0),
+            'T1': (3, 0),
+            'T2': (3, 1),
+            'A03': (0, 2),
+            'A06': (2, 2),
+            'A01': (4, 2),
+            'A04': (0, 3),
+            'A05': (2, 3),
+            'A02': (4, 3),
+          },
+        );
+        // Facilities are in cells and no longer line up with the tables: not drawn.
+        expect(plan.facilities, isEmpty);
+        expect(plan.unplaced, isEmpty);
+      },
+    );
+
+    test(
+      'tables closer than half a cell share a column, and two on one cell stand side by side',
+      () {
+        final plan = TableFloorPlan.of(
+          areaOf([
+            tableJson('B01', x: 30, y: 90),
+            tableJson('B02', x: 100, y: 90),
+            tableJson('B03', x: 110, y: 90),
+            tableJson('B04', x: 210, y: 95),
+          ]),
+        );
+        expect(
+          [for (final p in plan.placed) (p.table.code, p.column, p.row)],
+          [('B01', 0, 0), ('B02', 1, 0), ('B03', 2, 0), ('B04', 3, 0)],
+        );
+        expect((plan.columns, plan.rows), (4, 1));
+      },
+    );
+
     test('a table without a place, or on a taken cell, is never hidden', () {
       final plan = TableFloorPlan.of(
         areaOf([
@@ -370,6 +430,44 @@ void main() {
         // The mark of a guest asking for the bill is on the plan too.
         expect(find.byKey(const Key('table-bill-badge-S01')), findsOneWidget);
         expect(find.byKey(const Key('table-bill-badge-S02')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a plan the website saved in layout units shows every table inside the plan, in its order',
+      (tester) async {
+        await pumpCashier(tester, api: CashierApi()..layoutUnitsPlan = true);
+        await openTables(tester);
+        final plan = find.byKey(const Key('table-floor-plan'));
+        expect(plan, findsOneWidget);
+        expect(find.byKey(const Key('tables-unplaced')), findsNothing);
+        final box = tester.getRect(plan);
+        for (final code in [
+          'A01', 'A02', 'A03', 'A04', 'A05', 'A06', 'T1', 'T2', 'T3', //
+        ]) {
+          final card = find.byKey(Key('cashier-table-$code'));
+          expect(
+            find.descendant(of: plan, matching: card),
+            findsOneWidget,
+            reason: code,
+          );
+          final r = tester.getRect(card);
+          // A table is a card a cashier can read, inside the plan.
+          expect(r.width, greaterThan(60), reason: code);
+          expect(
+            box.contains(r.topLeft) && box.contains(r.bottomRight),
+            isTrue,
+            reason: code,
+          );
+        }
+        // A01 (200, 210) is right of A06 (120, 210) and level with it; A02 (200, 300) is below A01.
+        final a01 = tester.getRect(find.byKey(const Key('cashier-table-A01')));
+        final a06 = tester.getRect(find.byKey(const Key('cashier-table-A06')));
+        final a02 = tester.getRect(find.byKey(const Key('cashier-table-A02')));
+        expect(a01.left, greaterThan(a06.right));
+        expect(a01.top, a06.top);
+        expect(a02.top, greaterThan(a01.bottom));
+        expect(find.byKey(const Key('facility-Bar-8-5')), findsNothing);
       },
     );
 
