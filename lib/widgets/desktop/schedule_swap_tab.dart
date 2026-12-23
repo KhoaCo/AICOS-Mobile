@@ -7,15 +7,6 @@ import 'desktop_state_views.dart';
 import 'schedule_format.dart';
 import 'schedule_leave_card.dart';
 
-/// What the employee asks for on the form.
-enum _Mode {
-  replace('Nhờ người thay'),
-  leave('Xin nghỉ ca');
-
-  const _Mode(this.label);
-  final String label;
-}
-
 /// Which requests the history lists.
 enum _History {
   all('Tất cả'),
@@ -26,9 +17,9 @@ enum _History {
   final String label;
 }
 
-/// Đổi ca / Xin nghỉ: a form to ask colleagues to take one of the employee's shifts, or to say the employee cannot work it, the requests
-/// already made this week, and the shifts colleagues are looking for somebody to take. Everything comes from the Backend's own answers:
-/// a replacement request waits for the manager, while "xin nghỉ" tells the manager the shift will not be worked.
+/// Đổi ca / Xin nghỉ: a form to ask colleagues to take one of the employee's shifts, the requests already made this week (with the shifts
+/// given up before, which the form no longer offers), and the shifts colleagues are looking for somebody to take. Everything comes from the
+/// Backend's own answers: a replacement request waits for the manager, and the employee works the shift until the manager approves one.
 class ScheduleSwapTab extends StatefulWidget {
   const ScheduleSwapTab({required this.controller, super.key});
   final DesktopScheduleController controller;
@@ -38,7 +29,6 @@ class ScheduleSwapTab extends StatefulWidget {
 }
 
 class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
-  _Mode _mode = _Mode.replace;
   _History _history = _History.all;
   String? _picked;
   final _reason = TextEditingController();
@@ -50,7 +40,7 @@ class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
   }
 
   /// The shifts of the week the employee can still ask about, in the order of the week. A shift already offered to colleagues is not
-  /// offered again for a replacement.
+  /// offered again.
   List<ShiftAssignment> _candidates(DesktopScheduleController s) {
     final asked = {
       for (final r in s.requestedByMe)
@@ -58,46 +48,15 @@ class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
     };
     return [
       for (final a in s.assignments)
-        if (s.canHandBackNow(a) &&
-            !(_mode == _Mode.replace && asked.contains(a.id)))
-          a,
+        if (s.canHandBackNow(a) && !asked.contains(a.id)) a,
     ]..sort((a, b) {
       final byDay = a.date.compareTo(b.date);
       return byDay != 0 ? byDay : a.start.compareTo(b.start);
     });
   }
 
-  Future<bool> _confirmLeave(ShiftAssignment a) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Xin nghỉ ca này?'),
-          content: Text(
-            '${scheduleWeekdays[a.date.weekday - 1]} ${scheduleDm(a.date)} · ${a.shiftName} ${a.range}.\n'
-            'Ca này sẽ không còn tính cho bạn và quản lý sẽ tìm người thay. Bạn không tự hoàn lại được.',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('schedule-leave-cancel'),
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Đóng'),
-            ),
-            FilledButton(
-              key: const Key('schedule-leave-confirm'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Xin nghỉ ca này'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
   Future<void> _submit(DesktopScheduleController s, ShiftAssignment a) async {
-    final reason = _reason.text.trim();
-    if (_mode == _Mode.leave && !await _confirmLeave(a)) return;
-    final sent = _mode == _Mode.replace
-        ? await s.askForReplacement(a, reason)
-        : await s.decline(a, reason);
+    final sent = await s.askForReplacement(a, _reason.text.trim());
     if (sent && mounted) _reset();
   }
 
@@ -111,14 +70,9 @@ class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
     final s = widget.controller;
     final form = _FormCard(
       controller: s,
-      mode: _mode,
       candidates: _candidates(s),
       picked: _picked,
       reason: _reason,
-      onMode: (m) => setState(() {
-        _mode = m;
-        _picked = null;
-      }),
       onPick: (id) => setState(() => _picked = id),
       onReason: () => setState(() {}),
       onReset: _reset,
@@ -174,22 +128,18 @@ class _ScheduleSwapTabState extends State<ScheduleSwapTab> {
 class _FormCard extends StatelessWidget {
   const _FormCard({
     required this.controller,
-    required this.mode,
     required this.candidates,
     required this.picked,
     required this.reason,
-    required this.onMode,
     required this.onPick,
     required this.onReason,
     required this.onReset,
     required this.onSubmit,
   });
   final DesktopScheduleController controller;
-  final _Mode mode;
   final List<ShiftAssignment> candidates;
   final String? picked;
   final TextEditingController reason;
-  final ValueChanged<_Mode> onMode;
   final ValueChanged<String> onPick;
   final VoidCallback onReason, onReset;
   final ValueChanged<ShiftAssignment> onSubmit;
@@ -206,46 +156,15 @@ class _FormCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text(
-                  'Tạo yêu cầu mới',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final m in _Mode.values)
-                      ChoiceChip(
-                        key: Key('schedule-swap-mode-${m.name}'),
-                        label: Text(m.label),
-                        selected: mode == m,
-                        showCheckmark: false,
-                        selectedColor: AppColors.primaryContainer,
-                        labelStyle: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: mode == m ? Colors.white : AppColors.onSurface,
-                        ),
-                        onSelected: (_) => onMode(m),
-                      ),
-                  ],
-                ),
-              ],
+            const Text(
+              'Nhờ người thay',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
             ),
             const SizedBox(height: 6),
-            Text(
-              mode == _Mode.replace
-                  ? 'Bạn vẫn làm ca này cho đến khi quản lý duyệt người nhận thay. Chưa ai nhận thì bạn rút yêu cầu được.'
-                  : 'Báo cho quản lý biết bạn không làm ca này. Ca không còn tính cho bạn ngay và quản lý sẽ tìm người thay.',
-              key: const Key('schedule-swap-mode-note'),
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.onSurfaceVariant,
-              ),
+            const Text(
+              'Bạn vẫn làm ca này cho đến khi quản lý duyệt người nhận thay. Chưa ai nhận thì bạn rút yêu cầu được.',
+              key: Key('schedule-swap-mode-note'),
+              style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
             ),
             const Divider(height: 24),
             const Text(
@@ -254,12 +173,10 @@ class _FormCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             if (candidates.isEmpty)
-              Text(
-                mode == _Mode.replace
-                    ? 'Tuần này bạn không có ca nào để nhờ người thay. Đổi tuần ở trên nếu cần.'
-                    : 'Tuần này bạn không có ca nào để xin nghỉ. Đổi tuần ở trên nếu cần.',
-                key: const Key('schedule-swap-none'),
-                style: const TextStyle(color: AppColors.onSurfaceVariant),
+              const Text(
+                'Tuần này bạn không có ca nào để nhờ người thay. Đổi tuần ở trên nếu cần.',
+                key: Key('schedule-swap-none'),
+                style: TextStyle(color: AppColors.onSurfaceVariant),
               )
             else
               Wrap(
@@ -284,11 +201,10 @@ class _FormCard extends StatelessWidget {
               minLines: 2,
               maxLines: 4,
               onChanged: (_) => onReason(),
-              decoration: InputDecoration(
-                hintText: mode == _Mode.replace
-                    ? 'Vì sao bạn cần người thay (ví dụ: bận việc gia đình)'
-                    : 'Vì sao bạn xin nghỉ ca này (quản lý sẽ thấy)',
-                border: const OutlineInputBorder(),
+              decoration: const InputDecoration(
+                hintText:
+                    'Vì sao bạn cần người thay (ví dụ: bận việc gia đình)',
+                border: OutlineInputBorder(),
               ),
             ),
             if (soon != null && soon < const Duration(hours: 4))
@@ -306,11 +222,7 @@ class _FormCard extends StatelessWidget {
                 FilledButton(
                   key: const Key('schedule-swap-submit'),
                   onPressed: ready ? () => onSubmit(chosen) : null,
-                  child: Text(
-                    mode == _Mode.replace
-                        ? 'Gửi yêu cầu nhờ thay'
-                        : 'Xin nghỉ ca này',
-                  ),
+                  child: const Text('Gửi yêu cầu nhờ thay'),
                 ),
                 OutlinedButton(
                   key: const Key('schedule-swap-reset'),
@@ -422,7 +334,7 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = controller;
-    final asked = s.requestedByMe.where((r) => r.open).length;
+    final asked = s.requestedByMe.where((r) => r.open && !s.isOver(r)).length;
     final applied = s.forColleagues.where((r) => r.iApplied).length;
     return Row(
       children: [
@@ -640,6 +552,8 @@ class _SwapRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = shift;
     final s = controller;
+    final over = r.open && s.isOver(r);
+    final blocked = !mine && r.open && !r.iApplied ? s.cannotTake(r) : null;
     return Container(
       key: Key('schedule-swap-${r.id}'),
       margin: const EdgeInsets.only(bottom: 8),
@@ -724,6 +638,8 @@ class _SwapRow extends StatelessWidget {
                     )
                   else if (mine && r.retracted)
                     const DesktopChip('Bạn đã rút yêu cầu')
+                  else if (over)
+                    const DesktopChip('Đã qua giờ ca, không có người nhận')
                   else
                     DesktopChip(r.statusLabel),
                   if (r.open || r.applications > 0)
@@ -738,8 +654,23 @@ class _SwapRow extends StatelessWidget {
               ),
             ],
           ),
-          if (r.open) const SizedBox(height: 8),
-          if (mine && r.open)
+          if (blocked != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                blocked,
+                key: Key('schedule-register-blocked-${r.id}'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.error,
+                ),
+              ),
+            ),
+          if (r.open && !over) const SizedBox(height: 8),
+          if (over)
+            const SizedBox.shrink()
+          else if (mine && r.open)
             OutlinedButton(
               key: Key('schedule-retract-${r.id}'),
               onPressed: s.busy ? null : () => s.retract(r),
@@ -754,7 +685,9 @@ class _SwapRow extends StatelessWidget {
           else if (!mine && r.open)
             FilledButton(
               key: Key('schedule-register-${r.id}'),
-              onPressed: s.busy ? null : () => s.register(r, ''),
+              onPressed: s.busy || blocked != null
+                  ? null
+                  : () => s.register(r, ''),
               child: const Text('Đăng ký nhận ca'),
             ),
         ],

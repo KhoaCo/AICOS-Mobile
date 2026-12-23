@@ -322,16 +322,6 @@ class _AssignmentDetail extends StatelessWidget {
     }
   }
 
-  Future<void> _decline(BuildContext context) async {
-    final reason = await _askReason(
-      context,
-      title: 'Không làm được ca này',
-      hint: 'Lý do xin nghỉ ca (Quản lý sẽ thấy)',
-      confirm: 'Báo không làm được',
-    );
-    if (reason != null) await controller.decline(assignment, reason);
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = assignment;
@@ -419,21 +409,12 @@ class _AssignmentDetail extends StatelessWidget {
                 onPressed: s.busy ? null : () => s.withdrawSignUp(a),
                 child: const Text('Rút đăng ký ca này'),
               ),
-            if (a.canHandBack) ...[
+            if (a.canHandBack)
               OutlinedButton(
                 key: const Key('schedule-ask-replacement'),
                 onPressed: s.busy ? null : () => _askReplacement(context),
                 child: const Text('Nhờ đồng nghiệp nhận ca'),
               ),
-              OutlinedButton(
-                key: const Key('schedule-decline'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                ),
-                onPressed: s.busy ? null : () => _decline(context),
-                child: const Text('Xin nghỉ ca này'),
-              ),
-            ],
           ],
         ),
         if (!a.canConfirm && !a.canHandBack && !a.canWithdraw)
