@@ -127,24 +127,20 @@ class ScheduleSelectionPanel extends StatelessWidget {
               if (picked == null) _Countdown(assignment: a, now: s.now),
               _AssignmentDetail(assignment: a, controller: s),
             ] else if (s.assignments.isEmpty) ...[
-              Text(
-                s.canSelfRegister
-                    ? 'Tuần này Quản lý chưa xếp ca cho bạn. Bấm mũi tên để xem tuần khác.'
-                    : 'Tuần này Quản lý chưa xếp lịch cho bạn. Lịch làm của nhân viên toàn thời gian do Quản lý xếp; hãy hỏi Quản lý hoặc xem tuần khác.',
-                key: const Key('schedule-empty-week'),
+              const Text(
+                'Tuần này Quản lý chưa xếp ca cho bạn. Bấm mũi tên để xem tuần khác.',
+                key: Key('schedule-empty-week'),
               ),
-              if (s.canSelfRegister) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    key: const Key('schedule-empty-register'),
-                    onPressed: () => s.setTab(ScheduleTab.register),
-                    icon: const Icon(Icons.event_available_outlined, size: 18),
-                    label: const Text('Đăng ký ca'),
-                  ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  key: const Key('schedule-empty-register'),
+                  onPressed: () => s.setTab(ScheduleTab.register),
+                  icon: const Icon(Icons.event_available_outlined, size: 18),
+                  label: const Text('Đăng ký ca'),
                 ),
-              ],
+              ),
             ] else
               const Text(
                 'Tuần này không còn ca sắp tới. Bấm một ô trong bảng để xem ca đã làm.',
