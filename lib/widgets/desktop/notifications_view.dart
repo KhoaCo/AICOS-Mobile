@@ -195,20 +195,6 @@ class _ToolbarState extends State<_Toolbar> {
         ),
       ),
       actions: [
-        IconButton(
-          key: const Key('notices-read-all'),
-          tooltip: 'Đánh dấu tất cả đã đọc',
-          onPressed: n.marking || !n.hasUnread ? null : n.readAll,
-          icon: const Icon(Icons.done_all),
-        ),
-        IconButton(
-          key: const Key('notices-refresh'),
-          tooltip: 'Tải lại thông báo',
-          onPressed: n.loading ? null : n.load,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-      chips: [
         DayMenuButton<NoticeDayRange>(
           key: const Key('notices-day'),
           values: NoticeDayRange.values,
@@ -226,6 +212,20 @@ class _ToolbarState extends State<_Toolbar> {
               ? _pickNoticeDay(context, n)
               : n.setDayRange(d),
         ),
+        IconButton(
+          key: const Key('notices-read-all'),
+          tooltip: 'Đánh dấu tất cả đã đọc',
+          onPressed: n.marking || !n.hasUnread ? null : n.readAll,
+          icon: const Icon(Icons.done_all),
+        ),
+        IconButton(
+          key: const Key('notices-refresh'),
+          tooltip: 'Tải lại thông báo',
+          onPressed: n.loading ? null : n.load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+      chips: [
         for (final f in n.filters)
           ChoiceChip(
             key: Key('notices-filter-${f.name}'),
