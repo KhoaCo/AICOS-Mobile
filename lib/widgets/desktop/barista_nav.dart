@@ -14,6 +14,7 @@ class BaristaSectionNav extends StatelessWidget {
     BaristaSection.history => Icons.history,
     BaristaSection.notifications => Icons.notifications_outlined,
     BaristaSection.schedule => Icons.event_available_outlined,
+    BaristaSection.payslips => Icons.payments_outlined,
     BaristaSection.settings => Icons.settings_outlined,
   };
 

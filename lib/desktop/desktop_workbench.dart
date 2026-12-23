@@ -11,6 +11,7 @@ import 'desktop_cashier_controller.dart';
 import 'desktop_kds_controller.dart';
 import 'desktop_kds_history_controller.dart';
 import 'desktop_pos_controller.dart';
+import 'desktop_payslips_controller.dart';
 import 'desktop_schedule_controller.dart';
 import 'desktop_shifts_controller.dart';
 import 'main_kds_history_source.dart';
@@ -27,6 +28,7 @@ enum BaristaSection {
   history('Lịch sử phiếu'),
   notifications('Thông báo'),
   schedule('Lịch làm & Đăng ký ca'),
+  payslips('Bảng lương'),
   settings('Cài đặt');
 
   const BaristaSection(this.label);
@@ -45,6 +47,7 @@ class DesktopWorkbench {
     this.pos,
     this.cashier,
     this.baristaSchedule,
+    this.baristaPayslips,
     this.baristaHistory,
     this.baristaNotifications,
     this.kdsRealtime,
@@ -112,6 +115,13 @@ class DesktopWorkbench {
             onExpired: onExpired,
           )
         : null;
+    // The Barista employee's payslips and salary account (the same page the Cashier has).
+    final baristaPayslips = user.can(DesktopWorkspace.barista) && branch != null
+        ? DesktopPayslipsController(
+            repository: MainWorkforceRepository(operations.identity, branch),
+            onExpired: onExpired,
+          )
+        : null;
     // The finished tickets and the staff notifications of the Barista: the same Backend reads the phone app has.
     final baristaHistory = user.can(DesktopWorkspace.barista) && branch != null
         ? DesktopKdsHistoryController(
@@ -146,6 +156,7 @@ class DesktopWorkbench {
       kds: kds,
       cashier: cashier,
       baristaSchedule: baristaSchedule,
+      baristaPayslips: baristaPayslips,
       baristaHistory: baristaHistory,
       baristaNotifications: baristaNotifications,
       kdsRealtime: kds == null
@@ -166,6 +177,9 @@ class DesktopWorkbench {
 
   /// The Barista employee's schedule on the real Backend; null in Demo (there is no workforce there).
   final DesktopScheduleController? baristaSchedule;
+
+  /// The Barista employee's payslips on the real Backend; null in Demo.
+  final DesktopPayslipsController? baristaPayslips;
 
   /// The tickets the bar has finished, and the staff notifications; both null in Demo.
   final DesktopKdsHistoryController? baristaHistory;
@@ -189,12 +203,14 @@ class DesktopWorkbench {
   Listenable get baristaChanges => Listenable.merge([
     baristaSection,
     ?baristaSchedule,
+    ?baristaPayslips,
     ?baristaNotifications,
   ]);
 
   /// The number shown on a Barista part: the shifts waiting for the employee's confirmation, or the notifications not read yet.
   int baristaBadge(BaristaSection section) => switch (section) {
     BaristaSection.schedule => baristaSchedule?.toConfirm.length ?? 0,
+    BaristaSection.payslips => baristaPayslips?.toConfirm ?? 0,
     BaristaSection.notifications =>
       baristaNotifications?.items.where((n) => n['isRead'] != true).length ?? 0,
     _ => 0,
@@ -220,6 +236,9 @@ class DesktopWorkbench {
       case BaristaSection.schedule:
         final schedule = baristaSchedule;
         if (schedule != null) unawaited(schedule.load(quiet: schedule.loaded));
+      case BaristaSection.payslips:
+        final payslips = baristaPayslips;
+        if (payslips != null) unawaited(payslips.load(quiet: payslips.loaded));
     }
   }
 
@@ -230,6 +249,7 @@ class DesktopWorkbench {
     pos?.dispose();
     cashier?.dispose();
     baristaSchedule?.dispose();
+    baristaPayslips?.dispose();
     baristaHistory?.dispose();
     baristaNotifications?.dispose();
     baristaSection.dispose();

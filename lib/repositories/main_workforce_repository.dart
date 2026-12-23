@@ -1,5 +1,6 @@
 import '../models/authentication_models.dart';
 import '../models/main_operations.dart';
+import '../models/payslip.dart';
 import '../models/work_schedule.dart';
 import 'main_identity_repository.dart';
 
@@ -50,6 +51,55 @@ class MainWorkforceRepository {
     final json = await identity.request('GET', '$_base/employees/me');
     final value = json is Map ? json['contractType'] : null;
     return value is String ? value : null;
+  }
+
+  /// The signed-in employee's payslips: one per finalized payroll period, newest first (the Backend keeps the last 24). A period paid
+  /// in another branch is the employee's too, so these are not limited to the branch being shown.
+  Future<List<Payslip>> payslips() async {
+    _authorize();
+    final json = await identity.request('GET', '$_base/payroll/payslips/mine');
+    final rows = json is Map ? jsonObjects(json['items']) : jsonObjects(json);
+    return [for (final row in rows) Payslip.fromJson(row)];
+  }
+
+  /// The employee says the money of one period arrived. Only their own line, and only after the payer recorded the payment.
+  Future<void> confirmPayReceived(String periodId) async {
+    _authorize();
+    await identity.request(
+      'POST',
+      '$_base/payroll/payslips/${Uri.encodeComponent(periodId)}/received',
+      body: const <String, Object?>{},
+    );
+  }
+
+  /// The account the salary is transferred to, from the employee's own profile.
+  Future<PayAccount> payAccount() async {
+    _authorize();
+    final json = await identity.request('GET', '$_base/employees/me');
+    String? text(String key) {
+      final value = json is Map ? (json[key] as String?)?.trim() : null;
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    return PayAccount(
+      bankName: text('bankName'),
+      accountNumber: text('bankAccountNumber'),
+      accountName: text('bankAccountName'),
+    );
+  }
+
+  /// Saves (or, with all three empty, clears) the salary account. A period already finalized keeps the account it was finalized with.
+  Future<void> setPayAccount(PayAccount account) async {
+    _authorize();
+    await identity.request(
+      'PUT',
+      '$_base/employees/me/bank-account',
+      body: {
+        'bankName': account.bankName,
+        'accountNumber': account.accountNumber,
+        'accountName': account.accountName,
+      },
+    );
   }
 
   /// The signed-in full-timer's day-off requests (the last 30 days and everything ahead).
