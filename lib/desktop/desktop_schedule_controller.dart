@@ -18,9 +18,12 @@ enum ScheduleTab {
 }
 
 /// How the signed-in employee is paid and scheduled. A full-timer has a fixed schedule the manager makes (the employee confirms or asks to
-/// swap); a part-timer signs up for the shifts they can work, which the manager approves.
+/// swap) and may still sign up for more shifts; a part-timer signs up for the shifts they can work. The manager approves every sign-up.
 enum ScheduleContract {
-  fullTime('Toàn thời gian', 'Quản lý xếp lịch cố định cho bạn'),
+  fullTime(
+    'Toàn thời gian',
+    'Quản lý xếp lịch cố định, bạn vẫn đăng ký thêm ca được',
+  ),
   partTime('Bán thời gian', 'Tự đăng ký ca, chờ quản lý duyệt');
 
   const ScheduleContract(this.label, this.hint);
@@ -58,11 +61,8 @@ class DesktopScheduleController extends ChangeNotifier {
 
   ScheduleTab tab = ScheduleTab.mine;
 
-  /// The kind of contract, once the Backend said it; null before that or when it did not (then nothing is hidden).
+  /// The kind of contract, once the Backend said it; null before that or when it did not.
   ScheduleContract? contract;
-
-  /// A full-timer does not sign up for shifts: the manager schedules them. Without a known contract the sign-up stays open.
-  bool get canSelfRegister => contract != ScheduleContract.fullTime;
 
   /// The day-off requests of a full-timer (empty for everybody else).
   List<LeaveRequestItem> leaves = const [];
@@ -90,11 +90,8 @@ class DesktopScheduleController extends ChangeNotifier {
     ];
   }
 
-  /// The tabs this employee sees: the sign-up slip is only for those who sign up themselves.
-  List<ScheduleTab> get tabs => [
-    for (final t in ScheduleTab.values)
-      if (t != ScheduleTab.register || canSelfRegister) t,
-  ];
+  /// The tabs this employee sees: every employee, full-time or not, can sign up for shifts.
+  List<ScheduleTab> get tabs => ScheduleTab.values;
   late DateTime weekStart;
   DateTime get weekEnd => weekStart.add(const Duration(days: 6));
   DateTime get today {
@@ -195,7 +192,6 @@ class DesktopScheduleController extends ChangeNotifier {
   }
 
   void setTab(ScheduleTab next) {
-    if (next == ScheduleTab.register && !canSelfRegister) return;
     if (tab == next) return;
     tab = next;
     _notify();
@@ -244,9 +240,6 @@ class DesktopScheduleController extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
       contract = kind ?? contract;
       leaves = asked;
-      if (!canSelfRegister && tab == ScheduleTab.register) {
-        tab = ScheduleTab.mine;
-      }
       templates = shifts;
       assignments = mine;
       replacements = others;
@@ -379,7 +372,6 @@ class DesktopScheduleController extends ChangeNotifier {
 
   /// A shift can be signed up for until it is over: a day before today, or today after the shift ended, is closed.
   bool canSignUp(WorkShiftTemplate t, DateTime day) {
-    if (!canSelfRegister) return false;
     if (!t.isActive || signUpFor(t, day) != null) return false;
     if (day.isBefore(today)) return false;
     if (day == today) {
