@@ -182,6 +182,17 @@ class DesktopScheduleController extends ChangeNotifier {
         r,
   ];
 
+  /// The employee's latest request for someone to take [a]: the open one if there is one, else the last the manager turned down.
+  ReplacementShift? requestFor(ShiftAssignment a) {
+    ReplacementShift? rejected;
+    for (final r in replacements) {
+      if (r.originalAssignmentId != a.id) continue;
+      if (r.open) return r;
+      if (r.rejected) rejected = r;
+    }
+    return rejected;
+  }
+
   /// Open shifts a colleague can sign up for (not the employee's own request).
   List<ReplacementShift> get forColleagues {
     final mine = requestedByMe.map((r) => r.id).toSet();

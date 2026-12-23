@@ -336,6 +336,7 @@ class _AssignmentDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = assignment;
     final s = controller;
+    final asked = s.requestFor(a);
     final lines = <(String, String)>[
       ('Ca', a.shiftName),
       (
@@ -346,6 +347,11 @@ class _AssignmentDetail extends StatelessWidget {
       ('Trạng thái', a.statusLabel),
       if (a.isReplacement) ('Loại', 'Ca thay thế'),
       if (a.declineReason != null) ('Lý do từ chối', a.declineReason!),
+      if (asked != null && asked.open)
+        (
+          'Nhờ người thay',
+          'Đang chờ quản lý duyệt · ${asked.applications} người đăng ký',
+        ),
     ];
     return Column(
       key: const Key('schedule-detail'),
@@ -374,6 +380,26 @@ class _AssignmentDetail extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        if (asked != null && asked.rejected)
+          Container(
+            key: Key('schedule-detail-rejected-${asked.id}'),
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.errorContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              asked.managerReason == null
+                  ? 'Quản lý từ chối yêu cầu nhờ người thay, không ghi lý do. Ca vẫn là của bạn.'
+                  : 'Quản lý từ chối yêu cầu nhờ người thay. Lý do: ${asked.managerReason}. Ca vẫn là của bạn.',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onErrorContainer,
+              ),
             ),
           ),
         const SizedBox(height: 10),
