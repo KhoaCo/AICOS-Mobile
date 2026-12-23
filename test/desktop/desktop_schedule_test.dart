@@ -303,29 +303,17 @@ void main() {
     },
   );
 
-  testWidgets('asking to be off a shift needs a reason, and sends it', (
-    tester,
-  ) async {
-    final fake = await openSchedule(tester);
-    await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('schedule-decline')));
-    await tester.pumpAndSettle();
-    final send = find.byKey(const Key('schedule-reason-confirm'));
-    expect(tester.widget<FilledButton>(send).onPressed, isNull);
-    await tester.enterText(find.byKey(const Key('schedule-reason')), 'Ốm');
-    await tester.pump();
-    await tester.tap(send);
-    await tester.pumpAndSettle();
-    expect(fake.writes(), ['shift-assignments/a-ok/decline']);
-    expect(
-      fake.requests.last.method,
-      'GET',
-      reason: 'the schedule is read again after the answer',
-    );
-    final post = fake.requests.firstWhere((r) => r.method == 'POST');
-    expect(post.body, {'reason': 'Ốm'});
-  });
+  testWidgets(
+    'the picked shift offers to ask for a replacement, not to give it up',
+    (tester) async {
+      await openSchedule(tester);
+      await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('schedule-ask-replacement')), findsOneWidget);
+      expect(find.byKey(const Key('schedule-decline')), findsNothing);
+      expect(find.text('Xin nghỉ ca này'), findsNothing);
+    },
+  );
 
   testWidgets('a declined shift offers no action', (tester) async {
     await openSchedule(tester);
@@ -336,9 +324,58 @@ void main() {
   });
 
   testWidgets(
+    'the picked shift says the manager turned down the replacement request, and why',
+    (tester) async {
+      final fake = WorkforceFake();
+      fake.replacements.firstWhere((r) => r['id'] == 'r-mine')
+        ..['status'] = 'Cancelled'
+        ..['managerNote'] = 'Ngày đó đông khách';
+      await openSchedule(tester, workforce: fake);
+      await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
+      await tester.pumpAndSettle();
+      final box = find.byKey(const Key('schedule-detail-rejected-r-mine'));
+      expect(box, findsOneWidget);
+      expect(
+        find.descendant(
+          of: box,
+          matching: find.textContaining('Lý do: Ngày đó đông khách'),
+        ),
+        findsOneWidget,
+      );
+      // The shift is still the employee's: it can be asked about again.
+      expect(find.byKey(const Key('schedule-ask-replacement')), findsOneWidget);
+    },
+  );
+
+  testWidgets('the picked shift with an open request says it waits', (
+    tester,
+  ) async {
+    await openSchedule(tester);
+    await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Đang chờ quản lý duyệt'), findsOneWidget);
+    expect(
+      find.byKey(const Key('schedule-detail-rejected-r-mine')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
     'replacement shifts: sign up, withdraw and take back my own request',
     (tester) async {
-      final fake = await openSchedule(tester);
+      // Next week, so none of the shifts is over whatever day the test runs.
+      final fake = WorkforceFake();
+      fake.assignments.add(fake.assignment('n-ok', 8, 'Confirmed'));
+      fake.replacements
+        ..clear()
+        ..addAll([
+          fake.replacement('r-open', 10, mine: null),
+          fake.replacement('r-mine', 11, mine: null, assignmentId: 'n-ok'),
+          fake.replacement('r-applied', 12, mine: 'Pending'),
+        ]);
+      await openSchedule(tester, workforce: fake);
+      await tester.tap(find.byKey(const Key('schedule-next')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('schedule-tab-swap')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('schedule-retract-r-mine')), findsOneWidget);

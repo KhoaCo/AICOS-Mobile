@@ -100,37 +100,96 @@ void main() {
     );
     expect(pick('n-ok'), findsNothing);
     expect(pick('n-wait'), findsOneWidget);
-    // Giving the shift up is still possible.
-    await tester.tap(find.byKey(const Key('schedule-swap-mode-leave')));
-    await tester.pumpAndSettle();
-    expect(pick('n-ok'), findsOneWidget);
   });
 
-  testWidgets('giving up a shift asks first, and only then tells the manager', (
-    tester,
-  ) async {
-    final fake = await openSwap(tester);
-    await tester.tap(find.byKey(const Key('schedule-swap-mode-leave')));
-    await tester.pumpAndSettle();
-    await choose(tester, 'n-wait', 'Có lịch thi');
-    await submit(tester);
-    expect(find.text('Xin nghỉ ca này?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('schedule-leave-cancel')));
-    await tester.pumpAndSettle();
-    expect(
-      fake.writes(),
-      isEmpty,
-      reason: 'closing the question sends nothing',
-    );
-    expect(submitEnabled(tester), isTrue, reason: 'the form is kept');
+  testWidgets(
+    'the form only asks for a replacement: giving a shift up is not offered',
+    (tester) async {
+      final fake = await openSwap(tester);
+      expect(find.byKey(const Key('schedule-swap-mode-leave')), findsNothing);
+      expect(find.text('Xin nghỉ ca này'), findsNothing);
+      await choose(tester, 'n-wait', 'Có lịch thi');
+      await submit(tester);
+      expect(fake.writes(), ['replacement-shifts']);
+    },
+  );
 
-    await submit(tester);
-    await tester.tap(find.byKey(const Key('schedule-leave-confirm')));
-    await tester.pumpAndSettle();
-    expect(fake.writes(), ['shift-assignments/n-wait/decline']);
-    final post = fake.requests.firstWhere((r) => r.method == 'POST');
-    expect(post.body, {'reason': 'Có lịch thi'});
-  });
+  testWidgets(
+    'a colleague shift that clashes with one of mine cannot be taken, and says why',
+    (tester) async {
+      final fake = await openSwap(
+        tester,
+        seed: (fake) => fake.replacements.addAll([
+          // n-ok is 07:00-12:00 that day; this one is 10:00-14:00.
+          fake.replacement('r-clash', 7, mine: null)
+            ..['startTime'] = '10:00:00'
+            ..['endTime'] = '14:00:00',
+          // Right after n-ok ends: no clash.
+          fake.replacement('r-after', 7, mine: null),
+        ]),
+      );
+      final blocked = find.byKey(
+        const Key('schedule-register-blocked-r-clash'),
+      );
+      expect(blocked, findsOneWidget);
+      expect(
+        tester.widget<Text>(blocked).data,
+        'Trùng giờ với Ca Sáng 07:00-12:00 của bạn hôm đó.',
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('schedule-register-r-clash')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        find.byKey(const Key('schedule-register-blocked-r-after')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('schedule-register-r-after')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(fake.writes(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a shift already over is not offered to colleagues, and my own request for it says nobody took it',
+    (tester) async {
+      final fake = WorkforceFake();
+      fake.assignments.add(fake.assignment('p-old', -3, 'Confirmed'));
+      fake.replacements.addAll([
+        fake.replacement('r-past', -2, mine: null),
+        fake.replacement('r-old-mine', -3, mine: null, assignmentId: 'p-old'),
+      ]);
+      await openSchedule(tester, workforce: fake);
+      await tester.tap(find.byKey(const Key('schedule-prev')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('schedule-tab-swap')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('schedule-swap-r-past')), findsNothing);
+      expect(find.byKey(const Key('schedule-register-r-past')), findsNothing);
+      expect(find.byKey(const Key('schedule-swap-r-old-mine')), findsOneWidget);
+      expect(find.text('Đã qua giờ ca, không có người nhận'), findsOneWidget);
+      expect(
+        find.byKey(const Key('schedule-retract-r-old-mine')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('schedule-swap-asked-count')))
+            .data,
+        '0',
+      );
+    },
+  );
 
   testWidgets('the history tells replacement requests from shifts given up', (
     tester,
@@ -152,6 +211,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('schedule-swap-r-next')), findsOneWidget);
     expect(find.byKey(const Key('schedule-leave-n-gone')), findsNothing);
+  });
+
+  testWidgets(
+    'a request the manager turned down shows the reason; one taken back does not',
+    (tester) async {
+      final fake = await openSwap(
+        tester,
+        seed: (fake) => fake.replacements.addAll([
+          fake.replacement('r-no', 7, mine: null, assignmentId: 'n-ok')
+            ..['status'] = 'Cancelled'
+            ..['managerNote'] = 'Tuần này thiếu người',
+          fake.replacement('r-back', 9, mine: null, assignmentId: 'n-wait')
+            ..['status'] = 'Cancelled'
+            ..['managerNote'] = 'Taken back by the employee.',
+        ]),
+      );
+      final rejected = find.byKey(const Key('schedule-swap-rejected-r-no'));
+      expect(rejected, findsOneWidget);
+      expect(
+        find.descendant(
+          of: rejected,
+          matching: find.textContaining('Tuần này thiếu người'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('schedule-swap-r-no')),
+          matching: find.text('Quản lý từ chối'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('schedule-swap-rejected-r-back')),
+        findsNothing,
+      );
+      expect(find.textContaining('Taken back'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('schedule-swap-r-back')),
+          matching: find.text('Bạn đã rút yêu cầu'),
+        ),
+        findsOneWidget,
+      );
+      // A turned-down shift is still the employee's, so it can be asked about again.
+      expect(pick('n-ok'), findsOneWidget);
+      expect(fake.writes(), isEmpty);
+    },
+  );
+
+  testWidgets('a request someone took over names who works it', (tester) async {
+    await openSwap(
+      tester,
+      seed: (fake) => fake.replacements.add(
+        fake.replacement('r-done', 7, mine: null, assignmentId: 'n-ok')
+          ..['status'] = 'Filled'
+          ..['approvedEmployeeName'] = 'Minh',
+      ),
+    );
+    expect(
+      find.byKey(const Key('schedule-swap-filled-r-done')),
+      findsOneWidget,
+    );
+    expect(find.text('Người thay: Minh'), findsOneWidget);
+    expect(
+      find.byKey(const Key('schedule-swap-rejected-r-done')),
+      findsNothing,
+    );
   });
 
   testWidgets('a week with nothing to hand back says so', (tester) async {

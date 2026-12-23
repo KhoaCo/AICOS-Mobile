@@ -124,6 +124,22 @@ class ReplacementShift {
 
   /// The signed-in employee has signed up and is waiting for the manager.
   bool get iApplied => mine == 'Pending';
+
+  /// The note the Backend puts on a request the employee took back themself.
+  static const retractedNote = 'Taken back by the employee.';
+
+  /// The employee took the request back (the shift stays theirs).
+  bool get retracted => status == 'Cancelled' && managerNote == retractedNote;
+
+  /// The manager turned the request down; [managerNote] is the reason, when the manager gave one.
+  bool get rejected => status == 'Cancelled' && !retracted;
+
+  /// The manager's reason or note, never the Backend's own note for a request taken back.
+  String? get managerReason {
+    final n = managerNote?.trim();
+    return n == null || n.isEmpty || retracted ? null : n;
+  }
+
   String get statusLabel => switch (status) {
     'Open' => 'Đang tìm người',
     'Filled' => 'Đã có người nhận',

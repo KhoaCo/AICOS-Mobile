@@ -182,12 +182,47 @@ class DesktopScheduleController extends ChangeNotifier {
         r,
   ];
 
-  /// Open shifts a colleague can sign up for (not the employee's own request).
+  /// The employee's latest request for someone to take [a]: the open one if there is one, else the last the manager turned down.
+  ReplacementShift? requestFor(ShiftAssignment a) {
+    ReplacementShift? rejected;
+    for (final r in replacements) {
+      if (r.originalAssignmentId != a.id) continue;
+      if (r.open) return r;
+      if (r.rejected) rejected = r;
+    }
+    return rejected;
+  }
+
+  /// The shift of [r] is over by the clock of the page (a day before today, or today after it ended): nobody can take it any more.
+  bool isOver(ReplacementShift r) {
+    if (r.date.isBefore(today)) return true;
+    if (r.date != today) return false;
+    final n = _now();
+    return n.hour * 60 + n.minute >= (r.end <= r.start ? 24 * 60 : r.end);
+  }
+
+  /// Why the employee cannot sign up to take [r], checked as the Backend will before it is sent; null when they can.
+  String? cannotTake(ReplacementShift r) {
+    if (isOver(r)) return 'Ca này đã qua giờ, không nhận được nữa.';
+    final end = r.end <= r.start ? 24 * 60 : r.end;
+    for (final a in assignments) {
+      final aEnd = a.end <= a.start ? 24 * 60 : a.end;
+      if (a.date == r.date &&
+          (a.counts || a.status == 'Requested') &&
+          a.start < end &&
+          r.start < aEnd) {
+        return 'Trùng giờ với ${a.shiftName} ${a.range} của bạn hôm đó.';
+      }
+    }
+    return null;
+  }
+
+  /// Open shifts a colleague can sign up for (not the employee's own request, and not one already over).
   List<ReplacementShift> get forColleagues {
     final mine = requestedByMe.map((r) => r.id).toSet();
     return [
       for (final r in replacements)
-        if (r.open && !mine.contains(r.id)) r,
+        if (r.open && !mine.contains(r.id) && !isOver(r)) r,
     ];
   }
 
@@ -320,12 +355,6 @@ class DesktopScheduleController extends ChangeNotifier {
   Future<bool> confirm(ShiftAssignment a) => _act(
     () => repository.confirm(a.id),
     'Đã xác nhận ca ${a.shiftName} ngày ${_dm(a.date)}.',
-  );
-
-  /// The employee cannot work the shift; the manager sees it as declined.
-  Future<bool> decline(ShiftAssignment a, String reason) => _act(
-    () => repository.decline(a.id, reason),
-    'Đã báo không làm được ca ${a.shiftName} ngày ${_dm(a.date)}. Quản lý sẽ tìm người thay.',
   );
 
   /// The employee asks colleagues to take the shift; they stay on it until the manager approves somebody.

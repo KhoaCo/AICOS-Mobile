@@ -165,13 +165,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('payslip-account')),
-          matching: find.textContaining('Chưa có'),
-        ),
-        findsOneWidget,
-      );
       expect(pay.requests.where((r) => r.method != 'GET'), isEmpty);
       expect(tester.takeException(), isNull);
     },
@@ -227,31 +220,16 @@ void main() {
   );
 
   testWidgets(
-    'the salary account is checked as the Backend will, then saved with the name in capitals',
+    'the page shows no salary account and never reads or changes it',
     (tester) async {
       final pay = await openPayslips(tester);
-      await tester.tap(find.byKey(const Key('payslip-account-edit')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('pay-bank')), 'VCB');
-      await tester.enterText(find.byKey(const Key('pay-number')), '12 34');
-      await tester.enterText(find.byKey(const Key('pay-name')), 'nguyen van a');
-      await tester.tap(find.byKey(const Key('pay-save')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('pay-account-problem')), findsOneWidget);
-      expect(pay.requests.where((r) => r.method == 'PUT'), isEmpty);
-
-      await tester.enterText(find.byKey(const Key('pay-number')), '0011223344');
-      await tester.tap(find.byKey(const Key('pay-save')));
-      await tester.pumpAndSettle();
-      final put = pay.requests.where((r) => r.method == 'PUT').single;
-      expect(put.path, '/api/v1/workforce/employees/me/bank-account');
-      expect(put.body, {
-        'bankName': 'VCB',
-        'accountNumber': '0011223344',
-        'accountName': 'NGUYEN VAN A',
-      });
-      expect(find.byKey(const Key('pay-save')), findsNothing);
-      expect(find.text('VCB · ••••3344'), findsOneWidget);
+      expect(find.byKey(const Key('payslip-account')), findsNothing);
+      expect(find.byKey(const Key('payslip-account-edit')), findsNothing);
+      expect(find.text('Tài khoản nhận lương'), findsNothing);
+      expect(
+        pay.requests.where((r) => r.path.endsWith('/bank-account')),
+        isEmpty,
+      );
     },
   );
 

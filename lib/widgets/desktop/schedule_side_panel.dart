@@ -322,20 +322,11 @@ class _AssignmentDetail extends StatelessWidget {
     }
   }
 
-  Future<void> _decline(BuildContext context) async {
-    final reason = await _askReason(
-      context,
-      title: 'Không làm được ca này',
-      hint: 'Lý do xin nghỉ ca (Quản lý sẽ thấy)',
-      confirm: 'Báo không làm được',
-    );
-    if (reason != null) await controller.decline(assignment, reason);
-  }
-
   @override
   Widget build(BuildContext context) {
     final a = assignment;
     final s = controller;
+    final asked = s.requestFor(a);
     final lines = <(String, String)>[
       ('Ca', a.shiftName),
       (
@@ -346,6 +337,11 @@ class _AssignmentDetail extends StatelessWidget {
       ('Trạng thái', a.statusLabel),
       if (a.isReplacement) ('Loại', 'Ca thay thế'),
       if (a.declineReason != null) ('Lý do từ chối', a.declineReason!),
+      if (asked != null && asked.open)
+        (
+          'Nhờ người thay',
+          'Đang chờ quản lý duyệt · ${asked.applications} người đăng ký',
+        ),
     ];
     return Column(
       key: const Key('schedule-detail'),
@@ -376,6 +372,26 @@ class _AssignmentDetail extends StatelessWidget {
               ],
             ),
           ),
+        if (asked != null && asked.rejected)
+          Container(
+            key: Key('schedule-detail-rejected-${asked.id}'),
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppColors.errorContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              asked.managerReason == null
+                  ? 'Quản lý từ chối yêu cầu nhờ người thay, không ghi lý do. Ca vẫn là của bạn.'
+                  : 'Quản lý từ chối yêu cầu nhờ người thay. Lý do: ${asked.managerReason}. Ca vẫn là của bạn.',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onErrorContainer,
+              ),
+            ),
+          ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -393,21 +409,12 @@ class _AssignmentDetail extends StatelessWidget {
                 onPressed: s.busy ? null : () => s.withdrawSignUp(a),
                 child: const Text('Rút đăng ký ca này'),
               ),
-            if (a.canHandBack) ...[
+            if (a.canHandBack)
               OutlinedButton(
                 key: const Key('schedule-ask-replacement'),
                 onPressed: s.busy ? null : () => _askReplacement(context),
                 child: const Text('Nhờ đồng nghiệp nhận ca'),
               ),
-              OutlinedButton(
-                key: const Key('schedule-decline'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                ),
-                onPressed: s.busy ? null : () => _decline(context),
-                child: const Text('Xin nghỉ ca này'),
-              ),
-            ],
           ],
         ),
         if (!a.canConfirm && !a.canHandBack && !a.canWithdraw)
