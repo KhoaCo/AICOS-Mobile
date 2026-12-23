@@ -335,9 +335,7 @@ class _Cell extends StatelessWidget {
     if (mine != null) {
       final scheduled = mine.counts;
       label = scheduled ? 'Đã xếp' : 'Chờ duyệt';
-      tip = scheduled
-          ? 'Quản lý đã xếp bạn vào ca này.'
-          : 'Đã gửi, đang chờ quản lý duyệt. Rút ở phiếu bên cạnh nếu không làm nữa.';
+      tip = scheduled ? 'Quản lý đã xếp bạn vào ca này.' : 'Đã gửi, đang chờ quản lý duyệt. Rút ở phiếu bên cạnh nếu không làm nữa.';
       fill = scheduled ? AppColors.tertiaryFixed : AppColors.secondaryFixed;
       ink = scheduled ? AppColors.tertiary : AppColors.onSecondaryContainer;
       icon = scheduled ? Icons.check_circle_outline : Icons.hourglass_top;
@@ -348,6 +346,17 @@ class _Cell extends StatelessWidget {
       ink = AppColors.onPrimary;
       icon = Icons.check;
       onTap = s.busy ? null : () => s.toggleDraft(t, day);
+    } else if (s.canSignUp(t, day) && s.takenOver(t, day)) {
+      label = 'Có người thay';
+      tip = 'Ca này đã có người nhận thay bạn và quản lý đã duyệt, không đăng ký lại được.';
+      fill = AppColors.surfaceContainerHigh;
+      ink = AppColors.onSurfaceVariant;
+    } else if (s.canSignUp(t, day) && s.isFull(t, day)) {
+      label = 'Đủ người';
+      tip =
+          'Ca này đã đủ ${t.neededFor(s.role)} người cùng vị trí với bạn, không đăng ký thêm được.';
+      fill = AppColors.surfaceContainerHigh;
+      ink = AppColors.onSurfaceVariant;
     } else if (s.canPick(t, day)) {
       label = rejected ? 'Chọn lại' : '+ Chọn';
       tip = rejected

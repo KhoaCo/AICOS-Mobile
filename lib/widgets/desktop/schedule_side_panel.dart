@@ -409,7 +409,7 @@ class _AssignmentDetail extends StatelessWidget {
                 onPressed: s.busy ? null : () => s.withdrawSignUp(a),
                 child: const Text('Rút đăng ký ca này'),
               ),
-            if (a.canHandBack)
+            if (a.canHandBack && !(asked?.open ?? false))
               OutlinedButton(
                 key: const Key('schedule-ask-replacement'),
                 onPressed: s.busy ? null : () => _askReplacement(context),

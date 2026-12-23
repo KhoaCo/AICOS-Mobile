@@ -39,12 +39,43 @@ class WorkShiftTemplate {
       name = json['name'] as String,
       start = scheduleMinutes(json['startTime']),
       end = scheduleMinutes(json['endTime']),
-      isActive = json['isActive'] as bool? ?? true;
+      isActive = json['isActive'] as bool? ?? true,
+      baristasNeeded = (json['baristasNeeded'] as num?)?.toInt() ?? 0,
+      cashiersNeeded = (json['cashiersNeeded'] as num?)?.toInt() ?? 0;
   final String id, branchId, name;
   final int start, end;
   final bool isActive;
+
+  /// How many baristas and cashiers the manager wants on the shift; 0 when the manager did not say.
+  final int baristasNeeded, cashiersNeeded;
+
+  /// The people of [role] (Barista or Cashier) the shift needs; 0 when unknown.
+  int neededFor(String? role) => switch (role?.toLowerCase()) {
+    'barista' => baristasNeeded,
+    'cashier' => cashiersNeeded,
+    _ => 0,
+  };
   double get hours => _hours(start, end);
   String get range => '${scheduleClock(start)}-${scheduleClock(end)}';
+}
+
+/// Somebody of the branch on a shift of the week (the Backend's branch calendar): registered and waiting, or scheduled.
+class TeamShift {
+  TeamShift.fromJson(JsonObject json)
+    : id = json['id'] as String,
+      workShiftId = json['workShiftId'] as String?,
+      date = scheduleDate(json['workDate']),
+      employeeName = json['employeeName'] as String? ?? '',
+      role = json['role'] as String? ?? '',
+      status = json['status'] as String? ?? '',
+      isMine = json['isMine'] as bool? ?? false;
+  final String id, employeeName, role, status;
+  final String? workShiftId;
+  final DateTime date;
+  final bool isMine;
+
+  /// The manager put them on the shift (not just a registration waiting to be approved).
+  bool get scheduled => status == 'Assigned' || status == 'Confirmed';
 }
 
 /// What the Backend says about one shift given to the signed-in employee.
