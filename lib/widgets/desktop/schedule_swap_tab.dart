@@ -672,13 +672,62 @@ class _SwapRow extends StatelessWidget {
                     color: AppColors.onSurfaceVariant,
                   ),
                 ),
+              if (mine &&
+                  r.status == 'Filled' &&
+                  r.approvedEmployeeName != null)
+                Text(
+                  'Người thay: ${r.approvedEmployeeName}',
+                  key: Key('schedule-swap-filled-${r.id}'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              if (mine && r.rejected)
+                Container(
+                  key: Key('schedule-swap-rejected-${r.id}'),
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    r.managerReason == null
+                        ? 'Quản lý không duyệt, không ghi lý do. Ca vẫn là của bạn.'
+                        : 'Lý do quản lý từ chối: ${r.managerReason}. Ca vẫn là của bạn.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onErrorContainer,
+                    ),
+                  ),
+                )
+              else if (r.managerReason != null)
+                Text(
+                  'Ghi chú quản lý: ${r.managerReason}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
                 children: [
                   if (mine) const DesktopChip('Nhờ người thay'),
-                  DesktopChip(r.statusLabel),
-                  DesktopChip('${r.applications} người đăng ký'),
+                  if (mine && r.rejected)
+                    const DesktopChip(
+                      'Quản lý từ chối',
+                      color: AppColors.errorContainer,
+                      onColor: AppColors.onErrorContainer,
+                    )
+                  else if (mine && r.retracted)
+                    const DesktopChip('Bạn đã rút yêu cầu')
+                  else
+                    DesktopChip(r.statusLabel),
+                  if (r.open || r.applications > 0)
+                    DesktopChip('${r.applications} người đăng ký'),
                   if (r.iApplied)
                     const DesktopChip(
                       'Bạn đã đăng ký',

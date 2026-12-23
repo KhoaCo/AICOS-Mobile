@@ -6,7 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/display_formatters.dart';
 import 'desktop_state_views.dart';
 
-/// Bảng lương: the employee's payslips on the left (with what was last paid, what is not received yet and the salary account), the
+/// Bảng lương: the employee's payslips on the left (with what was last paid and what is not received yet), the
 /// payslip picked on the right, laid out as on the website: the net pay, the sum, how it was paid, then every income and deduction.
 class PayslipsView extends StatelessWidget {
   const PayslipsView({required this.controller, super.key});
@@ -92,8 +92,7 @@ class _NoSlip extends StatelessWidget {
       key: Key('payslip-empty'),
       icon: Icons.receipt_long_outlined,
       title: 'Chưa có phiếu lương',
-      message:
-          'Phiếu lương có sau khi Quản lý chốt kỳ lương. Khi đó số ngày công, các khoản thu nhập, khấu trừ và số tiền thực lĩnh hiện ở đây.',
+      message: 'Phiếu lương có sau khi Quản lý chốt kỳ lương. Khi đó số ngày công, các khoản thu nhập, khấu trừ và số tiền thực lĩnh hiện ở đây.',
     ),
   );
 }
@@ -137,8 +136,6 @@ class _SlipList extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        _AccountCard(controller: c),
         const SizedBox(height: 14),
         const Text(
           'Các kỳ lương',
@@ -217,79 +214,6 @@ class _Figure extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The account the salary is sent to, with the button that adds or changes it.
-class _AccountCard extends StatelessWidget {
-  const _AccountCard({required this.controller});
-  final DesktopPayslipsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    final a = c.account;
-    return Container(
-      key: const Key('payslip-account'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.outlineVariant),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Tài khoản nhận lương',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (a?.isSet == true) ...[
-                  Text(
-                    '${a!.bankName ?? ''} · ${a.masked}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  if (a.accountName != null)
-                    Text(
-                      a.accountName!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                ] else
-                  Text(
-                    c.accountError ??
-                        'Chưa có. Quản lý sẽ phải trả bạn bằng tiền mặt.',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.error,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          TextButton(
-            key: const Key('payslip-account-edit'),
-            onPressed: c.busy || (c.account == null && c.accountError != null)
-                ? null
-                : () => showDialog<void>(
-                    context: context,
-                    builder: (_) => _AccountDialog(controller: c),
-                  ),
-            child: Text(a?.isSet == true ? 'Sửa' : 'Thêm'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// One period in the list: the dates, the net pay and where the money stands.
@@ -785,132 +709,5 @@ class _Line extends StatelessWidget {
         ),
       ],
     ),
-  );
-}
-
-/// Adds, changes or clears the salary account. The employee types it; the app only checks it as the Backend will.
-class _AccountDialog extends StatefulWidget {
-  const _AccountDialog({required this.controller});
-  final DesktopPayslipsController controller;
-
-  @override
-  State<_AccountDialog> createState() => _AccountDialogState();
-}
-
-class _AccountDialogState extends State<_AccountDialog> {
-  late final _bank = TextEditingController(
-    text: widget.controller.account?.bankName ?? '',
-  );
-  late final _number = TextEditingController(
-    text: widget.controller.account?.accountNumber ?? '',
-  );
-  late final _name = TextEditingController(
-    text: widget.controller.account?.accountName ?? '',
-  );
-  String? _problem;
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _bank.dispose();
-    _number.dispose();
-    _name.dispose();
-    super.dispose();
-  }
-
-  String? _clean(String s) => s.trim().isEmpty ? null : s.trim();
-
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _problem = null;
-    });
-    final problem = await widget.controller.saveAccount(
-      PayAccount(
-        bankName: _clean(_bank.text),
-        accountNumber: _clean(_number.text),
-        accountName: _clean(_name.text)?.toUpperCase(),
-      ),
-    );
-    if (!mounted) return;
-    if (problem == null) {
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() {
-      _saving = false;
-      _problem = problem;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Tài khoản nhận lương'),
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Tài khoản được lấy khi Quản lý chốt kỳ lương; kỳ đã chốt giữ thông tin cũ. Để trống cả ba ô để xóa.',
-            style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-          ),
-          if (_problem != null) ...[
-            const SizedBox(height: 10),
-            DesktopBanner(
-              key: const Key('pay-account-problem'),
-              message: _problem!,
-              isError: true,
-            ),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('pay-bank'),
-            controller: _bank,
-            maxLength: 50,
-            decoration: const InputDecoration(
-              labelText: 'Ngân hàng',
-              hintText: 'VD: VCB, MB, Techcombank',
-              counterText: '',
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('pay-number'),
-            controller: _number,
-            maxLength: 30,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Số tài khoản',
-              counterText: '',
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('pay-name'),
-            controller: _name,
-            maxLength: 100,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Tên chủ tài khoản',
-              helperText: 'Viết đúng như trên thẻ, không dấu.',
-              counterText: '',
-            ),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.of(context).pop(),
-        child: const Text('Hủy'),
-      ),
-      FilledButton(
-        key: const Key('pay-save'),
-        onPressed: _saving ? null : _save,
-        child: const Text('Lưu tài khoản'),
-      ),
-    ],
   );
 }
