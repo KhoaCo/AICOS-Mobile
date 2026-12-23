@@ -68,6 +68,48 @@ class KdsCancelSlip {
   final DateTime at;
 }
 
+/// Drinks taken off a ticket that is still on the screen: the cashier cancelled some lines of the order while it was waiting, so the
+/// Backend made the ticket smaller. The ticket keeps its place; only what was taken off is shown, until the barista says they have seen
+/// it, so a drink that is no longer ordered is not made.
+class KdsLineCancelSlip {
+  const KdsLineCancelSlip({
+    required this.ticketId,
+    required this.code,
+    required this.location,
+    required this.lines,
+    required this.at,
+  });
+  final String ticketId, code, location;
+
+  /// What was taken off: the drink's name and how many.
+  final List<({String name, int quantity})> lines;
+  final DateTime at;
+
+  String get text =>
+      [for (final l in lines) '${l.quantity} ${l.name}'].join(', ');
+}
+
+/// The drinks of a list row, by product and note, with their names: what a smaller ticket is compared with.
+Map<String, ({String name, int quantity})> kdsLinesOf(KdsTicket t) {
+  // A list row of the Backend carries the lines inside the ticket; a ticket read in full (and the Demo kitchen) carries them beside it.
+  final items = t.items.isNotEmpty ? t.items : t.ticket.data['items'];
+  final lines = <String, ({String name, int quantity})>{};
+  if (items is! List) return lines;
+  for (final item in items) {
+    if (item is! Map) continue;
+    final note = (item['note'] as String? ?? '').trim();
+    final key = '${item['productId']}|$note';
+    final quantity = (item['quantity'] as num? ?? 0).toInt();
+    final name = (item['productName'] as String? ?? 'Món').trim();
+    final had = lines[key];
+    lines[key] = (
+      name: note.isEmpty ? name : '$name ($note)',
+      quantity: (had?.quantity ?? 0) + quantity,
+    );
+  }
+  return lines;
+}
+
 /// State of the Barista workspace. It lives above the layout widgets, so resizing (one column to three, list to list + detail) keeps the
 /// selected ticket, the filters and any message. Every command runs once at a time, checks the status/cycle it was read with, and a command
 /// without an answer blocks every other command until it is settled (retried with the same key, or the ticket re-read).
@@ -294,6 +336,7 @@ class DesktopKdsController extends ChangeNotifier {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
       _trackTables(next);
+      _trackReduced(next);
       await _trackCancelled(next);
       if (_disposed) return;
       tickets = next;
@@ -379,6 +422,48 @@ class DesktopKdsController extends ChangeNotifier {
     }
   }
 
+  /// Tickets that lost some drinks while this screen was open, until the barista says "Đã biết". A ticket is compared with what the
+  /// previous read had for it; the first read has nothing to compare with, so it never produces one. A ticket read without its lines
+  /// (an older Backend) is never compared.
+  final List<KdsLineCancelSlip> lineCancelSlips = [];
+
+  void _trackReduced(List<KdsTicket> next) {
+    final before = {for (final t in tickets) t.id: t};
+    for (final t in next) {
+      final old = before[t.id];
+      if (old == null) continue;
+      final was = kdsLinesOf(old), now = kdsLinesOf(t);
+      if (was.isEmpty || now.isEmpty) continue;
+      final taken = [
+        for (final e in was.entries)
+          if ((now[e.key]?.quantity ?? 0) < e.value.quantity)
+            (
+              name: e.value.name,
+              quantity: e.value.quantity - (now[e.key]?.quantity ?? 0),
+            ),
+      ];
+      if (taken.isEmpty) continue;
+      final earlier = lineCancelSlips
+          .where((s) => s.ticketId == t.id)
+          .firstOrNull;
+      lineCancelSlips.removeWhere((s) => s.ticketId == t.id);
+      lineCancelSlips.add(
+        KdsLineCancelSlip(
+          ticketId: t.id,
+          code: t.ticket.code,
+          location: t.ticket.location,
+          lines: [...?earlier?.lines, ...taken],
+          at: _now(),
+        ),
+      );
+    }
+  }
+
+  void acknowledgeLineCancel(String ticketId) {
+    lineCancelSlips.removeWhere((s) => s.ticketId == ticketId);
+    _notify();
+  }
+
   void acknowledgeCancel(String ticketId) {
     cancelSlips.removeWhere((s) => s.ticketId == ticketId);
     _notify();
@@ -396,6 +481,7 @@ class DesktopKdsController extends ChangeNotifier {
       final next = await _guard(source.fetch);
       if (_disposed || next == null) return;
       _trackTables(next);
+      _trackReduced(next);
       await _trackCancelled(next);
       if (_disposed) return;
       tickets = next;

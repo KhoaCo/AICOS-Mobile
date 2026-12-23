@@ -81,6 +81,11 @@ class KdsBoard extends StatelessWidget {
                 slip: slip,
                 onSeen: () => c.acknowledgeCancel(slip.ticketId),
               ),
+            for (final slip in c.lineCancelSlips)
+              _LineCancelSlip(
+                slip: slip,
+                onSeen: () => c.acknowledgeLineCancel(slip.ticketId),
+              ),
             for (final change in c.tableChanges)
               _TableChangeSlip(
                 change: change,
@@ -442,6 +447,51 @@ class _CancelSlip extends StatelessWidget {
           ),
           TextButton(
             key: Key('kds-cancel-seen-${slip.code}'),
+            onPressed: onSeen,
+            child: const Text('Đã biết'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Món bị hủy": some drinks of an order still in the queue were cancelled, so the ticket is smaller. It stays until the barista says they
+/// have seen it, so the drinks taken off are not made.
+class _LineCancelSlip extends StatelessWidget {
+  const _LineCancelSlip({required this.slip, required this.onSeen});
+  final KdsLineCancelSlip slip;
+  final VoidCallback onSeen;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = slip.at;
+    final time =
+        '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return Container(
+      key: Key('kds-line-cancel-${slip.code}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.error),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.remove_circle_outline, color: AppColors.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Món bị hủy · Đơn ${slip.code} (${slip.location}) bỏ ${slip.text} ($time). Không pha các món này.',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.onErrorContainer,
+              ),
+            ),
+          ),
+          TextButton(
+            key: Key('kds-line-cancel-seen-${slip.code}'),
             onPressed: onSeen,
             child: const Text('Đã biết'),
           ),
