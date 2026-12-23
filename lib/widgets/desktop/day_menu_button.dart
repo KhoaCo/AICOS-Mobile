@@ -12,6 +12,7 @@ class DayMenuButton<T extends Enum> extends StatelessWidget {
     required this.itemLabel,
     required this.onSelected,
     this.highlight = true,
+    this.tooltip = 'Chọn ngày xem phiếu',
     super.key,
   });
 
@@ -25,10 +26,11 @@ class DayMenuButton<T extends Enum> extends StatelessWidget {
   final String Function(T value) itemLabel;
   final ValueChanged<T> onSelected;
   final bool highlight;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<T>(
-    tooltip: 'Chọn ngày xem phiếu',
+    tooltip: tooltip,
     onSelected: onSelected,
     itemBuilder: (_) => [
       for (final v in values)

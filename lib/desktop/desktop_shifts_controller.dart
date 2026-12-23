@@ -354,6 +354,18 @@ enum NoticeFilter {
   };
 }
 
+/// Which days of notifications the list shows, counted in Vietnamese days (UTC+7).
+enum NoticeDayRange {
+  all('Mọi ngày'),
+  today('Hôm nay'),
+  yesterday('Hôm qua'),
+  week('7 ngày'),
+  picked('Chọn ngày');
+
+  const NoticeDayRange(this.label);
+  final String label;
+}
+
 /// Notifications of one Vietnamese day, newest first.
 class NoticeDay {
   const NoticeDay(this.label, this.items);
@@ -363,7 +375,7 @@ class NoticeDay {
   final List<JsonObject> items;
 }
 
-/// The staff notifications of the Backend (the 30 newest). Opening one marks it read for the signed-in person, so its dot goes away and
+/// The staff notifications of the Backend (the newest ones, up to 100). Opening one marks it read for the signed-in person, so its dot goes away and
 /// stays away; the Backend remembers it. When the Backend does not answer, the dot comes back and the page says so.
 class DesktopNotificationsController extends ChangeNotifier {
   DesktopNotificationsController({
@@ -372,7 +384,10 @@ class DesktopNotificationsController extends ChangeNotifier {
     this.markAllRead,
     this.filters = NoticeFilter.cashier,
     this.onExpired,
-  });
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
 
   final Future<JsonObject> Function() read;
 
@@ -455,6 +470,59 @@ class DesktopNotificationsController extends ChangeNotifier {
     _notify();
   }
 
+  /// The days the list shows; every day until the person narrows it.
+  NoticeDayRange dayRange = NoticeDayRange.all;
+
+  /// The one day [NoticeDayRange.picked] shows (a Vietnamese calendar day).
+  DateTime? pickedDay;
+
+  void setDayRange(NoticeDayRange next) {
+    if (next == NoticeDayRange.picked) return;
+    if (dayRange == next) return;
+    dayRange = next;
+    page = 0;
+    _notify();
+  }
+
+  /// Shows the notifications of [day] only.
+  void pickDay(DateTime day) {
+    dayRange = NoticeDayRange.picked;
+    pickedDay = DateTime.utc(day.year, day.month, day.day);
+    page = 0;
+    _notify();
+  }
+
+  static DateTime _vnDay(DateTime t) {
+    final vn = t.toUtc().add(const Duration(hours: 7));
+    return DateTime.utc(vn.year, vn.month, vn.day);
+  }
+
+  /// [item] was created on a day [range] covers. One without a readable time only shows under "Mọi ngày".
+  bool inDayRange(JsonObject item, [NoticeDayRange? range]) {
+    final r = range ?? dayRange;
+    if (r == NoticeDayRange.all) return true;
+    final at = DateTime.tryParse('${item['createdAtUtc']}');
+    if (at == null) return false;
+    final day = _vnDay(at);
+    final today = _vnDay(_now());
+    return switch (r) {
+      NoticeDayRange.all => true,
+      NoticeDayRange.today => day == today,
+      NoticeDayRange.yesterday =>
+        day == today.subtract(const Duration(days: 1)),
+      NoticeDayRange.week =>
+        !day.isAfter(today) && today.difference(day).inDays < 7,
+      NoticeDayRange.picked => pickedDay != null && day == pickedDay,
+    };
+  }
+
+  /// How many loaded notifications [range] covers (with the chosen kind).
+  int countDay(NoticeDayRange range) =>
+      items.where((i) => filter.matches(i) && inDayRange(i, range)).length;
+
+  /// Some loaded notification is still unread, whatever is on screen.
+  bool get hasUnread => items.any((i) => i['isRead'] != true);
+
   /// What the cashier typed to find a notification: found in its title or its text.
   String search = '';
 
@@ -480,6 +548,7 @@ class DesktopNotificationsController extends ChangeNotifier {
     return [
       for (final i in items)
         if (filter.matches(i) &&
+            inDayRange(i) &&
             (text.isEmpty ||
                 '${i['title'] ?? ''}'.toLowerCase().contains(text) ||
                 '${i['body'] ?? ''}'.toLowerCase().contains(text)))
@@ -503,8 +572,9 @@ class DesktopNotificationsController extends ChangeNotifier {
     _notify();
   }
 
-  /// How many of the loaded notifications [f] would show.
-  int count(NoticeFilter f) => items.where(f.matches).length;
+  /// How many of the loaded notifications of the chosen days [f] would show.
+  int count(NoticeFilter f) =>
+      items.where((i) => f.matches(i) && inDayRange(i)).length;
 
   /// The notifications of the chosen filter grouped by Vietnamese day, the newest day and the newest notification first.
   List<NoticeDay> days(DateTime now) {
