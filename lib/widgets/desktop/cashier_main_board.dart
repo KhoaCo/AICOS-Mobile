@@ -10,6 +10,7 @@ import 'notifications_view.dart';
 import 'cashier_order_view.dart';
 import 'cashier_orders_view.dart';
 import 'cashier_reports_view.dart';
+import 'payslips_view.dart';
 import 'schedule_view.dart';
 import 'cashier_devices_card.dart';
 import 'settings_view.dart';
@@ -57,6 +58,7 @@ class CashierMainBoard extends StatelessWidget {
           (c.section == CashierSection.orders && c.history.loading) ||
           (c.section == CashierSection.shifts && c.shifts.loading) ||
           (c.section == CashierSection.schedule && c.schedule.loading) ||
+          (c.section == CashierSection.payslips && c.payslips.loading) ||
           (c.section == CashierSection.notifications &&
               c.notifications.loading);
       final shift = c.dashboard.currentShift;
@@ -105,6 +107,7 @@ class CashierMainBoard extends StatelessWidget {
               c.section == CashierSection.reports ||
               c.section == CashierSection.shifts ||
               c.section == CashierSection.schedule ||
+              c.section == CashierSection.payslips ||
               c.section == CashierSection.transactions ||
               c.section == CashierSection.notifications ||
               c.section == CashierSection.settings);
@@ -254,6 +257,11 @@ class CashierMainBoard extends StatelessWidget {
                 'Lịch làm & Đăng ký ca',
                 'Lịch Quản lý xếp cho bạn, xác nhận ca và nhận ca đang cần người',
                 ScheduleView(controller: c.schedule),
+              ),
+              CashierSection.payslips => titled(
+                'Bảng lương',
+                'Phiếu lương các kỳ Quản lý đã chốt, xác nhận đã nhận tiền và tài khoản nhận lương',
+                PayslipsView(controller: c.payslips),
               ),
               CashierSection.reports => CashierReportsView(
                 controller: c,

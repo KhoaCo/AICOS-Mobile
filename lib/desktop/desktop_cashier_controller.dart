@@ -24,6 +24,7 @@ import '../widgets/desktop/cashier_home_view.dart' show HomeOrderFilter;
 import 'desktop_orders_controller.dart';
 import 'desktop_payment_controller.dart';
 import 'desktop_reports_controller.dart';
+import 'desktop_payslips_controller.dart';
 import 'desktop_schedule_controller.dart';
 import 'desktop_shifts_controller.dart';
 import 'desktop_table_transfer_controller.dart';
@@ -43,6 +44,7 @@ enum CashierSection {
   orders('Hóa đơn'),
   shifts('Ca thu ngân'),
   schedule('Đăng ký ca'),
+  payslips('Bảng lương'),
   reports('Báo cáo'),
   transactions('Lịch sử giao dịch'),
   notifications('Thông báo'),
@@ -99,6 +101,10 @@ class DesktopCashierController extends ChangeNotifier {
       )..day = OrdersDay.today,
     )..addListener(_notify);
     schedule = DesktopScheduleController(
+      repository: MainWorkforceRepository(operations.identity, branchId),
+      onExpired: onExpired,
+    )..addListener(_notify);
+    payslips = DesktopPayslipsController(
       repository: MainWorkforceRepository(operations.identity, branchId),
       onExpired: onExpired,
     )..addListener(_notify);
@@ -175,6 +181,9 @@ class DesktopCashierController extends ChangeNotifier {
 
   /// Lịch làm: the employee's shifts of a week and the replacement shifts (the Backend's workforce service).
   late final DesktopScheduleController schedule;
+
+  /// Bảng lương: the employee's payslips and salary account (the Backend's workforce service).
+  late final DesktopPayslipsController payslips;
 
   /// Who took the transaction open on the history page.
   late final TransactionOwners owners;
@@ -320,6 +329,7 @@ class DesktopCashierController extends ChangeNotifier {
       if (section == CashierSection.orders || section == CashierSection.home)
         history.load(quiet: history.orders.isNotEmpty),
       if (section == CashierSection.schedule) schedule.load(quiet: true),
+      if (section == CashierSection.payslips) payslips.load(quiet: true),
       if (section == CashierSection.shifts) ...[
         shifts.load(quiet: true),
         shifts.followCurrent(dashboard.currentShift, force: true),
@@ -354,6 +364,9 @@ class DesktopCashierController extends ChangeNotifier {
       unawaited(history.load(quiet: history.orders.isNotEmpty));
     }
     if (next == CashierSection.schedule) unawaited(schedule.load());
+    if (next == CashierSection.payslips) {
+      unawaited(payslips.load(quiet: payslips.loaded));
+    }
     if (next == CashierSection.shifts) {
       unawaited(shifts.load());
       unawaited(shifts.followCurrent(dashboard.currentShift, force: true));
@@ -978,6 +991,8 @@ class DesktopCashierController extends ChangeNotifier {
     shifts.dispose();
     schedule.removeListener(_notify);
     schedule.dispose();
+    payslips.removeListener(_notify);
+    payslips.dispose();
     owners.removeListener(_notify);
     owners.dispose();
     reports.removeListener(_notify);

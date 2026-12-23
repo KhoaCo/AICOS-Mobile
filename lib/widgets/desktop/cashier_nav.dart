@@ -26,6 +26,7 @@ class CashierSectionNav extends StatelessWidget {
               badge: switch (section) {
                 CashierSection.order => controller.order.menu.totalQuantity,
                 CashierSection.notifications => controller.unreadNotifications,
+                CashierSection.payslips => controller.payslips.toConfirm,
                 _ => 0,
               },
               selected: controller.section == section,

@@ -9,6 +9,7 @@ import 'kds_board.dart';
 import 'kds_history_view.dart';
 import 'notifications_view.dart';
 import 'page_header.dart';
+import 'payslips_view.dart';
 import 'schedule_view.dart';
 import 'settings_view.dart';
 
@@ -104,6 +105,11 @@ class BaristaBoard extends StatelessWidget {
                           ScheduleView(controller: workbench.baristaSchedule!),
                     ),
                   ),
+                ),
+                BaristaSection.payslips => titled(
+                  'Bảng lương',
+                  'Phiếu lương các kỳ Quản lý đã chốt, xác nhận đã nhận tiền và tài khoản nhận lương',
+                  PayslipsView(controller: workbench.baristaPayslips!),
                 ),
                 BaristaSection.settings => titled(
                   'Cài đặt',

@@ -22,6 +22,7 @@ extension CashierSectionStyle on CashierSection {
     CashierSection.orders => Icons.receipt_long_outlined,
     CashierSection.shifts => Icons.work_history_outlined,
     CashierSection.schedule => Icons.event_available_outlined,
+    CashierSection.payslips => Icons.payments_outlined,
     CashierSection.reports => Icons.bar_chart_outlined,
     CashierSection.transactions => Icons.swap_horiz,
     CashierSection.notifications => Icons.notifications_none,
