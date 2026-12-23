@@ -44,13 +44,30 @@ class MainWorkforceRepository {
     return [for (final row in rows) WorkShiftTemplate.fromJson(row)];
   }
 
-  /// The signed-in employee's kind of contract (`FullTime` or `PartTime`), or null when the Backend does not say. It decides how the
-  /// employee gets shifts: a full-timer is scheduled by the manager, a part-timer signs up for shifts.
-  Future<String?> contractType() async {
+  /// The signed-in employee's kind of contract (`FullTime` or `PartTime`) and role (`Barista` or `Cashier`), each null when the Backend
+  /// does not say. The contract decides how the employee gets shifts; the role, which colleagues fill the same places on a shift.
+  Future<({String? contractType, String? role})> workProfile() async {
     _authorize();
     final json = await identity.request('GET', '$_base/employees/me');
-    final value = json is Map ? json['contractType'] : null;
-    return value is String ? value : null;
+    String? text(String key) {
+      final value = json is Map ? json[key] : null;
+      return value is String ? value : null;
+    }
+
+    return (contractType: text('contractType'), role: text('role'));
+  }
+
+  /// Who of the branch registered for or works each shift from [from] to [to] (names and roles only), so a full shift shows before
+  /// the employee signs up for it.
+  Future<List<TeamShift>> team(DateTime from, DateTime to) async {
+    _authorize();
+    final rows = jsonObjects(
+      await identity.request(
+        'GET',
+        '$_base/shift-assignments/team?from=${scheduleDateKey(from)}&to=${scheduleDateKey(to)}',
+      ),
+    );
+    return [for (final row in rows) TeamShift.fromJson(row)];
   }
 
   /// The signed-in employee's payslips: one per finalized payroll period, newest first (the Backend keeps the last 24). A period paid

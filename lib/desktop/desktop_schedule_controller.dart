@@ -64,6 +64,12 @@ class DesktopScheduleController extends ChangeNotifier {
   /// The kind of contract, once the Backend said it; null before that or when it did not.
   ScheduleContract? contract;
 
+  /// The employee's role (Barista or Cashier), once the Backend said it.
+  String? role;
+
+  /// Who of the branch registered for or works each shift of the week (empty when the Backend could not say).
+  List<TeamShift> team = const [];
+
   /// The day-off requests of a full-timer (empty for everybody else).
   List<LeaveRequestItem> leaves = const [];
 
@@ -268,12 +274,16 @@ class DesktopScheduleController extends ChangeNotifier {
       final mine = await repository.mine(from, to);
       final others = await repository.replacements(from, to);
       final before = await _lastWeekOrNone(from);
-      final kind = await _contractOrNone();
+      final profile = await _profileOrNone();
+      final kind = ScheduleContract.parse(profile?.contractType);
+      final branch = await _teamOrNone(from, to);
       final asked = (kind ?? contract) == ScheduleContract.fullTime
           ? await _leavesOrNone()
           : const <LeaveRequestItem>[];
       if (_disposed || generation != _generation) return;
       contract = kind ?? contract;
+      role = profile?.role ?? role;
+      team = branch;
       leaves = asked;
       templates = shifts;
       assignments = mine;
@@ -296,12 +306,22 @@ class DesktopScheduleController extends ChangeNotifier {
   }
 
   /// The kind of contract. A failure leaves it unknown instead of failing the page (the sign-up then stays as it was).
-  Future<ScheduleContract?> _contractOrNone() async {
+  Future<({String? contractType, String? role})?> _profileOrNone() async {
     try {
-      return ScheduleContract.parse(await repository.contractType());
+      return await repository.workProfile();
     } catch (e) {
       if (e is SessionExpiredException) onExpired?.call();
       return null;
+    }
+  }
+
+  /// The branch calendar of the week. Only a help to spot a full shift, so a failure leaves it empty instead of failing the page.
+  Future<List<TeamShift>> _teamOrNone(DateTime from, DateTime to) async {
+    try {
+      return await repository.team(from, to);
+    } catch (e) {
+      if (e is SessionExpiredException) onExpired?.call();
+      return const [];
     }
   }
 
@@ -493,7 +513,36 @@ class DesktopScheduleController extends ChangeNotifier {
 
   /// A cell can be picked when the shift is still open for the day, not already signed up for, and does not overlap another.
   bool canPick(WorkShiftTemplate t, DateTime day) =>
-      canSignUp(t, day) && !clashes(t, day);
+      canSignUp(t, day) &&
+      !clashes(t, day) &&
+      !takenOver(t, day) &&
+      !isFull(t, day);
+
+  /// The employee had [t] on [day] and a colleague the manager approved now works it instead: signing up again would put two people on
+  /// the place the employee gave away.
+  bool takenOver(WorkShiftTemplate t, DateTime day) =>
+      signUpFor(t, day) == null &&
+      assignments.any(
+        (a) => a.workShiftId == t.id && a.date == day && a.status == 'Replaced',
+      );
+
+  /// Colleagues of the employee's role the manager already put on [t] that [day].
+  int filled(WorkShiftTemplate t, DateTime day) => team
+      .where(
+        (m) =>
+            !m.isMine &&
+            m.scheduled &&
+            m.workShiftId == t.id &&
+            m.date == day &&
+            m.role.toLowerCase() == role?.toLowerCase(),
+      )
+      .length;
+
+  /// The manager said how many of the employee's role [t] needs, and that many already work it that [day].
+  bool isFull(WorkShiftTemplate t, DateTime day) {
+    final needed = t.neededFor(role);
+    return needed > 0 && filled(t, day) >= needed;
+  }
 
   /// Picks or unpicks a cell. Returns whether the slip changed.
   bool toggleDraft(WorkShiftTemplate t, DateTime day) {

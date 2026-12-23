@@ -48,6 +48,31 @@ class WorkforceFake {
   final assignments = <Map<String, dynamic>>[];
   final replacements = <Map<String, dynamic>>[];
 
+  /// The branch calendar (/shift-assignments/team): colleagues on the shifts of the week.
+  final team = <Map<String, dynamic>>[];
+
+  /// The signed-in employee's role, as /employees/me gives it.
+  String role = 'Cashier';
+
+  /// How many cashiers the morning shift needs (0: the manager did not say).
+  int cashiersNeeded = 0;
+
+  /// A colleague of [role] the manager put on the morning shift of day [offset].
+  Map<String, dynamic> colleague(
+    String id,
+    int offset, {
+    String role = 'Cashier',
+    String status = 'Confirmed',
+  }) => {
+    'id': id,
+    'workShiftId': 'morning',
+    'workDate': day(offset),
+    'employeeName': 'Minh',
+    'role': role,
+    'status': status,
+    'isMine': false,
+  };
+
   WorkforceFake() {
     assignments.addAll([
       assignment('a-wait', 0, 'Assigned'),
@@ -143,7 +168,17 @@ class WorkforceFake {
     if (request.method == 'GET' && path.endsWith('/employees/me')) {
       return contractType == null
           ? http.Response('{}', 404)
-          : ok({'contractType': contractType});
+          : ok({'contractType': contractType, 'role': role});
+    }
+    if (request.method == 'GET' && path.endsWith('/shift-assignments/team')) {
+      final from = request.url.queryParameters['from']!;
+      final to = request.url.queryParameters['to']!;
+      return ok([
+        for (final m in team)
+          if (m['workDate'].compareTo(from) >= 0 &&
+              m['workDate'].compareTo(to) <= 0)
+            m,
+      ]);
     }
     if (request.method == 'GET' && path.endsWith('/work-shifts')) {
       return ok([
@@ -155,6 +190,7 @@ class WorkforceFake {
           'endTime': '12:00:00',
           'hours': 5.0,
           'isActive': true,
+          'cashiersNeeded': cashiersNeeded,
         },
         if (moreShifts) ...[
           {
@@ -307,7 +343,7 @@ void main() {
     'the picked shift offers to ask for a replacement, not to give it up',
     (tester) async {
       await openSchedule(tester);
-      await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
+      await tester.tap(find.byKey(const Key('schedule-cell-a-wait')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('schedule-ask-replacement')), findsOneWidget);
       expect(find.byKey(const Key('schedule-decline')), findsNothing);
@@ -347,18 +383,20 @@ void main() {
     },
   );
 
-  testWidgets('the picked shift with an open request says it waits', (
-    tester,
-  ) async {
-    await openSchedule(tester);
-    await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Đang chờ quản lý duyệt'), findsOneWidget);
-    expect(
-      find.byKey(const Key('schedule-detail-rejected-r-mine')),
-      findsNothing,
-    );
-  });
+  testWidgets(
+    'the picked shift with an open request says it waits and is not asked about twice',
+    (tester) async {
+      await openSchedule(tester);
+      await tester.tap(find.byKey(const Key('schedule-cell-a-ok')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Đang chờ quản lý duyệt'), findsOneWidget);
+      expect(find.byKey(const Key('schedule-ask-replacement')), findsNothing);
+      expect(
+        find.byKey(const Key('schedule-detail-rejected-r-mine')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets(
     'replacement shifts: sign up, withdraw and take back my own request',
@@ -449,6 +487,58 @@ void main() {
 
     String text(WidgetTester tester, String key) =>
         tester.widget<Text>(find.byKey(Key(key))).data!;
+
+    testWidgets(
+      'a shift with as many of my role as the manager wants cannot be picked; another role does not count',
+      (tester) async {
+        final fake = WorkforceFake()
+          ..contractType = 'PartTime'
+          ..cashiersNeeded = 1;
+        fake.team.addAll([
+          fake.colleague('t-full', 8),
+          // A barista on day 9 does not take a cashier's place.
+          fake.colleague('t-barista', 9, role: 'Barista'),
+          // A cashier still waiting for the manager does not fill it either.
+          fake.colleague('t-wait', 10, status: 'Requested'),
+        ]);
+        await openSchedule(tester, workforce: fake);
+        await openNextWeekRegister(tester);
+        final d8 = fake.day(8), d9 = fake.day(9), d10 = fake.day(10);
+        expect(says('morning', d8, 'Đủ người'), findsOneWidget);
+        await tapCell(tester, 'morning', d8);
+        expect(says('morning', d8, 'Đủ người'), findsOneWidget);
+        expect(says('morning', d9, '+ Chọn'), findsOneWidget);
+        expect(says('morning', d10, '+ Chọn'), findsOneWidget);
+        expect(fake.writes(), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'with no number from the manager a colleague does not block the shift',
+      (tester) async {
+        final fake = WorkforceFake()..contractType = 'PartTime';
+        fake.team.add(fake.colleague('t-one', 8));
+        await openSchedule(tester, workforce: fake);
+        await openNextWeekRegister(tester);
+        expect(says('morning', fake.day(8), '+ Chọn'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a shift a colleague took over from me cannot be signed up for again',
+      (tester) async {
+        final fake = WorkforceFake();
+        fake.assignments.add(fake.assignment('n-gone', 8, 'Replaced'));
+        await openSchedule(tester, workforce: fake);
+        await openNextWeekRegister(tester);
+        final d8 = fake.day(8);
+        expect(says('morning', d8, 'Có người thay'), findsOneWidget);
+        await tapCell(tester, 'morning', d8);
+        expect(says('morning', d8, 'Đã chọn'), findsNothing);
+        expect(says('morning', fake.day(9), '+ Chọn'), findsOneWidget);
+        expect(fake.writes(), isEmpty);
+      },
+    );
 
     testWidgets('shows a cell for every shift and day, and sends nothing', (
       tester,
