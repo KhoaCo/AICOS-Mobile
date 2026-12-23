@@ -4,12 +4,13 @@ import '../../desktop/desktop_layout.dart';
 import '../../desktop/desktop_shifts_controller.dart';
 import '../../models/main_operations.dart';
 import '../../theme/app_theme.dart';
+import 'day_menu_button.dart';
 import 'desktop_state_views.dart';
 import 'notification_detail_panel.dart';
 import 'notifications_list.dart';
 import 'toolbar_card.dart';
 
-/// The 30 newest staff notifications of the Backend, the same page for a Cashier and a Barista: a card to search them and narrow them (all, unread, or one kind), the list six to a
+/// The newest staff notifications of the Backend (up to 100), the same page for a Cashier and a Barista: a card to search them and narrow them (by day, unread, or one kind), the list six to a
 /// page and, beside it (or instead of it in a narrow window), the chosen one in full. Opening one, or the button above, marks it read.
 class NotificationsView extends StatelessWidget {
   const NotificationsView({
@@ -128,6 +129,24 @@ class NotificationsView extends StatelessWidget {
   }
 }
 
+/// Opens the calendar to pick the one day of notifications to look at; closing it without a choice leaves the list as it was.
+Future<void> _pickNoticeDay(
+  BuildContext context,
+  DesktopNotificationsController n,
+) async {
+  final now = DateTime.now();
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: n.pickedDay ?? now,
+    firstDate: DateTime(now.year - 2),
+    lastDate: now,
+    helpText: 'Chọn ngày xem thông báo',
+    cancelText: 'Hủy',
+    confirmText: 'Chọn',
+  );
+  if (picked != null) n.pickDay(picked);
+}
+
 /// Above the list, in the card every list page has: the search, a reload, and the chips with how many notifications each holds.
 class _Toolbar extends StatefulWidget {
   const _Toolbar({required this.notifications});
@@ -179,9 +198,7 @@ class _ToolbarState extends State<_Toolbar> {
         IconButton(
           key: const Key('notices-read-all'),
           tooltip: 'Đánh dấu tất cả đã đọc',
-          onPressed: n.marking || n.count(NoticeFilter.unread) == 0
-              ? null
-              : n.readAll,
+          onPressed: n.marking || !n.hasUnread ? null : n.readAll,
           icon: const Icon(Icons.done_all),
         ),
         IconButton(
@@ -192,6 +209,23 @@ class _ToolbarState extends State<_Toolbar> {
         ),
       ],
       chips: [
+        DayMenuButton<NoticeDayRange>(
+          key: const Key('notices-day'),
+          values: NoticeDayRange.values,
+          selected: n.dayRange,
+          highlight: n.dayRange != NoticeDayRange.all,
+          tooltip: 'Chọn ngày xem thông báo',
+          buttonLabel:
+              n.dayRange == NoticeDayRange.picked && n.pickedDay != null
+              ? '${n.pickedDay!.day.toString().padLeft(2, '0')}/${n.pickedDay!.month.toString().padLeft(2, '0')}/${n.pickedDay!.year}'
+              : n.dayRange.label,
+          itemLabel: (d) => d == NoticeDayRange.picked
+              ? d.label
+              : '${d.label} (${n.countDay(d)})',
+          onSelected: (d) => d == NoticeDayRange.picked
+              ? _pickNoticeDay(context, n)
+              : n.setDayRange(d),
+        ),
         for (final f in n.filters)
           ChoiceChip(
             key: Key('notices-filter-${f.name}'),

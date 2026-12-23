@@ -134,7 +134,7 @@ class DesktopWorkbench {
     final baristaNotifications =
         user.can(DesktopWorkspace.barista) && branch != null
         ? DesktopNotificationsController(
-            read: operations.notifications,
+            read: () => operations.notifications(pageSize: 100),
             markRead: operations.markNotificationRead,
             markAllRead: operations.markAllNotificationsRead,
             filters: NoticeFilter.barista,

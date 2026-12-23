@@ -707,12 +707,15 @@ class MainOperationsRepository {
           query: {'orderId': orderId, 'branchId': branchId, 'limit': '50'},
         ),
       );
-  Future<JsonObject> notifications({int page = 1}) async => jsonObject(
-    await _get(
-      '/api/v1/customers/staff/notifications',
-      query: {'page': '$page', 'pageSize': '30'},
-    ),
-  );
+
+  /// The newest staff notifications; [pageSize] up to 100 (the Backend's limit).
+  Future<JsonObject> notifications({int page = 1, int pageSize = 30}) async =>
+      jsonObject(
+        await _get(
+          '/api/v1/customers/staff/notifications',
+          query: {'page': '$page', 'pageSize': '$pageSize'},
+        ),
+      );
 
   /// Marks one staff notification read for the signed-in person (the Backend remembers it per person, so the dot stays gone).
   Future<void> markNotificationRead(String id) async {

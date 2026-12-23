@@ -132,7 +132,8 @@ class DesktopCashierController extends ChangeNotifier {
     )..addListener(_notify);
     reports.addListener(() => unawaited(owners.watch(reports.selected)));
     notifications = DesktopNotificationsController(
-      read: operations.notifications,
+      // The 100 newest (the Backend's limit), so the day filter reaches back further than one screen.
+      read: () => operations.notifications(pageSize: 100),
       markRead: operations.markNotificationRead,
       markAllRead: operations.markAllNotificationsRead,
       onExpired: onExpired,
